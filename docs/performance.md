@@ -5,7 +5,7 @@ sets the ceilings, says how each is checked, and records the last measurement.
 
 ## Skin and layout patches (checked on every push)
 
-`perf_budget.py` runs in CI through `tests/test_perf_budget.py`. Run it by hand with `python perf_budget.py`, and with
+`perf_budget.py` runs in CI through `tests/test_perf_budget.py`. Run it by hand with `python builder/perf_budget.py`, and with
 `--bundles ORIGINALS PATCHED` to compare patched bundles against FM's originals (needs UnityPy).
 
 | What | Budget | 13 Dec 2026 | Why it costs FM time |
@@ -24,7 +24,7 @@ sets the ceilings, says how each is checked, and records the last measurement.
 
 A budget is a ceiling, not a target. Raising one is a deliberate change in the same commit as the work that needs it.
 
-Triple-class selectors (`.x.x.x`, from `tools_specificity.py`) are not a cost worth worrying about: Unity buckets a
+Triple-class selectors (`.x.x.x`, from `tools/specificity.py`) are not a cost worth worrying about: Unity buckets a
 selector by its last class and the repeats are cheap string checks on an element that already matched.
 
 ## Plugin (measured in game)

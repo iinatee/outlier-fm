@@ -8,7 +8,7 @@
 
 **Making Outlier**
 
-- [Contributing](../CONTRIBUTING.md): build it and run the tests
+- [Contributing](CONTRIBUTING.md): build it and run the tests
 - [Changes](CHANGES.md): every change, by screen and file. The file is too long for GitHub to show formatted
 - [Identity](identity.md): name, colours, attribute scale, percentile bands and typography
 - [16:9](release-16x9.md): what differs between the 21:9 and 16:9 versions

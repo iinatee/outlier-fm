@@ -1,7 +1,7 @@
 """The instructions the plugin's match pages read (matchset.py) are those it draws (SetRule.All in MatchGridSet.cs), one for one."""
 import os, re, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import patches  # noqa: F401  (registers every patch in its order)
 import matchset as M
 import tactics as T

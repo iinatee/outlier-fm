@@ -2,7 +2,7 @@
 written for is a SKIP and stays FM's."""
 import os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import patches  # noqa: F401  (loads every patch module in its own order)
 import startmenus as S
 
@@ -73,7 +73,7 @@ def test_no_patch_module_imports_patches():
     """patches.py runs as a script, so importing it from a patch module loads it again and every patch in it runs twice"""
     import glob, os, re
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for f in glob.glob(os.path.join(root, '*.py')):
+    for f in glob.glob(os.path.join(root, 'builder', '*.py')):
         s = open(f, encoding='utf-8').read()
         if '@patch(' in s and not f.endswith(('patches.py', 'engine.py')):
             assert not re.search(r'^\s*(from patches import|import patches)', s, re.M), os.path.basename(f)
@@ -140,5 +140,5 @@ def test_only_the_continue_box_is_the_button():
     b = rule('.olr-career-button.olr-career-button.olr-career-button')
     assert 'width: 360px' in b and 'height: 72px' in b and 'flex-grow' not in b and 'height: 100%' not in b
     assert 'overflow: visible' in b                             # FM's button cuts off what sticks out, and the box grows under the mouse
-    code = open(os.path.join(root, 'startmenus.py'), encoding='utf-8').read()
+    code = open(os.path.join(root, 'builder', 'startmenus.py'), encoding='utf-8').read()
     assert "go = _ve(t, press, ['olr-primary']" in code and 'move(t, words, home' in code

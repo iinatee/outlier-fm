@@ -2,7 +2,7 @@
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import lastmatch as L                                                          # noqa: E402
 
 
@@ -36,7 +36,7 @@ def test_the_pass_maps_pop_up_has_room_for_its_three_columns():
 
 
 def test_the_plugin_knows_the_names_the_templates_give():
-    py = open(os.path.join(ROOT, 'lastmatch.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'setpieces.py'), encoding='utf-8').read()
+    py = open(os.path.join(ROOT, 'builder', 'lastmatch.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'builder', 'setpieces.py'), encoding='utf-8').read()
     cs = ''.join(open(os.path.join(ROOT, 'plugin/Outlier', n), encoding='utf-8').read() for n in ('LastMatch.cs', 'SetPiecePage.cs', 'ZoneMaps.cs'))
     given = set(re.findall(r"'(olr-(?:lm|sp)-[a-z]+)'", py)) - {'olr-lm-names', 'olr-lm-rule', 'olr-sp-rule'}
     for name in given: assert name in cs or f'"{name[7:]}"' in cs or f'Prefix + "{name[7:]}"' in cs, name
@@ -44,7 +44,7 @@ def test_the_plugin_knows_the_names_the_templates_give():
 
 def test_the_two_buttons_do_not_cut_their_letters():
     """the run of 0.46.1: the foot of the y in Key Findings and Player Statistics was gone"""
-    py = open(os.path.join(ROOT, 'lastmatch.py'), encoding='utf-8').read()
+    py = open(os.path.join(ROOT, 'builder', 'lastmatch.py'), encoding='utf-8').read()
     assert "t.named('TabButtons')" in py and "css.put(k, overflow='visible', flex_shrink=0)" in py
 
 

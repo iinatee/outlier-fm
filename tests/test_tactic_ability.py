@@ -2,7 +2,7 @@
 That the patches fit FM's own templates shows in the patch run."""
 import os, re, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import engine
 import patches  # noqa: F401  (registers the patches in their order)
 import tactic_ability as T

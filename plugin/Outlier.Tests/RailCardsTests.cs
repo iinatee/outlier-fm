@@ -87,7 +87,7 @@ public class RailCardsTests
     private static IEnumerable<uint> Bookmarks()
     {
         string d = Directory.GetCurrentDirectory();
-        while (!File.Exists(Path.Combine(d, "navigation.py"))) d = Path.GetDirectoryName(d);
+        while (!File.Exists(Path.Combine(d, "builder", "navigation.py"))) d = Path.GetDirectoryName(d);
         return Regex.Matches(File.ReadAllText(Path.Combine(d, "plugin/Outlier/MarkBook.cs")).Split("<uint, int> Kinds = new()")[1].Split("};")[0], @"\[(\d+)\]").Select(m => uint.Parse(m.Groups[1].Value)).Where(u => !NotForAClub.Contains(u));
     }
     // the bookmarks of a national team's manager, and of one without a job

@@ -136,7 +136,7 @@ public class StartNotesTests
     [Fact]
     public void TheSheetHasTheSameSizesForAPluginThatIsOff()
     {
-        string dir = AppContext.BaseDirectory; while (dir != null && !File.Exists(Path.Combine(dir, "startmenus.py"))) dir = Path.GetDirectoryName(dir); Assert.NotNull(dir);
+        string dir = AppContext.BaseDirectory; while (dir != null && !File.Exists(Path.Combine(dir, "builder", "startmenus.py"))) dir = Path.GetDirectoryName(dir); Assert.NotNull(dir);
         string css = File.ReadAllText(Path.Combine(dir, "skin/outlier/styles/startmenus.uss"));
         foreach (float big in new[] { StartNotes.ContinueBig, StartNotes.ChoiceBig }) { string n = big.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); Assert.Contains($"scale: {n} {n};", css); }
     }

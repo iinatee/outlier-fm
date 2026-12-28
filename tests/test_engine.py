@@ -1,7 +1,7 @@
 """The argument builders must stay byte-exact with FM's encoding (values checked against ctrl27-ultrawide's builders)."""
 import os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import engine as E
 import patches  # noqa: F401  (registers patches; must import cleanly)
 

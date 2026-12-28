@@ -1,6 +1,6 @@
 /* Outlier: Data Hub graphs in the percentile bands of the red-to-green scale (scale.uss), as in the hover card, Key
    Findings and the pizzas: top 90+, good 65+, middle 35+, low below. Two-sided charts (scoring v conceding, for v against)
-   use good for ours and low for theirs. Selectors are FM's own classes; run tools_specificity.py on it like the others.
+   use good for ours and low for theirs. Selectors are FM's own classes; run specificity.py on it like the others.
    Imported after datahub-look.uss, so the verdict words here replace its blue/orange.
    Not judgements, so not on the scale: the set-piece pie's three routines, and Last Match's two teams (club colours). */
 

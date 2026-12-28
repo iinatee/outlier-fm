@@ -2,7 +2,7 @@
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import playergraphs as G                                                       # noqa: E402
 
 
@@ -27,4 +27,4 @@ def test_they_are_drawn_heard_and_opened_like_the_data_hubs():
 
 
 def test_its_rows_are_the_data_hubs():
-    assert float(re.search(r'DH_TILE = ([\d.]+)', read('ultrawide_port.py')).group(1)) == G.TILE
+    assert float(re.search(r'DH_TILE = ([\d.]+)', read('builder', 'ultrawide_port.py')).group(1)) == G.TILE

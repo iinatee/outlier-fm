@@ -4,14 +4,14 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine  # noqa: E402
 import patches  # noqa: E402,F401
 import matchprefs as mp  # noqa: E402
 import preferences as pr  # noqa: E402
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
-CODE = read('matchprefs.py')
+CODE = read('builder', 'matchprefs.py')
 MINE = [p for p in engine.PATCHES if p[1].startswith('Match settings:')]
 
 

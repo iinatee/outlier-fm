@@ -3,7 +3,7 @@ import hashlib, os, re, struct, sys, types
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import installer as I
 
 A, B = 'ui-tableviews_assets_all.bundle', 'ui-tileslayouts_assets_all.bundle'
@@ -86,9 +86,9 @@ def test_the_real_patcher_has_all_the_installer_asks_of_it():
 
 
 def test_the_check_before_an_install_is_the_builds_own(tmp_path, monkeypatch):
-    import tools_bindings
+    import bindings
     seen = []
-    monkeypatch.setattr(tools_bindings, 'check', lambda orig, out, log: seen.append((orig, out)) or ['a fault'])
+    monkeypatch.setattr(bindings, 'check', lambda orig, out, log: seen.append((orig, out)) or ['a fault'])
     assert REAL_FAULTS('a', 'b', print) == ['a fault'] and seen == [('a', 'b')]
 
 
