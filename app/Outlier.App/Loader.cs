@@ -19,6 +19,8 @@ namespace Outlier.App
         public static readonly string[] Starters = { "winhttp.dll", "doorstop_config.ini" };
         /// <summary>Made by BepInEx itself while FM runs.</summary>
         public static readonly string[] MadeFolders = { "interop", "cache", "unity-libs" }, MadeFiles = { "LogOutput.log", "ErrorLog.log", "config/BepInEx.cfg" };
+        /// <summary>What the plugin keeps for its user in outlier-probe: the Data Hub's graphs, tactic abilities, rating and competition colours.</summary>
+        public static readonly string[] Kept = { "datahub-graphs.txt", "datahub-none.txt", "tacticstars.txt", "ratings.txt", "compcolours.tsv" };
         /// <summary>BepInEx's own window stays away; it adds its other settings to this file, and still writes its log.</summary>
         public const string Quiet = "[Logging.Console]\r\n\r\nEnabled = false\r\n";
 

@@ -8,7 +8,7 @@ using System.Text;
 using Outlier.App;
 
 // Everything the app does, on a stand-in FM folder. With two folders and a file as arguments (FM's own files, payload.zip,
-// BepInEx's zip) the same tests run on the real ones.
+// BepInEx's zip) the same tests run on the real ones; a fourth, such as 2/4, runs only that part of them.
 static class Tests
 {
     static byte[] _payload, _bep; static Dictionary<string, byte[]> _own; static string _fm = "27.2.1.1", _tmp;
@@ -80,6 +80,7 @@ static class Tests
             string ini = File.ReadAllText(G("doorstop_config.ini")).Replace("BepInEx\\core", "backup\\BepInEx\\core"); File.WriteAllText(G("doorstop_config.ini"), ini);
             Put(G("backup/BepInEx/plugins/Outlier/Outlier.dll"), B("fm.outlier older")); Put(G("backup/BepInEx/config/outlier.cfg"), B("mine"));
             Put(G("backup/BepInEx/config/BepInEx.cfg"), B("theirs")); Put(G("backup/BepInEx/outlier-probe/tacticstars.txt"), B("stars"));
+            Put(G("backup/BepInEx/outlier-probe/datahub-graphs.txt"), B("graphs")); Put(G("backup/BepInEx/outlier-probe/probe.log"), B("log"));
         }
     }
 
@@ -122,6 +123,7 @@ static class Tests
         Is(File.Exists(Path.Combine(w.Skins, "outlier-backup", "bepinex-before", "doorstop_config.ini")), "kept"); Is(w.Look() == State.NotInstalled, "gone");
         w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine" && File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "settings taken along");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/tacticstars.txt")) == "stars", "abilities taken along");
+        Is(File.ReadAllText(w.G("BepInEx/outlier-probe/datahub-graphs.txt")) == "graphs", "the Data Hub's graphs taken along"); Is(!File.Exists(w.G("BepInEx/outlier-probe/probe.log")), "no old log");
         Is(File.Exists(w.G("backup/BepInEx/config/outlier.cfg")), "old folder stays");
     }
 
@@ -183,15 +185,15 @@ static class Tests
 
     static int Main(string[] a)
     {
-        _tmp = Path.Combine(Path.GetTempPath(), "outlier-app-tests"); if (Directory.Exists(_tmp)) Directory.Delete(_tmp, true); Directory.CreateDirectory(_tmp);
-        if (a.Length == 3)
+        _tmp = Path.Combine(Path.GetTempPath(), "outlier-app-tests-" + System.Diagnostics.Process.GetCurrentProcess().Id); if (Directory.Exists(_tmp)) Directory.Delete(_tmp, true); Directory.CreateDirectory(_tmp);
+        if (a.Length >= 3)
         {
             _payload = File.ReadAllBytes(a[1]); _bep = File.ReadAllBytes(a[2]); _fm = "27.2.1.2536568";
             _own = Directory.GetFiles(a[0]).ToDictionary(Path.GetFileName, File.ReadAllBytes);
         }
         else StandIns();
-        int bad = 0;
-        foreach (var t in typeof(Tests).GetMethods(BindingFlags.Public | BindingFlags.Static))
+        int bad = 0, at = 0; var part = a.Length > 3 ? a[3].Split('/').Select(int.Parse).ToArray() : new[] { 1, 1 };
+        foreach (var t in typeof(Tests).GetMethods(BindingFlags.Public | BindingFlags.Static).Where(t => at++ % part[1] == part[0] - 1))
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             try { t.Invoke(null, null); Console.WriteLine("ok   " + t.Name + " " + clock.ElapsedMilliseconds + " ms"); }

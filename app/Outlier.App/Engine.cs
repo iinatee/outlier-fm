@@ -165,10 +165,10 @@ namespace Outlier.App
                 root = Path.Combine(_game, "BepInEx");
                 string cfg = Path.Combine(root, "config", "BepInEx.cfg");
                 if (!File.Exists(cfg)) todo.Write(cfg, Encoding.ASCII.GetBytes(Loader.Quiet));
-                string before = Text(_st, "loader_before");                                 // what a plugin put in by hand kept: settings, bookmarks, abilities
+                string before = Text(_st, "loader_before");                                 // what a plugin put in by hand kept for its user
                 if (before != null)
                     foreach (string f in new[] { "config", "outlier-probe" }.Select(d => Path.Combine(At(_game, before), d)).Where(Directory.Exists)
-                             .SelectMany(d => Directory.GetFiles(d, d.EndsWith("config") ? "outlier*" : "tacticstars.txt")))
+                             .SelectMany(Directory.GetFiles).Where(f => Loader.Kept.Contains(Path.GetFileName(f)) || Path.GetFileName(f).StartsWith("outlier")))
                     {
                         string to = Path.Combine(root, Path.GetFileName(Path.GetDirectoryName(f)), Path.GetFileName(f));
                         if (!File.Exists(to)) todo.Write(to, File.ReadAllBytes(f));
