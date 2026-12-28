@@ -31,7 +31,8 @@ The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github
 
 ## Install
 
-1. Close Football Manager 27.
+1. Close Football Manager 27. If you have used another skin or add-on that changes FM's files, put FM's own files back
+   first: in Steam, right-click the game, then **Properties > Installed Files > Verify integrity of game files**.
 2. Download the zip from the [Releases page](https://github.com/iinatee/outlier-fm/releases) and extract all of it into a
    folder. It is built for 21:9 screens (made and checked on 3440 × 1440).
 3. Run `outlier-installer.exe` from that folder and choose **Install or update**. Windows may warn about an unknown
@@ -62,7 +63,7 @@ made for: wait for the Outlier release for the new FM build and run that (Uninst
 
 **Uninstall:** run the installer and choose **Uninstall**. It puts back each original file it replaced, if the game hasn't
 replaced it since, and removes the skin's files (any file you added to the skin folder stays) and the plugin. BepInEx goes
-too if Outlier brought it and no other plugin uses it; your Outlier settings and bookmarks stay in `BepInEx\config`.
+too if Outlier brought it and no other plugin uses it (if it was there before, the installer asks); your Outlier settings and bookmarks stay in `BepInEx\config`.
 
 Outlier patches **FM's untouched files**. If another add-on's patches are in the game, the installer says so and asks first.
 

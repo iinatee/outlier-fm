@@ -17,12 +17,15 @@ READ_ME = '''Outlier {version} for Football Manager 27 (FM {fm}), for 21:9 scree
 
 Install
 1. Extract this whole zip into a folder. Don't run the installer from inside the zip.
-2. Close Football Manager 27.
+2. Close Football Manager 27. If you have used another skin or add-on that changes FM's files, put FM's own files back:
+   in Steam, right-click Football Manager 27, then Properties > Installed Files > Verify integrity of game files.
 3. Run outlier-installer.exe and choose 1, Install or update.
    It can take up to ten minutes; leave the window open.
    Windows may warn about an unknown publisher, because the installer isn't signed: More info, then Run anyway.
 4. Start FM and choose Outlier in Preferences (the skin list is at the bottom).
    The first start takes a few minutes and needs the internet.
+
+Update: do the same with the new zip. An older Outlier plugin is replaced, and your settings stay.
 
 Uninstall: run outlier-installer.exe again and choose 2.
 

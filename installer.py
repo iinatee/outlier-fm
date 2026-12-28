@@ -408,6 +408,9 @@ def install(skins, game, aspect=None):
     if off:                                 # before anything is written
         say('This Outlier release doesn\'t match your game:'); [say('  ' + o) for o in off]
         if '--any-fm-version' not in ARGS:
+            if fm_version(game) in fmversions.KNOWN:
+                raise SystemExit('Nothing was changed. Put FM\'s own files back first: in Steam, right-click Football Manager 27, then '
+                                 'Properties > Installed Files > Verify integrity of game files. Then run this again.')
             raise SystemExit('Nothing was changed. Use the Outlier release made for your FM version (or Uninstall).')
         say('  --any-fm-version: installing anyway (untested on this game).')
     try:                                    # the plugin's files and its place, also before anything is written
@@ -443,7 +446,7 @@ def uninstall(skins, game):
     remove_skin(skins, st); save_state(bdir, st)
     remove_layouts(game, bdir, st); save_state(bdir, st)
     remove_catalog(game, bdir, st); save_state(bdir, st)
-    loader.remove(game, st, lambda: save_state(bdir, st), say); save_state(bdir, st)
+    loader.remove(game, bdir, st, lambda: save_state(bdir, st), say, ask); save_state(bdir, st)
     say(); say('Done. Outlier has been removed. FM falls back to its default skin.')
     return bdir
 

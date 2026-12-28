@@ -8,7 +8,11 @@ The download is a zip: the installer, and beside it the folder `outlier-files` w
 
 BepInEx already in the game (put there by hand or by another add-on) is used as it is, wherever its doorstop_config.ini
 says it lives. Otherwise it is unpacked into the game folder, and every file written is recorded with its hash. Nothing
-that was there before is overwritten, except an earlier Outlier.dll.
+that was there before is overwritten, except an earlier Outlier.dll, however it got there.
+
+Uninstall takes out Outlier.dll, also one put in by hand. BepInEx that was there before Outlier's installer stays, unless
+the person says it may go: then its two starting files move to the backup folder, so FM no longer starts it, and the next
+install brings its own and takes the Outlier settings along.
 """
 import hashlib, io, json, os, re, shutil, zipfile
 
@@ -17,6 +21,8 @@ LOADER = 'BepInEx.Unity.IL2CPP.dll'
 # made by BepInEx itself while the game runs; removed again only when Outlier brought BepInEx and nothing else uses it
 GENERATED_DIRS = ('interop', 'cache', 'unity-libs')
 GENERATED_FILES = ('LogOutput.log', 'ErrorLog.log')
+STARTERS = ('winhttp.dll', 'doorstop_config.ini')      # what makes FM start BepInEx
+BEFORE = 'bepinex-before'                              # where they go in the backup folder
 
 
 class Stop(Exception):
@@ -80,8 +86,18 @@ def dlls(folder):
     return [os.path.join(d, n) for d, _, files in os.walk(folder) for n in files if n.lower().endswith('.dll')]
 
 
+def is_outlier(path):
+    return os.path.basename(path).lower() == 'outlier.dll' and b'fm.outlier' in read(path)
+
+
+def other_plugins(root):
+    """what else uses this BepInEx (Outlier.Probe.dll was Outlier's own test plugin)"""
+    found = dlls(os.path.join(root, 'plugins')) + dlls(os.path.join(root, 'patchers'))
+    return sorted({os.path.basename(p) for p in found if not is_outlier(p) and os.path.basename(p).lower() != 'outlier.probe.dll'})
+
+
 def plan(game, st, package):
-    """(BepInEx's folder, the loader files to write, where Outlier.dll goes). Reads only."""
+    """(BepInEx's folder, the loader files to write, where Outlier.dll goes, older copies to remove). Reads only."""
     ours = st.get('loader', {})
     root = find_loader(game)
     write = {}
@@ -99,13 +115,14 @@ def plan(game, st, package):
         if have != package.loader_version:
             raise Stop(f'The game has BepInEx {have or "of an unknown version"}; Outlier is made for {package.loader_version}. Remove the other one first.')
     plugins = os.path.join(root, 'plugins')
-    there = [p for p in dlls(plugins) if os.path.basename(p).lower() == 'outlier.dll']
-    if len(there) > 1: raise Stop('Outlier.dll is in the plugins folder more than once: ' + ', '.join(rel_to(game, p) for p in there) + '. Keep one.')
-    return root, write, there[0] if there else os.path.join(plugins, 'Outlier', 'Outlier.dll')
+    usual = os.path.join(plugins, 'Outlier', 'Outlier.dll')
+    there = [p for p in dlls(plugins) if is_outlier(p)]
+    dll = usual if usual in there or not there else there[0]
+    return root, write, dll, [p for p in there if p != dll]
 
 
 def install(game, st, package, save, say):
-    root, write, dll = plan(game, st, package)
+    root, write, dll, older = plan(game, st, package)
     if write or st.get('loader'):
         rec = st.setdefault('loader', {})
         for rel, data in write.items():
@@ -113,8 +130,11 @@ def install(game, st, package, save, say):
             rec[rel] = sha(data); save()                     # recorded first: an install cut short can still be taken out
             with open(to, 'wb') as f: f.write(data)
         say(f'  BepInEx {package.loader_version} installed ({len(package.loader)} files).')
+        if st.get('loader_before'): carry_settings(at(game, st['loader_before']), root, say)
     else:
         say(f'  BepInEx {package.loader_version} is in the game already; used as it is.')
+    for p in older:
+        os.remove(p); prune(os.path.dirname(p), game); say(f'  An older copy of the plugin removed: {rel_to(game, p)}')
     os.makedirs(os.path.dirname(dll), exist_ok=True)
     st['plugin'] = {'path': rel_to(game, dll), 'sha256': sha(package.plugin)}; save()
     with open(dll, 'wb') as f: f.write(package.plugin)
@@ -127,21 +147,37 @@ def prune(folder, stop):
         os.rmdir(folder); folder = os.path.dirname(folder)
 
 
-def remove(game, st, save, say):
+def carry_settings(old, new, say):
+    """Outlier's settings and bookmarks from the BepInEx that was there before; never over newer ones"""
+    src, dst = os.path.join(old, 'config'), os.path.join(new, 'config')
+    names = [n for n in (os.listdir(src) if os.path.isdir(src) else []) if n.lower().startswith('outlier')
+             and os.path.isfile(os.path.join(src, n)) and not os.path.exists(os.path.join(dst, n))]
+    if not names: return
+    os.makedirs(dst, exist_ok=True)
+    for n in names: shutil.copyfile(os.path.join(src, n), os.path.join(dst, n))
+    say('  Your Outlier settings and bookmarks were taken along.')
+
+
+def remove(game, bdir, st, save, say, ask):
     p = st.pop('plugin', None)
-    if p:
-        dll = at(game, p['path'])
-        if not os.path.exists(dll): pass
-        elif sha(read(dll)) == p['sha256']:
-            os.remove(dll); prune(os.path.dirname(dll), game); say('  Outlier plugin removed.')
-        else: say(f'  {p["path"]}: changed since it was installed; left in place.')
-        save()
+    try: root = find_loader(game)
+    except Stop: root = None                             # another add-on's: nothing of ours in it
+    dll = at(game, p['path']) if p else None
+    if dll and os.path.exists(dll) and sha(read(dll)) != p['sha256'] and not is_outlier(dll):
+        say(f'  {p["path"]}: changed since it was installed; left in place.')
+    gone = [dll] if dll and os.path.exists(dll) and (sha(read(dll)) == p['sha256'] or is_outlier(dll)) else []
+    gone += [f for f in (dlls(os.path.join(root, 'plugins')) if root else []) if f not in gone and is_outlier(f)]
+    for f in gone: os.remove(f); prune(os.path.dirname(f), game)
+    if gone: say('  Outlier plugin removed.')
+    save()
     files = st.get('loader')
-    if not files: return
+    if not files:
+        if root: switch_off(game, bdir, root, st, save, say, ask)
+        return
     root = os.path.join(game, 'BepInEx')
-    others = dlls(os.path.join(root, 'plugins')) + dlls(os.path.join(root, 'patchers'))
+    others = other_plugins(root)
     if others:
-        say('  BepInEx kept: other plugins use it (' + ', '.join(sorted({os.path.basename(o) for o in others})) + ').'); return
+        say('  BepInEx kept: other plugins use it (' + ', '.join(others) + ').'); return
     for rel, h in files.items():
         f = at(game, rel)
         if os.path.exists(f) and sha(read(f)) == h: os.remove(f); prune(os.path.dirname(f), game)
@@ -151,3 +187,17 @@ def remove(game, st, save, say):
     prune(os.path.join(root, 'plugins'), game); prune(os.path.join(root, 'patchers'), game); prune(root, game)
     st.pop('loader'); save()
     say('  BepInEx removed.' + (' Your Outlier settings and bookmarks stay in BepInEx.' if os.path.isdir(root) else ''))
+
+
+def switch_off(game, bdir, root, st, save, say, ask):
+    """BepInEx that Outlier's installer didn't bring: kept, or no longer started by FM"""
+    others = other_plugins(root)
+    if others:
+        say('  BepInEx kept: other plugins use it (' + ', '.join(others) + ').'); return
+    say('  BepInEx, the plugin loader, was in the game before this installer, and no other plugin uses it.')
+    if not ask('  Switch it off too? Its files and your settings stay.', 'n'): say('  BepInEx kept.'); return
+    to = os.path.join(bdir, BEFORE); os.makedirs(to, exist_ok=True)
+    for n in STARTERS: shutil.copyfile(os.path.join(game, n), os.path.join(to, n))
+    st['loader_before'] = rel_to(game, root); save()
+    for n in STARTERS: os.remove(os.path.join(game, n))
+    say(f'  BepInEx switched off. To switch it on again, copy the two files in {to} back into the game folder.')
