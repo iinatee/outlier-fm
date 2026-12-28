@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: small faults left over from 0.49.0 (NOT YET SEEN IN GAME)
+
+- **Edit Search**: with attributes ticked before the first condition, that condition said "And | Or" instead of "Where". FM makes the two words only once it shows them, and they were looked for once, before that; they are looked for until they are there now, and FM is asked what stands before the rule as well (`EditSearchOwn.AskFirst`). Log: `conditions: the first that shows is at place`.
+- **Staff offers**: "Head of Youth Development" was cut twice in the panel at the right. The job's column is as wide as the job, and the job isn't repeated in "Current staff" when everybody there has the one named above (`StaffOffersPlan.One`). Test: `The_longest_job_stands_whole_beside_the_chosen_one`.
+- **Another club's player who hasn't been scouted**: a badge ("Rst") touched the "Scout player" button. FM's sentence of three lines above it is smaller, and the badges keep 4 from what is under them (`overview.profile`).
+
 ## 28 Dec 2026: Individual Training opens on the player, and has traits again
 
 NOT YET SEEN IN GAME. For the version after 0.49.0.

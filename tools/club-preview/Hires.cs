@@ -51,10 +51,18 @@ internal static class Hires
         return f;
     }
 
+    // the longest job there is, of the chosen one and of who has it now
+    internal static StaffOffersFacts LongJob()
+    {
+        const string job = "Head of Youth Development"; var f = Facts();
+        var j = Job(job, 1, 1, Offer("Gert Aandewiel", job, "\u00a32.2K p/w", standing: "Obscure")); f.Depts[0].Jobs.Insert(1, j); f.Chosen = j.Offers[0].Key; return f;
+    }
+
     internal static IEnumerable<(string, Bx)> Pages() => Pages(2061, 889);
     internal static IEnumerable<(string, Bx)> Pages(float w, float h)
     {
         yield return ("hires-out", StaffOffersPlan.Build(Facts(), null, w, h));
+        yield return ("hires-long-job", StaffOffersPlan.Build(LongJob(), null, w, h));
         yield return ("hires-leaving", StaffOffersPlan.Build(Facts(2), null, w, h));
         yield return ("hires-many", StaffOffersPlan.Build(Facts(5, many: true), null, w, h));
         yield return ("hires-none", StaffOffersPlan.Build(Facts(none: true), null, w, h));
