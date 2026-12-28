@@ -145,7 +145,7 @@ internal static class HiddenView
             int same = 0; for (int i = 0; i < _fm.Length; i++) if (_fm[i] > 0) { if (_fm[i] == _read.Hidden[i]) same++; else proof = HiddenRule.Proof.Wrong; }
             if (said >= 5 && same == said) proof = HiddenRule.Proof.Right;
             string others = string.Join(", ", _least.Select((l, i) => l > 0 && l == _most[i] && l != _read.Seen[i] ? $"{PlayerMemory.InSight[i].Ask.Substring(9)} {_read.Seen[i]} for {l}" : null).Where(s => s != null));
-            if (!_right || said > 0) Note($"read {_read.Hidden.Length}, FM says {said} of them, {same} the same; {_least.Where((l, i) => l > 0 && l == _most[i]).Count()} in sight to compare{(others == "" ? "" : ", not the same: " + others)}: {proof}");
+            if (!_right || said > 0) Note($"read {_read.Hidden.Length}, FM says {said} of them, {same} the same; {_least.Where((l, i) => l > 0 && l == _most[i] && l == _read.Seen[i]).Count()} of {_least.Where((l, i) => l > 0 && l == _most[i]).Count()} in sight the same{(others == "" ? "" : ", not the same: " + others)}: {proof}");
             if (proof == HiddenRule.Proof.Wrong) { _wrong = true; _right = false; _read = null; _values = null; Set(false); Note("what is read isn't what FM says: not used"); }
             else if (proof == HiddenRule.Proof.Right && !_right) { _right = true; Set(true); }
         }

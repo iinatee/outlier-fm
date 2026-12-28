@@ -210,7 +210,7 @@ internal static partial class RecruitData
     // "Scouted players only" above FM's table: out of sight here, and yet it counts
     private static bool ScoutedOnly()
     {
-        try { return _root?.Q("scoutedonlyvisible", (string)null)?.Q("inputs-switch-toggle-large-default", (string)null)?.TryCast<SICheckBox>()?.Value == true; }
+        try { return _root?.Q("scoutedonlyvisible", (string)null)?.Q("inputs-switch-toggle-large-default", (string)null)?.TryCast<SICheckBox>()?.value == true; }
         catch { return false; }
     }
 

@@ -321,7 +321,7 @@ internal static class EditSearchOwn
                 if (!up && !down) continue;
                 r = Rows[rows[i].Pointer] = new Dressed { Of = rows[i], Either = rows[i].Q("OlrEither", (string)null), Up = rows[i].Q(UpArrow, (string)null), Down = rows[i].Q(DownArrow, (string)null) };
             }
-            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { Value: true };      // an "Or" is still said
+            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { value: true };      // an "Or" is still said. FM's own Value is only what was set in code, never what a binding gave
             if (r.First != where) { r.First = where; Word(r); }
             if (r.NoUp != up) { r.NoUp = up; Still(r.Up, up); }
             if (r.NoDown != down) { r.NoDown = down; Still(r.Down, down); }

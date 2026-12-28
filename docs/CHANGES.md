@@ -2,7 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 28 Dec 2026: what the second look at 0.49.0 found (NOT YET SEEN IN GAME)
+## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (NOT YET SEEN IN GAME)
+
+The run at 18:42 went through every new screen without a crash. These were wrong.
+
+- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM pushes this page's boxes to the left once they are placed, and its own code for that stopped halfway on 11 rows. The boxes grow to fill their rows, so there is nothing to push: they stay as placed (`tile_rows_grow`; the same for the club vision and youth candidates pages).
+- **A player's hover card**: the name stood at the upper edge of the banner. The mark of a loan took all the free height, also when there was no loan (`overview.py`).
+- **Hidden attributes without the in-game editor**: the attributes in sight that prove the reading is right were read from the wrong places, one right of nine. The places are now those that match a well-known player's numbers in FM's editor (`PlayerMemory.InSight`). The log says how many are the same.
+- **Edit Search**: the first condition said "And" in place of "Where". The switch's state was asked for in a way FM never fills.
+- **Breaking News**, with the side list expanded: the pitch behind the boxes ended at nine tenths of the screen. It is measured again when the size of the screen changes (`MatchGround`).
+- **In-game editor**: the words of "Move to other club..." stood lower in their button than the others.
+
+## 28 Dec 2026: what the second look at 0.49.0 found
+
+Seen in the game in 16:9 at 18:42 to 19:31, all but "Where" in Edit Search (mended above).
 
 - **Edit Search**: ticked attributes still stood under Conditions as well. FM's switch before a condition is on for "And", and it was read the other way round, so all of them counted as "Or" and stayed. An attribute with "Or" does stay, on purpose.
 - **Development**: still no line for anyone. The season comes from FM as a list of lines, each with its points inside, so one line looked like one point. The points are read from FM's records (read in FM's own chart).

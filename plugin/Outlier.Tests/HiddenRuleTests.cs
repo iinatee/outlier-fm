@@ -41,13 +41,23 @@ public class HiddenRuleTests
         }
     }
 
+    // Rice in the run of 28 Dec 2026, FM's own numbers in its editor and what lay at each place. Whoever doesn't have the editor has only these for a proof: the
+    // places used before gave one of nine, so the switch would never have come for them
+    [Theory]
+    [InlineData("Heading", 0x12)] [InlineData("Movement", 0x15)] [InlineData("Passing", 0x16)] [InlineData("PenaltyTaking", 0x17)] [InlineData("Corners", 0x2A)] [InlineData("Teamwork", 0x2B)] [InlineData("WorkRate", 0x2C)]
+    public void TheAttributesInSightAreReadWhereFmKeepsThem(string name, int at)
+    {
+        Assert.Contains(("Attribute" + name, at), PlayerMemory.InSight); Assert.Equal(9, PlayerMemory.InSight.Select(s => s.At).Distinct().Count());
+        Assert.All(PlayerMemory.InSight, s => Assert.DoesNotContain(s.At, PlayerMemory.Others));
+    }
+
     [Fact]
     public void OnlyExactAttributesProveAnythingAndMostOfThemMustBeTheSame()
     {
         var five = Enumerable.Range(8, 5).Select(v => (v, v, v)).ToList();
         Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five)); Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Take(4)));
         Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Select(f => (f.Item1 - 2, f.Item1 + 2, 1)))); Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Select(f => (0, 0, f.Item3))));
-        // one or two of the nine that differ say nothing about the rest (0.49.0 in FM); more of them do
+        // one or two of the nine that differ say nothing about the rest; more of them do
         Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five.Append((9, 9, 10)))); Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five.Append((9, 9, 10)).Append((9, 9, 10))));
         Assert.Equal(HiddenRule.Proof.Wrong, HiddenRule.Prove(five.Concat(Enumerable.Repeat((9, 9, 10), 3)))); Assert.Equal(HiddenRule.Proof.Wrong, HiddenRule.Prove(Enumerable.Repeat((9, 9, 10), 9)));
         Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Take(3).Append((9, 9, 10))));

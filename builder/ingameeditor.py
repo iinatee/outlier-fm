@@ -315,12 +315,12 @@ def action(p):
     p.style.put(press, height=ACT, max_height=ACT, flex_direction='row', align_items='center', justify_content='flex-start', **outset(), **inset(0.0, 12.0))
     held = _parent(t, pick); p.style.put(held, width=wide, flex_shrink=0, align_items='stretch', **outset()); t.add_class(held, 'olr-ige-list')
     for r in kids(p, press) + kids(p, pick):
-        if alias(p, r): p.style.put(r, flex_grow=1)
+        if alias(p, r): p.style.put(r, flex_grow=1, **({'align_self': 'stretch'} if alias(p, r) == 'IGEActionButtonDataPopupWidget' else {}))      # as high as the button: words() has them in its middle
 
 
 @editor("a quick action's words at the left, the mark of a window at the right", 'IGEActionButtonDataPopupWidget')
 def words(p):
-    root = _only(kids(p, p.root), 'words'); p.style.put(root, flex_grow=1); p.style.put(kids(p, root)[0], align_items='center')
+    root = _only(kids(p, p.root), 'words'); p.style.put(root, flex_grow=1); p.style.put(kids(p, root)[0], align_items='center', flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)      # "Move to other club..." stood 4 too low
     p.style.put(_only([r for r in kids(p, kids(p, root)[0]) if _kind(p.t, r) == 'SIText'], 'words'), flex_grow=1)
 
 
