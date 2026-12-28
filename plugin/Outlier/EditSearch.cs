@@ -78,7 +78,7 @@ internal static class EditSearch
     // As many lines for each time the page is opened: up to 0.47.2 it was 40 for the session, and the line that said why the panel had
     // gone came after them. Why it isn't there is said in any case (Tell)
     private static void Log(string s) { if (_lines++ < 40) Tell(s); }
-    private static void Tell(string s) => Out.Line("editsearch: " + s);
+    internal static void Tell(string s) => Out.Line("editsearch: " + s);
 
     // from Fade's hook on FM turning a switch
     public static void Turned(BindableSwitchElement turner)
@@ -93,14 +93,14 @@ internal static class EditSearch
         e.AddToClassList(Narrow);
     }
 
-    public static void NewSave() { Drop(); _page = null; }
+    public static void NewSave() { Drop(); EditSearchOwn.NewSave(); _page = null; }
 
     private static void Drop()
     {
         EditSearchPanel.Drop();
         try { _cover?.RemoveFromHierarchy(); } catch { }
         Fm.Release(GroupHandles); Fm.Release(GroupNames); Fm.Release(SetHandles); Forget(); GroupAsks.Clear(); Array.Clear(Said);
-        EditSearchPitch.Drop();
+        EditSearchPitch.Drop(); EditSearchOwn.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
         _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
@@ -142,6 +142,7 @@ internal static class EditSearch
         if (_page.panel == null) { if (_looked) Drop(); _at = now; _next = now + Every; _errors = 0; return; }     // closed. FM may bring the same page back
         if (!_looked || !Whole && _awake >= _seek) Parts();
         EditSearchPitch.Look(_conditions?.Of, now);
+        if (EditSearchOwn.On) EditSearchOwn.Look();
         if (_awake >= _amounts) Amounts();
         bool stood = now - _at > After;                          // FM fills the fields a moment after the page is up: no "Any" before a choice
         foreach (var f in Fields)
@@ -157,7 +158,7 @@ internal static class EditSearch
             if (none == l.Was) continue;
             l.Was = none; l.None.style.visibility = none == 1 ? Visibility.Visible : Visibility.Hidden;
         }
-        if (_conditions != null && stood && Count(_conditions) is var set && set != _set) { _set = set; SetNow(); }
+        if (_conditions != null && stood && InAll is var set && set != _set) { _set = set; SetNow(); }
         if (_before >= 0) Pressed();
         if (_off || _add == null || !stood) return;
         try
@@ -204,7 +205,9 @@ internal static class EditSearch
             var none = h?.Q("OlrNone", (string)null);
             return l == null || none == null ? null : new List_ { Of = l, None = none };
         }
+        bool both = _conditions != null && _attributes != null;
         _conditions ??= One("OlrConditions", "conditions-list"); _attributes ??= One("OlrAttributes", "attributes-list");
+        if (!both && _conditions != null && _attributes != null) EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0));
         if (_add?.panel == null) _add = _page.Q("add-condition-variables", (string)null) is { } place ? First(place, 0) : null;
         if (_add != null) EditSearchPanel.Find(_page);
         if (_looked && !(Whole && !_shown)) return;
@@ -249,6 +252,15 @@ internal static class EditSearch
         Log($"an amount's box is {box.layout.width:0} wide: words {words.layout.width:0} in {words.hierarchy.parent.layout.width:0}{of}");
     }
 
+    // the first words of a half: its title
+    private static TextElement Title(VisualElement e, int depth)
+    {
+        if (e == null) return null;
+        if (e.TryCast<TextElement>() is { } t) return t;
+        for (int i = 0; depth < 5 && i < e.hierarchy.childCount; i++) if (Title(e.hierarchy[i], depth + 1) is { } f) return f;
+        return null;
+    }
+
     private static SIDropdown First(VisualElement e, int depth)
     {
         if (e.TryCast<SIDropdown>() is { } d) return d;
@@ -270,6 +282,9 @@ internal static class EditSearch
     {
         try { var s = l.Of.SourceData; return s == null ? -1 : Fm.N(s); } catch { return -2; }
     }
+
+    // all that the search has, the attributes too, which the list of conditions leaves out
+    private static int InAll => EditSearchOwn.On ? EditSearchOwn.All : Count(_conditions);
 
     // ---- FM's list of conditions, and its groups of them ----
 
@@ -557,7 +572,7 @@ internal static class EditSearch
         Fm.Release(SetHandles);
         try
         {
-            var l = _conditions.Of.SourceData;
+            var l = EditSearchOwn.On ? EditSearchOwn.Fms : _conditions.Of.SourceData;
             int n = l == null ? 0 : Math.Min(Fm.N(l), 40), open = n;
             var names = new string[n];
             if (n == 0) EditSearchPanel.Set(names);
@@ -584,7 +599,7 @@ internal static class EditSearch
     {
         if (_add == null || _list == null || item.At >= _list.Count) { Tell($"\"{item.Name}\" was pressed while FM's list was read again: FM's own opens"); Fms(); return; }
         if (Another()) { _add.ShowDropdown(); return; }
-        _before = _conditions == null ? -1 : Math.Max(0, Count(_conditions)); _pressed = _awake; _pressedName = item.Name; _pressedSet = EditSearchPanel.IsSet(item);
+        _before = _conditions == null ? -1 : Math.Max(0, InAll); _pressed = _awake; _pressedName = item.Name; _pressedSet = EditSearchPanel.IsSet(item);
         // what a press on a line of FM's own list and its keyboard step do (27.2.1): the choice is set and FM's event of the drop-down
         // goes off, also when the same line was the last one pressed. It works with the list closed
         var c = _list[item.At];
@@ -600,7 +615,7 @@ internal static class EditSearch
     // for as long as the page is open if that does nothing either. One that is set already FM may leave as it is
     private static void Pressed()
     {
-        int n = Count(_conditions);
+        int n = InAll;
         switch (EditSearchRule.Added(_before, n, _awake - _pressed))
         {
             case EditSearchRule.Came.Yes: Log($"\"{_pressedName}\" added after {_awake - _pressed:0.0} s, {n} set"); _before = -1; _dead = 0; break;
