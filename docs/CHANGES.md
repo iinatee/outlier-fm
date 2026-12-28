@@ -46,6 +46,14 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - Staff, a team's tab, 16:9: the roles in the box at the right whole ("Head of Youth Development"; "Coaches (General, Goalkeeping, Fitness)" on two lines). FM gives a third of that narrow list to a dot for each person, and the dots lay over the names. There the names have that room; "8/13" before them says the same. Overview keeps its dots.
 - The same tab's table: 25 more for the name ("Pascal De Maesschalck" was still a few letters short), from the nine figures.
 - A player's page, 16:9: "Comparison" could be missing from the top bar. FM's list of tabs makes only those in sight, and the first own player's page of a session kept seven of eight at the second step without FM's "More", the only sign the bar went by. It now counts the tabs too (`BarRoomRule.Lacks`): FM's list looks again, and if one is still absent the bar makes more room. The cause is worked out from the log and the kind of list FM uses, not proven; the log now says what it had ("tabs in the bar at step").
+## 28 Dec 2026: Staff offers: the hover card is the one every other page has (NOT YET SEEN IN GAME)
+
+On 0.48.2 the card on Staff > Staff Recruitment was still the older one: attributes of one kind only, no career, the attributes that count in the loud colour.
+
+- It is drawn as the card FM's own pages have since 0.48 (`builder/staffpopup.py`): coaching, mental, analysis and medical, and knowledge at once, tendencies, the facts with formation and style, up to seven preferred jobs, and the career. Directors have the short one. "No club", "None known" and "Not known" stand where FM's card has them.
+- Under the name is the job the person has, or the one that suits them when they have no contract, as on FM's card; the job they are offered is the row they stand in. The box "Your offer" is gone: job, wage and status are on the page.
+- The badge beside the name (free agent, wanted) isn't on it. The card on Responsibilities stays as it was.
+- FM's own card can't be put on our page: this one is drawn by the plugin (`StaffCardPlan.Whole`), read by `StaffCard`. Log: "staffcard: known after N ms: ... analysis and medical 3, career 4". Tests: `StaffDutiesTests.TheWholeCardFitsWhateverFmGives`; pictures: club-preview `staffcard-whole`.
 
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
