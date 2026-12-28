@@ -100,9 +100,9 @@ internal sealed class TipSpot
 // and whether it can be done, and does it. Id 0: FM's whole menu for the player. Text: what stands there without the game. Cell: one of
 // FM's own templates for a transfer offer (its name), which has the button in it; On is then the offer, Key says which, and Can whether
 // FM allows it, where that is known already; Offer is its number, the same after it is read again, and After what stands there once it is given.
-// Twice: it can't be taken back, so ours asks for a second press as it does for an answer. Unsure, Pressed: whose page it is on, where that isn't the
-// transfer offers' (null): whether its offers are being read again; and that an answer has gone to FM (can, going: as RecruitOffers.Pressed), true if the page says so.
-internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = "", Offer = "", After = ""; public bool? Can; public bool Main, Twice; public Func<bool> Unsure; public Func<FmAct, bool, bool, bool> Pressed; }
+// Twice: it can't be taken back, so ours asks for a second press as it does for an answer. Desk: the page it is an answer on, where that isn't
+// Transfer Offers (null): an AnswerDesk.
+internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = "", Offer = "", After = ""; public bool? Can; public bool Main, Twice; public object Desk; public string Kind => Cell != "" ? Cell : Id.ToString(); }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
 internal sealed class Named

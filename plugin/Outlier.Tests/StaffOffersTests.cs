@@ -115,18 +115,24 @@ public class StaffOffersTests
         coaches.Offers.RemoveAt(2); StaffOffersRule.Order(f); Assert.NotEqual(other, f.Chosen);
     }
 
+    private sealed class Desk : AnswerDesk
+    {
+        internal override bool Unsure => false;
+        internal override string Says(FmAct act) => ""; internal override bool Current(FmAct act) => true; internal override void Heard(FmAct act) { }
+        internal override bool Pressed(float now, FmAct act, bool can, bool going, int held) => true;
+    }
     private static IEnumerable<Bx> In(Bx b) { yield return b; foreach (var k in b.Kids ?? new()) foreach (var q in In(k)) yield return q; }
 
     [Fact]
     public void What_cant_be_taken_back_asks_twice_and_stands_for_the_one_it_is_beside()
     {
-        var f = Hires.Facts(2, many: true); var acts = In(StaffOffersPlan.Build(f, null, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act).ToList();
+        var desk = new Desk(); var f = Hires.Facts(2, many: true); var acts = In(StaffOffersPlan.Build(f, new() { Desk = desk }, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act).ToList();
         var ends = acts.Where(a => a.Id == RecruitDraw.Do.WithdrawContract).ToList();
         Assert.Equal(f.Offers.Count(o => !o.Over) + 1, ends.Count);                          // one a row, and the chosen one's at the right; none for an offer that is over
-        Assert.All(ends, a => { Assert.True(a.Twice); Assert.NotNull(a.Pressed); Assert.NotEqual("", a.Offer); });
+        Assert.All(ends, a => { Assert.True(a.Twice); Assert.Same(desk, a.Desk); Assert.NotEqual("", a.Offer); Assert.NotEqual("", a.Key); });
         Assert.All(acts.Where(a => a.Id == RecruitDraw.Do.ChangeContract), a => Assert.False(a.Twice));
         var cells = acts.Where(a => a.Cell != "").ToList(); Assert.Equal(6, cells.Count);
-        Assert.All(cells, a => { Assert.NotNull(a.Unsure); Assert.NotNull(a.Pressed); });       // not to be pressed while its own page is read again, whatever the transfer offers do
+        Assert.All(cells, a => { Assert.Same(desk, a.Desk); Assert.NotEqual("", a.Offer); });       // not to be pressed while its own page is read again, whatever the transfer offers do
         Assert.Equal(new[] { "Accept", "Negotiate", "Reject" }, cells.Take(3).Select(a => a.Text));
     }
 

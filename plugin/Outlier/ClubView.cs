@@ -170,6 +170,7 @@ internal sealed class ClubView
             // the first ones first, and no more of FM's own made than a frame can take (28 Dec 2026: 44 at once were 11 ms)
             long most = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ButtonMs / 1000.0);
             for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
+            if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
         }
         if (_making.Count == 0) { More(); return true; }
         BlackBox.Made(_part);

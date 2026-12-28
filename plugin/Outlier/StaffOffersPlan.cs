@@ -19,7 +19,7 @@ internal static class StaffOffersPlan
     internal sealed class Look
     {
         public Func<StaffMan, Bx> Card; public Func<StaffMan, bool> Bare;      // the pop-up of one of the staff; that FM knows nothing of them
-        public Func<bool> Unsure; public Func<FmAct, bool, bool, bool> Pressed;               // for the answers (FmAct)
+        public AnswerDesk Desk;                                                // for the answers (FmAct)
     }
 
     private static uint Ink(Tone t) => t switch { Tone.Many => Olr.Bad, Tone.Few => Olr.Amber, Tone.Enough => Olr.Good, _ => Soft };
@@ -134,7 +134,7 @@ internal static class StaffOffersPlan
         if (o.Given != "") { Given(p, x + w + gap, y, w, o.Given, h); return; }
         if (o.Tag == null || o.Over) return;
         p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = Do.ChangeContract, On = o.Tag, Text = change, Main = main } });
-        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Twice = true, Offer = o.D.Id, After = RecruitRule.Word(Reply.Ended, true), Unsure = l.Unsure ?? (() => false), Pressed = l.Pressed ?? ((_, _, _) => false) } });
+        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Twice = true, Key = $"{o.D.Id} {o.D.Ref}".Trim(), Offer = o.D.Id, After = RecruitRule.Word(Reply.Ended, true), Desk = l.Desk } });
     }
 
     // ---- other clubs' offers for our staff ---------------------------------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ internal static class StaffOffersPlan
                     if (d.Tag == null) return;
                     if (d.Reply != Reply.None) { if (ReplyBy(cell, d) == d.Reply) Given(to, bx + i * 96, mid - 16, 90, m.Given, 32); return; }
                     bool? can = cell == Cell.Accept ? d.CanAccept : cell == Cell.End ? d.CanEnd : d.CanTalk;
-                    to.Add(new Bx { X = bx + i * 96, Y = mid - 16, W = 90, H = 32, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Offer = d.Id, After = RecruitRule.Word(ReplyBy(cell, d), d.In), Can = can, Text = text, Main = main, Unsure = l.Unsure ?? (() => false), Pressed = l.Pressed ?? ((_, _, _) => false) } });
+                    to.Add(new Bx { X = bx + i * 96, Y = mid - 16, W = 90, H = 32, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Offer = d.Id, After = RecruitRule.Word(ReplyBy(cell, d), d.In), Can = can, Text = text, Main = main, Desk = l.Desk } });
                 }
                 Cell_(0, Cell.Accept, "Accept", true); Cell_(1, Cell.Open, "Negotiate"); Cell_(2, Cell.End, "Reject");
             }
