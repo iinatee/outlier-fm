@@ -1496,6 +1496,7 @@ import loading  # noqa: E402,F401  (the other loading screens and the passing mo
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
 import overview  # noqa: E402,F401  (the player's overview: the profile's header and the top of the pop-up)
+import staffpopup  # noqa: E402,F401  (the staff pop-up)
 import playerpage  # noqa: E402,F401  (the player's Overview page under that header)
 import bubbles  # noqa: E402,F401  (rating and injury risk bubbles in one size: after every patch that copies one)
 import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
