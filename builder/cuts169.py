@@ -2,10 +2,10 @@
 the Squad Planner's two: its marker and its list of issues are the same size at both shapes, so they cut the same words there.
 
 Each patch is one page of FM's; the plugin's pages have their own rules (RailFold.On)."""
-from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, Unused, patch
+from engine import GAMEWORLD, GLOBAL, TABLE_FACTORIES, Unused, patch
 from negotiation import _kind, _parent
 from pitch import Inline
-from popup import Unexpected, _only, _open
+from popup import WHOLE, Unexpected, _only, _open, _set
 
 
 def _slim(bundle, name):
@@ -16,19 +16,17 @@ def _slim(bundle, name):
     return reg
 
 
-@_slim(TABLE_VIEWS, 'the Fixture Schedule names its competitions')
+@_slim(GAMEWORLD, 'the Fixture Schedule names its competitions')
 def fixtures(ctx):
-    """FM has two columns for the competition and asks the page which: the whole one or, where "usesmallview" is set, a short one. At 16:9 it is set, and
-    the short one's cell stays empty. The whole one has the room (about 190 units): it stands there whatever the page says"""
-    o = ctx.objs.get('CalendarFixtureTableViewSettings')
-    if o is None: raise Unexpected('no Fixture Schedule view')
-    tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']; by = {c['m_columnID']: c for c in cols}
-    for c, no in (('competition', 1), ('competition-short', 0)):
-        asks = [(q['m_path']['m_path'], q['m_inverseCheck']) for q in by[c]['m_columnMetadata']['m_optionalConditions']] if c in by else None
-        if asks != [('usesmallview', no)]: raise Unexpected(f'{c}: {asks}')
-    by['competition']['m_columnMetadata']['m_optionalConditions'] = []
-    tt['m_tableView']['m_tableConfig'] = [c for c in cols if c['m_columnID'] != 'competition-short']; o.save_typetree(tt)
-    return 'the whole name'
+    """FM's cell writes a cup with its round ("UEFA Champions League League Phase", about 280 units); the column has 170 here. So the cup alone. A league's own
+    words stay. Only the Fixture Schedule draws this cell (ui-calendar)"""
+    t = _open(ctx, 'CompWithStageCell'); n = 0
+    cup = _only((r for r in t.refs if _kind(t, r) == 'BindableSwitchElement' and t.sd(t.refs[r])['data']['name'] == 'SIVisible_IsPlayOffs'), 'cups')
+    for r in t.children(cup):
+        for m in t.sd(t.refs[r])['data']['Mappings']:
+            if m['from'] == 'primarytext' and m['to']['m_path'] == 'stage': m['to']['m_path'] = 'comp.Name'; n += 1
+    if n != 1: raise Unexpected(f'{n} names with a round')
+    t.save(); return 'the cup without its round'
 
 
 @_slim(GAMEWORLD, 'picking a player: the names round the wheel whole')
@@ -41,7 +39,10 @@ def suits(ctx):
 
 @_slim(GAMEWORLD, 'picking a player: "1 suggested change" whole')
 def advised(ctx):
-    t = _open(ctx, 'PlayerInstructions_2x2'); ink = Inline(ctx, t); ink.put(_only(t.named('SuggestedChangesString'), 'words'), font_size=13.0); ink.save(); t.save(); return True
+    """the words had 124 units between the tile's edges and need about 140 at FM's size: a little smaller, and 8 into the edge at each side. What cut them is the
+    scroller they stand in, which is as wide as the tile leaves it"""
+    t = _open(ctx, 'PlayerInstructions_2x2'); ink = Inline(ctx, t); words = _only(t.named('SuggestedChangesString'), 'words')
+    ink.put(words, font_size=12.0); ink.put(_parent(t, words), margin_left=-8.0, margin_right=-8.0); ink.save(); t.save(); return True
 
 
 @patch(GLOBAL, 'Squad Planner: "Unknown" whole on a marker')
@@ -61,6 +62,19 @@ def issues(ctx):
     ink.put(_only(t.named('PositionIcon'), 'picture'), flex_shrink=0); ink.save(); t.save(); return True
 
 
+@_slim(TABLE_FACTORIES, 'Squad Planner: the first eleven\'s heading "Effectiveness" whole')
+def planner(ctx):
+    """its table has no view of its own, so the width is the column's own here, 50. FM's views with this column say theirs"""
+    o = ctx.objs['PlayerTableFactory']; tt = o.read_typetree(); r = _only((r for r in tt['m_rowData'] if r['m_id'] == 'tactical-effectiveness-gauge'), 'column')
+    r['m_defaultWidth'] = r['m_minimumWidth'] = 78.0; o.save_typetree(tt); return True
+
+
+@_slim(GAMEWORLD, 'Squad Planner: 32 more for the first eleven\'s headings')
+def eleven(ctx):
+    t = _open(ctx, 'RecruitmentSquadPlannerTableBlock'); ink = Inline(ctx, t)
+    ink.put(_only(t.named('CtrlPlannerPlan'), 'table'), margin_right=8.0); ink.put(_only(t.named('CtrlPlannerIssues'), 'issues'), width=264.0); ink.save(); t.save(); return True
+
+
 @_slim(GLOBAL, 'Messages on Home: "Unread" whole')
 def unread(ctx):
     """the one of the four buttons that may give way, beside four pictures that may not"""
@@ -76,8 +90,12 @@ def unread(ctx):
 
 @_slim(GAMEWORLD, 'the rules under a table: "Expand" whole')
 def rules(ctx):
-    """with both pitches in a match the row is short: the button gave way, not the words beside it, which have two lines"""
+    """with both pitches in a match the row is short: the button gave way, not the words beside it ("Rules - Premier League"). They are on one line, a little
+    smaller, and the button's edges too (matchtactics.py gives them the rest)"""
     t = _open(ctx, 'MatchRulesComponent'); ink = Inline(ctx, t); n = 0
+    for words in t.named('text'):
+        row = _parent(t, words); ink.put(row, flex_shrink=1, min_width=0.0)
+        ink.put(words, font_size=12.0, white_space='nowrap', flex_shrink=1, min_width=0.0, overflow='visible', margin_right=6.0); t.add_class(words, WHOLE); _set(t, words, SquashToFit=1)
     for name in ('noRulesButton', 'expandButton', 'collapseButton'):
         for r in t.named(name): ink.put(r, flex_shrink=0); n += 1
     ink.save(); t.save(); return f'{n} buttons'

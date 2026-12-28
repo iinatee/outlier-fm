@@ -2,6 +2,23 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: What the run of 0.47.2 showed: borrowed templates given back, 16:9 words (NOT YET SEEN IN GAME)
+
+From `runs/2026-12-28-0472`. At 21:9 only the first two points and the Team News tooltip change anything.
+
+- **Fixtures, the Competition column, both shapes.** The cause, after a first fix that missed it: Outlier can't add templates to FM, so its new cells are written over ones FM doesn't use, and "doesn't use" had been looked up in the ten bundles Outlier changes. `CompWithStageCell`, overwritten by Match > Tactics since 23 Dec, is drawn by the Fixture Schedule, whose table is in `ui-calendar`. Two more were in use: `PlayerShortNamePositionCell` (best eleven of a fantasy or shuffle draft) and `SeasonPreview_KeyPlayersBlock-Phone` (key players in a competition's Season Preview, not only on telephones). All three are FM's again; the cells they held stand on three of FM's debug rows, which nothing asks for (`matchtactics.py`, `matchdata.py`). `builder/taken.py` lists every template written over and who in FM asks for it, with the numbers asked for in FM's other bundles in `outside.txt`; `tests/test_taken.py` fails when one is in use. At 16:9 a cup is named without its round, which would need 280 where the column has 170.
+- **Fixtures, Key Players, both shapes:** the narrow marks and smaller letters of 16:9 now act at 21:9 too: names were cut there as well.
+
+16:9 only:
+
+- Tactics: "Bruno Guimarães" whole (214 for 196, taken from the narrow columns), and the table 5 to 10 units narrower than its view: at the same width FM showed a scroll bar. No column takes what is left (`FIXED_169`).
+- Picking a player: "1 suggested change" whole: 12 px, and 8 into the tile's edge at each side.
+- Player page: "Trained in Country/Region" narrower where it doesn't fit. Tabs: a fourth step (`BarRoomRule`), letters of 12 for 13, where "Comparison" is still cut after the other three.
+- Match, Tactics on Both: "Rules - Premier League" on one line beside Expand: less room between what stands before it, and narrower letters where that isn't enough.
+- Team News: a reason in two parts has the first on the left ("Doubtful") and the rest beside it, for four lines at the right that touched the tooltip's foot. The same at 21:9.
+- Squad Planner: "Effectiveness" whole over the first eleven: 78 for 50 in FM's column, which only this table takes its width from, and 32 more for the table.
+- Home, This Week: a long session on three lines where two need letters under 9 ("Out Of Possession Shape").
+
 ## 28 Dec 2026: 16:9: what the run of 0.47.1 showed (NOT YET SEEN IN GAME)
 
 From `runs/2026-12-28-0471`. Only 16:9 changes, but for the Squad Planner: nine of the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before, and in the tenth (global) only the Squad Planner's marker and issue row differ; the plugin's changes ask for the strip (`RailFold.On`), for a 16:9 match page or for a panel narrower than any at 21:9. FM's own templates: `cuts169.py`.

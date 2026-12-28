@@ -225,11 +225,18 @@ WIDTHS_169 = {
     'PlayerSeasonStatsTileLargeOutfieldTableViewSettings': {'competition': (185.0, 185.0)},
     'PlayerSeasonStatsTileLargeGoalkeeperTableViewSettings': {'competition': (185.0, 185.0)},
     # Tactics: "Effectivene..." at 71 (the same run); the cells' gauge is as wide as before
-    # and the names: "Bruno Guima...", "M. Lewis-Ske..." at 165 with face, hover icon and menu in it (0.47.1). The appearances make room, and
-    # with them goes the bar for scrolling sideways, which came with a table a few units wider than its place
-    'TacticTeamSelectionTableViewOverviewSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
-    'TacticTeamSelectionTableViewPossessionSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
+    # and the names: "Bruno Guimar..." at 196 beside shirt, hover icon and menu (0.47.2; the whole name needs about 208). The narrow columns hold a
+    # sign or a number and give it their edges. The widths add up to 7 units less than the table has, and no column takes the rest (FIXED_169)
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': {
+        'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (214.0, 214.0), 'condition': (40.0, 40.0), 'sharpness': (40.0, 40.0), 'morale-icon-only': (40.0, 40.0),
+        'tactic-ability': (80.0, 80.0), 'form-with-value': (100.0, 100.0), 'average-rating': (56.0, 56.0), 'overall-goals': (42.0, 42.0)},
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': {
+        'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (228.0, 228.0), 'condition': (40.0, 40.0), 'sharpness': (40.0, 40.0), 'morale-icon-only': (40.0, 40.0),
+        'role-ability': (80.0, 80.0), 'form-with-value': (100.0, 100.0), 'average-rating': (56.0, 56.0)},
 }
+# Views whose name column doesn't grow at 16:9. FM hands it the room to the last whole unit, the table is then a fraction of a unit wider than what shows it, and
+# the bar for scrolling sideways comes (0.47.1, 0.47.2; at 0.47.0, a unit narrower, it was not there)
+FIXED_169 = ('TacticTeamSelectionTableViewOverviewSelectionInfo', 'TacticTeamSelectionTableViewPossessionSelectionInfo')
 
 
 def widths_169(ctx):
@@ -255,6 +262,7 @@ def widths_169(ctx):
             for c in cols[cid]:
                 m = c['m_columnMetadata']
                 m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn)
+                if v in FIXED_169: m['m_growWeight'] = 0.0
         o.save_typetree(tt)
         done += 1
     return f'{done} views' if done else None

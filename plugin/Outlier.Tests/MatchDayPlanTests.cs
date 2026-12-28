@@ -264,4 +264,12 @@ public class MatchDayPlanTests
 
     // (what a list that scrolls has further down isn't in view)
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+
+    [Fact]
+    public void AReasonStandsBesideHowHeIs()
+    {
+        Assert.Equal(("Doubtful", "Moderate calf muscle strain"), Assert.Single(MatchDayPlan.Reason("Doubtful, moderate calf muscle strain")));
+        Assert.Equal(("", "Twisted ankle"), Assert.Single(MatchDayPlan.Reason("Twisted ankle")));
+        Assert.Equal(("", "Out, 3 weeks"), Assert.Single(MatchDayPlan.Reason("Out, 3 weeks")));
+    }
 }

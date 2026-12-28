@@ -746,12 +746,30 @@ internal static partial class HomePlan
             {
                 string one = string.Join(" ", words.Take(n)), two = string.Join(" ", words.Skip(n));
                 if (Wide(one, z) > room || Wide(two, z) > room) continue;
+                if (z < 9 && Three(b, w, h, words, room, z, ink)) return;
                 float step = z * 1.2f, y = (h - step - z * 1.4f) / 2;
                 T(b, 0, y, w, one, z, ink, false, 0); T(b, 0, y + step, w, two, z, ink, false, 0);
                 return;
             }
+        if (Three(b, w, h, words, room, 7, ink)) return;
         z = Math.Min(11, h / 1.4f); while (z > 7 && Wide(s.Name, z) > room) z -= 0.25f;
         T(b, 0, (h - z * 1.4f) / 2, w, s.Name, z, ink, false, 0);
+    }
+
+    // On three lines, where that has larger letters than `over`: at 16:9 "Out Of Possession Shape" was half as high as its neighbours, and a longer one cut
+    private static bool Three(Bx b, float w, float h, string[] words, float room, float over, uint ink)
+    {
+        for (float z = Math.Min(11, h / 3.8f); words.Length > 2 && z > over; z -= 0.5f)
+            for (int n = words.Length - 2; n > 0; n--)
+                for (int m = words.Length - n - 1; m > 0; m--)
+                {
+                    var lines = new[] { string.Join(" ", words.Take(n)), string.Join(" ", words.Skip(n).Take(m)), string.Join(" ", words.Skip(n + m)) };
+                    if (lines.Any(l => Wide(l, z) > room)) continue;
+                    float step = z * 1.2f, y = (h - 2 * step - z * 1.4f) / 2;
+                    for (int i = 0; i < 3; i++) T(b, 0, y + i * step, w, lines[i], z, ink, false, 0);
+                    return true;
+                }
+        return false;
     }
 
     private static void Week(Bx page, HomeFacts f, Cell c)
