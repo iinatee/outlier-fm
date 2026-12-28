@@ -1,17 +1,17 @@
 # Installer
 
-There is no public download yet. This page describes the installer that the first release will bring.
+There is no public download yet. This page describes the installer I'm preparing for the first release.
 
 ## Install
 
 1. Close Football Manager 27.
-2. Extract the whole zip into a folder. The first release is for 21:9 screens (made and tested at 3440 × 1440).
+2. Extract the whole zip into a folder. The first release is for 21:9 screens (I made and tested it at 3440 × 1440).
 3. Run `outlier-installer.exe` from that folder and choose **Install or update**. Windows may warn about an unknown
-   publisher, because the installer isn't signed.
+   publisher, because I haven't signed the installer.
 4. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom). The first start takes a few minutes and
    needs the internet: BepInEx, the loader the plugin runs in, prepares itself for the game, once.
 
-**16:9 screens** (2560 × 1440 or 1920 × 1080) get a separate version once its faults are fixed. If you change screens later,
+**16:9 screens** (2560 × 1440 or 1920 × 1080) get a separate version once I've had its faults fixed. If you change screens later,
 run the other version's installer: it asks, then replaces the skin and the patched files. Other shapes (16:10, 32:9) aren't
 supported.
 
@@ -31,7 +31,7 @@ Outlier changes FM's untouched files. If another add-on has changed them, the in
 
 ## Game versions
 
-Each release is made for the FM builds listed in [`fmversions.py`](../fmversions.py), now 27.2.1.2536568. Before it writes
+I make each release for the FM builds listed in [`fmversions.py`](../fmversions.py), now 27.2.1.2536568. Before it writes
 anything, the installer checks the game's version and that every file it replaces is FM's own for that version, or Outlier's
 earlier change of it. If not, it names the file and stops, with nothing changed.
 

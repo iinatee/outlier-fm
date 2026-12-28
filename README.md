@@ -1,25 +1,25 @@
 # Outlier
 
-A dark, data-first skin for Football Manager 27.
+My dark, data-first skin for Football Manager 27.
 
 [![Tests](https://github.com/iinatee/outlier-fm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/iinatee/outlier-fm/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 ![Home](docs/images/home.jpg)
 
-Outlier restyles FM's screens, rearranges their layouts and adds data views of its own. The interface stays quiet, and
-colour is kept for the data that stands out.
+I'm Nathan, and I'm making Outlier for my own game. It restyles FM's screens, rearranges their layouts and adds data views
+of its own. I want the interface to stay quiet, with colour kept for the data that stands out.
 
 ## Status
 
-**There is no public download yet.** The first release is being prepared and will appear under
+**There is no public download yet.** I'm preparing the first release, and it will appear under
 [Releases](https://github.com/iinatee/outlier-fm/releases).
 
 | | |
 |---|---|
 | Game version | Football Manager 27.2.1, on Windows |
-| 21:9 screens | Made and tested in game at 3440 × 1440 |
-| 16:9 screens | In progress: tested in game, with faults still being fixed |
+| 21:9 screens | What I play on. Tested in game at 3440 × 1440 |
+| 16:9 screens | In progress: tested in game, and I'm still having faults fixed |
 | Other shapes | Not supported |
 
 ## What it changes
@@ -41,8 +41,9 @@ colour is kept for the data that stands out.
 
 ## Report a bug
 
-Use the [bug report form](https://github.com/iinatee/outlier-fm/issues/new?template=bug.yml). It asks which screen and what
-happened. Reports are public. [How reports are handled](docs/bug-reports.md) says what happens next.
+If something looks wrong, please tell me with the [bug report form](https://github.com/iinatee/outlier-fm/issues/new?template=bug.yml).
+It asks which screen and what happened. Reports are public. Claude, an AI assistant, sorts them and answers for me, and I
+decide on anything major: see [how I handle reports](docs/bug-reports.md).
 
 ## How it is made
 
@@ -54,15 +55,15 @@ Outlier has three parts:
 | Layout patches and installer | Python files in the top folder | Change the layout of FM's screens, and put everything in the game |
 | Plugin | [`plugin/`](plugin) | The data views, written in C# for BepInEx 6 |
 
-[`tests/`](tests) holds the tests and [`tools/`](tools) the scripts used while making Outlier.
+[`tests/`](tests) holds the tests and [`tools/`](tools) the scripts I use while making Outlier.
 
 - [Documentation](docs/README.md): the installer, the plugin's settings, the design and every change
 - [Contributing](CONTRIBUTING.md): how to build and test it
 
 ## Licence
 
-[MIT](LICENSE). The repository holds no Football Manager files and no code from other skins. The layout patching comes from
-[ctrl27-ultrawide](https://github.com/iinatee/ctrl27-ultrawide), by the same author. The pictures show Football Manager 27 with Outlier; the game,
+[MIT](LICENSE). I keep Football Manager's files and other skins' code out of this repository. The layout patching comes from
+my own [ctrl27-ultrawide](https://github.com/iinatee/ctrl27-ultrawide). The pictures show Football Manager 27 with Outlier; the game,
 club badges and player pictures in them belong to their owners.
 
 Outlier is unofficial. It is not made or endorsed by Sports Interactive or SEGA.

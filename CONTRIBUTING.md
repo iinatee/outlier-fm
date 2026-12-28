@@ -1,9 +1,9 @@
 # Contributing
 
-Found something wrong? Use the [bug report form](https://github.com/iinatee/outlier-fm/issues/new?template=bug.yml). For a
-larger change to the code, please open an issue first.
+Found something wrong? Tell me with the [bug report form](https://github.com/iinatee/outlier-fm/issues/new?template=bug.yml). For a
+larger change to the code, please ask me in an issue first.
 
-Never commit Football Manager's files, or files made from them, such as BepInEx's `interop` folder.
+Please never commit Football Manager's files, or files made from them, such as BepInEx's `interop` folder.
 
 ## Skin, layouts and installer
 
