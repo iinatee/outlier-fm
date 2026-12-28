@@ -1,4 +1,4 @@
-"""cuts169.py: what it changes is 16:9's alone, and the Fixture Schedule keeps one column for the competition there. Stand-in views, no bundles."""
+"""cuts169.py: what it changes is 16:9's alone but for the Squad Planner's two, and the Fixture Schedule keeps one column for the competition there. Stand-in views, no bundles."""
 import os
 import sys
 
@@ -26,10 +26,10 @@ def _view():
 def _mine(): return [(n, f) for _, n, f in engine.PATCHES if f.__module__ == 'cuts169']
 
 
-def test_nothing_of_it_at_21_9():
-    assert len(_mine()) == 7
+def test_only_the_squad_planner_at_21_9():
+    both = [n for n, _ in _mine() if not n.startswith('16:9: ')]; assert len(_mine()) == 7 and len(both) == 2 and all(n.startswith('Squad Planner: ') for n in both)
     for name, f in _mine():
-        assert name.startswith('16:9: ')
+        if name in both: continue
         assert isinstance(f(_Ctx('21:9', {})), engine.Unused), name
 
 

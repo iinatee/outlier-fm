@@ -4,7 +4,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 ## 28 Dec 2026: 16:9: what the run of 0.47.1 showed (NOT YET SEEN IN GAME)
 
-From `runs/2026-12-28-0471`. Only 16:9 changes: the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before; the plugin's changes ask for the strip (`RailFold.On`), for a 16:9 match page or for a panel narrower than any at 21:9. FM's own templates: `cuts169.py`, 16:9 alone.
+From `runs/2026-12-28-0471`. Only 16:9 changes, but for the Squad Planner: nine of the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before, and in the tenth (global) only the Squad Planner's marker and issue row differ; the plugin's changes ask for the strip (`RailFold.On`), for a 16:9 match page or for a panel narrower than any at 21:9. FM's own templates: `cuts169.py`.
 
 - Large graph of a team (`PizzaLabels.Largest`): the first fix found no size at all with eighteen names, because it began from the smallest pizza, round which they crowd, and drew the old size. Now it begins from the largest and puts on two lines what passes the edge or meets its neighbour: a radius of 165 or more where 114 was drawn, tried with the names in 300 orders.
 - Tabs of the bar (`RailFold.Last`): FM's tabs lie some twelve elements down and it looked eight deep, so it never saw one run past the end ("Te" on Premier League). A line in the log says once a page where the last tab, its row and the bar's end are.
@@ -12,7 +12,7 @@ From `runs/2026-12-28-0471`. Only 16:9 changes: the ten bundles built for 21:9 a
 - Match, squad bar (`MatchGrid.Leanest`): "L-Skelly" and "Bruno G." as at 21:9, for "Skelly" and "G.".
 - Picking a player (FM's own at 16:9): the names over and under the wheel whole, "Technique" on one line, "1 suggested change" smaller.
 - Fixtures: the Competition column is filled. FM has a whole and a short column and asks the page which; at 16:9 it took the short one, whose cell stays empty. Key Players: narrower position and score, letters down to 9.5 and short names of figures ("Prog P") where the long one doesn't fit.
-- Squad Planner: "Unknown" (FM's word for a position with nobody in the plan) whole on its marker; the issues break at the edge of their list (rows of 330 in a list of 280).
+- Squad Planner, both shapes (the marker and the list are the same size at 21:9): "Unknown" (FM's word for a position with nobody in the plan) whole on its marker; the issues break at the edge of their list (rows of 330 in a list of 280).
 - Team News: the tooltip of a player who is out or doubtful has the whole reason again; the line's shortening had shortened it too.
 - Tactics: names 192 wide for 165. FM leaves the appearances out for it. Both pitches in a match: "Expand" whole.
 - Player page: "Trained in Country/..." in smaller letters, the league's name no longer runs into "Data score", "Defending" clear of the line over it. Last Match: a shot map area says "1 · 0.17", or the shots alone, where its line is wider than the area. Home: "Unread" whole.

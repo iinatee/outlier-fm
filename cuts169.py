@@ -1,4 +1,5 @@
-"""16:9 only: words FM's own pages cut there, as the run of 0.47.1 showed them (28 Dec 2026). At 21:9 every one of these templates and views stays as it is.
+"""16:9 only: words FM's own pages cut there, as the run of 0.47.1 showed them (28 Dec 2026). At 21:9 these templates and views stay as they are, but for
+the Squad Planner's two: its marker and its list of issues are the same size at both shapes, so they cut the same words there.
 
 Each patch is one page of FM's; the plugin's pages have their own rules (RailFold.On)."""
 from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, Unused, patch
@@ -43,7 +44,7 @@ def advised(ctx):
     t = _open(ctx, 'PlayerInstructions_2x2'); ink = Inline(ctx, t); ink.put(_only(t.named('SuggestedChangesString'), 'words'), font_size=13.0); ink.save(); t.save(); return True
 
 
-@_slim(GLOBAL, 'Squad Planner: "Unknown" whole on a marker')
+@patch(GLOBAL, 'Squad Planner: "Unknown" whole on a marker')
 def marker(ctx):
     """FM lays the stars, or this word where a position has nobody in the plan, out at full size and shows them at four fifths: a fifth of the marker stood
     empty beside a cut word"""
@@ -52,11 +53,11 @@ def marker(ctx):
     ink.save(); t.save(); return True
 
 
-@_slim(GLOBAL, 'Squad Planner: the position issues end at the edge of their list')
+@patch(GLOBAL, 'Squad Planner: the position issues end at the edge of their list')
 def issues(ctx):
     """a row was 330 wide in a list of 280: its text went on past the edge"""
     t = _open(ctx, 'SquadPlannerPositionIssueLarge'); ink = Inline(ctx, t); words = _parent(t, _only(t.named('IssueText'), 'issue')); row = _parent(t, words)
-    ink.put(row, width=None, align_self='stretch', margin_right=8.0); ink.put(words, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, padding_left=8.0)
+    ink.put(row, width=None, max_width=330.0, align_self='stretch', margin_right=8.0); ink.put(words, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, padding_left=8.0)
     ink.put(_only(t.named('PositionIcon'), 'picture'), flex_shrink=0); ink.save(); t.save(); return True
 
 
