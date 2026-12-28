@@ -35,7 +35,7 @@ internal static class StartScreen
     {
         _round++; Bare(); _swells.Clear(); _keep.Clear(); _sought = 0; foreach (var e in new[] { _pic, _facts, _games, _field }) try { e?.RemoveFromHierarchy(); } catch { }
         foreach (var t in new[] { _tex, _lastTex, _nextTex, _soft }) if (t != null) UnityEngine.Object.Destroy(t);
-        _root = _pic = _facts = _games = _field = _mark = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
+        _root = _pic = _facts = _games = _field = _mark = null; _note = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
     }
 
     private static void Ask()
@@ -56,6 +56,8 @@ internal static class StartScreen
             if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = StartNotes.FieldDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
             if (_pic != null) Move(); else Ground(now);
+            // FM makes the career's tile anew when the screen's size is changed (0.47.0, 28 Dec 2026): what stood in it went with the old one
+            if (_facts != null && _facts.panel == null && _note != null && now >= _againAt) { _againAt = now + 0.5f; if (_root.Q("club_name_data", (string)null) is { } l && _club is { Length: > 0 }) l.style.fontSize = StartNotes.NameSize(_club, Wide); Facts(_note); }
             Swell(now);
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
@@ -97,7 +99,7 @@ internal static class StartScreen
         }
         else Bare();
         _seen = true; if (_pic != null && _field != null) { _field.RemoveFromHierarchy(); _field = _mark = null; }
-        if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
+        _note = f.Note; if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
         Say($"{f.Said}; shown {(now - _from) * 1000:0} ms after FM opened it, in {(Time.realtimeSinceStartup - t0) * 1000:0.0} ms");
     }
     // It comes on, and then grows by a little over the first forty seconds
@@ -186,6 +188,7 @@ internal static class StartScreen
     }
 
     // Behind the date: where the club stands, and its last five results
+    private static StartNote _note; private static float _againAt;
     private static void Facts(StartNote n)
     {
         var at = First(_root, "olr-career-facts"); if (at == null) return; string stands = StartNotes.Stands(n); if (stands == "" && n.Form.Count == 0) return;

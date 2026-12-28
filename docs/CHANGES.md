@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: 16:9: what the run of 0.47.0 showed (NOT YET SEEN IN GAME)
+
+From `runs/2026-12-27-0470`. Only 16:9 changes: the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before; the plugin's changes ask for the strip (`RailFold.On`), which only 16:9 has.
+
+- **Large graph and the page list:** FM draws a large graph above the bar, so over the open list. Its view leaves the list its place while that is open (`Expand.Enforce`); what is in it doesn't move.
+- **Tabs under the search icon:** a page whose tabs are cut takes room step by step and keeps it (`BarRoomRule.cs`): the club's name goes, the tabs stand closer, a player's or club's name has 140 in place of 178. The Data Hub's long tab names have short forms ("Formations", "Goals", "Set Pieces").
+- **Large team pizza:** the tables beside it are 330 and 640 wide (440 and 720), and it is as large as its names leave it, long ones on two lines (`PizzaLabels.FitNames`).
+- **Start screen:** place, points and form are put back when FM makes its career tile anew, as it does when the screen's size is changed.
+- **Player page:** smaller shirt, so that "Right-Footed" stands clear of the face; "Defending" and "Attacking" whole in Profile (the ratings above are 8 lower); competition names have 185, for which FM leaves out shots on target and penalties.
+- **Match bar:** "Bruno G." and "Lewis-Skelly" on one line (the first part was cut off); "Tactics" at the height of the other words.
+- **Last Match:** "Their heat map" where a club's name would touch "less"; the shot map's words end earlier.
+- **Smaller:** Key Findings has a margin at the right; Club's "Rating"; Team News "Doubtful" alone, with the reason in the tooltip; long attribute names on the manager's page; "Very Happy" in the player pop-up; "Effectiveness" in the Tactics table.
+
 ## 27 Dec 2026: 16:9: the missing screens (NOT YET SEEN IN GAME)
 
 Nathan, 27 Dec 21:46: "Build the screens first"; 22:19: "Build all as drawn". Only the 16:9 build changes: the ten bundles built for 21:9, and every test drawing of the pages, are byte for byte those of 0.46.3.

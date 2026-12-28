@@ -366,7 +366,7 @@ def profile(ctx):
     t.add_class(_parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'number'))), 'flex-no-shrink-class')
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
-    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0)      # a line without room goes past the card's edge, whole
+    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0, **({'font_size': 13.0} if ctx.aspect == '16:9' else {}))      # a line without room goes past the card's edge, whole
     for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
                  b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0, color=(0.863, 0.89, 0.922, 1.0))      # lighter than elsewhere, on the club's colour
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
@@ -376,7 +376,8 @@ def profile(ctx):
     for k, path in (('OutfieldKitDataBinding', 'localteam.KitHome'), ('GoalkeeperKitDataBinding', 'localteam.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
                     ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', '')):       # the name is in the card already
         _data(t, shirt)[k]['m_path'] = path
-    ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
+    if ctx.aspect == '16:9': ink.put(shirt, width=90.0, height=93.0, margin_left=4.0, margin_bottom=8.0)      # the face stood over the end of "Right-Footed"
+    else: ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
     b.field(ink, who, 'teamtodisplay', 320.0)
     # the facts
     facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')

@@ -23,6 +23,8 @@ internal static class HubHeader
     private const string Button = "OlrDataHubButton";
     // FM's seven parts by its own numbers, and Outlier's own (0.18: CompStats). In the bar ours stands after Player Analytics.
     private static readonly string[] Parts = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis", "Competition Analytics|Competition" };
+    // 16:9: eight names in full ran under the search icon (0.47.0, 28 Dec 2026). Which of them are short: BarTabsRule.Brief
+    private static readonly string[] Narrow = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis|Formations", "Goal Analysis|Goals", "Set Piece Analysis|Set Pieces", "Competition Analytics|Competition" };
     private static readonly int[] Whole_ = { 0, 1, 2, 3, CompStats.HubTab, 4, 5, 6 }, Seven = { 0, 1, 2, 3, 4, 5, 6 };
     private static int[] _row = Seven;                   // the part of each tab in the bar
     private const float Whole = 42f, Thin = 8f, Settle = 0.6f, Glow = Whole, Strength = 0.17f;
@@ -87,7 +89,7 @@ internal static class HubHeader
         float now = Time.realtimeSinceStartup;
         if (_since == 0f) _since = now;
         int open = Expand.TabOnScreen();
-        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => Parts[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
+        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => (RailFold.On ? Narrow : Parts)[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
         else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(Place(open)); }
         // the row is asked for a moment before FM has written the page's name in the bar; if it never comes, FM's own tabs do
         bool slim = _tabsAsked && BarTabs.Can && (BarTabs.On || (_slim || !_plain) && now - _since < Settle);

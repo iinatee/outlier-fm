@@ -220,6 +220,13 @@ WIDTHS_169 = {
                                        'injury-severity': (99.0, 99.0), 'Injury-treatment': (85.0, 85.0),
                                        'injury-target-return-fixture': (138.0, 138.0),
                                        'injury-duration': (124.0, 124.0)},
+    # Player overview > Season Stats (0.47.0 in FM, 27 Dec 2026): "Champions ..." and "Premier Lea..." had 130 with the flag beside
+    # eleven columns. With this least width FM leaves the last ranked columns out: shots on target, then penalties
+    'PlayerSeasonStatsTileLargeOutfieldTableViewSettings': {'competition': (185.0, 185.0)},
+    'PlayerSeasonStatsTileLargeGoalkeeperTableViewSettings': {'competition': (185.0, 185.0)},
+    # Tactics: "Effectivene..." at 71 (the same run); the cells' gauge is as wide as before
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0)},
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0)},
 }
 
 

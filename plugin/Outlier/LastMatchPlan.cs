@@ -57,6 +57,8 @@ internal static class LastMatchPlan
     // The heading over the other team's map, short where their name has no room
     internal static string WherePlayed(string them, float room)
     {
+        // 16:9: the tile's own "less" and "more" stand close to it. A letter is up to 10.6 wide there ("HEAT MAP: NEWCASTLE" touched "less")
+        if (room < 230f) return them.Trim() != "" && (them.Trim().Length + 10) * 10.6f <= room ? $"HEAT MAP: {them.Trim().ToUpperInvariant()}" : "THEIR HEAT MAP";
         string s = $"HEAT MAP: {them.Trim().ToUpperInvariant()}";
         return them.Trim() == "" || s.Length * 9.2f > room ? "HEAT MAP: OPPOSITION" : s;
     }

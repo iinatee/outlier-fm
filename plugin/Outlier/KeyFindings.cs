@@ -376,7 +376,7 @@ internal static class KeyFindings
         sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         _root.Add(sv);
         _content = new VisualElement();
-        _content.style.paddingLeft = 4; _content.style.paddingRight = 4; _content.style.paddingBottom = 24;
+        _content.style.paddingLeft = 4; _content.style.paddingRight = RightPad; _content.style.paddingBottom = 24;
         sv.Add(_content);
         _rulerName = Ruler(13.5f, true);
         _rulerStat = Ruler(13f, false);
@@ -416,6 +416,8 @@ internal static class KeyFindings
     // 0.7.88: the width the screen's content has: inside the content's padding as laid out (dump c2kf: 1,671.3 at 16:9,
     // its 4 + 4 drawn as 4.4 + 4.4), else the width it is pinned to less that padding (0: not pinned yet; the build then
     // lays out as at 21:9, and the look after pinning builds again for the width)
+    // At 16:9 the page ends at the screen's edge
+    private static float RightPad => RailFold.On ? 14f : 4f;
     private static float ContentW()
     {
         float w = float.NaN;
@@ -423,7 +425,7 @@ internal static class KeyFindings
         if (!float.IsNaN(w) && w >= 100f) return w;
         w = _lastRect.width;
         if (float.IsNaN(w) || w < 100f) w = _root != null ? _root.layout.width : float.NaN;
-        return float.IsNaN(w) || w < 100f ? 0f : w - 8f;
+        return float.IsNaN(w) || w < 100f ? 0f : w - 4f - RightPad;
     }
 
     // The width the screen is pinned to, in 16-unit steps, for the look's signature (steady: the content's own width
@@ -1004,7 +1006,7 @@ internal static class KeyFindings
         else
         {
             content = new VisualElement();
-            content.style.paddingLeft = 4; content.style.paddingRight = 4; content.style.paddingBottom = 24;
+            content.style.paddingLeft = 4; content.style.paddingRight = RightPad; content.style.paddingBottom = 24;
             content.style.display = DisplayStyle.None;
             _sv.Add(content);
             _next2 = content;

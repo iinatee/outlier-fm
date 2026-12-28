@@ -97,7 +97,7 @@ def roles(ctx):
 # which misses 50, never showed.
 TABLE = 750.0                              # three columns of 250: "Rushing Out (Tendency)", the arrow and the number
 STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
-BARS = {'21:9': 128.0, '16:9': 96.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
+BARS = {'21:9': 128.0, '16:9': 88.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
 PROS, CONS = ('border-green', 'scouting-pros-text'), ('border-red', 'scouting-cons-text')      # FM's classes for the line under the heading and the count: in the colours chosen (scale.uss)
 PRO_ROW = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4')
 SQUAD_ROW, SQUAD_H, RANK_W, STARS_W = ('BoardPerformanceHighlightEntryTextOnly', '058b058056861884a9bfd87ed44b4acf'), 23.0, 24.0, 84.0      # a player of "In your squad": height, rank, each of the two columns of stars
@@ -138,7 +138,7 @@ def state(ctx):
     # (0.28 of it): "Distribution 16", the widest, needs 160 of the 185 there are now
     # its top and bottom names need 11 more than FM leaves them between figure and edge (0.15 cut the tail of "Defending"): they keep
     # their height (.olr-pf-radar, profile.uss) and the chart leaves room for it above and below
-    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, **(dict(margin_top=10.0, margin_bottom=8.0) if wide else {}))      # at 16:9 the traits have that room: FM's way there (variants.USS_EDITS)
+    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, margin_top=10.0, margin_bottom=8.0)      # at 16:9 too since 0.47.0's run: "Defending" and "Attacking" were cut in half
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
     # for and against, as the report has it: a heading each, in its colour and with its count (Nathan 23 Dec 17:12: "tidy it up";

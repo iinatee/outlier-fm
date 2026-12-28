@@ -138,6 +138,8 @@ public class TeamHeatTests
     {
         Assert.Equal("HEAT MAP: FC UTRECHT", LastMatchPlan.WherePlayed("FC Utrecht", 300f));
         Assert.Equal("HEAT MAP: OPPOSITION", LastMatchPlan.WherePlayed("Borussia Mönchengladbach", 300f)); Assert.Equal("HEAT MAP: OPPOSITION", LastMatchPlan.WherePlayed("", 300f));
+        // 16:9: "less" stands right behind it
+        Assert.Equal("THEIR HEAT MAP", LastMatchPlan.WherePlayed("Newcastle", 200f)); Assert.Equal("THEIR HEAT MAP", LastMatchPlan.WherePlayed("", 200f)); Assert.Equal("HEAT MAP: LENS", LastMatchPlan.WherePlayed("Lens", 200f));
     }
 
     [Theory]

@@ -332,6 +332,9 @@ def happiness(ctx):
     good, bad = (_parent(t, _only(_shown(t, w), w)) for w in ('Positives', 'Negatives'))
     for r in (good, bad): t.add_class(r, 'align-items-center')
     t.add_class(good, 'margin-bottom-4')
+    if ctx.aspect == '16:9':      # "Very Happy" took two lines, and the last row ran out of the tile
+        from pitch import Inline
+        ink = Inline(ctx, t); ink.put(mood, font_size=15.0); ink.save()
     n = 0
     for rid, d in _texts(t):
         if d['TextBinding']['m_direct']['Path']['m_path'] in ('HappinessPositivesCount', 'HappinessNegativesCount'): _dress(t, rid, FIGURE); n += 1

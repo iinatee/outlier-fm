@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,15 +10,16 @@ namespace Outlier;
 //  * navigation.py gives the list the class olr-rail-slim at 16:9 only; without it nothing here does anything.
 //  * How both look: skin/variants/16x9/styles/navigation.add.uss. Here: olr-rail-open on the list, the count of messages on its icon or at the
 //    row's end, and the bar with the list drawn over the pages.
-//  * The club's name leaves the top bar (olr-bar-tight) on pages whose tabs need its room: the Data Hub, and each page FM had to put tabs of under "More".
+//  * The top bar makes room on pages whose tabs need it (BarRoomRule): the club's name goes (olr-bar-tight, on the Data Hub always), then the tabs
+//    stand closer (olr-bar-close), then the panel of a person's or club's name is smaller (olr-bar-narrow).
 internal static class RailFold
 {
     private static readonly RailFoldRule Rule = new();
-    private static VisualElement _rail, _bar, _title, _more;
+    private static readonly BarRoomRule Room = new();
+    private static VisualElement _rail, _bar, _title, _more, _tabs, _end, _who;
     private static Label _count; private static string _unread = "";
     private static int _was = -1, _errors;                    // _was: the title bar's place among FM's layers before it went over them
-    private static readonly HashSet<string> Tight = new();    // pages whose tabs need the club name's room
-    private static bool _tight;
+    private static int _step, _bars;
 
     // The list is a strip here
     internal static bool On { get; private set; }
@@ -31,7 +31,7 @@ internal static class RailFold
     internal static void Take(VisualElement bar, VisualElement rail, VisualElement holder)
     {
         On = rail != null && rail.ClassListContains("olr-rail-slim");
-        _rail = rail; _bar = bar; _more = _title = null; _count = null; _unread = ""; _was = -1; _tight = false; Rule.Shut(); Tight.Clear();
+        _rail = rail; _bar = bar; _more = _title = _tabs = _end = _who = null; _count = null; _unread = ""; _was = -1; _step = 0; Rule.Shut(); Room.Forget();
         if (!On) return;
         try
         {
@@ -125,12 +125,46 @@ internal static class RailFold
         if (!On || _bar?.panel == null) return;
         try
         {
-            _more ??= _bar.Q("MoreButton", (string)null);
-            if (page != "" && !BarTabs.On && !_tight && _more != null && Rail.Up(_more) && _more.layout.width > 1f && _more.resolvedStyle.visibility == Visibility.Visible) Tight.Add(page);
-            bool tight = BarTabs.On || Tight.Contains(page);
-            if (tight == _tight) return;
-            _tight = tight; _bar.EnableInClassList("olr-bar-tight", tight);
+            // one kind of page has one set of tabs, whoever it is about
+            if (page != "" && Kind() is { } kind) page = kind;
+            if (!BarTabs.On && !TabLists.Stale && Room.Look(page, Over(), Time.realtimeSinceStartup) && _bars++ < 20) Out.Line($"railfold: the tabs of \"{page}\" need more room: step {Room.Step(page)}");
+            int step = BarTabs.On ? 1 : Room.Step(page);
+            if (step == _step) return;
+            _step = step;
+            _bar.EnableInClassList("olr-bar-tight", step > 0); _bar.EnableInClassList("olr-bar-close", step > 1); _bar.EnableInClassList("olr-bar-narrow", step > 2);
         }
         catch (Exception e) { Fail(e); }
+    }
+
+    // A player, a club, a competition ...: the row of its kind that shows in the bar. Null: a main page
+    private static string Kind()
+    {
+        _who ??= _bar.Q("ViewedEntityTypeSwitch", (string)null);
+        if (_who == null || !Rail.Up(_who)) return null;
+        for (int i = 0; i < _who.hierarchy.childCount; i++)
+            if (_who.hierarchy[i] is var row && row.style.display != DisplayStyle.None && row.ClassListContains("olr-nav-who")) return "olr-who-" + i;
+        return null;
+    }
+
+    // FM has put tabs under "More", or the last one ends past its row or under what stands at the bar's end
+    private static bool Over()
+    {
+        _more ??= _bar.Q("MoreButton", (string)null);
+        if (_more != null && Rail.Up(_more) && _more.layout.width > 1f && _more.resolvedStyle.visibility == Visibility.Visible) return true;
+        _tabs ??= _bar.Q("SecondaryTabsList", (string)null); _end ??= _bar.Q("RightAlignedContainer", (string)null);
+        if (_tabs == null || !Rail.Up(_tabs)) return false;
+        float room = _tabs.worldBound.xMax; if (_end != null && _end.worldBound.x is > 0f and var x) room = Math.Min(room, x);
+        return room > 0f && Last(_tabs, 0) > room + 1f;
+    }
+    private static float Last(VisualElement e, int depth)
+    {
+        float at = float.MinValue;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var c = e.hierarchy[i]; if (c.resolvedStyle.display == DisplayStyle.None) continue;
+            if (c.ClassListContains("olr-nav-sub")) { if (c.worldBound is { width: > 1f } b) at = Math.Max(at, b.xMax); }
+            else if (depth < 8) at = Math.Max(at, Last(c, depth + 1));
+        }
+        return at;
     }
 }
