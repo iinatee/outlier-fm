@@ -391,10 +391,10 @@ internal static class RecruitRule
     {
         string c = d.Club.Is ? d.Club.Name : "the club", C = Upper(c);
         Track R(int step, string says, string brief = "", string next = "", bool over = false) => new() { Step = step, Says = says, Brief = brief == "" ? says : brief, Next = next, Over = over };
-        // answered since FM last moved it on: FM's own state stays as it was until the next Continue (log of 0.47.2)
+        // answered, and FM hasn't shown yet what came of it (Replies)
         switch (d.Reply)
         {
-            case Reply.Accepted: return R(1, d.In ? $"You accepted the new terms from {c}" : $"You accepted the offer from {c}", "You accepted", "Takes effect when you continue");
+            case Reply.Accepted: return R(1, d.In ? $"You accepted the new terms from {c}" : $"You accepted the offer from {c}", "You accepted", d.In ? "Next: agree a contract with the player" : "Next: the club agrees a contract with the player");
             case Reply.Stalled: return R(0, $"You asked {c} to wait", "You stalled");
             case Reply.Rejected: return R(0, d.In ? $"You rejected the new terms from {c}" : $"You rejected the offer from {c}", "You rejected", "", d.Left);
             case Reply.Ended: return R(0, d.In ? $"You withdrew your offer to {c}" : $"You called off the deal with {c}", d.In ? "You withdrew" : "You called it off", "", d.Left);
@@ -429,7 +429,7 @@ internal static class RecruitRule
         return Has("accepted", "fee agreed", "agreed") ? 1 : 0;
     }
 
-    // It still waits for our answer. FM goes on saying so of one that was answered, until the next Continue
+    // It still waits for our answer. What was read before one was given goes on saying so (Replies)
     internal static bool Waits(Dealing d) => d.Answer && d.Reply == Reply.None;
     // It was made to us, answered or not: its answers stay in their places
     internal static bool Asked(Dealing d) => d.Answer || d.Reply is Reply.Accepted or Reply.Stalled or Reply.Rejected;
@@ -448,7 +448,7 @@ internal static class RecruitRule
         {
             var b = r.Find(x => x.In == d.In && (ReferenceEquals(x.P, d.P) || Same(x.P, d.P)));
             if (b == null) r.Add(b = new Batch { Key = (d.In ? "in:" : "out:") + (d.P.Id != "" ? d.P.Id : d.P.Known ? d.P.P.Name : d.Id), In = d.In, P = d.P, Offers = new() });
-            b.Offers.Add(d); b.Answer |= Waits(d); b.Asked |= Asked(d);
+            b.Offers.Add(d); b.Answer |= Waits(d); b.Asked |= Asked(d) || d.Kept;
         }
         return r;
     }
@@ -468,6 +468,16 @@ internal static class RecruitRule
     {
         double keeps = double.IsNaN(p.KeepsPercent) ? double.NaN : p.KeepsPercent / 100, wage = double.IsNaN(d.Wage) ? d.P.Wage : d.Wage;
         return (d.Loan ? double.NaN : d.In ? -d.Sum : d.Sum * keeps, d.In ? -wage : wage);
+    }
+
+    // The money with every offer done, each as its own panel counts it. Not known where one of them isn't, or where two are for the same player: only one of
+    // those can go through. (FM's own sums were shown here until 0.48.1. They leave out what a sale brings, and for the wages said the same whichever player came or went)
+    internal static (double Budget, double Wages) Through(Recruiting f)
+    {
+        var l = Alive(f); double budget = f.Purse.Transfer, wages = f.Purse.Wages;
+        if (l.Count == 0 || ByPlayer(l).Exists(b => b.Offers.Count > 1)) return (double.NaN, double.NaN);
+        foreach (var d in l) { var (cost, pay) = Does(d, f.Purse); budget += cost; wages += pay; }
+        return (budget, wages);
     }
 
     internal static string AllThrough(int n) => n switch { 0 => "Effect of pending deals", 1 => "If completed", 2 => "If both are completed", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} are completed" : $"If all {n} are completed" };

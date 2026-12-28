@@ -14,7 +14,7 @@ internal sealed class StaffMan
     public object Tag;                                             // FM's person, for its buttons
     public bool Over => D != null && (StaffOffersRule.Over(D.Code) || D.Reply is Reply.Rejected or Reply.Ended); // nothing comes of it any more
     public bool Answer => D != null && RecruitRule.Waits(D) && !Over;
-    public string Given => D == null ? "" : RecruitRule.Word(D.Reply, D.In);      // what we answered: FM says nothing of it until the next Continue
+    public string Given => D == null ? "" : RecruitRule.Word(D.Reply, D.In);      // what we answered, until FM shows what came of it
 }
 
 // One of FM's groups of jobs that share their places ("Coaches": assistant managers, coaches, goalkeeping and fitness coaches)

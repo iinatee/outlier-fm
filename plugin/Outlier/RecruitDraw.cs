@@ -263,11 +263,12 @@ internal static class RecruitDraw
             x += Math.Max(Wide(label, 12.5f) + 4, vw + (mw > 0 ? mw + 8 : 0)) + 42;
         }
         string M(double v) => double.IsNaN(v) ? "" : RecruitRule.Money(v, p.Sign);
-        // on Deals also what is left of each with every offer done (FM's own sums)
+        // on Deals also what is left of each with every offer done
+        var (then, paid) = offers ? RecruitRule.Through(f) : (double.NaN, double.NaN);
         string through = offers ? RecruitRule.AllThrough(RecruitRule.Alive(f).Count).ToLowerInvariant() : "";
-        string After(double now, double then) => !offers || double.IsNaN(then) || RecruitRule.Alive(f).Count == 0 || Math.Abs(now - then) < 1 ? "" : $"{M(then)} {through}";
-        Say("Transfer budget", M(p.Transfer), After(p.Transfer, p.After), p.Transfer < 0 ? Ink(DealRule.Tone.Bad) : Txt, p.After < 0 ? Ink(DealRule.Tone.Bad) : Soft);
-        Say("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", After(p.Wages, p.WagesAfter), p.Wages < 0 ? Ink(DealRule.Tone.Bad) : Txt, p.WagesAfter < 0 ? Ink(DealRule.Tone.Bad) : Soft);
+        string After(double now, double later) => double.IsNaN(later) || Math.Abs(now - later) < 1 ? "" : $"{M(later)} {through}";
+        Say("Transfer budget", M(p.Transfer), After(p.Transfer, then), p.Transfer < 0 ? Ink(DealRule.Tone.Bad) : Txt, then < 0 ? Ink(DealRule.Tone.Bad) : Soft);
+        Say("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", After(p.Wages, paid), p.Wages < 0 ? Ink(DealRule.Tone.Bad) : Txt, paid < 0 ? Ink(DealRule.Tone.Bad) : Soft);
         if (!offers) Say("Scouting left", M(p.Scouting));
         Say("Transfer window", p.Window, double.IsNaN(p.WindowDays) || p.WindowDays <= 0 ? "" : p.WindowDays == 1 ? "1 day" : $"{p.WindowDays:0} days");
         int ask = f.Deals.Count(RecruitRule.Waits), open = RecruitRule.Alive(f).Count;

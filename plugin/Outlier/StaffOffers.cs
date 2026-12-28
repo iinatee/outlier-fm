@@ -135,7 +135,7 @@ internal static class StaffOffers
     private static void ToFm(string why) { var p = _page ?? _on; Drop(); _left = p; Note(why); }
 
     internal static void NewSave() { try { Drop(); } catch { } _left = null; _chosen = ""; _readAt = -100f; Given.Clear(); _root = _menu = _report = null; }
-    internal static void Stale() { Given.Leave(); Desk.Held.Clear(); if (_page != null || _on != null) { _stale = true; Want(Time.realtimeSinceStartup, false); } }
+    internal static void Stale() { Given.Day(Time.realtimeSinceStartup); Desk.Held.Clear(); if (_page != null || _on != null) { _stale = true; Want(Time.realtimeSinceStartup, false); } }
 
     internal static void Tick(float now)
     {
@@ -216,6 +216,7 @@ internal static class StaffOffers
 
     private static void Read(float now)
     {
+        if (_next == null && Given.Look(now)) Want(now, false);
         if (_next == null && _again.Exists(t => now >= t) && ClubOurs.Now(now) && ClubOurs.Team != null && ClubOurs.Human != null) { _again.RemoveAll(t => now >= t); _next = Begin(now); }
         if (_watch is { Empty: false }) _watch.Pump(Idle.ForPage(1));
         if (_next is not { } r) return;
@@ -349,7 +350,9 @@ internal static class StaffOffers
         }
         // what was answered here, until FM says what came of it
         var deals = f.Offers.Concat(f.Leaving.Select(l => l.Man)).Select(m => { if (m.D.Id == "") m.D.Id = m.Key; return m.D; }).ToList();
-        Given.Settle(deals, null, now, true);
+        Given.Settle(deals, null, r.From, true);
+        foreach (var (id, came) in Given.Came) Note($"{id} after {came}");
+        Given.Came.Clear();
         f.Wages = r.Left; f.After = StaffOffersRule.After(r.Left, r.Sum, f.Offers.Where(o => !o.Over).Select(o => o.Wage)); f.Read = true; f.Chosen = _chosen;
         StaffOffersRule.Order(f); _chosen = f.Chosen;
         string said = StaffOffersRule.Said(f); bool first = _own == null, same = said == _said;
@@ -377,7 +380,7 @@ internal static class StaffOffers
     {
         Desk.Lock.Pressed(act.Offer, now);
         Note($"{act.Text} {(held < 0 ? "pressed" : $"goes to FM after {held} ms held")} ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")})");
-        Want(now + 0.3f, false); Want(now + Replies.Slow + 0.2f, false);
+        Want(now + 0.3f, false); Want(now + 1.7f, false);
         var d = can ? By(act.Offer) : null;
         if (d == null) return false;
         Asks.Press(act.Offer, now); _reply = act.Cell == "" ? Reply.Ended : RecruitDraw.ReplyBy(act.Cell, d);
@@ -427,7 +430,7 @@ internal static class StaffOffers
         Asks.Clear(); _question = null;
         Note($"FM's question about {offer} is gone: {(end == FmQuestion.End.Yes ? "Yes" : "not Yes, all as it was")}");
         if (end == FmQuestion.End.Yes && _reply != Reply.None && By(offer) is { } d) Say(d, _reply, now);
-        Want(now + 0.3f, false); Want(now + Replies.Slow + 0.2f, false);
+        Want(now + 0.3f, false); Want(now + 1.7f, false);
     }
 
     // ---- the page's own ------------------------------------------------------------------------------------------------------------------------------

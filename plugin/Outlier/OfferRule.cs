@@ -73,13 +73,14 @@ internal static class OfferRule
     }
 
     // With one offer alive, what FM says the wages come to is what this one does to them (the owner's picture: £127K left, £111K after,
-    // for a player paid £8K where he is now: FM counts what he is likely to ask for)
+    // for a player paid £8K where he is now: FM counts what he is likely to ask for). Not where that is less than the player is paid, or that isn't
+// known: then FM's sum is of something else (0.48.1: £98.2K left, £95.6K after, whether a player on £220K came or went)
     private static void Wages(List<Dealing> l, Purse p)
     {
         var alive = l.Where(d => !RecruitRule.Where(d).Over).ToList();
         if (alive.Count != 1 || double.IsNaN(p.Wages) || double.IsNaN(p.WagesAfter)) return;
         double by = alive[0].In ? p.Wages - p.WagesAfter : p.WagesAfter - p.Wages;
-        if (by > 0) alive[0].Wage = by;
+        if (by > 0 && by >= (double.IsNaN(alive[0].Wage) ? alive[0].P.Wage : alive[0].Wage)) alive[0].Wage = by;
     }
 
     // All that is drawn of them, as one text: read again and the same, nothing is drawn again
@@ -97,7 +98,7 @@ internal static class OfferRule
             foreach (var c in w.Clubs) A(c.Name);
             s.Append('\n');
         }
-        A(p.Transfer); A(p.Wages); A(p.After); A(p.WagesAfter); A(p.Sign); A(p.Per); A(p.KeepsPercent);
+        A(p.Transfer); A(p.Wages); A(p.WagesAfter); A(p.Sign); A(p.Per); A(p.KeepsPercent);
         return s.ToString();
     }
 
@@ -115,7 +116,7 @@ internal static class OfferRule
         if (!double.IsNaN(from.KeepsPercent)) to.KeepsPercent = from.KeepsPercent;
         if (to.Sign == "") to.Sign = from.Sign;
         if (to.Per == "") to.Per = from.Per;
-        to.After = from.After; to.WagesAfter = from.WagesAfter;
+        to.WagesAfter = from.WagesAfter;
     }
 
     // What the big reading knows of a player besides: the data's figures, and the stars where the offer's own asks gave none
@@ -134,38 +135,52 @@ internal static class OfferRule
     }
 }
 
-// What was answered, and where each offer stands while the page is open. FM takes an answer at once but goes on saying that the offer waits
-// for one until the next Continue: of an accepted offer nothing changes but that it can't be accepted again. So on 0.47.2 the owner had accepted
-// three of four and all four still said "Made you an offer", three with a grey Accept (28 Dec 2026 04:20 "Accepting offers here is clunky").
-//  * An answer counts from the press on. It goes when FM moves the offer on, and where FM says, a moment later, that the same answer can
-//    still be given: FM didn't take it, or it was taken back on a page of FM's.
+// What was answered, and where each offer stands while the page is open. FM takes an answer at once: an accepted offer goes on to the contract, a
+// rejected or withdrawn one leaves its lists (log and pictures of 0.48.1, 28 Dec 2026, no Continue between). But the asks that are open for the offer
+// never hear of it; only one made afterwards does. So on 0.47.2 four offers still said "Made you an offer" after three of them were accepted (04:20
+// "Accepting offers here is clunky"), and on 0.48.1 an answered one said so again 1.5 s later, as if the answer had been lost.
+//  * An answer counts from the press on, whatever a reading begun before it says. The offers are read again until FM shows what came of it (Look).
+//  * It goes when such a reading has the offer further on, or on a new day; and where one begun a good while later says that the same answer can still be
+//    given: then FM never got it.
 //  * With the page open nothing changes places: not for an answer, nor when a rejected offer goes from FM's lists.
 internal sealed class Replies
 {
-    internal const float Slow = 1.5f;                                    // seconds FM has to say what it made of an answer
-    private sealed class One { public Reply What; public int Code; public float At; public bool Told; }
+    internal static readonly float[] Looks = { 0.3f, 1.5f, 4f, 10f };   // seconds after an answer the offers are read again; no more once FM shows it
+    internal const float Sure = 3.5f;                                    // FM has had its time to take one
+    private sealed class One { public Reply What; public int Code, Looked; public float At; public bool Shown, Told; }
     private readonly Dictionary<string, One> _given = new();
+    private readonly HashSet<string> _here = new();                      // those that waited for an answer and got it while the page is open
     private readonly List<string> _places = new();
     private bool _anew = true;                                           // the page is opened, or it is another day: no offer has a place yet
+    private float _dayAt = -100f;
+    internal readonly List<(string Id, string How)> Came = new();        // what came of the answers, for the log: whoever writes it empties this
 
-    internal void Press(Dealing d, Reply what, float now) => _given[d.Id] = new One { What = what, Code = d.Code, At = now };
-    internal void Undo(string id) => _given.Remove(id);                 // it wasn't given after all
-    internal void Leave() => _anew = true;
-    internal void Clear() { _given.Clear(); _anew = true; }
-
-    // The offers answered long enough ago for FM to have said what came of it: each once
-    internal List<string> Due(float now)
+    internal void Press(Dealing d, Reply what, float now)
     {
-        var l = new List<string>();
-        foreach (var (id, o) in _given) if (!o.Told && now - o.At >= Slow) { o.Told = true; l.Add(id); }
-        return l;
+        _given[d.Id] = new One { What = what, Code = d.Code, At = now };
+        if (what != Reply.Ended) _here.Add(d.Id);
+    }
+    internal void Undo(string id) { _given.Remove(id); _here.Remove(id); }      // it wasn't given after all
+    internal void Leave() => _anew = true;
+    internal void Day(float now) { _dayAt = now; _anew = true; }
+    internal void Clear() { _given.Clear(); _here.Clear(); Came.Clear(); _anew = true; }
+
+    // Each frame that no reading is under way: whether the offers are to be read again for an answer FM hasn't shown yet
+    internal bool Look(float now)
+    {
+        bool due = false;
+        foreach (var o in _given.Values) for (; !o.Shown && o.Looked < Looks.Length && now - o.At >= Looks[o.Looked]; o.Looked++) due = true;
+        return due;
     }
 
-    // FM's offers as the page has them. was: the ones shown until now; open: the page is up
-    internal List<Dealing> Settle(List<Dealing> l, List<Dealing> was, float now, bool open)
+    // FM's offers as the page has them. was: the ones shown until now; from: when the reading they are of was begun; open: the page is up
+    internal List<Dealing> Settle(List<Dealing> l, List<Dealing> was, float from, bool open)
     {
         var all = new List<Dealing>(l);
-        foreach (var d in all) { d.Reply = Of(d, now); d.Left = false; d.Place = 0; }
+        if (_anew) _here.Clear();
+        foreach (var d in all) { d.Reply = Of(d, from); d.Left = false; d.Place = 0; d.Kept = _here.Contains(d.Id); }
+        foreach (var (id, o) in _given)
+            if (from > o.At && !o.Shown && !l.Exists(d => d.Id == id)) { o.Shown = true; Came.Add((id, $"{o.What}: gone from FM's lists, read {from - o.At:0.0} s after it")); }
         if (!open) { _anew = true; return all; }
         if (_anew) _places.Clear();
         else foreach (var d in was ?? new()) if (d.Reply is Reply.Rejected or Reply.Ended && !all.Exists(x => x.Id == d.Id)) { d.Left = true; d.Place = 0; all.Add(d); }
@@ -175,13 +190,22 @@ internal sealed class Replies
         return all;
     }
 
-    private Reply Of(Dealing d, float now)
+    private Reply Of(Dealing d, float from)
     {
         if (!_given.TryGetValue(d.Id, out var o)) return Reply.None;
+        bool after = from > o.At, late = from - o.At >= Sure, moved = d.Code > 0 && o.Code > 0 && d.Code != o.Code;
         bool? again = o.What switch { Reply.Accepted => d.CanAccept, Reply.Stalled => d.CanStall, _ => d.CanEnd };
-        if (d.Code == o.Code && !(again == true && now - o.At >= Slow)) return o.What;
-        _given.Remove(d.Id);
-        return Reply.None;
+        // (whether FM lets one ask for time twice isn't known: that says nothing)
+        bool never = late && again == true && o.What != Reply.Stalled;
+        if (moved || never || from >= _dayAt && o.At < _dayAt)
+        {
+            _given.Remove(d.Id);
+            if (moved || never) Came.Add((d.Id, $"{o.What}: {(moved ? $"FM has it at state {d.Code} now" : "FM never got it, it can still be given")}, read {from - o.At:0.0} s after it"));
+            return Reply.None;
+        }
+        if (after && again == false && o.What == Reply.Stalled) o.Shown = true;      // it only waits longer: nothing else is to come of it
+        if (late && !o.Told) { o.Told = true; Came.Add((d.Id, $"{o.What}: FM shows nothing of it yet, read {from - o.At:0.0} s after it")); }
+        return o.What;
     }
 }
 
@@ -191,8 +215,8 @@ internal sealed class Replies
 // pressed for 0.7 s after an answer: four offers answered one after the other lost presses).
 // An answer that ends an offer (Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into "Confirm", and only a
 // press on that goes to FM. Accept was too until 0.47.2 (28 Dec 2026: "If I press the button, it should be accepted").
-// Ours is the only question here: FM notes each of these answers in the offer at once, without a window of its own, and acts on it at the next
-// Continue; until then another answer takes its place. (Withdrawing an offer to one of the staff is another thing: there FM asks, FmQuestion)
+// Ours is the only question here: FM takes each of these answers at once and without a window of its own. A rejected or withdrawn offer is gone then, and an
+// accepted one goes on to the contract, where FM's own Call Off was grey (0.48.1). (Withdrawing an offer to one of the staff is another thing: there FM asks, FmQuestion)
 internal sealed class AnswerLock
 {
     internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click

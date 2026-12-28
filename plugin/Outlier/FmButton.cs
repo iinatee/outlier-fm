@@ -29,7 +29,7 @@ namespace Outlier;
 //
 // After 0.47.2 (owner 28 Dec 2026 04:20 "Accepting offers here is clunky. If I press the button, it should be accepted"; on Reject, Withdraw
 // and Call Off, which ask for a second press: "As long as they're smoother."): Accept goes to FM on the first press, and says "Accepted" in
-// the same frame (Replies: FM itself says nothing of it until the next Continue). The others say "Confirm" in the frame of the press, go on
+// the same frame (Replies: until FM shows what came of it). The others say "Confirm" in the frame of the press, go on
 // saying so when their tile is made again, and take the second press sooner. FM's buttons are made a few a frame, and nothing on the page is
 // made again while an answer is on its way (Going). A press that can't go to FM yet says so at once and is passed on (HeldPress).
 internal sealed class FmButton

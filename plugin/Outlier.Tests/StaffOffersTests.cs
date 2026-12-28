@@ -156,7 +156,7 @@ public class StaffOffersTests
     public void A_wage_is_never_cut(float w, string says) => Assert.Equal(says, StaffOffersPlan.Pay("Goalkeeping Coach", "\u00a34.25K p/w", w));
     [Fact] public void A_job_is_cut_before_its_wage() { string s = StaffOffersPlan.Pay("Head of Youth Development", "\u00a34.25K p/w", 150); Assert.EndsWith("\u2026, \u00a34.25K", s); }
 
-    // FM says nothing of an answer until the next Continue
+    // FM shows a moment later what came of an answer
     [Fact]
     public void An_answer_is_said_at_once_and_counts()
     {

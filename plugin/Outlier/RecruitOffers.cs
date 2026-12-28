@@ -14,7 +14,8 @@ namespace Outlier;
 // of them is read in a few frames.
 //  * Read once the career has loaded and after a Continue, in quiet moments, so that the screen opens with all of it.
 //  * Read again when FM's count of offers or a budget moves (RecruitPages.Watch), and when the screen is opened.
-//  * While the screen is open FM's answers are still listened to, so an offer that is answered changes in its place.
+//  * While the screen is open FM's answers are still listened to. What an answer of ours does to an offer FM only says to asks made after it: then
+//    the offers are read again, until FM shows it (Replies.Look).
 // Drawn again only where something it says has changed (OfferRule.Says). Read only: the answers are FM's own buttons (FmButton).
 internal static class RecruitOffers
 {
@@ -69,6 +70,7 @@ internal static class RecruitOffers
     internal static HeldPress Held => Desk.Held;
     private static readonly Replies Given = new();                 // what was answered, and the offers' places on the open page
     private static string _rows = "";
+    private static float _from = -100f;                            // when the reading the offers are of was begun
 
     // An answer has gone to FM (can: its button could be pressed; going: FM has it in line). True: the page says so from now on. What FM says
     // of the offer next is for the log
@@ -102,14 +104,14 @@ internal static class RecruitOffers
         }
     }
     // The offers as FM gave them last, with what has been done to them since
-    private static void Again(float now) { if (_deals != null) Say(_deals.Where(d => !d.Left).ToList(), _purse, now); }
+    private static void Again(float now) { if (_deals != null) Say(_deals.Where(d => !d.Left).ToList(), _purse, _from, now); }
     private static string Allows(Dealing d) { static string Y(bool? b) => b == null ? "?" : b.Value ? "yes" : "no"; return $"state {d.Code}{(d.Answer ? ", to answer" : "")}; can be accepted {Y(d.CanAccept)}, stalled {Y(d.CanStall)}, ended {Y(d.CanEnd)}"; }
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("offers: " + s); }
 
     internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Given.Clear(); Held.Clear(); Version++; }
     internal static void End() { _next?.A.End(); _live?.A.End(); _next = _live = null; }
-    internal static void Stale() { _stale = true; Given.Leave(); Held.Clear(); }
+    internal static void Stale() { _stale = true; Given.Day(UnityEngine.Time.realtimeSinceStartup); Held.Clear(); }
     internal static void Failed(float now, string why) { End(); _retryAt = ++_faults > ClubStage.MaxFaults ? float.MaxValue : now + 10f * _faults; Note($"a fault: {why}"); }
     internal static void Changed(float at) { _moved = true; Want(at); }
     private static void Want(float at) { if (_wantAt < 0 || at < _wantAt) _wantAt = at; }
@@ -123,11 +125,7 @@ internal static class RecruitOffers
         _seen = seen;
         if (seen) _seenAt = now;
         if (opened) { Given.Leave(); Again(now); Lock.Moved(-100f); }      // nobody has seen the places they had before
-        foreach (string id in Given.Due(now))
-        {
-            Again(now);
-            if (_deals?.Find(d => d.Id == id) is { } d) Note($"{id} {(d.Reply == Reply.None ? "is as it was before that answer" : d.Reply)}: {Allows(d)}{(d.Left ? "; gone from FM's lists" : "")}");
-        }
+        if (_next == null && Given.Look(now)) Want(now);
         if (_next == null && Due(now, seen)) Begin(now);
         if (_next is { } r)
         {
@@ -170,7 +168,6 @@ internal static class RecruitOffers
             a.List(club, path, rows => Rows(r, way, rows, null), most: 60);
             a.List(club, path, rows => Rows(r, way, rows, r.Place), false, r.Place, 60);
         }
-        RecruitRead.Cash(a, club, Of + "PendingRemainingTransferBudget", d => p.After = d);
         RecruitRead.Wage(a, p, club, Of + "PendingRemainingWageBudgetWithText", Of + "PendingRemainingWageBudget", d => p.WagesAfter = d);
     }
 
@@ -307,15 +304,17 @@ internal static class RecruitOffers
     private static void Say(Reading r, float now)
     {
         r.Seen = r.A.Version;
-        Say(OfferRule.From(r.All, r.Us, r.Purse, i => Lists[i].Loan), r.Purse, now);
+        Say(OfferRule.From(r.All, r.Us, r.Purse, i => Lists[i].Loan), r.Purse, r.From, now);
     }
-    private static void Say(List<Dealing> l, Purse p, float now)
+    private static void Say(List<Dealing> l, Purse p, float from, float now)
     {
-        l = Given.Settle(l, _deals, now, _seen);
+        l = Given.Settle(l, _deals, from, _seen);
+        foreach (var (id, how) in Given.Came) { _notes = Math.Min(_notes, 10); Note($"{id} after {how}{(l.Find(d => d.Id == id) is { Left: false } d ? $" ({Allows(d)})" : "")}"); }
+        Given.Came.Clear();
         string rows = OfferRule.Rows(l), says = rows + OfferRule.Says(l, p);
         bool same = _deals != null && says == _says;
         if (_deals != null && rows != _rows) Lock.Moved(now);
-        _deals = l; _purse = p; _says = says; _rows = rows;
+        _deals = l; _purse = p; _from = from; _says = says; _rows = rows;
         if (!same) Version++;
     }
 
