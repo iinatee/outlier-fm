@@ -87,6 +87,14 @@ internal sealed class DayFacts
 internal static class DayRule
 {
     internal const string Everybody = "Squad";
+
+    // What FM asks in the box before a match (TeamSelectionInfoDialog): whether to go on, with a yes and a no; to replace somebody who can't play, with "Ok"; or, where
+    // the manager looks after the set pieces and has none yet, to set them up, with an "Ok" of another name (OpenWizard). Ours isn't shown before one of them is there:
+    // it was, for the set pieces, with two buttons FM didn't have, and pressing one of them brought FM's box up instead (log of 0.48.0, and of 0.46.1 on).
+    internal enum Asks { Wait, Goes, Gaps, Pieces, Else }
+    internal static Asks Box(bool yes, bool ok, bool pieces, float since, bool expected) =>
+        yes ? Asks.Goes : since <= (expected && ok ? 0.03f : 0.12f) ? Asks.Wait : ok ? Asks.Gaps : pieces ? Asks.Pieces : since > 0.6f ? Asks.Else : Asks.Wait;
+
     // When nothing can be said any more. For a team talk FM says "completed" as soon as the squad has been spoken to, and only then opens the talks to the defenders,
     // the midfielders, the attackers and single players; "finished" is the word for all of it (its TeamTalkBlock: a group's button is on for completed and not
     // finished). Taken for the end, "completed" left those lines dead in 0.24.0 (owner 24 Dec 2026: "Individual position team talks don't work.").

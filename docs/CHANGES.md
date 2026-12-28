@@ -2,6 +2,11 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Latest scores and the box before a match (NOT YET SEEN IN GAME)
+
+- **A match that hasn't kicked off stood in Latest scores as 0 - 0** (Aston Villa v Sunderland, 17:30, during a match at 15:00). FM gives it that result. It shows its kick-off time now, in a softer colour, until FM says it has begun: `NowRule.ToCome`, FM's `IsFutureMatch` without `HasFinalResult`, as FM's own row tells it. On the match page and at half time; the full-time results went by the same rule already.
+- **"FM's button not found" in the box before a match.** Where the manager looks after the set pieces and has none yet, FM asks in the same box to set them up, with one button, "Ok" (`OpenWizard`). Outlier's box came up with a yes and a no FM didn't have, and pressing one brought FM's box up instead. Outlier's waits for a button of FM's now (`DayRule.Box`), and this question is left to FM's box at once. Log: "the set pieces are to be set up first".
+
 ## 28 Dec 2026: What the first run of 0.48.0 showed of the agent and player windows (NOT YET SEEN IN GAME)
 
 - **An agent opened as "Player", without his demands.** FM asks an agent in `QuickChatDynamicCard` too, its window for short talks, and `person` is the player there. Who speaks now decides (`MeetRule.With`): the player, his agent, or somebody else, who stays FM's.
