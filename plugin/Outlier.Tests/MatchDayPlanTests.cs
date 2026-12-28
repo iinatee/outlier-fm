@@ -13,7 +13,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParentAndTilesAreApart(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)))
         {
             bool card = name.StartsWith("card");
             Inside(name, page, w, card ? h + 54 : h);
@@ -41,7 +41,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h))) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
         {
             if (k.Wrap) Check(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{name}: \"{k.Text}\" wraps past {k.H}");
             else if (k.Narrow) Check(HomePlan.Slim(k.Text, k.Size) <= k.W + 1.5f || k.Size <= 16.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
@@ -54,7 +54,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void NoLineLiesOnAnother(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids)
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h))) foreach (var tile in page.Kids)
         {
             var all = new List<(string Text, float X, float Y, float W, float H)>(); Walk(tile, 0, 0);
             for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++)
