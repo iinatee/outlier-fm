@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: 16:9: Finances: names and totals in the tables no longer on top of each other (NOT YET SEEN IN GAME)
+
+From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,514,816", "Change" cut at "Ch".
+
+- **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
+- Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+
 ## 28 Dec 2026: Recruitment and contract pages: amounts read as in FM, and "Not for sale" is said (NOT YET SEEN IN GAME)
 
 Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
