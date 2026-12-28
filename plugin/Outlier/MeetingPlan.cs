@@ -140,7 +140,7 @@ internal static partial class MatchGrid
     {
         float cw = club == "" ? 0 : Room(club, 17), at = club == "" ? 0 : cw + 28, tw = HomePlan.Slim(title, 24) + 6; var b = new Bx { W = at + tw + 18, H = 30, Kids = new() };
         if (club != "") { T(b, 0, 15 - 17 * 0.7f, cw, club, 17, Soft).Key = "club"; b.Add(new Bx { Key = "line", X = cw + 12, Y = 1, W = 1, H = 28, Fill = Olr.Edge }); }
-        HomePlan.Big(b, at, 1, tw, title, 24, White, -1); return b;
+        HomePlan.Big(b, at, 1, tw, title, 24, White, -1).Key = "title"; return b;
     }
 
     // ---- the panels -----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ internal static partial class MatchGrid
     // Who is there and how each takes it
     private static void Around(Bx page, MeetFacts r, float x, float y, float a, float b)
     {
-        bool team = r.Kind == MeetKind.Team; var t = Panel(page, "around", x, y, a, b, "In the meeting", team && r.In.Count > 0 ? $"{r.In.Count} players" : null); if (r.In.Count == 0) return;
+        bool team = r.Kind == MeetKind.Team; var t = Panel(page, "around", x, y, a, b, "In the meeting", team && r.In.Count(q => q.Sort == "") is > 0 and var men ? $"{men} players" : null); if (r.In.Count == 0) return;
         float w = a - 2, top = HeadH + 24, ih = b - 2 - top - 4, rh = Math.Min(46, ih / r.In.Count), nx = team ? 112 : 58, px = w * 0.5f, from = top; var into = t;
         T(t, nx, HeadH + 4, 150, team ? "Player" : "Name", 12.5f, Grey); T(t, px, HeadH + 4, 150, team ? "Playing time" : "Personality", 12.5f, Grey); T(t, w - 212, HeadH + 4, 200, "Body language", 12.5f, Grey, false, 1);
         if (rh < 26) { rh = 34; into = t.Add(new Bx { Y = top, W = w, H = ih, Scrolls = true, Sig = "around" }); from = 0; }
