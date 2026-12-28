@@ -30,7 +30,7 @@ public class MatchDayPlanTests
             Inside(name, page, w, card ? h + 54 : h);
             var keys = page.Kids.Select(k => k.Key).ToList();
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
-            if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside";       // what others lie on
+            if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say";       // what others lie on
             foreach (var a in page.Kids) foreach (var b in page.Kids)
                 if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key)) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }

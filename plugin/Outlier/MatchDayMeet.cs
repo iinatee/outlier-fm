@@ -52,12 +52,20 @@ internal static partial class MatchDay
     private static bool Windowed(Page p, out float w, out float h, out float k)
     {
         w = h = 1; k = 1; if (p.Panel.panel?.visualTree is not { } root || !(root.layout.height > 100)) return false; k = root.layout.height / Units; if (Math.Abs(k - 1) <= 0.02f) k = 1; k = Math.Clamp(k, 0.5f, 3);
-        if (root.layout.width / k >= MatchGrid.MeetW + 20 && root.layout.height / k >= MatchGrid.MeetH + 20) { w = MatchGrid.MeetW; h = MatchGrid.MeetH; } return true;
+        float tall = MatchGrid.MeetTall(_r?.Meet is { } m ? m.F.Kind : p.Meet ?? MeetKind.Chat); if (root.layout.width / k >= MatchGrid.MeetW + 20 && root.layout.height / k >= tall + 20) { w = MatchGrid.MeetW; h = tall; } return true;
     }
     private static void Centred(Page p)
     {
         if (p.Host == null || p.Panel.panel?.visualTree is not { } root) return; var at = p.Panel.worldBound; var s = p.Host.style; float x = (float)Math.Round((root.layout.width - p.W * p.K) / 2 - at.x), y = (float)Math.Round((root.layout.height - p.H * p.K) / 2 - at.y);
-        if (float.IsNaN(x + y) || Math.Abs(x - p.At.x) < 0.5f && Math.Abs(y - p.At.y) < 0.5f) return; p.At = new Vector2(x, y); s.left = x; s.top = y;
+        if (float.IsNaN(x + y) || Math.Abs(x - p.At.x) < 0.5f && Math.Abs(y - p.At.y) < 0.5f) return; p.At = new Vector2(x, y); s.left = x; s.top = y; Behind(p.Behind, -at.x, -at.y, root);
+    }
+    // What lies behind a window steps back (owner 28 Dec 2026, 22:01, on 0.49: "Pop up interaction windows need better framing"). It lies in FM's panel, so it comes and goes with it,
+    // and is never pressed: a press beside the window does what it did
+    private const float BehindA = 0.65f;
+    private static VisualElement Behind() { var e = new VisualElement { name = "olr-match-day-behind", pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; e.style.backgroundColor = KeyFindings.Hex(Olr.Deep, BehindA); return e; }
+    private static void Behind(VisualElement e, float x, float y, VisualElement root)
+    {
+        if (e == null || float.IsNaN(x + y) || !(root.layout.width > 1)) return; float w = root.layout.width, h = root.layout.height; var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h;
     }
     // FM's own cross
     private static void Shut(Page p)

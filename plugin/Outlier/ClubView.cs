@@ -19,7 +19,7 @@ internal sealed class ClubView
 {
     private sealed class Tile
     {
-        public string Sig = "", Key = "", List = "";    // List: what its list is a list of (Bx.Sig): only the same one keeps its place
+        public float FromEnd; public string Sig = "", Key = "", List = "";    // List: what its list is a list of (Bx.Sig): only the same one keeps its place
         public VisualElement El;
         public readonly List<object> Keep = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
@@ -197,10 +197,11 @@ internal sealed class ClubView
             if (t.Left.Count > 0) return false;
             _making.RemoveAt(0);
             _shown.TryGetValue(key, out var old);
+            if (t.FromEnd > 0) { t.At = t.FromEnd; _scrolling.Add(t); }
             if (old != null)
             {
-                if (old.Turned && !t.Turned) { t.At = old.At; t.Turned = true; old.Turned = false; }
-                if (!t.Turned && t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
+                if (t.FromEnd <= 0 && old.Turned && !t.Turned) { t.At = old.At; t.Turned = true; old.Turned = false; }
+                if (t.FromEnd <= 0 && !t.Turned && t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
                 if (!t.Fades) Drop(old);
             }
             if (t.Turned && t.Scroll != null) { t.AtLooks = 0; _scrolling.Add(t); }
@@ -407,7 +408,7 @@ internal sealed class ClubView
             home = sv.contentContainer;
             home.style.height = end; home.style.flexShrink = 0;
             e.Add(sv);
-            t.Scroll = sv; t.List = b.Sig ?? "";
+            t.Scroll = sv; t.List = b.Sig ?? ""; if (b.FromEnd) t.FromEnd = Math.Max(0, end - b.H);
             if (b.Row != null)
             {
                 var l = new Later { In = sv, Home = home, List = b };
