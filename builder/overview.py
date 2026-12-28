@@ -18,10 +18,10 @@ sheets nothing. Imported by patches.py before bubbles.py (one size for the ratin
 import copy
 import struct
 
-from engine import ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
+from engine import BOOL_T, ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
 from negotiation import _bare, _box, _copy, _kind, _parent, _texts, _text_of
 from pitch import Inline, Share, _instance, _twin
-from popup import Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
+from popup import WHOLE, Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
 from rework import _move
 
 UID = 1801000001
@@ -236,8 +236,13 @@ def _contract(b, row, goals=False):
     b.cell(has, 'Wage', 'person.FullContract.Wage.DisplayValue'); b.cell(has, 'Expires', 'person.FullContract.EndDateDescription')
 
 
-def _status(b, row):
-    """transfer and loan status, in the colour FM has for each"""
+def _status(b, row, time=False):
+    """transfer and loan status, in the colour FM has for each; of a player on loan, when that ends and (time) the playing time agreed
+    for it"""
+    row, away = b.when(row, LOAN + '.IsValid'); b.cell(away, 'Loan ends', LOAN + '.EndDateDescription')
+    if time:
+        none, says = b.filled(away, LOAN + '.AgreedPlayingTime.DisplayValue')
+        b.cell(none, 'Playing time', 'Not known', SOFT, values=(), second=True); b.cell(says, 'Playing time', LOAN + '.AgreedPlayingTime.DisplayValue', second=True)
     like = _only((r for r in b.loan.refs if _kind(b.loan, r) == 'SIStyleSetter'), 'status colour')
     for label, kind in (('Transfer', 'TransferStatusDetails'), ('Loan', 'LoanStatusDetails')):
         words = f'person.{kind}.TransferStatusDescription.Text'; second = label == 'Loan'
@@ -253,10 +258,54 @@ def _club(b, parent, team, *classes):
     b.place(n, CREST, 'flex-no-shrink-class'); b.text(n, 'team.Name', *(classes or (VALUE,))); return n
 
 
+PLAYS_FOR, KIT_OF = 'playsfor', 'kitof'
+LOAN = 'person.LoanContract'
+
+
+def _plays_for(t, team, other=None, name=PLAYS_FOR):
+    """a name for the club a player is at now. FM hands the header the team it reports on (team), and for a player of one's own who
+    is out on loan that is the club that lent them: "Club" and "Parent club" were the same (28 Dec 2026). Its own header takes the
+    loan's club for this, by the same function: a choice between two teams, by whether there is a loan. other: who it is without
+    one, where that isn't team (the shirt of a national side)"""
+    ours, = [x['data'] for x in t.refs.values() if any(v['m_name'] == team for v in (x.get('data') or {}).get('ReferenceVariables') or [])]
+    def fills(f): return [v for tn, v in _args(bytes(_fn(f)['m_argumentBytes'])) if tn == GP_T][2:3] == [b'\x01' + vs(team.encode())]
+    like = _only((f for f in ours['BindFunction'] if fills(f)), 'choice of a team')
+    new = copy.deepcopy(next(v for v in ours['ReferenceVariables'] if v['m_name'] == team)); new.update(m_name=name, m_initToNull=1); ours['ReferenceVariables'].append(new)
+    f = copy.deepcopy(like); b = bytes(_fn(f)['m_argumentBytes'])
+    for k, path in enumerate((LOAN + '.MainTeam', other or team, name, LOAN + '.IsValid')): b = _swap_arg(b, GP_T, b'\x01' + vs(path.encode()), k)
+    # as FM chooses between a loan's contract and the full one (PlayingTimeStatusBlock). The last turns the choice round: FM has it on in the pop-up
+    for k, v in enumerate((b'\x01', b'\x00')): b = _swap_arg(b, BOOL_T, v, k)
+    _fn(f)['m_argumentBytes'] = list(b); ours['BindFunction'].append(f)
+    return name
+
+
+# ---------------------------------------------------------------- players on loan
+# The owner 28 Dec 2026 03:50, of a player of the club out on loan: "Players on loan are really unclear."; 04:04, on the drawing, the
+# card in the "Colours of the club they play for". Card and shirt are the loan's club's, a mark in the card says "On loan", and in a
+# list the name has an arrow and the other club's badge after it: away to it, or back from it.
+MARK, MARK_INK, WAY = (0.859, 0.910, 0.969, 1.0), (0.071, 0.161, 0.290, 1.0), (0.576, 0.733, 0.902, 1.0)
+
+
+def _on_loan(b, ink, parent, top, *classes):
+    """the mark in the card"""
+    _, has = b.when(parent, LOAN + '.IsValid', *classes, inner=())
+    ink.put(b.words(has, '\u2194 On loan', 'body-sm-strong', 'content-no-wrap'), align_self='flex-start', margin_top=top, padding_left=7.0, padding_right=7.0, padding_top=1.0, padding_bottom=1.0,
+            background_color=MARK, color=MARK_INK, **{f'border_{side}_radius': 4.0 for side in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
+
+
+def loan_mark(b, ink, parent, who):
+    """after a name in a list, of a player on loan (who: the path to the player): where to or where from. FM's own question for the direction
+    (PlayerPortraitNameJobCell): is it a loan to the manager's club"""
+    out, back = b.when(parent, who + '.IsLoanIn', 'flex-no-shrink-class', 'row-direction-normal', inner=('row-direction-normal', 'align-items-center'))
+    for side, arrow, club in ((out, '\u2192', '.LoanContract.MainTeam'), (back, '\u2190', '.FullContract.MainTeam')):
+        ink.put(b.words(side, arrow, 'body-md', 'content-no-wrap', 'flex-no-shrink-class'), margin_left=6.0, color=WAY)
+        b.place(b.names(side, 'flex-no-shrink-class', team=who + club, binding=who + club), CREST)
+
+
 def _playing_time(b, parent, second=False):
     """agreed playing time; the parent club of a player on loan; the league when no playing time was agreed"""
     here, away = b.when(parent, 'person.IsAwayFromContractClub')
-    _club(b, b.cell(away, 'Parent club', second=second), 'person.FullContract.MainTeam')
+    for side, label in zip(b.when(away, LOAN + '.IsValid'), ('Parent club', 'On loan from')): _club(b, b.cell(side, label, second=second), 'person.FullContract.MainTeam')      # the first: on trial
     none, says = b.filled(here, 'person.FullContract.AgreedPlayingTime.DisplayValue')
     b.cell(none, 'League', 'teamtodisplay.MainDivision.Name', second=second)
     b.cell(says, 'Playing time', 'person.FullContract.AgreedPlayingTime.DisplayValue', second=second)
@@ -273,7 +322,8 @@ def _home_grown(b, row, team, words=True, small=None):
     if words:                                                                       # room for FM's words
         plain, says = b.filled(done, 'person.HomeGrownStatusText')
         c = b.cell(says, label, 'person.HomeGrownStatusText', second=True)
-        if small: small.put(b.t.children(c)[-1], font_size=12.0)          # 16:9: "Trained in Country/..." beside its label
+        if small:                                                                   # 16:9: "Trained in Country/Re..." beside its label: smaller, and narrower where that isn't enough
+            says = b.t.children(c)[-1]; small.put(says, font_size=12.0, text_align='middle-left'); b.t.add_class(says, WHOLE); _set(b.t, says, SquashToFit=1)
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)
@@ -368,18 +418,19 @@ def profile(ctx):
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
     ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0, **({'font_size': 13.0} if ctx.aspect == '16:9' else {}))      # a line without room goes past the card's edge, whole
-    for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
-                 b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0, color=(0.863, 0.89, 0.922, 1.0))      # lighter than elsewhere, on the club's colour
+    _on_loan(b, ink, about, 3.0, 'flex-no-shrink-class')
+    for line in (b.text(about, 'person.Personality', 'body-md', SOFT, WHOLE), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
+                 b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT, WHOLE)): _set(t, line, SquashToFit=1); ink.put(line, max_width=124.0, margin_top=1.0, color=(0.863, 0.89, 0.922, 1.0))      # lighter than elsewhere, on the club's colour
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
     ink.put(_only(_instances(t, 'PersonPicture'), 'picture'), width=99.0, height=126.0)
     _, has = b.when(body, 'hasContract', 'flex-no-shrink-class', 'olr-ov-fit', inner=())
     shirt = b._one((b.shirts, _only((r for r in b.shirts.refs if _kind(b.shirts, r) == 'FMTacticsShirt'), 'shirt')), has, ())
-    for k, path in (('OutfieldKitDataBinding', 'localteam.KitHome'), ('GoalkeeperKitDataBinding', 'localteam.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
+    for k, path in (('OutfieldKitDataBinding', KIT_OF + '.KitHome'), ('GoalkeeperKitDataBinding', KIT_OF + '.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
                     ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', '')):       # the name is in the card already
         _data(t, shirt)[k]['m_path'] = path
     if ctx.aspect == '16:9': ink.put(shirt, width=90.0, height=93.0, margin_left=4.0, margin_bottom=8.0)      # the face stood over the end of "Right-Footed"
     else: ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
-    b.field(ink, who, 'teamtodisplay', 320.0)
+    at = _plays_for(t, 'teamtodisplay'); _plays_for(t, 'teamtodisplay', 'localteam', KIT_OF); b.field(ink, who, at, 320.0)
     # the facts
     facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')
     left, right = (b.box(facts, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
@@ -389,12 +440,12 @@ def profile(ctx):
     button, = t.children(value); icon, words, _ = t.children(button)
     _cut(t, icon); _dress(t, button, ['empty-button', 'row-direction-normal', 'align-items-center']); t.refs[button]['data']['m_RuleIndex'] = -1
     _dress(t, words, [VALUE]); _set(t, words, IgnoreEmbeddedDataStyling=1)
-    _status(b, b.row(left))
+    _status(b, b.row(left), time=True)
     ability = _report_names(b, b.row(left), HALF); not_yet, scouted, coach = _reported(b, ability)
     for label in ('Current ability', 'Potential ability'): b.cell(not_yet, label, 'Not scouted', SOFT, values=())
     _stars(b, scouted); _stars(b, coach)
     row = b.row(right); free, has = b.when(row, 'hasContract')
-    b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), 'teamtodisplay'); _playing_time(b, has, True)
+    b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), at); _playing_time(b, has, True)
     row = b.row(right); c = b.cell(row, 'Reputation'); b.place(b.names(c, 'flex-no-shrink-class', starrating='person.PlayerWorldReputationStarRating'), REPUTATION)
     _home_grown(b, row, 'localteam', small=ink if ctx.aspect == '16:9' else None)
     _last_move(b, b.row(right)); _ratings(b, b.row(right))
@@ -508,8 +559,8 @@ def tooltip(ctx):
     _move(t, number, line); b.text(line, 'person.PositionCombinedString', 'body-sm', 'white')
     free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
     b.words(free, 'Free agent', 'body-md', SOFT)
-    club = _club(b, has, 'TeamToDisplay', 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
-    b.field(ink, card, 'TeamToDisplay', 278.0)
+    at = _plays_for(t, 'TeamToDisplay'); club = _club(b, has, at, 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
+    _on_loan(b, ink, about, 5.0); b.field(ink, card, at, 278.0)
     # the facts
     facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)
     cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)

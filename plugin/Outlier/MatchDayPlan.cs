@@ -224,6 +224,13 @@ internal static class MatchDayPlan
         return h;
     }
 
+    // "Doubtful, moderate calf muscle strain" broke on four lines at the tooltip's right (0.47.2): how he is on the left, what he has beside it
+    internal static List<(string, string)> Reason(string why)
+    {
+        int cut = why.IndexOf(", ", StringComparison.Ordinal);
+        return cut < 0 || why.Length <= 24 ? new() { ("", why) } : new() { (why[..cut], char.ToUpperInvariant(why[cut + 2]) + why[(cut + 3)..]) };
+    }
+
     private static void Missing(Bx page, DayFacts f, float x, float y, float w, float h)
     {
         var t = Tile2(page, "missing", x, y, w, h, "Missing", "");
@@ -261,7 +268,7 @@ internal static class MatchDayPlan
                 float left = w - 2 - 14 - 49 - nw; int cut = why.IndexOf(", ", StringComparison.Ordinal);
                 string seen = cut > 0 && Wide(why, 13) > left && w < 340 ? why[..cut] : why;
                 CompSitePlan.Words(b, 41 + nw + 8, row / 2, left, seen, 13, Soft, false, 1);
-                b.TipTitle = a.Name; b.Tip = new() { ("", Or(Joined(why, a.More == why ? "" : a.More), "Unavailable")) };
+                b.TipTitle = a.Name; b.Tip = Reason(Or(Joined(why, a.More == why ? "" : a.More), "Unavailable"));
             }
         }
     }

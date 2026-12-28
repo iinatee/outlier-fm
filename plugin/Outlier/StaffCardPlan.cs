@@ -11,6 +11,8 @@ internal sealed class StaffFacts
     // the attributes of the job's own kind (Kind: "Coaching", "Scouting" or "Medical"), and those every one of the staff has
     public string Kind = "Coaching"; public List<ManagerPlan.Attr> Own = new(), Mental = new(), Knowledge = new(), Jobs = new(); public List<string> Tends = new();
     public int Count; public List<(string Area, int N)> Areas = new();
+    // On another page than Responsibilities (StaffOffers): what stands in the place of those, under a heading of its own; null: the responsibilities
+    public string Aside; public List<(string What, string Said)> Lines = new();
     // FM lists the attributes of a director too, all of them 0 (they go from 1 to 20): they have none
     internal static bool None(ManagerPlan.Attr a) => !(a.Value > 0) && a.Text is "" or "0" or "-";
     public bool Plain => Own.Concat(Mental).Concat(Knowledge).All(None);
@@ -33,7 +35,7 @@ internal static class StaffCardPlan
     private static Bx Plain(StaffFacts f)
     {
         var info = new[] { ("Reputation", f.Reputation), ("Personality", f.Personality), ("Media handling", f.Media) }.Where(i => i.Item2 != "").ToList(); var areas = Sorted(f);
-        float infoH = info.Count == 0 ? 0 : HeadH + 58, side = HeadH + Math.Max(1, Math.Min(areas.Count, 9)) * 24 + 12, high = Math.Max(BannerH + (infoH > 0 ? Gap + infoH : 0), side), bannerH = infoH > 0 ? BannerH : high;
+        float infoH = info.Count == 0 ? 0 : HeadH + 58, side = HeadH + Math.Max(1, Math.Min(Under(f, areas), 9)) * 24 + 12, high = Math.Max(BannerH + (infoH > 0 ? Gap + infoH : 0), side), bannerH = infoH > 0 ? BannerH : high;
         var c = new Bx { Key = "card", W = Pad * 2 + PlainW + Gap + SideW, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel }; Banner(c, f, PlainW, bannerH);
         if (info.Count > 0)
         {
@@ -42,6 +44,7 @@ internal static class StaffCardPlan
         }
         Duties(c, f, areas, Pad + PlainW + Gap, Pad, high); return c;
     }
+    private static int Under(StaffFacts f, List<(string Area, int N)> areas) => f.Aside == null ? areas.Count : f.Lines.Count;
     private static List<(string Area, int N)> Sorted(StaffFacts f) => f.Areas.Where(a => a.N > 0).OrderByDescending(a => a.N).ToList();
 
     internal static Bx Card(StaffFacts f)
@@ -49,7 +52,7 @@ internal static class StaffCardPlan
         if (f.Plain) return Plain(f);
         var info = new[] { ("Reputation", f.Reputation), ("Qualification", f.Badge), ("Personality", f.Personality), ("Media handling", f.Media) }.Where(i => i.Item2 != "").ToList();
         var jobs = ManagerPlan.Best(f.Jobs, 6); var areas = Sorted(f); int most = Math.Max(f.Own.Count, Math.Max(f.Mental.Count, f.Knowledge.Count));
-        float rows = HeadH + Math.Max(most * RowH, info.Count * 45) + 12, jobsH = jobs.Count == 0 ? 0 : HeadH + jobs.Count * RowH + 10, dutiesH = HeadH + Math.Max(1, Math.Min(areas.Count, 4)) * 24 + 12;
+        float rows = HeadH + Math.Max(most * RowH, info.Count * 45) + 12, jobsH = jobs.Count == 0 ? 0 : HeadH + jobs.Count * RowH + 10, dutiesH = HeadH + Math.Max(1, Math.Min(Under(f, areas), 4)) * 24 + 12;
         // both sides end on one line
         float side = jobsH + (jobsH > 0 ? Gap : 0) + dutiesH, high = Math.Max(BannerH + Gap + rows, side); rows = high - BannerH - Gap;
         var c = new Bx { Key = "card", W = W, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel };
@@ -80,7 +83,14 @@ internal static class StaffCardPlan
 
     private static void Duties(Bx c, StaffFacts f, List<(string Area, int N)> areas, float x, float top, float high)
     {
-        var d = Box(c, x, top, SideW, high); Title(d, "Responsibilities"); Sheet.T(d, SideW - 2 - In - 60, 7, 60, Sheet.N(f.Count), 16, Sheet.Txt, true, 1); float y = HeadH;
+        var d = Box(c, x, top, SideW, high);
+        if (f.Aside != null)
+        {
+            Title(d, f.Aside); float at = HeadH;
+            foreach (var (what, said) in f.Lines) { float left = Sheet.Wide(what, 14) + 8, room = SideW - 2 - 2 * In - left; Sheet.T(d, In, at, left, what, 14, Sheet.Soft); Sheet.T(d, In + left, at, room, Fit(said, room, 14), 14, Sheet.Txt, false, 1); at += 24; }
+            return;
+        }
+        Title(d, "Responsibilities"); Sheet.T(d, SideW - 2 - In - 60, 7, 60, Sheet.N(f.Count), 16, Sheet.Txt, true, 1); float y = HeadH;
         if (areas.Count == 0) Sheet.T(d, In, y, SideW - 2 * In, "None", 14, Sheet.Soft);
         int fit = Math.Max(1, (int)((high - HeadH - 8) / 24)), show = areas.Count > fit ? fit - 1 : areas.Count;
         foreach (var (area, n) in areas.Take(show).Append(("Other areas", areas.Skip(show).Sum(a => a.N))).Where(a => a.Item2 > 0)) { Sheet.T(d, In, y, 180, area, 14, Sheet.Soft); Sheet.T(d, SideW - 2 - In - 40, y, 40, Sheet.N(n), 14, Sheet.Txt, false, 1); y += 24; }

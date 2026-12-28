@@ -23,7 +23,7 @@ internal sealed class DayMan
     public readonly List<double> Last = new(); // his marks in the last five, the latest last; 0: he didn't play
     public int Weight; public string Standing = "";       // his place among the players: 0 none to speak of, 3 a team leader
     public double Mood = double.NaN;           // how happy he is with his playing time, -100 to 100
-    public string Took = ""; public int TookLevel = -1;   // how he took it, FM's words and its number for them
+    public string Took = ""; public int TookLevel = -1; public bool Doubts;   // how he took it, FM's words and its number for them; Doubts: a word that is no more than uneasy where it is said (MeetRule)
     public bool Picked, Off; public int Row = -1;         // chosen to be spoken to alone; can't be; his row in FM's list
 }
 
@@ -75,6 +75,8 @@ internal sealed class DayFacts
     public uint? LeagueOne, LeagueTwo;          // the competition's own colours
     public string Title = "", Yes = "", No = "", Heading = "", Plan = "";       // the box before the match and Instant Result, FM's words; Plan: the match plan chosen, "" where there are none
     public BreakFacts Report;                  // from a break on: the match as the report just before had it
+    public bool Room;                          // a press conference (PressRoomPlan.cs) or a talk with players (MeetingPlan.cs)
+    public bool Meets; public float Kept;      // a talk with players; Kept: how much of the middle's foot is another part's
     public bool Bare;                          // after a match nothing is known of: only what is asked, and the score
     public bool Ready = true;                  // enough has come for the panels to be filled; until then they stand empty in their places
     public readonly List<(string Asked, string Said)> Past = new();             // the questions already answered, and what you said

@@ -11,7 +11,8 @@ namespace Outlier;
 //  * How both look: skin/variants/16x9/styles/navigation.add.uss. Here: olr-rail-open on the list, the count of messages on its icon or at the
 //    row's end, and the bar with the list drawn over the pages.
 //  * The top bar makes room on pages whose tabs need it (BarRoomRule): the club's name goes (olr-bar-tight, on the Data Hub always), then the tabs
-//    stand closer (olr-bar-close), then the panel of a person's or club's name is smaller (olr-bar-narrow).
+//    stand closer (olr-bar-close), then the panel of a person's or club's name is smaller (olr-bar-narrow), then the tabs' letters
+//    are smaller (olr-bar-small).
 internal static class RailFold
 {
     private static readonly RailFoldRule Rule = new();
@@ -131,7 +132,7 @@ internal static class RailFold
             int step = BarTabs.On ? 1 : Room.Step(page);
             if (step == _step) return;
             _step = step;
-            _bar.EnableInClassList("olr-bar-tight", step > 0); _bar.EnableInClassList("olr-bar-close", step > 1); _bar.EnableInClassList("olr-bar-narrow", step > 2);
+            _bar.EnableInClassList("olr-bar-tight", step > 0); _bar.EnableInClassList("olr-bar-close", step > 1); _bar.EnableInClassList("olr-bar-narrow", step > 2); _bar.EnableInClassList("olr-bar-small", step > 3);
         }
         catch (Exception e) { Fail(e); }
     }

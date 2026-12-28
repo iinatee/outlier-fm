@@ -3,11 +3,11 @@ using System.Collections.Generic;
 namespace Outlier;
 
 // 16:9: how much of the top bar gives way on a page whose tabs don't all fit (RailFold.cs, Bar). Each step takes a little more: the club's name
-// goes, the tabs stand closer, a person's or club's name has a smaller panel. A page keeps its step, so that its bar doesn't move when it is
-// opened again. No game types, so the tests can run it.
+// goes, the tabs stand closer, a person's or club's name has a smaller panel, the tabs' letters
+// are smaller. A page keeps its step, so that its bar doesn't move when it is opened again. No game types, so the tests can run it.
 internal sealed class BarRoomRule
 {
-    internal const int Most = 3;
+    internal const int Most = 4;
     // FM lays the bar out anew as a page comes up, and after each step: tabs that are still too wide after this long don't fit
     internal const float Wait = 0.12f;
 

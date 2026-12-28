@@ -13,7 +13,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParentAndTilesAreApart(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h)))
         {
             bool card = name.StartsWith("card");
             Inside(name, page, w, card ? h + 54 : h);
@@ -41,7 +41,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h))) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
         {
             if (k.Wrap) Check(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{name}: \"{k.Text}\" wraps past {k.H}");
             else if (k.Narrow) Check(HomePlan.Slim(k.Text, k.Size) <= k.W + 1.5f || k.Size <= 16.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
@@ -54,7 +54,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void NoLineLiesOnAnother(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids)
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h))) foreach (var tile in page.Kids)
         {
             var all = new List<(string Text, float X, float Y, float W, float H)>(); Walk(tile, 0, 0);
             for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++)
@@ -264,4 +264,12 @@ public class MatchDayPlanTests
 
     // (what a list that scrolls has further down isn't in view)
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+
+    [Fact]
+    public void AReasonStandsBesideHowHeIs()
+    {
+        Assert.Equal(("Doubtful", "Moderate calf muscle strain"), Assert.Single(MatchDayPlan.Reason("Doubtful, moderate calf muscle strain")));
+        Assert.Equal(("", "Twisted ankle"), Assert.Single(MatchDayPlan.Reason("Twisted ankle")));
+        Assert.Equal(("", "Out, 3 weeks"), Assert.Single(MatchDayPlan.Reason("Out, 3 weeks")));
+    }
 }

@@ -37,7 +37,7 @@ internal static class RecruitOffers
         public readonly Purse Purse = new();
         public readonly Named Us = new() { Kind = 1 };
         public readonly List<string> Kinds = new();                // FM's numbers for a kind, a state and a way, for the log
-        public float From, At; public int Seen; public bool None;
+        public float From, At; public int Seen; public bool None, Day;      // Day: the first of a new day
     }
 
     private static Reading _next, _live;                           // under way; the one shown, while it is still listened to
@@ -54,27 +54,80 @@ internal static class RecruitOffers
     // Shown as it is, what is known would be of yesterday, or from before something was done to an offer
     internal static bool Behind => _deals == null || _stale || _moved;
     // An answer is given to one of FM's own offers. While they are being read again it isn't certain that each button still has the one it
-    // is drawn beside, so none can be pressed for that moment (FmButton)
+    // is drawn beside, so a press waits for that moment (FmButton, HeldPress)
     internal static bool Unsure => Behind || _next != null;
-    internal static readonly AnswerLock Lock = new();
-    // An answer has gone to FM: what it says of the offers next is for the log
-    internal static void Pressed(float now, string what) { Lock.Pressed(now); _notes = Math.Min(_notes, 9); Note(what); }
+    private sealed class Mine : AnswerDesk
+    {
+        internal override bool Unsure => RecruitOffers.Unsure;
+        internal override string Says(FmAct act) => RecruitOffers.Says(act);
+        internal override bool Current(FmAct act) => RecruitOffers.Current(act);
+        internal override void Heard(FmAct act) => RecruitOffers.Heard(act);
+        internal override bool Pressed(float now, FmAct act, bool can, bool going, int held) => RecruitOffers.Pressed(now, act, can, going, held);
+    }
+    internal static readonly AnswerDesk Desk = new Mine();
+    internal static AnswerLock Lock => Desk.Lock;
+    internal static HeldPress Held => Desk.Held;
+    private static readonly Replies Given = new();                 // what was answered, and the offers' places on the open page
+    private static string _rows = "";
+
+    // An answer has gone to FM (can: its button could be pressed; going: FM has it in line). True: the page says so from now on. What FM says
+    // of the offer next is for the log
+    internal static bool Pressed(float now, FmAct act, bool can, bool going, int held = -1)
+    {
+        Lock.Pressed(act.Offer, now);
+        _notes = Math.Min(_notes, 8);
+        Note($"{act.Text} pressed ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")}{(held < 0 ? "" : $", held for {held} ms")})");
+        var d = can ? _deals?.Find(x => x.Id == act.Offer) : null;
+        if (d == null || RecruitDraw.ReplyBy(act.Cell, d) is not (> Reply.None and var r)) return false;
+        Given.Press(d, r, now);
+        Again(now);
+        return true;
+    }
+    // What an offer says, for a press that has to wait. Talks can be opened whatever it says; null: there is no such offer
+    internal static string Says(FmAct act) => Says(act.Offer, act.Cell);
+    private static string Says(string offer, string cell) => _deals?.Find(d => d.Id == offer && !d.Left) is { } d ? cell == RecruitDraw.Cell.Open ? "" : OfferRule.Same(d) : null;
+    // The button is for the offer as it was read last, not for the one before a reading that is about to be drawn
+    internal static bool Current(FmAct act) => _deals?.Find(d => d.Id == act.Offer) is { } d && $"{d.Id} {d.Ref}".Trim() == act.Key;
+    internal static void Heard(FmAct act) { _notes = Math.Min(_notes, 8); Note($"{act.Text} pressed ({act.Key}) while {(Unsure ? "the offers are read" : "FM's button isn't ready")}: held"); }
+    // Those that wait, against what FM says now
+    private static void Waiting(float now, bool seen)
+    {
+        if (!Held.Any) return;
+        if (!seen) { Held.Clear(); return; }
+        foreach (string id in Held.Offers)
+        {
+            string cell = Held.Cell(id); var d = _deals?.Find(x => x.Id == id);
+            bool? can = cell switch { RecruitDraw.Cell.Accept => d?.CanAccept, RecruitDraw.Cell.Stall => d?.CanStall, RecruitDraw.Cell.End => d?.CanEnd, _ => d?.CanTalk };
+            if (Held.Check(id, Says(id, cell), can, !Unsure, now) is { Length: > 0 } why) Note($"the press held for {id} is let go: {why}");
+        }
+    }
+    // The offers as FM gave them last, with what has been done to them since
+    private static void Again(float now) { if (_deals != null) Say(_deals.Where(d => !d.Left).ToList(), _purse, now); }
+    private static string Allows(Dealing d) { static string Y(bool? b) => b == null ? "?" : b.Value ? "yes" : "no"; return $"state {d.Code}{(d.Answer ? ", to answer" : "")}; can be accepted {Y(d.CanAccept)}, stalled {Y(d.CanStall)}, ended {Y(d.CanEnd)}"; }
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("offers: " + s); }
 
-    internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Version++; }
+    internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Given.Clear(); Held.Clear(); Version++; }
     internal static void End() { _next?.A.End(); _live?.A.End(); _next = _live = null; }
-    internal static void Stale() => _stale = true;
+    internal static void Stale() { _stale = true; Given.Leave(); Held.Clear(); }
     internal static void Failed(float now, string why) { End(); _retryAt = ++_faults > ClubStage.MaxFaults ? float.MaxValue : now + 10f * _faults; Note($"a fault: {why}"); }
     internal static void Changed(float at) { _moved = true; Want(at); }
     private static void Want(float at) { if (_wantAt < 0 || at < _wantAt) _wantAt = at; }
 
     // Each frame. seen: the screen is open, or being opened
-    internal static void Step(float now, bool seen)
+    internal static void Step(float now, bool seen) { Turn(now, seen); Waiting(now, seen); }
+    private static void Turn(float now, bool seen)
     {
         if (seen && !_seen && _next == null && now - _readAt > Fresh_) Want(now);
+        bool opened = seen && !_seen;
         _seen = seen;
         if (seen) _seenAt = now;
+        if (opened) { Given.Leave(); Again(now); Lock.Moved(-100f); }      // nobody has seen the places they had before
+        foreach (string id in Given.Due(now))
+        {
+            Again(now);
+            if (_deals?.Find(d => d.Id == id) is { } d) Note($"{id} {(d.Reply == Reply.None ? "is as it was before that answer" : d.Reply)}: {Allows(d)}{(d.Left ? "; gone from FM's lists" : "")}");
+        }
         if (_next == null && Due(now, seen)) Begin(now);
         if (_next is { } r)
         {
@@ -99,8 +152,9 @@ internal static class RecruitOffers
 
     private static void Begin(float now)
     {
+        bool day = _stale;
         _wantAt = -1f; _moved |= _stale; _stale = false;
-        var r = _next = new Reading { From = now }; var a = r.A; var club = ClubOurs.Club; var p = r.Purse;
+        var r = _next = new Reading { From = now, Day = day }; var a = r.A; var club = ClubOurs.Club; var p = r.Purse;
         // FM needs no names beside an ask for an offer. Those that have them are asked too, and count where the bare ones aren't answered:
         // of the two kinds one went quiet for minutes after a Continue in the owner's game (0.12.0, 04:49:56). A player's facts need them
         r.Place = ClubAsk.PlaceOf(club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
@@ -235,12 +289,13 @@ internal static class RecruitOffers
         _voids = _faults = 0; _moved = _wantAt >= 0;                         // changed again while it was read
         _live?.A.End(); _live = r;
         bool first = _deals == null; int was = Version;
+        if (r.Day) Given.Leave();                                            // what is new today stands where it belongs, not last
         Say(r, now);
         if (_alarm && ++_alarms == 3) Note("FM's lists come again with nothing new in them: only how many there are is gone by");
         if (Version != was) _alarms = 0;
         _alarm = false;
         if (first || Version != was)
-            Note($"{r.All.Count} in FM's lists, {_deals.Count} once each ({_deals.Count(d => d.In)} in, {_deals.Count(d => !d.In)} out, {_deals.Count(d => d.Answer)} to answer) in {(now - r.From) * 1000:0} ms, {r.A.Count} asks; {string.Join("; ", r.Kinds.Distinct().Take(6))}; not answered: {r.A.Missing}");
+            Note($"{r.All.Count} in FM's lists, {_deals.Count} once each ({_deals.Count(d => d.In)} in, {_deals.Count(d => !d.In)} out, {_deals.Count(d => d.Answer)} to answer, {_deals.Count(d => d.CanEnd == true)} can be ended) in {(now - r.From) * 1000:0} ms, {r.A.Count} asks; {string.Join("; ", r.Kinds.Distinct().Take(6))}; not answered: {r.A.Missing}");
         foreach (var d in _deals)
         {
             var p = d.P; var c = d.Club;
@@ -252,11 +307,15 @@ internal static class RecruitOffers
     private static void Say(Reading r, float now)
     {
         r.Seen = r.A.Version;
-        var l = OfferRule.From(r.All, r.Us, r.Purse, i => Lists[i].Loan);
-        string says = OfferRule.Says(l, r.Purse);
+        Say(OfferRule.From(r.All, r.Us, r.Purse, i => Lists[i].Loan), r.Purse, now);
+    }
+    private static void Say(List<Dealing> l, Purse p, float now)
+    {
+        l = Given.Settle(l, _deals, now, _seen);
+        string rows = OfferRule.Rows(l), says = rows + OfferRule.Says(l, p);
         bool same = _deals != null && says == _says;
-        if (_deals != null && !same && !_deals.Select(d => (d.Id, d.Ref, d.In)).SequenceEqual(l.Select(d => (d.Id, d.Ref, d.In)))) Lock.Moved(now);
-        _deals = l; _purse = r.Purse; _says = says;
+        if (_deals != null && rows != _rows) Lock.Moved(now);
+        _deals = l; _purse = p; _says = says; _rows = rows;
         if (!same) Version++;
     }
 
