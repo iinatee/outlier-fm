@@ -32,7 +32,7 @@ namespace Outlier;
 //    then; FM's page is looked at every 0.03 s after a press, not every 0.1 s, and only what says something else is drawn again. In 0.23.0 a press showed after 0.18
 //    to 0.4 s, and then all of the page changed from one frame to the next.
 //  * A press conference is an interview with a room round it: the same session of FM's, read, pressed and followed the same way. What only it has: MatchDayRoom.cs.
-//  * A talk with a player, his agent or the team is one too: MatchDayMeet.cs.
+//  * A talk with a player, his agent or the team is one too: MatchDayMeet.cs. How these and a press conference come onto the screen: MatchDayOpen.cs.
 // [Views] MatchDayPages, MatchDayCards, PressConference, PlayerTalks, TeamMeetings, AgentWindow. Log: "matchday:".
 internal static partial class MatchDay
 {
@@ -128,7 +128,7 @@ internal static partial class MatchDay
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
-        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
+        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
         public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
@@ -167,12 +167,13 @@ internal static partial class MatchDay
         var p = _p = new Page { Panel = panel, Which = which, After = name == Post, Room = room, Meet = meets ? kind : null, From = Time.realtimeSinceStartup };
         // out of sight before its first layout
         Hide(p); if (which == Box) TeamGaps.Again(p.From);
-        return p.Fm.Count > 0;
+        if (room) Covered(p);
+        return p.Held || p.Fm.Count > 0;
     }
 
     // The match is on: nothing is asked from here on
     private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; _heard = null; Did.Clear(); MatchBreak.Drop(); TeamGaps.Forget(); }
-    public static void NewSave() { Kickoff(); _left = null; }
+    public static void NewSave() { Kickoff(); Gone(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
     private static void Hide(Page p)
@@ -197,9 +198,8 @@ internal static partial class MatchDay
     {
         if (_p is not { } p) return;
         if (p is { Which: Talk, Shown: true } && _r is { Late: true } r) _heard = (r.F.Us.Eleven.ToList(), r.F.Us.Bench.ToList());
-        Carry(p); _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
-        try { p.View?.Dispose(); } catch { }
-        try { p.Host?.RemoveFromHierarchy(); } catch { }
+        Carry(p); bool stays = Stays(p); _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
+        if (!stays) { try { p.View?.Dispose(); } catch { } try { p.Host?.RemoveFromHierarchy(); } catch { } }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; if (p.Boxed) e.style.translate = StyleKeyword.Null; } catch { }
         if (p.Room) Barred(p);
         p.Gaps?.End(); if (p.Boxed || p.Which == Gaps) { _box?.End(); _box = null; }
@@ -214,7 +214,7 @@ internal static partial class MatchDay
 
     public static void Tick(float now)
     {
-        MatchBreak.Ground(now); TeamGaps.Reading(now);
+        MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now);
         if (_p == null && _r == null) return;
         try
         {
@@ -320,7 +320,7 @@ internal static partial class MatchDay
         if (!Measure(p, out float w, out float h, out float top, out float k)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
         if (!Fits(p, w, h)) { if (now - p.From > 0.15f) Leave($"{w:0} x {h:0} is too little room"); return false; }
         if (p.Fm.Count == 0) { Leave("FM's part of it was not found"); return false; }
-        BlackBox.Made(Part);
+        BlackBox.Made(Part); p.Root = p.Panel.panel.visualTree;
         p.W = w; p.H = h; p.Top = top; p.K = k;
         p.Host = new VisualElement { name = "olr-match-day" };
         var s = p.Host.style;
@@ -928,7 +928,7 @@ internal static partial class MatchDay
     {
         try
         {
-            if (_p != p) return;
+            if (_p != p || Coming) return;
             if (p.Which == Gaps) { Chosen(p, what); return; }
             var r = p.Boxed ? _box : _r; if (r == null) return;
             var f = r.F; int at = what.IndexOf(':'); string head = at < 0 ? what : what.Substring(0, at), arg = at < 0 ? "" : what.Substring(at + 1);
@@ -951,7 +951,7 @@ internal static partial class MatchDay
                     if (r.Meet is { Good: false } || p.Do != null || Find(r, arg) is not { } s) return;
                     p.Do = new Press { Path = arg, Text = s.Say.Text, Parent = s.Parent, Item = s.Item, From = Time.realtimeSinceStartup };
                     // seen at once, before FM has said anything to it
-                    if (s.Item < 0 && (arg.StartsWith("opt") || arg.StartsWith("req"))) { r.Chose = s.Say.Text; r.Kept = f.Says.ToList(); f.Said = r.Chose; p.Light = true; if (r.Meet != null) r.Meet.Owed = r.Chose; }
+                    if (s.Item < 0 && (arg.StartsWith("opt") || arg.StartsWith("req"))) { r.Chose = s.Say.Text; r.Kept = f.Says.ToList(); f.Said = r.Chose; p.Light = true; if (r.Meet != null) { r.Meet.Owed = r.Chose; p.PressedAt = Time.realtimeSinceStartup; } }
                     return;
             }
         }
@@ -1284,7 +1284,7 @@ internal static partial class MatchDay
         bool done = p.View.Pump(!p.Shown ? 12 : p.Speaks ? 3 : 1.5);
         Faded(p, now);
         if (!done || p.Shown || p.Built < 0) return;
-        p.Shown = true; if (!p.Speaks) p.FadeFrom = Beat.Clock; _faults = 0;
+        p.Shown = true; p.ShownAt = now; if (!p.Speaks) p.FadeFrom = Beat.Clock; _faults = 0;
         if (_notes < 40) Note($"{Name(p)}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
     }
 
