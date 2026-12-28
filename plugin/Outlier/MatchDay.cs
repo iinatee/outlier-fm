@@ -121,7 +121,7 @@ internal static partial class MatchDay
 
     private sealed class Page
     {
-        public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
+        public VisualElement Panel, Host, Bar, Behind; public readonly List<VisualElement> Fm = new();
         public ClubView View; public int Which; public bool Home = true, Shown, Known, After, Room, Framed, Light;      // Framed: its panels stand; Light: what was pressed is to be seen at once
         public float From, W, H, Top, K = 1, NextLook, DrawnAt, Up = -1f, GroupTill, TurnTill; public double FadeFrom = -1; public int Built = -1, Asked;
         public Press Do; public TextElement Title; public float TitleAt;
@@ -180,7 +180,7 @@ internal static partial class MatchDay
     {
         try
         {
-            if (p.Window) { for (int i = 0; i < p.Panel.hierarchy.childCount; i++) if (p.Panel.hierarchy[i] is { } e && e.name != "olr-match-day") p.Fm.Add(e); }
+            if (p.Window) { for (int i = 0; i < p.Panel.hierarchy.childCount; i++) if (p.Panel.hierarchy[i] is { } e && e.name is not ("olr-match-day" or "olr-match-day-behind")) p.Fm.Add(e); }
             else if (p.Room) Bare(p);
             else if (p.Boxed) { if (p.Panel.Q("notifications-modal-dialog-quit-without-saving", (string)null) is { } d) p.Fm.Add(d); }
             else if (p.Which == Talk) { if (p.Panel.Q("BindingRoot_TeamTalkPanel", (string)null) is { } b) p.Fm.Add(b); }
@@ -199,7 +199,7 @@ internal static partial class MatchDay
         if (_p is not { } p) return;
         if (p is { Which: Talk, Shown: true } && _r is { Late: true } r) _heard = (r.F.Us.Eleven.ToList(), r.F.Us.Bench.ToList());
         Carry(p); bool stays = Stays(p); _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
-        if (!stays) { try { p.View?.Dispose(); } catch { } try { p.Host?.RemoveFromHierarchy(); } catch { } }
+        if (!stays) { try { p.View?.Dispose(); } catch { } try { p.Behind?.RemoveFromHierarchy(); p.Host?.RemoveFromHierarchy(); } catch { } }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; if (p.Boxed) e.style.translate = StyleKeyword.Null; } catch { }
         if (p.Room) Barred(p);
         p.Gaps?.End(); if (p.Boxed || p.Which == Gaps) { _box?.End(); _box = null; }
@@ -327,13 +327,13 @@ internal static partial class MatchDay
         s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w * k; s.height = h * k; if (!p.Speaks) s.opacity = 0;
         s.overflow = Overflow.Hidden;
         if (p.Card || p.Boxed) p.Host.pickingMode = p.Card ? PickingMode.Ignore : PickingMode.Position;
-        else if (p.Window) { s.backgroundColor = Hex(Olr.Well); s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 10 * k; Border(p.Host, 1, Hex(Olr.EdgeStrong)); }
+        else if (p.Window) { s.backgroundColor = Hex(Olr.Well); s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = Olr.Panel * k; Border(p.Host, 1, Hex(Olr.EdgeStrong)); }
         else s.backgroundColor = Hex(p.Speaks && !p.Room ? MatchGrid.Shade : Olr.Deep);
         p.View = new ClubView("olr-match-day-view", Part, what => Clicked(p, what)) { Zoom = k };
         p.Host.Add(p.View.Root);
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
-        if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else p.Panel.hierarchy.Add(p.Host);
+        if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) p.Panel.hierarchy.Add(p.Behind = Behind()); p.Panel.hierarchy.Add(p.Host); }
         if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }

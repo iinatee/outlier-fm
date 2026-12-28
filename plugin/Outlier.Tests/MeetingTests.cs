@@ -103,6 +103,21 @@ public class MeetingTests
     [Fact]
     public void AFactFmDoesNotGiveIsLeftOut() { var l = Words(Page("meeting-bare")); foreach (string s in new[] { "Release clause", "Wage", "Morale" }) Assert.DoesNotContain(s, l); }
 
+    // Owner 28 Dec 2026, 22:08: "can the conversation be clearer who is saying what"
+    [Fact]
+    public void YoursIsAtTheRightAndHisAtTheLeftInTheOrderItWasSaid()
+    {
+        var page = Page("meeting-chat-eze"); var said = All(page.Kids.Single(k => k.Key == "past")).Single(k => k.Sig == "spoken"); Assert.True(said.FromEnd);
+        var l = said.Kids.Where(k => k.Kids?.Any(q => q.Wrap && q.Text != null) == true).Select(k => (k.X, Right: k.X + k.W, k.Y, Text: k.Kids.Single(q => q.Wrap).Text)).ToList();
+        Assert.Equal(new[] { "You wanted to see me? Shall we get down to business?", "I think you've trained really well lately, keep it up!", "I appreciate you noticing, thanks.", "Thanks boss. See you at training." }, l.OrderBy(q => q.Y).Select(q => q.Text));
+        foreach (int i in new[] { 0, 2, 3 }) { Assert.Equal(l[0].X, l[i].X); Assert.True(l[i].X < 70); } Assert.True(l[1].Right > said.W - 70); Assert.Equal(3, said.Kids.Count(k => k.Face != null || All(k).Any(q => q.Face != null)));
+        Assert.DoesNotContain(page.Kids, k => k.Key == "yours");       // it stands in the conversation
+    }
+    [Fact]
+    public void WhatFmSaysOfATalkIsNotPutInHisMouth() => Assert.Null(Page("meeting-chat-over").Kids.Single(k => k.Key == "question").Kids.FirstOrDefault(k => k.Draw != null));
+    [Fact]
+    public void TheWindowKeepsItsHeightThroughATalk() { foreach (var (name, b) in Meetings.Pages()) if (name.Contains("agent") || name.Contains("chat")) Assert.Equal(MatchGrid.MeetTall(name.Contains("agent") ? MeetKind.Agent : MeetKind.Chat), b.H); Assert.True(MatchGrid.MeetH + 20 <= 945); }
+
     // FM asks an agent in its window for short talks (run of 0.48.0): "Player chat" was shown for him, without what he asks for
     [Fact]
     public void WhoSpeaksSaysWhoseWindowItIs()

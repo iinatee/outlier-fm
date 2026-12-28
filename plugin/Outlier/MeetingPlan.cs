@@ -269,17 +269,18 @@ internal static partial class MatchGrid
     // Framed as FM's other windows of ours are (TeamGapsPlan): a heading bar with the cross, the room and what is to be known of him in one box, under it what can be said and what he wants or
     // feels in a panel each, and at the foot how to end it. The height stays through a talk: a window that grows with each answer would jump
     internal const float ChatH = 748, FrameH = 46, FrameFoot = 56, FactsH = 58;
+    internal static float MeetTall(MeetKind k) => k == MeetKind.Agent ? MeetH : ChatH;
     internal static Bx MeetWindow(MeetFacts r, bool still = false)
     {
-        var f = r.Day; var m = r.Man; bool agent = r.Kind == MeetKind.Agent; float tall = agent ? MeetH : ChatH; var page = new Bx { W = MeetW, H = tall, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = Olr.Panel, Kids = new() };
-        const float wall = 214, pad = 14, gap = 10; float w = MeetW - 2, h = tall - 2; bool abroad = agent && m.Club.Is; string who = string.Join("  \u00b7  ", (agent ? new[] { f.Paper, r.Sort, r.Bond } : new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), m.Nation }).Where(s => s != ""));
+        var f = r.Day; var m = r.Man; bool agent = r.Kind == MeetKind.Agent; float tall = MeetTall(r.Kind); var page = new Bx { W = MeetW, H = tall, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = Olr.Panel, Kids = new() };
+        const float wall = 214, pad = 14, gap = 10; float w = MeetW - 2, h = tall - 2; string who = string.Join("  \u00b7  ", (agent ? new[] { f.Paper, r.Sort, r.Bond } : new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), m.Nation }).Where(s => s != ""));
         var bar = page.Add(new Bx { Key = "ground", W = MeetW, H = tall, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = Olr.Panel }); Band(bar, w, FrameH); string name = agent ? "Agent talk" : "Player talk"; bar.Add(new Bx { X = pad + 2, Y = 9, W = HomePlan.Slim(name.ToUpperInvariant(), 18) + 4, H = 27, Text = name.ToUpperInvariant(), Size = 18, Ink = Title, Bold = true, Narrow = true });
         var x = page.Add(new Bx { Key = "close", X = w - 8 - 30, Y = 9, W = 30, H = 30, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule }); x.Add(new Bx { X = 1, Y = 1, W = 28, H = 28, Draw = p => { p.Path(new[] { 9f, 9f, 19f, 19f }, White, 1, 1.8f); p.Path(new[] { 19f, 9f, 9f, 19f }, White, 1, 1.8f); } });
         // the room, and in one row under it what is to be known of him
-        float bw = w - 2 * pad, left = 1 + pad, top = 1 + FrameH + pad; var facts = MeetRule.Brief(m, !agent, f.Settled); float fh = facts.Count > 0 ? FactsH : 0;
+        float bw = w - 2 * pad, left = 1 + pad, top = 1 + FrameH + pad; var facts = MeetRule.Brief(m, !agent, f.Settled); const float fh = FactsH;      // (its room is there before they are: nothing moves when they come)
         page.Add(new Bx { Key = "stage", X = left, Y = top, W = bw, H = wall + fh + 2, Fill = Olr.Tile, Edge = Olr.Edge, Round = Olr.Panel }); var side = agent ? new DaySide() : f.Us; if (agent) { side.H.Team = m.Club; side.H.One = m.One; side.H.Two = m.Two; }
         Wall(page, f, new Stage { Club = side.H.Team, Ink = Inked(side), You = r.Room.Boss, Beside = agent ? m.P : new(), H = wall, Cut = agent ? 166 : 190, Mine = 118, At = 18, Said = agent ? 270 : 290, Cross = 0, Talk = true, Under = who, Words = f.Question != "" ? f.Question : f.Done ? r.Sum != "" ? r.Sum : "The meeting has ended" : "", Yours = f.Says.Count == 0 && r.Past.Count > 1 ? "" : Yours(r), Before = Lines(r) }, left + 1, top + 1, bw - 2);
-        if (fh > 0)
+        if (facts.Count > 0)
         {
             var row = page.Add(new Bx { Key = "man", X = left + 1, Y = top + 1 + wall, W = bw - 2, H = fh }); float cw = (bw - 2) / facts.Count;
             for (int i = 0; i < facts.Count; i++) { var (what, much, stars) = facts[i]; if (i > 0) row.Add(new Bx { X = i * cw, Y = 11, W = 1, H = fh - 22, Fill = Rule }); T(row, i * cw + 16, 8, cw - 24, what, 12.5f, Grey); if (stars is { Known: true } q) row.Add(new Bx { X = i * cw + 16, Y = 31, W = 80, H = 16, Stars = q }); else ReportPlan.Fit(row, i * cw + 16, 28, cw - 24, much, 15, White); }

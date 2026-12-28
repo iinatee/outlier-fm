@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Pop-up talks: a window with a frame of its own, and who says what (NOT YET SEEN IN GAME)
+
+The owner on 0.49, 22:01: "Pop up interaction windows need better framing in the next update."; 22:08 of the first drawing: "Better - can the conversation be clearer who is saying what"; 22:13 "Build it as drawn". For short talks with a player and an agent's window (`MeetingPlan.MeetWindow`). Press conferences, meetings and the interview in the tunnel stay as they are.
+
+- **The page behind steps back** (`MatchDayMeet.Behind`, 65%, the theme's darkest). It lies in FM's panel, comes and goes with it, is never pressed, and stays between two windows of an agent.
+- **The frame:** a heading bar with the cross, as in Team Selection's window; the room with what is known of the player in one row under it; your answers, and his happiness or demands, in a panel each; End Chat at the foot. 1080 x 748 for a talk, 1080 x 810 for an agent, the same from the first line to the last.
+- **Who says what** (`MatchGridStage.Pointed`, `Spoken`): every line in a bubble that points at whoever says it, theirs at the left, yours at the right in the highlight's colour, with a face and a name, from the first line to the last. A long talk opens at its end (`Bx.FromEnd`). The agent stands beside his words, the player behind him. What FM reports of a talk is in no bubble.
+- While there are answers to give, what was said before is in the hover of your last answer.
+- Switches: `[Views] PlayerTalks`, `AgentWindow`. The code before it: 49ee695.
+
 ## 28 Dec 2026: A player's card in a match opens on the match
 
 Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.

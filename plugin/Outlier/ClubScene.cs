@@ -45,7 +45,7 @@ internal sealed class Bx
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
-    public bool Scrolls;
+    public bool Scrolls, FromEnd;              // FromEnd: it opens at its last line, and goes there again when one is added
     // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
     // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
     public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;

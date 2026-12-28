@@ -15,7 +15,7 @@ namespace Outlier;
 // Log: "matchday: ... on the screen".
 internal static partial class MatchDay
 {
-    private static (VisualElement Host, ClubView View, float At)? _staying;       // the window before this one
+    private static (VisualElement Host, VisualElement Behind, ClubView View, float At)? _staying;       // the window before this one
 
     // Out of sight, and nothing in it can be pressed yet
     internal static bool Coming => _p is { Held: true } p && Fade.Holding(p.Panel);
@@ -46,7 +46,7 @@ internal static partial class MatchDay
             if (p.Root?.panel == null) return false;
             Gone(); var s = p.Host.style; p.Host.RemoveFromHierarchy(); p.Host.pickingMode = PickingMode.Position;
             s.left = (float)System.Math.Round((p.Root.layout.width - p.W * p.K) / 2); s.top = (float)System.Math.Round((p.Root.layout.height - p.H * p.K) / 2);
-            p.Root.hierarchy.Add(p.Host); _staying = (p.Host, p.View, Time.realtimeSinceStartup); return true;
+            if (p.Behind is { } b) { b.RemoveFromHierarchy(); Behind(b, 0, 0, p.Root); p.Root.hierarchy.Add(b); } p.Root.hierarchy.Add(p.Host); _staying = (p.Host, p.Behind, p.View, Time.realtimeSinceStartup); return true;
         }
         catch { return false; }
     }
@@ -60,6 +60,6 @@ internal static partial class MatchDay
     {
         if (_staying is not { } w) return; _staying = null;
         try { w.View?.Dispose(); } catch { }
-        try { w.Host.RemoveFromHierarchy(); } catch { }
+        try { w.Behind?.RemoveFromHierarchy(); w.Host.RemoveFromHierarchy(); } catch { }
     }
 }
