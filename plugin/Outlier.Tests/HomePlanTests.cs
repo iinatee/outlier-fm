@@ -149,6 +149,17 @@ public class HomePlanTests
         }
     }
 
+    // 0.47.2 at 16:9: "Out Of Possession S..." in letters half as high as the others'
+    [Fact]
+    public void ALongSessionsNameIsReadAt16x9()
+    {
+        var f = Homes.Days(); string[] names = { "Out Of Possession Shape", "Out Of Possession Structure", "Out Of Possession Set Pieces" };
+        int n = 0; foreach (var s in f.Week.SelectMany(x => x.Sessions).Where(s => s.Kind != 7)) s.Name = names[n++ % 3];
+        var said = All(HomePlan.Build(f, 0, 2061, 1111).Kids.First(k => k.Key == "week")).Where(k => k.Text != null).ToList();
+        foreach (var name in names) Assert.Contains(name, string.Join(" ", said.Select(k => k.Text)));
+        Assert.All(said.Where(k => names.Any(q => q.Contains(k.Text))), k => Assert.True(k.Size >= 9, $"{k.Text} at {k.Size}"));
+    }
+
     [Fact]
     public void ScreensNarrowerThanAnUltrawideKeepFmsTiles()
     {

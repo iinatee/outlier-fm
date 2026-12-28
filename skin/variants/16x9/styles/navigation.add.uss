@@ -84,17 +84,17 @@
     display: none;
 }
 
-#olr-bar-tabs .secondary-navigation-tab-text {
-    font-size: 13px;
-}
-
-/* the next two steps, where that is not enough: the tabs stand closer, and a player's or club's name has a smaller panel */
+/* the next steps, where that is not enough: the tabs stand closer, a player's or club's name has a smaller panel, the tabs smaller letters */
 .olr-bar-close #MainNavigationBar .olr-nav-sub.olr-nav-sub {
     padding: 0 8px;
 }
 
 .olr-bar-narrow .olr-nav-who {
     width: 140px;
+}
+
+.olr-bar-small #MainNavigationBar .secondary-navigation-tab-text {
+    font-size: 12px;
 }
 
 .olr-bar-close #MainNavigationBar .olr-tab-line.olr-tab-line {

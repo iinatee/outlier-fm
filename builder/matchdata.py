@@ -36,7 +36,7 @@ TABLE_ROW = ('LoansBlockSuggestions_Phone', '0183bee96a3bacd46b8cf4a68d84b9b5')
 PICK_ROW = ('HallOfFameBlock-Phone', 'e4d625eada7f5494995fba53bdf50064')
 PAGE = ('PassMaps_BlockPhone', 'e1464e7c18a5fab47b7ddbc32854c837')      # the page itself: FM's file of the match doesn't know pass maps and heat maps
 DUGOUT = ('Dugout_4x2', 'a06437511db2d4c43a714c317442d40f')     # FM's own
-BREAK = ('SeasonPreview_KeyPlayersBlock-Phone', '09608294492a9c9488042de93e4fd586')      # what the plugin's report at half-time and full time reads
+BREAK = ('DebugNewsRow', '7ff681c74cf201743938ee26a042e544')      # what the plugin's report at half-time and full time reads
 
 # a player's figures: heading, how wide, how it is written
 FIGURES = (('Distance', 64.0), ('Passes', 62.0), ('Key', 39.0), ('Rating', 52.0))

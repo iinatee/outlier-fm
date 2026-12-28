@@ -21,7 +21,7 @@ import struct
 from engine import ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
 from negotiation import _bare, _box, _copy, _kind, _parent, _texts, _text_of
 from pitch import Inline, Share, _instance, _twin
-from popup import Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
+from popup import WHOLE, Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
 from rework import _move
 
 UID = 1801000001
@@ -273,7 +273,8 @@ def _home_grown(b, row, team, words=True, small=None):
     if words:                                                                       # room for FM's words
         plain, says = b.filled(done, 'person.HomeGrownStatusText')
         c = b.cell(says, label, 'person.HomeGrownStatusText', second=True)
-        if small: small.put(b.t.children(c)[-1], font_size=12.0)          # 16:9: "Trained in Country/..." beside its label
+        if small:                                                                   # 16:9: "Trained in Country/Re..." beside its label: smaller, and narrower where that isn't enough
+            says = b.t.children(c)[-1]; small.put(says, font_size=12.0, text_align='middle-left'); b.t.add_class(says, WHOLE); _set(b.t, says, SquashToFit=1)
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)

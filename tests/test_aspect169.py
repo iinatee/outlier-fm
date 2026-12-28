@@ -242,3 +242,11 @@ def test_injuries_at_16x9_show_when_each_player_is_back():
     for c in ('injury-detailed', 'injury-severity', 'Injury-treatment'):
         assert new[c] == old[c]
     assert sum(new.values()) <= INJURIES_ROW_169 - 44
+
+
+def test_the_tactics_table_leaves_a_little_of_its_room_over():
+    """0.47.2: as wide as its view to the unit, the table had a scroll bar. It is about 1,105 wide; no column takes what is left"""
+    import aspect169
+    for view in aspect169.FIXED_169:
+        assert aspect169.WIDTHS_169[view]['name'][0] >= 208            # "Bruno Guimarães" beside shirt, icon and menu
+        assert all(w == least for w, least in aspect169.WIDTHS_169[view].values())
