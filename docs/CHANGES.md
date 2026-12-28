@@ -47,6 +47,7 @@ Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether i
 - Preferences > Outlier > Display > Side list: Expanded or Collapsed. Until it is chosen everything is as before: whole at 21:9, a strip of icons at 16:9 (`[Display] SideList = auto`). Saved with Confirm like the rest of the tab, and changed as the window closes; FM needn't be started again.
 - **Collapsed at 21:9:** the strip of 16:9. The page is 2,226 wide for 2,061: 27 columns of FM's tiles for 25. Layouts that were pinned to 25 give the two to one tile each: the list of fixtures, the table of a competition's Stages, the injured players, and the terms in contract and transfer talks (`SPARE` in rework.py and negotiation.py). With the list whole they are as before.
 - **Expanded at 16:9:** beside the whole list a page is two columns of tiles short of what FM's pages need, and would be cut. So everything is drawn about nine tenths as large, the bar and matches too (`SideSize.cs`: the size FM's panels are laid out for, as FM's Interface Scaling does it; FM's own setting stays). Nothing is resized where FM's scaling already leaves the room. If FM doesn't take the size, the list stays a strip and the log says so.
+- Pages move to the strip only while the list is up: matches, team selection and full-screen pages take the whole width in either shape.
 - The strip's look is in navigation.uss for both shapes; `RailFold.Slim` says what the list is, `RailFold.On` still that the screen is 16:9.
 - Log: "railfold: the page list is", "sidesize:".
 

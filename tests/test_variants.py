@@ -58,9 +58,10 @@ def test_twenty_columns_of_tiles_stand_beside_the_strip():
     """FM: columns = floor((page - 24 + 16) / 82.03); a page has 12 free at each side. The numbers of RailFoldRule.cs are the sheet's"""
     import re
     css = V.skin(SKIN, '16:9')['styles/navigation.uss'].decode(); num = lambda sel, prop: float(re.findall(re.escape(sel) + r' \{[^}]*?\b' + prop + r': (-?\d+)px', css)[-1])
-    page = '.olr-railed-slim .main-menu-layer-body.main-menu-layer-body.main-menu-layer-body'; left, right = num(page, 'left'), num(page, 'right')
+    page = '.olr-railed.olr-railed-slim .main-menu-layer-body.main-menu-layer-body'; left, right = num(page, 'left'), num(page, 'right')
     columns = lambda wide: int((wide - 24 + 16) / 82.03)
     assert columns(1680 - left - right) == 20 and columns(2257.5 - left - right) == 27                             # and at 21:9 what there was before the list
+    assert not re.search(r'(?<!olr-railed)\.olr-railed-slim ', css)                                                      # a match and team selection have no list: whole width
     strip = num('.olr-rail-slim', 'width'); assert left + 12 >= strip + 4 and right + 12 >= 4                      # free of the strip and of the edge
     rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'RailFoldRule.cs'), encoding='utf-8').read()
     assert f'Strip = {strip:g}f, List = {num(".olr-rail-open", "width"):g}f' in rule

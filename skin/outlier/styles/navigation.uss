@@ -424,9 +424,9 @@
    Preferences (RailFold.cs, which sets olr-rail-slim, olr-railed-slim and olr-rail-open). Everything in it is as wide as the open list whatever of it is
    seen, so nothing moves when it opens. The page begins 7 under the strip of 44 and ends 6 past the screen, so its tiles stand 5 from the strip and 6 from
    the edge: at 16:9 it is 1,649 wide, and FM's 20 columns need 1,648.6 (20 x 82.03 + 8); at 21:9 27 columns fit, as before there was a list. A wider
-   strip costs a column. The icon stands in the middle of the strip, the name begins just past its edge. */
-.olr-railed-slim .main-card-report-body.main-card-report-body.main-card-report-body,
-.olr-railed-slim .main-menu-layer-body.main-menu-layer-body.main-menu-layer-body {
+   strip costs a column. Only while the list is up (olr-railed): matches, team selection and full-screen pages take the whole width. The icon stands in the middle of the strip, the name begins just past its edge. */
+.olr-railed.olr-railed-slim .main-card-report-body.main-card-report-body,
+.olr-railed.olr-railed-slim .main-menu-layer-body.main-menu-layer-body {
     left: 37px;
     right: -6px;
 }
