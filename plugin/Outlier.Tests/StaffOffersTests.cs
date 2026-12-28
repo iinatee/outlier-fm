@@ -124,13 +124,12 @@ public class StaffOffersTests
     private static IEnumerable<Bx> In(Bx b) { yield return b; foreach (var k in b.Kids ?? new()) foreach (var q in In(k)) yield return q; }
 
     [Fact]
-    public void What_cant_be_taken_back_asks_twice_and_stands_for_the_one_it_is_beside()
+    public void Every_answer_stands_for_the_one_it_is_beside()
     {
         var desk = new Desk(); var f = Hires.Facts(2, many: true); var acts = In(StaffOffersPlan.Build(f, new() { Desk = desk }, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act).ToList();
         var ends = acts.Where(a => a.Id == RecruitDraw.Do.WithdrawContract).ToList();
         Assert.Equal(f.Offers.Count(o => !o.Over) + 1, ends.Count);                          // one a row, and the chosen one's at the right; none for an offer that is over
-        Assert.All(ends, a => { Assert.True(a.Twice); Assert.Same(desk, a.Desk); Assert.NotEqual("", a.Offer); Assert.NotEqual("", a.Key); });
-        Assert.All(acts.Where(a => a.Id == RecruitDraw.Do.ChangeContract), a => Assert.False(a.Twice));
+        Assert.All(ends, a => { Assert.Equal("", a.Cell); Assert.Equal("", a.After); Assert.Same(desk, a.Desk); Assert.NotEqual("", a.Offer); Assert.NotEqual("", a.Key); });
         var cells = acts.Where(a => a.Cell != "").ToList(); Assert.Equal(6, cells.Count);
         Assert.All(cells, a => { Assert.Same(desk, a.Desk); Assert.NotEqual("", a.Offer); });       // not to be pressed while its own page is read again, whatever the transfer offers do
         Assert.Equal(new[] { "Accept", "Negotiate", "Reject" }, cells.Take(3).Select(a => a.Text));
@@ -192,15 +191,18 @@ public class StaffOffersTests
     }
     [Fact] public void A_name_without_brackets_is_whole() { Assert.Equal("Scout", J("Scout", 1, 1).Title); Assert.Empty(J("Scout", 1, 1).Kinds); }
 
-    // Withdraw as pressed: the first press asks, the second goes through, on the small and on the large button
-    [Fact]
-    public void Withdraw_goes_through_on_the_second_press()
+    // FM asks "Withdraw offer?" itself: ours asks nothing, and says nothing until that is answered
+    private static FmQuestion Pressed_() { var q = new FmQuestion(); q.Press("7", 10); Assert.Equal(FmQuestion.End.None, q.Look(false, 10.1f)); Assert.True(q.Opened(10.2f)); Assert.Equal(FmQuestion.End.None, q.Look(false, 10.2f)); Assert.Equal(FmQuestion.End.None, q.Look(true, 10.3f)); return q; }
+    [Fact] public void Yes_is_a_yes_once_the_window_is_gone() { var q = Pressed_(); q.Yes(); Assert.Equal(FmQuestion.End.None, q.Look(true, 40)); Assert.Equal(FmQuestion.End.Yes, q.Look(false, 40.1f)); q.Clear(); Assert.Equal(FmQuestion.End.None, q.Look(false, 41)); }
+    [Fact] public void No_leaves_all_as_it_was_and_it_can_be_pressed_again()
     {
-        var l = new AnswerLock(); foreach (string who in new[] { "row|7", "one|7" })
-        {
-            float t = who[0] == 'r' ? 10 : 20; Assert.False(l.Confirms(who, t)); l.Ask(who, t);
-            Assert.True(l.Asked(who, t + 0.1f)); Assert.False(l.Confirms(who, t + 0.2f)); Assert.True(l.Confirms(who, t + 1)); Assert.True(l.Down("7", "1633109825", t + 1)); Assert.False(l.Shut("7", t + 1, false));
-            Assert.False(l.Asked(who, t + 4.1f));       // the runner's pictures were taken after this
-        }
+        var q = Pressed_(); Assert.Equal(FmQuestion.End.No, q.Look(false, 12)); q.Clear();
+        var l = new AnswerLock(); Assert.True(l.Down("7", "w", 10)); l.Pressed("7", 10.1f); Assert.False(l.Shut("7", 12, false)); Assert.True(l.Down("7", "w", 12));
+        q.Press("7", 12); Assert.True(q.Opened(12.1f)); q.Yes(); q.Look(true, 12.2f); Assert.Equal(FmQuestion.End.Yes, q.Look(false, 13));
     }
+    // Esc closes the window without any of its buttons
+    [Fact] public void Esc_is_no_yes_however_long_it_stood() { var q = Pressed_(); for (float t = 11; t < 60; t++) Assert.Equal(FmQuestion.End.None, q.Look(true, t)); Assert.Equal(FmQuestion.End.No, q.Look(false, 60)); }
+    [Fact] public void A_yes_before_doesnt_count_for_the_next() { var q = Pressed_(); q.Yes(); q.Press("8", 20); Assert.True(q.Opened(20.1f)); q.Look(true, 20.2f); Assert.Equal(FmQuestion.End.No, q.Look(false, 21)); }
+    [Fact] public void Another_question_much_later_isnt_ours() { var q = new FmQuestion(); q.Press("7", 10); q.Look(false, 13.5f); Assert.False(q.Opened(13.6f)); Assert.Null(q.Offer); q.Yes(); Assert.Equal(FmQuestion.End.None, q.Look(false, 14)); }
+    [Fact] public void An_answer_taken_back_is_forgotten() { var g = new Replies(); var d = new Dealing { Id = "7", Code = 8 }; g.Press(d, Reply.Ended, 10); g.Undo("7"); g.Settle(new List<Dealing> { d }, null, 11, true); Assert.Equal(Reply.None, d.Reply); }
 }

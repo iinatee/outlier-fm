@@ -134,7 +134,7 @@ internal static class StaffOffersPlan
         if (o.Given != "") { Given(p, x + w + gap, y, w, o.Given, h); return; }
         if (o.Tag == null || o.Over) return;
         p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = Do.ChangeContract, On = o.Tag, Text = change, Main = main } });
-        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Twice = true, Key = $"{o.D.Id} {o.D.Ref}".Trim(), Offer = o.D.Id, After = RecruitRule.Word(Reply.Ended, true), Desk = l.Desk } });
+        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Key = $"{o.D.Id} {o.D.Ref}".Trim(), Offer = o.D.Id, Desk = l.Desk } });
     }
 
     // ---- other clubs' offers for our staff ---------------------------------------------------------------------------------------------------------

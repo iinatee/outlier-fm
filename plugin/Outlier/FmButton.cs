@@ -70,7 +70,7 @@ internal sealed class FmButton
         _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
-        _twice = (act.Twice || act.Cell == RecruitDraw.Cell.End) && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
+        _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
         if (_answers) Once();
         box.Add(_holder);

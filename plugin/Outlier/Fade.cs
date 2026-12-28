@@ -224,7 +224,7 @@ internal static class Fade
             try { CardCancel.Opened(panel, false, true); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
             return;
         }
-        if (panel?.name == ModalLook.Panel) { try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {

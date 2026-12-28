@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Staff offers: Withdraw asks once, and says so when it is true (NOT YET SEEN IN GAME)
+
+FM asks "Withdraw offer?" itself. Ours asked as well, said "Withdrawn" while FM's question still stood there, and went on saying it after No.
+
+- Withdraw goes to FM on the first press, and FM's question is the only one. "Withdrawn" stands there once Yes was pressed in it, or FM's list says so; after No or Esc all is as it was (`FmQuestion`, `StaffOffers.Question`).
+- Where "Do not show this message again" was ticked, FM asks nothing: then only what FM says of the offer counts.
+- Accept and Reject on offers for our own staff are FM's cells of the transfer offers and stay as there. FM asks nothing about those, nor about Withdraw and Call Off on a transfer offer: it notes the answer in the offer and acts on it at the next Continue. So our "Confirm" stays on those three. Should FM ask about one of them after all, what we said is taken back until it is answered.
+- FM's window is known by a mark on itself, not by its address: a new one at the address of the last would not have been listened to.
+- Log: "staffoffers: FM asks about ...", "FM's question about ... is gone: Yes" or "not Yes".
+
 ## 28 Dec 2026: The page's name after a press conference, Confirm in Preferences, and new messages on Home (NOT YET SEEN IN GAME)
 
 Three faults of the first run of 0.48.0. Plugin only.
@@ -55,7 +65,7 @@ The owner, 28 Dec 2026 04:31: "Redesign this page. Staff should be grouped by de
 - Coaching, Recruitment and Medical side by side, FM's own three groups (`Staff...SubGroup.StaffSubGroupJobsData`). Each job has its staff, offers, places and what it comes to if all sign: "2 too many", "1 short", "Enough" or "Full". A mark a place under it. The offers stand under their job, with FM's Change and Withdraw.
 - FM counts general, goalkeeping and fitness coaches together and says so in the name ("Coaches (General, Goalkeeping, Fitness)", shown as "Coaches"); an offer goes there if FM's name has its kind, or if one of the staff counted there has the job (`StaffOffersRule.Group`). A job in none of FM's groups gets a row without places or verdict. Someone with an offer whom FM counts among the staff already is counted once. An offer that was turned down or withdrawn takes no place.
 - At the right the chosen offer, and who has that job now with wage and contract. Shown first: one that needs an answer, then one of a job with too many.
-- At the foot other clubs' offers for our staff, with what the job comes to if they leave. Accept acts on the first press, Reject and Withdraw ask twice, and no answer greys out another offer (as in transfer offers). The answer stands in place of its button at once, and the row keeps its place: FM may say nothing of it until the next Continue. A press while the offers are read is held (`HeldPress`). `FmButton` now asks the page's own `AnswerDesk` for all this; Transfer Offers has one too and works as before.
+- At the foot other clubs' offers for our staff, with what the job comes to if they leave. Accept acts on the first press, Reject asks twice, and no answer greys out another offer (as in transfer offers). The answer stands in place of its button at once, and the row keeps its place: FM may say nothing of it until the next Continue. A press while the offers are read is held (`HeldPress`). `FmButton` now asks the page's own `AnswerDesk` for all this; Transfer Offers has one too and works as before.
 - Wages left if all sign: FM's own sum of the offers where it gives one, else theirs added up; nothing where a wage isn't known.
 - The staff pop-up (`StaffCard`) opens from every hover icon here, with club, wage and status in place of the responsibilities.
 - One thing the drawing didn't have: a link to FM's own page.

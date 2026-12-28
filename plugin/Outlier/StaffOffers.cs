@@ -1,4 +1,5 @@
 using System;
+using Il2CppInterop.Runtime;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -127,7 +128,7 @@ internal static class StaffOffers
     {
         Stage.Leave(); Stage.Home = true;
         _page = _on = null; _goneAt = -1f; _shown = _seen = false; _built = -1; _look = 0f;
-        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0; Given.Leave(); Desk.Held.Clear();
+        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0; Given.Leave(); Desk.Held.Clear(); Asks.Clear(); _question = null;
         StaffCard.Leave();
     }
 
@@ -146,7 +147,7 @@ internal static class StaffOffers
             if (!Wanted) { Drop(); return; }
             Read(now);
             if (_page != null) Place(now);
-            Desk.Waiting(now);
+            Desk.Waiting(now); Questioned(now);
             if (Stage.On) Live(now);
         }
         catch (Exception e)
@@ -371,7 +372,7 @@ internal static class StaffOffers
         }
     }
 
-    // An answer has gone to FM. True: the page says so from now on. What FM makes of it is read a moment later, and once more when it has had its time
+    // A press has gone to FM. True: the page says from now on that it is answered. What FM makes of it is read a moment later, and once more when it has had its time
     private static bool Pressed(float now, FmAct act, bool can, bool going, int held)
     {
         Desk.Lock.Pressed(act.Offer, now);
@@ -379,10 +380,54 @@ internal static class StaffOffers
         Want(now + 0.3f, false); Want(now + Replies.Slow + 0.2f, false);
         var d = can ? By(act.Offer) : null;
         if (d == null) return false;
-        var r = act.Cell == "" ? Reply.Ended : RecruitDraw.ReplyBy(act.Cell, d);
-        if (r == Reply.None) return false;
-        Given.Press(d, r, now); d.Reply = r; _said = StaffOffersRule.Said(_own.F); _change++;
+        Asks.Press(act.Offer, now); _reply = act.Cell == "" ? Reply.Ended : RecruitDraw.ReplyBy(act.Cell, d);
+        // FM asks before it withdraws: nothing is said to be withdrawn until that is answered. The answers to other clubs go at once, as in Transfer Offers
+        if (act.Cell == "" || _reply == Reply.None) return false;
+        Say(d, _reply, now);
         return true;
+    }
+    private static void Say(Dealing d, Reply r, float now)
+    {
+        if (r == Reply.None) Given.Undo(d.Id); else Given.Press(d, r, now);
+        d.Reply = r; _said = StaffOffersRule.Said(_own.F); _change++;
+    }
+
+    // ---- FM's own question ---------------------------------------------------------------------------------------------------------------------------
+
+    private static readonly FmQuestion Asks = new();
+    private static Reply _reply;                                 // what the press comes to if FM is told Yes
+    private static VisualElement _question;
+    private static readonly List<object> Ears = new();
+    private const string Mark = "olr-heard";                     // Yes is listened for in this window
+
+    // Fade's hook for FM's window of questions
+    internal static void Question(VisualElement panel)
+    {
+        float now = Time.realtimeSinceStartup;
+        if (_broken || !Asks.Opened(now)) return;
+        _question = panel;
+        Note($"FM asks about {Asks.Offer}");
+        // an answer FM asks about after all isn't given yet
+        if (By(Asks.Offer) is { } d && d.Reply != Reply.None) Say(d, Reply.None, now);
+        if (panel.ClassListContains(Mark)) return;                          // told by the window itself: FM can make a new one at the address of the last
+        void Hear<T>() where T : UnityEngine.UIElements.EventBase<T>, new()
+        {
+            Action<T> on = e => { try { for (var a = e.target?.TryCast<VisualElement>(); a != null; a = a.hierarchy.parent) if (a.name == "si-visible-primary") { Asks.Yes(); return; } } catch { } };
+            var h = DelegateSupport.ConvertDelegate<EventCallback<T>>(on); Ears.Add(on); Ears.Add(h);
+            panel.RegisterCallback(h, TrickleDown.TrickleDown);
+        }
+        Hear<ClickEvent>(); Hear<NavigationSubmitEvent>(); panel.AddToClassList(Mark);
+    }
+
+    private static void Questioned(float now)
+    {
+        if (Asks.Offer is not { } offer) return;
+        var end = Asks.Look(_question != null && ClubStage.Showing(_question), now);
+        if (end == FmQuestion.End.None) return;
+        Asks.Clear(); _question = null;
+        Note($"FM's question about {offer} is gone: {(end == FmQuestion.End.Yes ? "Yes" : "not Yes, all as it was")}");
+        if (end == FmQuestion.End.Yes && _reply != Reply.None && By(offer) is { } d) Say(d, _reply, now);
+        Want(now + 0.3f, false); Want(now + Replies.Slow + 0.2f, false);
     }
 
     // ---- the page's own ------------------------------------------------------------------------------------------------------------------------------

@@ -149,6 +149,7 @@ internal sealed class Replies
     private bool _anew = true;                                           // the page is opened, or it is another day: no offer has a place yet
 
     internal void Press(Dealing d, Reply what, float now) => _given[d.Id] = new One { What = what, Code = d.Code, At = now };
+    internal void Undo(string id) => _given.Remove(id);                 // it wasn't given after all
     internal void Leave() => _anew = true;
     internal void Clear() { _given.Clear(); _anew = true; }
 
@@ -190,6 +191,8 @@ internal sealed class Replies
 // pressed for 0.7 s after an answer: four offers answered one after the other lost presses).
 // An answer that ends an offer (Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into "Confirm", and only a
 // press on that goes to FM. Accept was too until 0.47.2 (28 Dec 2026: "If I press the button, it should be accepted").
+// Ours is the only question here: FM notes each of these answers in the offer at once, without a window of its own, and acts on it at the next
+// Continue; until then another answer takes its place. (Withdrawing an offer to one of the staff is another thing: there FM asks, FmQuestion)
 internal sealed class AnswerLock
 {
     internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click
@@ -262,6 +265,38 @@ internal sealed class HeldPress
     }
     internal void Forget(string offer, string cell) { if (Cell(offer) == cell) _for.Remove(offer); }
     internal void Clear() { _for.Clear(); _down = null; }
+}
+
+// FM asks a question of its own before it does what a button says ("Withdraw offer?", Yes and No; 0.48.1: ours asked as well, and said "Withdrawn" while FM's
+// question stood there, and after No). The button is pressed, FM's window comes up, and once it is gone only a Yes that was heard is a Yes: No, Esc and
+// any other way out leave all as it was. FM can be told not to ask again: then no window comes, and only what FM says of the offer counts.
+internal sealed class FmQuestion
+{
+    internal const float Comes = 3f, Late = 1f;                          // seconds for FM's window to come up; and for it to be seen once it was announced
+    internal enum End { None, Yes, No }
+    private float _at, _openAt;
+    private bool _open, _seen, _yes;
+    internal string Offer { get; private set; }                          // what was pressed for; null: nothing is waited for
+
+    internal void Press(string offer, float now) { Offer = offer; _at = now; _open = _seen = _yes = false; }
+    // A window with a question is announced. True: it is the one that belongs to the press
+    internal bool Opened(float now)
+    {
+        if (Offer == null || _open || now - _at >= Comes) return false;
+        _open = true; _openAt = now;
+        return true;
+    }
+    internal void Yes() { if (_open) _yes = true; }
+    // Each frame. up: the window stands there. What it came to, once
+    internal End Look(bool up, float now)
+    {
+        if (Offer == null) return End.None;
+        if (!_open) { if (now - _at >= Comes) Offer = null; return End.None; }
+        if (up) { _seen = true; return End.None; }
+        if (!_seen && now - _openAt < Late) return End.None;
+        return _yes ? End.Yes : End.No;
+    }
+    internal void Clear() => Offer = null;
 }
 
 // What a page knows of the offers its answers are for (FmButton): the presses, and what was read. Each page has its own: one that is away lets go of what it held
