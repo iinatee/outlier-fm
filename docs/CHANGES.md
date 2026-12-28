@@ -17,6 +17,13 @@ The owner on 0.48.2, 14:33: "Press conferences and player interactions need to h
 - **Opening** (`MatchDayOpen.cs`, `OpeningRule.cs`): the log of 0.48.2 has the empty panels and FM's bar in the first frame, the words 54 to 175 ms later in a frame of 83 ms, and the faces 78 to 270 ms after them. FM's panel now stays out of sight until words, club's name and faces are there (0.3 s at most for faces after the words, 0.9 s in all) and fades in once, in 0.16 s. A window FM opens anew after an answer to an agent takes the old one's place without a gap.
 - The interview in the tunnel is as it was. An agent's demands still stand on the page before he can be answered.
 - Off: `[Views] PressConference`, `PlayerTalks`, `TeamMeetings`, `AgentWindow`. Way back: 8f81391. Tests: `PressRoomTests.cs`, `MeetingTests.cs`, `MatchDayPlanTests.cs`.
+## 28 Dec 2026: Home: a match and its pop-up in the same order (NOT YET SEEN IN GAME)
+
+The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up 1 - 2 with Newcastle at the left.
+
+- The home side stands first everywhere on Home, as FM writes a match: badges, colours, form and score of the last and the next match (Matchday and Front page), the row of fixtures, the calendar, the week and every tooltip (`HomePlan.Sides`, `DayRule.Score`). For a match away your club is at the right.
+- **A match that hasn't kicked off:** Home gives a score only with FM's `HasFinalResult`, so FM's 0 - 0 can't show there. Today's results in the Continue pop-up went by `HasResult`, which FM may give such a match too; they need the final result or a goal now (`DayRule.Began`).
+
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
