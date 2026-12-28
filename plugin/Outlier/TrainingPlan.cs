@@ -106,7 +106,7 @@ internal static class TrainingPlan
     private static float FitSize(string s, float w, float size) { while (size > 11 && Wide(s, size, true) > w) size--; return size; }
     internal static string Fitted(string s, float w, float size = 13) { if (Wide(s, size) <= w) return s; while (s.Length > 3 && Wide(s + "\u2026", size) > w) s = s.Substring(0, s.Length - 1); return s.TrimEnd() + "\u2026"; }
 
-    internal static class Act { internal const uint Tactic = 0x20697242, Praise = 0x6B523244, Warn = 0x207A6662, Groups = 0x70315242, Levels = 0x796C6F31; }
+    internal static class Act { internal const uint Tactic = 0x20697242, Praise = 0x6B523244, Warn = 0x207A6662, Groups = 0x70315242, Levels = 0x796C6F31, Trait = 0x36544956, Foot = 0x6A50777A; }
 
     // ---- the calendar ------------------------------------------------------------------------------------------------------------------------------------------------------------
 

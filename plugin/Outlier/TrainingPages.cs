@@ -27,7 +27,8 @@ internal static class TrainingPages
     private sealed class Slot
     {
         public string Key = "", Panel = "", Back = "", Card = "Card-frame"; public Func<TrainFacts, TrainLook, float, float, Bx> Build; public bool Keep;
-        public ClubStage Stage; public VisualElement Page, On, Left; public float At, GoneAt = -1f, Look, DrawnAt; public bool Seen, Shown, Held; public int Built = -1, Spent; public readonly List<object> Kept = new();
+        public ClubStage Stage; public VisualElement Page, On, Left; public float At, GoneAt = -1f, Look, DrawnAt; public bool Seen, Shown, Held, Player;      // Player: opened for a player, from their own page
+        public int Built = -1, Spent; public readonly List<object> Kept = new();
     }
 
     internal static readonly TrainLook L = new();
@@ -85,7 +86,7 @@ internal static class TrainingPages
     internal static void NewSave()
     {
         try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); TrainingRead.Sel = -1;
-        L.Menu = L.Week = L.Copied = L.Man = L.Said = L.Kinds = ""; L.Month = -1; L.AllAdvice = false; _change++;
+        L.Menu = L.Week = L.Copied = L.Man = L.Said = L.Kinds = ""; L.Month = -1; L.AllAdvice = false; _for = null; _change++;
     }
     internal static void Stale() { TrainingRead.Stale(); TrainingWrite.DayWent(); if (L.Month >= 0) { L.Month = -1; TrainingRead.Sel = -1; } L.Menu = ""; _change++; }
 
@@ -100,8 +101,8 @@ internal static class TrainingPages
             if (MatchMode.Live) return; Poll(now); bool open = false; foreach (var s in All) open |= Up(s);
             if (open) { Wants(now); TrainingRead.Step(now, Idle.ForPage(All.Any(s => Up(s) && !s.Shown) ? 8 : 4)); TrainingWrite.Ready(now); } else Ahead(now);
             FmButton.Choosing(now); if (FmButton.Choices != _choices) { _choices = FmButton.Choices; var c = FmButton.Chosen; TrainingRead.Picked(c.Own, c.Key ?? "", c.Words, now); }
-            if (open) { VisualElement page = null; foreach (var s in All) if (Up(s)) page = s.Page ?? s.On; if (page != null && page.Pointer != _litPage) { _litPage = page.Pointer; _lit = page.TryCast<SI.Bindable.Panel>(); } TabLists.Lit(_lit, now); } else if (_lit != null) { _lit = null; _litPage = IntPtr.Zero; TabLists.Lit(null, now); }
-            TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now);
+            if (open) { VisualElement page = null; foreach (var s in All) if (Up(s)) page = s.Page ?? s.On; if (page != null && page.Pointer != _litPage) { _litPage = page.Pointer; _lit = page.TryCast<SI.Bindable.Panel>(); } if (Up(Individual) && Individual.On != null) TabLists.Back(_lit, _menu, Individual.Player, now); TabLists.Lit(_lit, now); } else if (_lit != null) { _lit = null; _litPage = IntPtr.Zero; TabLists.Lit(null, now); }
+            TrainingRead.Later(now); TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now);
             foreach (var s in All) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); } at = null;
         }
         catch (Exception e) { Fail(at, e); }
@@ -117,7 +118,7 @@ internal static class TrainingPages
             if (!ClubOurs.Ready(now, "training") || !League.Ready || Squad.Players.Count == 0) return; var f = TrainingRead.F; TrainingWrite.Ready(now);
             string next = Wanting("months") ? "months" : f.ThisMonth >= 0 && Wanting("month:" + f.ThisMonth) ? "month:" + f.ThisMonth : Wanting("tactic") ? "tactic" : Wanting("kinds") ? "kinds" : Wanting("men") ? "men" : ""; if (next != "") TrainingRead.Want(next, now);
         }
-        else if (Idle.Take(now, out long until)) TrainingRead.Step(now, until);
+        if ((TrainingRead.Busy || TrainingRead.Hears) && Idle.Take(now, out long until)) TrainingRead.Step(now, until);
     }
     private static bool Wanting(string key) => !TrainingRead.In(key) || TrainingRead.IsOld(key);
 
@@ -151,8 +152,19 @@ internal static class TrainingPages
         if (w < TrainingPlan.MinW - 1 || h < TrainingPlan.MinH - 1) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {TrainingPlan.MinW:0} x {TrainingPlan.MinH:0}: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm(s, "you manage no club: FM's shown"); return; }
         var team = Fm.Rewrap(Fm.Context(card, "team", out _)); if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm(s, "another team's: FM's shown"); return; }
+        if (s == Individual) { _for = Fm.Rewrap(Fm.Context(card, "selectedplayer", out _)); if (_for?.Get() == null || ClubAsk.Record(_for).Kind < 0) _for = null; s.Player = _for != null; L.Turn++; }
         var page = s.Page; if (!s.Stage.Mount(page, card, w, h, k)) { ToFm(s, "FM's page is empty: left as it is"); return; }
         s.On = page; s.Page = null; s.Built = -1; s.Seen = false; s.GoneAt = -1f; s.Look = 0f; s.Spent = 0; if (s == Overview) Drags(s);
+    }
+
+    // Development > Training on a player's own page opens Individual Training for them (owner 28 Dec 2026 22:02: "needs to take you to that player's individual training row, smoothly"):
+    // FM names the player to the page, and the row is chosen and in view before any of it is seen
+    private static TypedValue _for; private static int _fors;
+    private static void For()
+    {
+        var f = TrainingRead.F; if (_for == null || !f.MenIn) return; var no = ClubAsk.Record(_for); var man = f.Men.Find(m => m.Src is TypedValue v && ClubAsk.Record(v) == no); if (man == null && TrainingRead.Reading("men")) return;
+        _for = null; if (_fors++ < 8) Note(man == null ? "opened for a player who isn't among those in training" : $"opened for a player: row {TrainingPeople.Men(f, L).IndexOf(man) + 1} of {f.Men.Count}"); if (man == null) return;
+        L.Man = man.Id; if (!TrainingRule.In(man, L.Filter)) L.Filter = ""; L.Turn++; _change++;
     }
 
     private static void Live(Slot s, float now)
@@ -169,7 +181,7 @@ internal static class TrainingPages
             }
             if (_away == s && !s.Stage.Away && seen) { _away = null; TrainingWrite.Reread(s == Mentoring ? "groups" : "month:" + TrainingRead.ShownMonth, 0f); }      // back from FM's own page
         }
-        if (s.Stage.Away || FmButton.Going(now) || !s.Seen) return;
+        if (s.Stage.Away || FmButton.Going(now) || !s.Seen) return; if (s == Individual) For();
         int stamp = HashCode.Combine(TrainingRead.Version, _change, TrainingWrite.Undos, TrainingWrite.Sending, TrainingWrite.Said); if (!s.Shown && Awaits(s, now - s.At)) return;
         bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
         if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy || now - s.DrawnAt > 0.25f))
@@ -193,7 +205,7 @@ internal static class TrainingPages
     private static bool Awaits(Slot s, float since)
     {
         var f = TrainingRead.F; if (since > Enough) return false;
-        return s.Key switch { "overview" => !f.WeeksIn || !f.Tactic.In || TrainingPlan.Week(f, L) is not { } w || w.Days.Any(d => !d.In), "mentoring" => !f.GroupsIn || TrainingRead.Reading("groups"), "coaches" => !f.CoachesIn || TrainingRead.Reading("coaches"), "intensity" => !f.MenIn || f.Conditions.Count == 0, _ => !f.MenIn || TrainingRead.Reading("men") && since < 0.7f };
+        return s.Key switch { "overview" => !f.WeeksIn || !f.Tactic.In || TrainingPlan.Week(f, L) is not { } w || w.Days.Any(d => !d.In), "mentoring" => !f.GroupsIn || TrainingRead.Reading("groups"), "coaches" => !f.CoachesIn || TrainingRead.Reading("coaches"), "intensity" => !f.MenIn || f.Conditions.Count == 0, "individual" when s.Player && since < 0.8f && f.MenIn && (_for != null || TrainingPeople.Chosen(TrainingPeople.Men(f, L), L.Man) is { DetailIn: false }) => true, _ => !f.MenIn || TrainingRead.Reading("men") && since < 0.7f };
     }
 
     private static List<(TrainSlot, string)> Fixtures(TrainFacts f) => f.Weeks.SelectMany(w => w.Days).Where(d => !d.Past).SelectMany(d => d.Slots.Where(x => x.Match).Select(x => (x, TrainingRule.When(d)))).Take(10).ToList();
@@ -227,7 +239,7 @@ internal static class TrainingPages
                 case "sort": L.Sort = of; break;
                 case "tab": L.Tab = of; break;
                 case "assign": TrainingWrite.Everyone(); break;
-                case "focus": L.Man = of; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
+                case "focus": L.Man = of; L.Turn++; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
                 case "group": case "edit": _away = s; s.Stage.ToFm(s.Back); return;
                 case "drop": if (f.Groups.Find(g => g.Id == of) is { } gone) { TrainingWrite.Drop(gone); f.Groups.Remove(gone); } break;

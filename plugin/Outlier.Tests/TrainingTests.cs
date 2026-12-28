@@ -187,6 +187,47 @@ public class TrainingTests
             Assert.Contains(All(p), b => b.Text?.StartsWith("Reading") == true);
     }
 
+    // The owner, 28 Dec 2026 22:02, on 0.49.0: "There's also nowhere to select trait training."; FM's own page had it, the weaker foot and the rest behind "Actions"
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void A_trait_the_weaker_foot_and_FMs_actions_can_be_chosen_for_the_player_looked_at(float w, float h)
+    {
+        var f = Trainings.Facts(); foreach (var x in f.Men) x.Src = new object(); var m = f.Men[8]; m.Traits = new() { "Plays One-Twos", "Shoots With Power" };
+        List<Bx> Of(string tab = "") => All(TrainingPeople.Individual(f, new TrainLook { Man = m.Id, Tab = tab }, w, h)).ToList();
+        foreach (var (trait, says, learns) in new[] { ("", "None", "Trait Training"), ("Tries Killer Balls Often", "Tries Killer Balls Often", "Trait Training: Learning"), ("Plays One-Twos", "Plays One-Twos", "Trait Training: Unlearning") })
+        {
+            m.Trait = trait; var all = Of(); var acts = all.Where(b => b.Act != null && ReferenceEquals(b.Act.On, m.Src)).Select(b => b.Act).ToList(); Assert.Contains(all, b => b.Text == learns); Assert.Contains(all, b => b.Text == says);
+            Assert.Single(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
+            Assert.All(acts.Where(a => a.Told != ""), a => Assert.StartsWith(m.Id + " ", a.Key));      // how a press is known to be about this player (TrainingRead.Picked)
+            var listed = Of("traits"); foreach (string s in m.Traits.Append(trait == "" ? "Plays One-Twos" : trait)) Assert.Contains(listed, b => b.Text == s);
+        }
+    }
+
+    // 22:02: "Clicking development > training on a player needs to take you to that player's individual training row, smoothly."
+    [Fact]
+    public void The_chosen_players_row_is_in_view_for_everyone_in_the_list()
+    {
+        var f = Trainings.Facts();
+        foreach (var (w, h) in new[] { (2030f, 867f), (1980f, 800f) }) foreach (string sort in new[] { "", "rating", "name" })
+        {
+            var men = TrainingPeople.Men(f, new TrainLook { Sort = sort });
+            for (int i = 0; i < men.Count; i++)
+            {
+                var b = All(TrainingPeople.Individual(f, new TrainLook { Man = men[i].Id, Sort = sort, Turn = 3 }, w, h)).Single(x => x.Rows > 0); Assert.Equal(3, b.Turn);
+                Assert.InRange(b.To, 0, Math.Max(0, b.Rows * b.RowH - b.H)); Assert.True(i * b.RowH >= b.To - 0.01f && (i + 1) * b.RowH <= b.To + b.H + 0.01f, $"row {i} at {b.To}");
+            }
+        }
+        Assert.Equal(0, TrainingRule.Into(3, 5, 56, 700)); Assert.Equal(0, TrainingRule.Into(-1, 50, 56, 700)); Assert.Equal(50 * 56 - 700, TrainingRule.Into(49, 50, 56, 700));
+    }
+
+    // At the first opening after a load only the next match was in the calendar: the other side comes after all the rest, and nobody waited for it
+    [Fact]
+    public void A_match_without_its_other_side_is_waited_for()
+    {
+        Assert.True(TrainingRule.Awaited(new TrainSlot { No = 1, Type = 500 })); Assert.True(TrainingRule.Awaited(new TrainSlot { No = 1 })); Assert.False(TrainingRule.Awaited(new TrainSlot { No = 1, Type = 500, Opp = new Named("Lugano") }));
+        foreach (int t in new[] { 0, 107, 304, 401, 402 }) Assert.False(TrainingRule.Awaited(new TrainSlot { No = 1, Type = t })); Assert.False(TrainingRule.Awaited(new TrainSlot()));
+    }
+
     // The runner on 0.49.0, 28 Dec 2026: after a session was set, or Undo, "the calendar goes EMPTY". The calendar's ground was made again (Undo is on it) and came last, over the days
     [Fact]
     public void A_tile_made_again_goes_back_to_its_place()

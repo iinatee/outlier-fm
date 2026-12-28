@@ -69,6 +69,7 @@ internal sealed class TrainMan
     public List<TrainChange> Recent = new(), Changes = new(); public List<string> Trained = new();      // Trained: the attributes its individual focus works on
     public List<(double X, double Y)> Line = new(); public string Summary = ""; public bool Report, ReportIn, FocusIn, RecentIn;
     public List<TrainAttrs> Attrs = new(); public List<string> Pros = new(), Cons = new(); public bool DetailIn;
+    public string Trait = ""; public List<string> Traits = new(); public bool Foot, FootCan = true;      // Trait: the one being learned, or unlearned where the player has it; Foot: the weaker foot is in training
 }
 internal sealed class TrainChange { public string Name = ""; public double Value = double.NaN, Level = double.NaN; public bool Up; }
 internal sealed class TrainAttrs { public string Name = ""; public List<TrainAttr> All = new(); }
@@ -106,5 +107,6 @@ internal sealed class TrainFacts
 internal sealed class TrainLook
 {
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
-    public int Month = -1, Undo; public bool AllAdvice, Sending; public string Sort = "", Filter = "";
+    public int Month = -1, Undo, Turn;      // Turn: another one, and the list of players goes to the one chosen
+    public bool AllAdvice, Sending; public string Sort = "", Filter = "";
 }
