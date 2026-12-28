@@ -94,15 +94,21 @@ internal static class PressRule
     {
         var told = f.Stories.Prepend(f.Lead).Where(s => s.One >= 0 && s.Two >= 0 && s.S.One.Is && s.S.Two.Is && (s.Day == "" || f.Today == "" || ClubRead.DayNumber(s.Day) == ClubRead.DayNumber(f.Today))).ToList();
         foreach (var g in f.Games.Where(g => g.Played)) foreach (var s in told) if (Same(s.S.One, g.Home) && Same(s.S.Two, g.Away) && s.One + s.Two > g.HomeN + g.AwayN) (g.HomeN, g.AwayN) = (s.One, s.Two);
-        if (!lead || Figures(f.Score) is not { } n) return; double a = n.A, b = n.B;
+        // no score at all: before the kick-off FM's fixture has none, and one asked then never gets it (0.48.1, 28 Dec: Instant Result pressed before the match)
+        if (!lead) return; var n = Figures(f.Score) ?? (A: -1, B: -1); double a = n.A, b = n.B;
         foreach (var s in told) if (Same(s.S.One, f.Home.Team) && Same(s.S.Two, f.Away.Team) && s.One + s.Two > a + b) (a, b) = (s.One, s.Two);
         foreach (var g in f.Games) if (g.Played && Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team) && g.HomeN + g.AwayN > a + b) (a, b) = (g.HomeN, g.AwayN);
+        foreach (var g in f.Games) if (g.Result.Raw?.IndexOf('\x02') >= 0 && Figures(g.Result.Name) is { } l && Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team) && l.A + l.B > a + b) (a, b) = (l.A, l.B);
         if (a + b > n.A + n.B) f.Score = BreakRule.Score(a, b);
     }
+
+    // What a page can't do without; the score is waited for a while. "": it can be drawn
+    internal static string Lacks(PressFacts f, bool stories, bool patient) => string.Join(", ", new[] { f.Home.Team.Is && f.Away.Team.Is ? "" : "the two teams", f.Lead.Is || stories ? "" : "the news", f.Score != "" || !patient ? "" : "the score" }.Where(s => s != ""));
 
     // Why the day may not be as it ended: FM links a score to its match once it is over, and says who scored. "": nothing against it
     internal static string Doubt(PressFacts f)
     {
+        if (f.Score == "") return "no score of the match yet";
         int open = f.Games.Count(g => g.Played && g.Result.Raw != "" && g.Result.Raw?.IndexOf('\x02') < 0); if (open > 0) return $"{open} of {f.Games.Count} matches of the day without a link to them";
         // no later than yours, and no result: FM hasn't got to it yet
         var mine = f.Games.Find(g => Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team)); int late = f.Games.Count(g => g != mine && !g.Played && Clock(g.Time) is { } at && Clock(mine?.Time) is { } ours && at <= ours); if (late > 0) return $"{late} matches from no later than yours without a result";

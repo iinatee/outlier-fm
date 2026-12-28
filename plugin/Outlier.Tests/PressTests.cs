@@ -72,6 +72,20 @@ public class PressTests
         var g = Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026"); Assert.NotEqual(PressRule.Says(f), PressRule.Says(g)); Assert.Equal(PressRule.Says(g), PressRule.Says(Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026")));
     }
 
+    // The run of 0.48.1: Instant Result pressed before the match. FM's fixture had no score when it was asked, and the page gave up though the news and the results had it
+    [Fact]
+    public void AMatchWithoutAScoreGetsItFromTheNewsOrTheResults()
+    {
+        PressFacts F() { var f = Newcastle("Newcastle", "Arsenal", "", "21/11/2026"); (f.Games[0].HomeN, f.Games[0].AwayN, f.Games[0].Result.Raw) = (double.NaN, double.NaN, ""); f.Games[0].AwayBy.Clear(); return f; }
+        var f = F(); PressRule.Raise(f, true); Assert.Equal("0 - 3", f.Score);
+        f = F(); f.Stories.Clear(); (f.Games[0].HomeN, f.Games[0].AwayN, f.Games[0].Final) = (0, 0, true); PressRule.Raise(f, true); Assert.Equal("0 - 0", f.Score);
+        f = F(); f.Stories.Clear(); (f.Games[0].Result.Raw, f.Games[0].Result.Name) = ("\x02" + "0 - 1", "0 - 1"); PressRule.Raise(f, true); Assert.Equal("0 - 1", f.Score);
+        // nowhere yet: none is made up, not from the 0 - 0 before a kick-off either; the page waits for it, but not for ever, and is read again
+        f = F(); f.Stories.Clear(); (f.Games[0].HomeN, f.Games[0].AwayN) = (0, 0); PressRule.Raise(f, true); Assert.Equal("", f.Score); Assert.NotEqual("", PressRule.Doubt(f));
+        Assert.Equal("the news, the score", PressRule.Lacks(f, false, true)); Assert.Equal("the score", PressRule.Lacks(f, true, true)); Assert.Equal("", PressRule.Lacks(f, true, false)); Assert.Equal("the two teams, the news", PressRule.Lacks(new PressFacts(), false, false));
+        f.Settled = true; Assert.Contains("Newcastle", Words(PressPlan.Build(f, 2258, 884), "lead"));
+    }
+
     // The run of 0.48.0: Aston Villa against Sunderland at 17:30 stood as 0 - 0 on the page after a match at 15:00, and as "D 0 - 0" for both in the table
     [Fact]
     public void AMatchStillToComeHasItsKickOffAndNoScore()
