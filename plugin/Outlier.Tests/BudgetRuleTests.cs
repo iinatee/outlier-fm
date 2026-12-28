@@ -10,12 +10,12 @@ public class BudgetRuleTests
     // Winklaar in the owner's log of 22 Dec: the new contract costs £21.5K, the present one £19.5K. FM's own figure says £92K.
     [InlineData("£110K p/w", "£21.5K p/w", "£19.5K p/w", "£110K p/w", M + "£2K p/w", "£108K p/w", false, false)]
     // Gilberto at £36,500 and at £20,500 (screens of 21 Dec)
-    [InlineData("£110K p/w", "£43.5K p/w", "£50K p/w", "£110K p/w", "+£6.5K p/w", "£116.5K p/w", false, true)]
-    [InlineData("£110K p/w", "£27.5K p/w", "£50K p/w", "£110K p/w", "+£22.5K p/w", "£132.5K p/w", false, true)]
+    [InlineData("£110K p/w", "£43.5K p/w", "£50K p/w", "£110K p/w", "+£6.5K p/w", "£116K p/w", false, true)]
+    [InlineData("£110K p/w", "£27.5K p/w", "£50K p/w", "£110K p/w", "+£22.5K p/w", "£132K p/w", false, true)]
     // a signing has no present contract with us
     [InlineData("£125K p/w", "£95K p/w", "", "£125K p/w", M + "£95K p/w", "£30K p/w", false, false)]
     // the transfer in his pictures, and one that fits
-    [InlineData("£9.17M", "£40.5M", "", "£9.17M", M + "£40.5M", "£31.3M", true, false)]
+    [InlineData("£9.17M", "£40.5M", "", "£9.17M", M + "£40.5M", "£31.33M", true, false)]
     [InlineData("£9.17M", "£5M", "", "£9.17M", M + "£5M", "£4.17M", false, false)]
     [InlineData("£110K p/w", "£19.5K p/w", "£19.5K p/w", "£110K p/w", "No change", "£110K p/w", false, false)]
     // overspent already
@@ -87,7 +87,7 @@ public class BudgetRuleTests
     public void ASaleGives()
     {
         var i = BudgetRule.Gain("£9.17M", 32_000_000);
-        Assert.Equal(("+£32M", "£41.2M", true), (i.ByText, i.ThenText, i.Frees));
+        Assert.Equal(("+£32M", "£41.17M", true), (i.ByText, i.ThenText, i.Frees));
         Assert.False(BudgetRule.Gain("£9.17M", double.NaN).Known);
         Assert.False(BudgetRule.Gain("", 5).Known);
         Assert.Equal("+£65K p/w", BudgetRule.Gain("£125K p/w", 65000).ByText);

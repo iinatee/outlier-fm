@@ -34,7 +34,10 @@ internal static class RecruitRule
     internal static string Count(int n) => n >= 0 && n < Small_.Length ? Small_[n] : n.ToString(Inv);
     internal static string StarText(double v) => double.IsNaN(v) ? "" : Half(v).ToString("0.#", Inv) + (Half(v) == 1 ? " star" : " stars");
     private static double Half(double v) => Math.Round(v * 2) / 2;          // as the stars are drawn
-    internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Short(Math.Abs(v), sign);
+    // As FM writes it, so that the club's money reads the same here as in FM's Finances
+    internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Exact(Math.Abs(v), sign);
+    // What FM says of a player's value where it is no amount ("Not for sale")
+    internal static string Unpriced(Prospect p) => p.ValueText.Any(char.IsLetter) ? p.ValueText : "Value not known";
     private static readonly string[] Months = { "", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
     internal static string MonthYear((int Year, int Month, int Day) d) => d.Year <= 0 ? "" : d.Month is >= 1 and <= 12 ? $"{Months[d.Month]} {d.Year}" : d.Year.ToString(Inv);
     internal static string Ago(int days) => days < 0 ? "" : days == 0 ? "Today" : days == 1 ? "1 day ago" : days < 60 ? $"{days} days ago" : $"{days / 30} months ago";
@@ -306,7 +309,7 @@ internal static class RecruitRule
             var r = Add("Ability", StarText(p.Now.Value) + (double.IsNaN(room) ? "" : room >= 0.5 ? $", could be {p.Could.Value.ToString("0.#", Inv)}" : ", no potential left"), stars == null ? "" : w, stars == null ? Tone.None : t, stars);
             if (stars != null) r.Tip.Add(("Compared with yours", Place(stars)));
         }
-        if (double.IsNaN(p.Value)) Add("Price", "Value not known", "", Tone.None);
+        if (double.IsNaN(p.Value)) Add("Price", Unpriced(p), "", Tone.None);
         else
         {
             double low = double.IsNaN(p.Lo) ? p.Hi : p.Lo, over = low - purse.Transfer;

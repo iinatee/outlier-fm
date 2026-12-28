@@ -45,7 +45,7 @@ public class RailCardsTests
     [InlineData("Players", "Player Database |  | Search all known players | Transfer window: Opens 4 January | ")]
     [InlineData("Scouting", "Scouting | £270K left to spend | Scouts and recruitment focuses | Recruitment focuses: 3 running | Too few players found: 1 Look | Scouts: 8 | Also here: Scout Reports, Recruitment Focus, Assignments, Scouting Range, Priorities")]
     [InlineData("Planner", "Squad Planner | 2 contracts ending | Depth in every position, now and in later seasons | Contracts end this season:  Look | : Jeff Jones, Rodrigo Huescas | Also here: Best XI, Contracts, Squad Depth")]
-    [InlineData("Transfers", "Transfers | £9.2M to spend | All incoming and outgoing transfer offers | To answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
+    [InlineData("Transfers", "Transfers | £9.17M to spend | All incoming and outgoing transfer offers | To answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
     [InlineData("Club", "Club |  | The board, the supporters and the club's history | Board confidence: Very pleased Good | Supporter confidence: Delighted Good | Also here: Club Profile, Club History, Club Vision, Supporters")]
     [InlineData("Finances", "Finances |  | Income, expenditure and wages | Balance: £59.7M | Wage budget left: £125K a week | Forecast this season: £30.4M loss Look | Financial Fair Play: Non-compliant Bad | Also here: Wages, Income, Expenditure, Sponsorship, Budgets, Debts and Loans")]
     [InlineData("Staff", "Staff | 34 staff | Your staff, what each is in charge of, and hiring | Staff vacancies: 2 Look | Also here: Responsibilities, Staff Recruitment")]
@@ -109,7 +109,7 @@ public class RailCardsTests
     [InlineData(811968000u, "Shortlists", "Shortlists |  | In Targets. Shortlisted players and staff | Players on it: 9 | Contract ends within 6 months: 2 Look | ")]
     [InlineData(1208069888u, "Calendar", "Calendar | Next match today | In Fixtures. Matches, training and deadlines by day | FC Groningen, away: Eredivisie, 16:45 | ")]
     [InlineData(3638344704u, "Player Recommendations", "Player Recommendations | 41 players | In Scouting. Players your scouts have reported on | ")]
-    [InlineData(3145537024u, "Recruitment Budgets", "Recruitment Budgets |  | In Finances. Transfer, wage and scouting budgets | For transfers: £9.2M | For wages: £125K a week | For scouting: £270K | ")]
+    [InlineData(3145537024u, "Recruitment Budgets", "Recruitment Budgets |  | In Finances. Transfer, wage and scouting budgets | For transfers: £9.17M | For wages: £125K a week | For scouting: £270K | ")]
     [InlineData(3932303360u, "Managerial Vacancies", "Managerial Vacancies |  | In Career. Clubs with a manager vacancy | Jobs open: 4 | You applied for: None | ")]
     public void A_bookmark_tells_what_its_page_does(uint uid, string name, string told) => Assert.Equal(told, Told(RailCards.Mark(uid, name, PageOf, Full())));
 

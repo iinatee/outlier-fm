@@ -131,27 +131,11 @@ internal static class OfferFigures
         return m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
     }
 
-    // An amount as FM writes it: £850, £33.5K, £1.2M (the currency sign is the one in FM's own texts)
-    public static string Short(double v, string sign)
-    {
-        if (double.IsNaN(v)) return "-";
-        double a = Math.Abs(v);
-        string n = a >= 999.5e3 ? (a / 1e6).ToString(a >= 99.5e6 ? "0" : "0.#", CultureInfo.InvariantCulture) + "M"
-                 : a >= 1e3 ? (a / 1e3).ToString(a >= 99.5e3 ? "0" : "0.#", CultureInfo.InvariantCulture) + "K"
-                 : a.ToString("0", CultureInfo.InvariantCulture);
-        return (v < 0 ? "-" : "") + sign + n;
-    }
+    // An amount in short, to one place: £850, £33.5K, £1.2M (the currency sign is the one in FM's own texts). Cut, not rounded, as FM does it (MoneyRule)
+    public static string Short(double v, string sign) => MoneyRule.Said(v, sign, 1);
 
-    // The same as FM itself writes it: £17.25K, £3.6K, £104M
-    public static string Exact(double v, string sign)
-    {
-        if (double.IsNaN(v)) return "-";
-        double a = Math.Abs(v);
-        string n = a >= 999.995e3 ? (a / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + "M"
-                 : a >= 1e3 ? (a / 1e3).ToString("0.##", CultureInfo.InvariantCulture) + "K"
-                 : a.ToString("0", CultureInfo.InvariantCulture);
-        return (v < 0 ? "-" : "") + sign + n;
-    }
+    // The same as FM itself writes it: £17.25K, £3.6K, £28.19M, £151M
+    public static string Exact(double v, string sign) => MoneyRule.Said(v, sign);
 
     // The currency sign in front of the figure in one of FM's texts ("" without one)
     public static string Sign(string text)

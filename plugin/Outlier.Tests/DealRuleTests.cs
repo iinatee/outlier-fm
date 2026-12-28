@@ -140,8 +140,8 @@ public class DealRuleTests
     public void Costs()
     {
         Is(Cost(5.95e6, 651e3, 79e6, 104e6, "£"), "£6.6M for a £79M player", "Very low", Tone.Great);
-        Is(Cost(5.95e6, 0, 5e6, 6e6, "£"), "£6M for a £5M player", "High", Tone.Weak);
-        Is(Cost(5.95e6, 0, No, No, "£"), "£6M total", "", Tone.None);
+        Is(Cost(5.95e6, 0, 5e6, 6e6, "£"), "£5.9M for a £5M player", "High", Tone.Weak);
+        Is(Cost(5.95e6, 0, No, No, "£"), "£5.9M total", "", Tone.None);
         Is(Cost(No, 0, 5e6, 6e6, "£"), "No wage yet", "", Tone.None);
     }
 
