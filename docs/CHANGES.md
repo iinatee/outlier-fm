@@ -17,6 +17,7 @@ The owner on 0.48.2, 14:33: "Press conferences and player interactions need to h
 - **Opening** (`MatchDayOpen.cs`, `OpeningRule.cs`): the log of 0.48.2 has the empty panels and FM's bar in the first frame, the words 54 to 175 ms later in a frame of 83 ms, and the faces 78 to 270 ms after them. FM's panel now stays out of sight until words, club's name and faces are there (0.3 s at most for faces after the words, 0.9 s in all) and fades in once, in 0.16 s. A window FM opens anew after an answer to an agent takes the old one's place without a gap.
 - The interview in the tunnel is as it was. An agent's demands still stand on the page before he can be answered.
 - Off: `[Views] PressConference`, `PlayerTalks`, `TeamMeetings`, `AgentWindow`. Way back: 8f81391. Tests: `PressRoomTests.cs`, `MeetingTests.cs`, `MatchDayPlanTests.cs`.
+
 ## 28 Dec 2026: Home: a match and its pop-up in the same order (NOT YET SEEN IN GAME)
 
 The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up 1 - 2 with Newcastle at the left.
@@ -39,6 +40,7 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
 - Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
 - Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
@@ -62,6 +64,7 @@ Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attribu
 - Add Condition goes by the whole search: an attribute added there counts as added and has its tick.
 - Log: "editsearch: conditions: 2 of FM's 3 (...) stand under Attributes, which has 2, told by FM's numbers".
 - Off: `[Views] EditSearch = false` (the whole page as FM fills it). Way back: this commit alone. Files: `EditSearchOwn.cs`, `EditSearchRule.cs` (`Own`, `Counted`, `Passed`). Tests: `EditSearchRuleTests.cs`.
+
 ## 28 Dec 2026: The in-game editor: sections at the left, fields in two columns, nothing cut, the skin's attribute colours (NOT YET SEEN IN GAME)
 
 The owner on 0.48.2, with pictures: "Overhaul the in game editor menus to make them more intuitive to use. Colours are also off and there's some text cutting", then "Build it as drawn" (`screens/ingame-editor/v1`). FM draws the editor of players, staff, clubs, nations and competitions with one set of templates, so all of them change. `builder/ingameeditor.py`, `styles/ingameeditor.uss`; 21:9 and 16:9.
@@ -75,13 +78,6 @@ The owner on 0.48.2, with pictures: "Overhaul the in game editor menus to make t
 - Left as FM's: the kit fields of a club (`IGEKitStyleField`).
 - Only FM can show: whether rows keep the focus while a value is typed, the width of the page at 16:9, FM's lists in the quick actions, the pages of clubs, nations and competitions, and whether FM asks before Terminate Contract.
 - Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
-## 28 Dec 2026: 16:9: Finances: names and totals in the tables no longer on top of each other (NOT YET SEEN IN GAME)
-
-From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,514,816", "Change" cut at "Ch".
-
-- **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
-- Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
-- Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
 
 ## 28 Dec 2026: Recruitment and contract pages: amounts read as in FM, and "Not for sale" is said (NOT YET SEEN IN GAME)
 
