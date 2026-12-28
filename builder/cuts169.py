@@ -75,6 +75,20 @@ def eleven(ctx):
     ink.put(_only(t.named('CtrlPlannerPlan'), 'table'), margin_right=8.0); ink.put(_only(t.named('CtrlPlannerIssues'), 'issues'), width=264.0); ink.save(); t.save(); return True
 
 
+@_slim(GAMEWORLD, 'Staff tabs: "Make Board Request" and "Place Advert" whole, under each other where they must')
+def requests(ctx):
+    """on a team's tab the panel is 313 wide and they need about 350: they were cut, and half as high as they should be, for the list above them didn't give way"""
+    t = _open(ctx, 'ClubStaffActionsButtons'); ink = Inline(ctx, t); row = _only(t.named('LargeResBoardActions'), 'buttons'); whole = _parent(t, _parent(t, row))
+    ink.put(row, flex_wrap='wrap', flex_shrink=0)
+    for r in (whole, _parent(t, row)): ink.put(r, flex_shrink=0)
+    for r in t.children(row): ink.put(r, flex_shrink=0, margin_bottom=4.0)
+    ink.save(); t.save()
+    t = _open(ctx, 'ClubAllStaffBlock'); ink = Inline(ctx, t)
+    at = _only((r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'ClubStaffActionsButtons'), 'the buttons\' place')
+    for r in (at, _parent(t, at)): ink.put(r, flex_shrink=0)
+    ink.save(); t.save(); return True
+
+
 @_slim(GLOBAL, 'Messages on Home: "Unread" whole')
 def unread(ctx):
     """the one of the four buttons that may give way, beside four pictures that may not"""
