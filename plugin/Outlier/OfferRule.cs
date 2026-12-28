@@ -191,6 +191,8 @@ internal sealed class Replies
 // pressed for 0.7 s after an answer: four offers answered one after the other lost presses).
 // An answer that ends an offer (Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into "Confirm", and only a
 // press on that goes to FM. Accept was too until 0.47.2 (28 Dec 2026: "If I press the button, it should be accepted").
+// Ours is the only question here: FM notes each of these answers in the offer at once, without a window of its own, and acts on it at the next
+// Continue; until then another answer takes its place. (Withdrawing an offer to one of the staff is another thing: there FM asks, FmQuestion)
 internal sealed class AnswerLock
 {
     internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click

@@ -8,7 +8,8 @@ FM asks "Withdraw offer?" itself. Ours asked as well, said "Withdrawn" while FM'
 
 - Withdraw goes to FM on the first press, and FM's question is the only one. "Withdrawn" stands there once Yes was pressed in it, or FM's list says so; after No or Esc all is as it was (`FmQuestion`, `StaffOffers.Question`).
 - Where "Do not show this message again" was ticked, FM asks nothing: then only what FM says of the offer counts.
-- Accept and Reject on offers for our own staff are FM's cells of the transfer offers and stay as there. Should FM ask about one of them too, what we said is taken back until it is answered.
+- Accept and Reject on offers for our own staff are FM's cells of the transfer offers and stay as there. FM asks nothing about those, nor about Withdraw and Call Off on a transfer offer: it notes the answer in the offer and acts on it at the next Continue. So our "Confirm" stays on those three. Should FM ask about one of them after all, what we said is taken back until it is answered.
+- FM's window is known by a mark on itself, not by its address: a new one at the address of the last would not have been listened to.
 - Log: "staffoffers: FM asks about ...", "FM's question about ... is gone: Yes" or "not Yes".
 
 ## 28 Dec 2026: The page's name after a press conference, Confirm in Preferences, and new messages on Home (NOT YET SEEN IN GAME)

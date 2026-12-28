@@ -398,7 +398,7 @@ internal static class StaffOffers
     private static Reply _reply;                                 // what the press comes to if FM is told Yes
     private static VisualElement _question;
     private static readonly List<object> Ears = new();
-    private static IntPtr _heard;
+    private const string Mark = "olr-heard";                     // Yes is listened for in this window
 
     // Fade's hook for FM's window of questions
     internal static void Question(VisualElement panel)
@@ -409,15 +409,14 @@ internal static class StaffOffers
         Note($"FM asks about {Asks.Offer}");
         // an answer FM asks about after all isn't given yet
         if (By(Asks.Offer) is { } d && d.Reply != Reply.None) Say(d, Reply.None, now);
-        if (_heard == panel.Pointer) return;
-        _heard = panel.Pointer; Ears.Clear();
+        if (panel.ClassListContains(Mark)) return;                          // told by the window itself: FM can make a new one at the address of the last
         void Hear<T>() where T : UnityEngine.UIElements.EventBase<T>, new()
         {
             Action<T> on = e => { try { for (var a = e.target?.TryCast<VisualElement>(); a != null; a = a.hierarchy.parent) if (a.name == "si-visible-primary") { Asks.Yes(); return; } } catch { } };
             var h = DelegateSupport.ConvertDelegate<EventCallback<T>>(on); Ears.Add(on); Ears.Add(h);
             panel.RegisterCallback(h, TrickleDown.TrickleDown);
         }
-        Hear<ClickEvent>(); Hear<NavigationSubmitEvent>();
+        Hear<ClickEvent>(); Hear<NavigationSubmitEvent>(); panel.AddToClassList(Mark);
     }
 
     private static void Questioned(float now)
