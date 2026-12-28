@@ -110,8 +110,9 @@ public class SaveLoadTests
     // The class whose NewSave stands after a class inside of it: the file's own name is told
     private static bool Nested(System.Collections.Generic.List<string> all, string p)
     {
-        string f = all.First(t => Regex.IsMatch(t, $@"\bclass {p}\b") && t.Contains("static void NewSave("));
-        return Regex.Matches(f, @"^(?:internal|public)?\s*(?:static |sealed |partial )*class (\w+)", RegexOptions.Multiline).Any(m => all.Any(t => Regex.IsMatch(t, $@"\b{m.Groups[1].Value}\.NewSave\b")));
+        // every file with a class of that name (several have a Page), so the answer doesn't depend on the order of the files
+        return all.Where(t => Regex.IsMatch(t, $@"\bclass {p}\b") && t.Contains("static void NewSave(")).All(f =>
+            Regex.Matches(f, @"^(?:internal|public)?\s*(?:static |sealed |partial |abstract )*class (\w+)", RegexOptions.Multiline).Any(m => all.Any(t => Regex.IsMatch(t, $@"\b{m.Groups[1].Value}\.NewSave\b"))));
     }
 
     private static string Here([CallerFilePath] string at = "") => Path.GetDirectoryName(at)!;
