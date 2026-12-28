@@ -14,6 +14,7 @@ From `runs/2026-12-27-0470`. Only 16:9 changes: the ten bundles built for 21:9 a
 - **Match bar:** "Bruno G." and "Lewis-Skelly" on one line (the first part was cut off); "Tactics" at the height of the other words.
 - **Last Match:** "Their heat map" where a club's name would touch "less"; the shot map's words end earlier.
 - **Smaller:** Key Findings has a margin at the right; Club's "Rating"; Team News "Doubtful" alone, with the reason in the tooltip; long attribute names on the manager's page; "Very Happy" in the player pop-up; "Effectiveness" in the Tactics table.
+
 ## 28 Dec 2026: Tactics in a match comes back after "Both" on 16:9 (NOT YET SEEN IN GAME)
 
 - In the 16:9 run of 0.47.0 a press on "Combined" after "Both" gave FM's own page until Tactics was opened anew. Both pitches leave 642 units beside them there, and our page needs 800; Outlier then gave the page up for good, also when it was opened on "Both". FM still has its page while both pitches are shown, and ours is back as soon as there is room (`MatchShape.Aside`, `Returns`).

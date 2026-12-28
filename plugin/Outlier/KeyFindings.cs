@@ -413,11 +413,11 @@ internal static class KeyFindings
     private static Rect _lastRect;
     private static float _repinAt;
 
+    // At 16:9 the page ends at the screen's edge
+    private static float RightPad => RailFold.On ? 14f : 4f;
     // 0.7.88: the width the screen's content has: inside the content's padding as laid out (dump c2kf: 1,671.3 at 16:9,
     // its 4 + 4 drawn as 4.4 + 4.4), else the width it is pinned to less that padding (0: not pinned yet; the build then
     // lays out as at 21:9, and the look after pinning builds again for the width)
-    // At 16:9 the page ends at the screen's edge
-    private static float RightPad => RailFold.On ? 14f : 4f;
     private static float ContentW()
     {
         float w = float.NaN;
