@@ -207,6 +207,42 @@ internal static class EditSearchRule
     internal enum Came { Wait, Yes, No }
     internal static Came Added(int before, int now, float since) => now > before ? Came.Yes : since > 1.2f ? Came.No : Came.Wait;
 
+    // ---- conditions without the attributes ----
+
+    // The rows of FM's combined list that stand under Conditions: all but the attributes, which have a list of their own. One with "Or"
+    // before it stays, or nothing would show that the search has it. null: all of them
+    internal static int[] Own(bool[] attribute, IReadOnlySet<int> or)
+    {
+        var show = new List<int>(attribute.Length);
+        for (int i = 0; i < attribute.Length; i++) if (!attribute[i] || i > 0 && or.Contains(i)) show.Add(i);
+        return show.Count == attribute.Length ? null : show.ToArray();
+    }
+
+    // An arrow moved a row past one that is left out, which nobody sees: its place among the rows that show, for the same press once
+    // more. was and now: which of all the rows are left out. -1: what moved is seen, or something else changed
+    internal static int Passed(bool[] was, bool[] now, bool up)
+    {
+        if (was == null || was.Length != now.Length) return -1;
+        int i = 0;
+        while (i < now.Length && was[i] == now[i]) i++;
+        if (i + 1 >= now.Length || was[i] != up || was[i + 1] == up || now[i + 1] != up) return -1;      // up: the one left out stood before it
+        for (int j = i + 2; j < now.Length; j++) if (was[j] != now[j]) return -1;
+        int row = 0;
+        for (int j = 0; j < i; j++) if (!now[j]) row++;
+        return row;
+    }
+
+    // FM's "Conditions (3)" with another number, in any language
+    internal static string Counted(string words, int n)
+    {
+        if (string.IsNullOrEmpty(words)) return words;
+        int to = words.Length;
+        while (to > 0 && !char.IsDigit(words[to - 1])) to--;
+        int from = to;
+        while (from > 0 && char.IsDigit(words[from - 1])) from--;
+        return from == to ? words : words[..from] + n + words[to..];
+    }
+
     // ---- the positions ----
 
     // FM's pitch (FMTacticsPanel, 27.2.1) keeps what was pressed in a memory of its own. A press adds to that, and all of it is

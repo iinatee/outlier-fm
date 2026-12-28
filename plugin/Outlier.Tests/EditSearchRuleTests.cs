@@ -284,4 +284,48 @@ public class EditSearchRuleTests
         Assert.All(blocks.Single(b => b.Head == "Performance").Items, i => Assert.Equal("Goals", i.Of));
         Assert.Equal("Age", blocks[0].Items[0].Name);
     }
+
+    // ---- conditions without the attributes ----
+
+    private static bool[] B(string s) => s.Select(c => c == '#').ToArray();      // #: an attribute, or a row that is left out
+
+    [Theory]
+    [InlineData("...", "", null)]                    // no attribute: FM's own list
+    [InlineData("", "", null)]
+    [InlineData("##", "", "")]                       // attributes only: none under Conditions
+    [InlineData(".#.#", "", "0,2")]
+    [InlineData("#.", "", "1")]
+    [InlineData(".#.#", "3", "0,2,3")]               // "Or" before an attribute: it stays in sight
+    [InlineData("#.", "0", "1")]                     // the first has no word before it
+    [InlineData(".#", "1", null)]
+    public void An_attribute_stands_under_Attributes_alone(string rules, string or, string shown)
+    {
+        var o = or.Split(',', System.StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        Assert.Equal(shown, Own(B(rules), o) is { } s ? string.Join(",", s) : null);
+    }
+
+    [Theory]
+    [InlineData("Conditions (3)", 1, "Conditions (1)")]
+    [InlineData("Conditions (12)", 0, "Conditions (0)")]
+    [InlineData("3 conditions", 2, "2 conditions")]
+    [InlineData("<size=12>Bedingungen (4)</size>", 2, "<size=12>Bedingungen (2)</size>")]
+    [InlineData("Conditions", 2, "Conditions")]
+    [InlineData("", 2, "")]
+    [InlineData(null, 2, null)]
+    public void The_count_of_the_title_is_of_what_shows(string words, int n, string said) => Assert.Equal(said, Counted(words, n));
+
+    [Theory]
+    [InlineData(".#.", "..#", true, 1)]              // up, past the attribute only: the second row once more
+    [InlineData(".#.", "#..", false, 0)]             // down, the first row
+    [InlineData("#..#.", "#...#", true, 2)]
+    [InlineData(".#.", "..#", false, -1)]            // it was the other arrow
+    [InlineData(".#.", ".#.", true, -1)]             // two that show changed places: seen
+    [InlineData(".#.", ".#", true, -1)]              // one taken away
+    [InlineData("#..#", "..##", true, -1)]           // another search
+    [InlineData("##.", "#.#", true, 0)]              // another attribute stands before it: once more, then it is first
+    [InlineData("#.#", ".##", true, 0)]
+    public void An_arrow_that_only_passed_a_hidden_row_is_pressed_again(string was, string now, bool up, int row) => Assert.Equal(row, Passed(B(was), B(now), up));
+
+    [Fact]
+    public void Nothing_is_pressed_before_the_list_was_seen_once() => Assert.Equal(-1, Passed(null, B(".#"), true));
 }
