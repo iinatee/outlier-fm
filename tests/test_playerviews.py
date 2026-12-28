@@ -57,7 +57,7 @@ def test_names():
 
 
 def test_the_plugins_list_is_up_to_date():
-    assert open(os.path.join(ROOT, pv.DATA), encoding='utf-8').read() == pv.data()      # else: python playerviews.py
+    assert open(os.path.join(ROOT, pv.DATA), encoding='utf-8').read() == pv.data()      # else: python builder/playerviews.py
 
 
 def test_the_plugin_knows_each_column_it_works_out():
@@ -66,7 +66,7 @@ def test_the_plugin_knows_each_column_it_works_out():
     assert used == set(pv.COLUMNS)
     for c in used:
         assert c.startswith('olr-area-') or f'["{c}"]' in cs, c
-    src = open(os.path.join(ROOT, 'playerviews.py'), encoding='utf-8').read()
+    src = open(os.path.join(ROOT, 'builder', 'playerviews.py'), encoding='utf-8').read()
     for n in ('one', 'two', 'now', 'later', 'range', 'high', 'wage', 'low', 'number', 'said'):
         assert f'"olr-in-{n}"' in cs and f"'{n}'" in src
     assert '"olr-own"' in cs and pv.HOST == 'olr-own' and pv.SHOWN == 'olr-own-text'

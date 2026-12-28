@@ -2,7 +2,7 @@
 chose (25 Dec 2026): one over FM's dressing room that leaves the shirts at the right edge, one over the picture of the last
 match. Smooth gradients with see-through parts, stretched over the screen, so they are small at any screen size.
 
-python tools_startshade.py skin/outlier/assets"""
+python tools/startshade.py skin/outlier/assets"""
 import os, sys
 import numpy as np
 from PIL import Image

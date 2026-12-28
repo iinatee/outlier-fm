@@ -1,7 +1,7 @@
 /* Contract and transfer talks: FM's own pages, tidied. negotiation.py writes the classes into FM's templates (olr-neg-on: a
    block of the talks; olr-neg-tool: their page; olr-neg-one: the page whose left cards are one panel, 21:9; olr-nf-: a part of
    a term's row), Negotiation.cs fills the table and the notes. FM's ids beat its class rules; where it gave none, its class
-   stands three times (tools_specificity.py). Sizes FM wrote into a template beat all of these: negotiation.py takes those off. */
+   stands three times (specificity.py). Sizes FM wrote into a template beat all of these: negotiation.py takes those off. */
 
 /* ---- parts the templates gain */
 /* amounts for the plugin to read: FM only fills in what is drawn */

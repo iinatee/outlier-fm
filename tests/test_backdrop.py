@@ -1,4 +1,4 @@
-"""tools_backdrop.py draws the backdrop pictures for a screen size: today's 21:9 files at 3440 x 1440 (the default), the
+"""backdrop.py draws the backdrop pictures for a screen size: today's 21:9 files at 3440 x 1440 (the default), the
 16:9 release's tiles at 2560 x 1440 (skin/variants/16x9). Pixels are compared, not file bytes (zlib versions differ)."""
 import os, subprocess, sys
 
@@ -8,7 +8,7 @@ pytest.importorskip('numpy')            # the tool's own need; the release workf
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOL = os.path.join(ROOT, 'tools_backdrop.py')
+TOOL = os.path.join(ROOT, 'tools', 'backdrop.py')
 TILES = [f'olr-{k}-{r}{c}.png' for k in ('art', 'grid') for r in range(2) for c in range(4)]
 
 
@@ -83,7 +83,7 @@ def test_the_data_hub_has_one_plain_ground():
 # material-reset ends it, for an element and what stands in it.
 def test_the_backdrop_is_out_of_the_page_frames_material():
     import types
-    sys.path.insert(0, ROOT)
+    sys.path.insert(0, os.path.join(ROOT, 'builder'))
     import patches
     made, refs = [], {0: {'data': {'m_FullTypeName': 'SI.UI.SIImage', 'm_Children': [{'rid': 9}]}}}
 

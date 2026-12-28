@@ -319,7 +319,7 @@ def _last_club(b, row):
 
 def _ratings(b, row):
     """FM's bubbles, with FM's dash for a rating there isn't. Words in their place need a switch on a number with decimals, and FM has
-    none: 0.10.23 made one, and FM closed at every player's profile and pop-up (tools_bindings.py now fails such a build)"""
+    none: 0.10.23 made one, and FM closed at every player's profile and pop-up (bindings.py now fails such a build)"""
     others, own = b.when(row, OWN)
     b.cell(others, 'Season appearances', 'person.ClubAppearancesThisSeason')
     c = b.cell(own, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)

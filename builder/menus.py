@@ -209,7 +209,7 @@ def processing_injuries(ctx):
 # ---------------------------------------------------------------- loading screens
 
 def _art(t, parent, uid):
-    """the backdrop's sharp layer (tools_backdrop.py): eight full-resolution tiles over the wash, placed first under parent
+    """the backdrop's sharp layer (backdrop.py): eight full-resolution tiles over the wash, placed first under parent
     so they draw behind everything else there. Absolutely placed by menus.uss, so nothing else moves. 9 elements."""
     box = _ve(t, parent, ['olr-art'], uid)
     t.refs[parent]['data']['m_Children'].insert(0, t.refs[parent]['data']['m_Children'].pop())

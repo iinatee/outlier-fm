@@ -19,7 +19,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pyinstaller==6.11.1 pytest
+        run: pip install -r builder/requirements.txt pyinstaller==6.11.1 pytest
 
       - name: Run the tests
         run: python -m pytest -q tests
@@ -31,19 +31,19 @@ jobs:
           --hidden-import engine --hidden-import patches
           --collect-all UnityPy
           --collect-all archspec
-          installer.py
+          builder/installer.py
 
       # 16:9 (docs/release-16x9.md): the same installer packaged with variant.json, which makes 16:9 its default shape.
       # Shipped only when variants.RELEASED names 16:9 (after its in-game check, plan task 7).
       - name: Which screen shapes ship
         id: shapes
-        run: python -c "import variants; print('ship169=' + str('16:9' in variants.RELEASED).lower())" >> $env:GITHUB_OUTPUT
+        run: python -c "import sys; sys.path.insert(0, 'builder'); import variants; print('ship169=' + str('16:9' in variants.RELEASED).lower())" >> $env:GITHUB_OUTPUT
 
       - name: Build the 16:9 .exe
         if: steps.shapes.outputs.ship169 == 'true'
         run: |
           python -c "import json, os; os.makedirs('build/variant-16x9', exist_ok=True); json.dump({'aspect': '16:9'}, open('build/variant-16x9/variant.json', 'w'))"
-          pyinstaller --onefile --console --name outlier-installer-16x9 --add-data "skin;skin" --add-data "build/variant-16x9/variant.json;." --hidden-import engine --hidden-import patches --collect-all UnityPy --collect-all archspec installer.py
+          pyinstaller --onefile --console --name outlier-installer-16x9 --add-data "skin;skin" --add-data "build/variant-16x9/variant.json;." --hidden-import engine --hidden-import patches --collect-all UnityPy --collect-all archspec builder/installer.py
 
       - name: Check the .exe runs for 21:9
         run: |

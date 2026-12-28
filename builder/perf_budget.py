@@ -4,9 +4,9 @@ The owner's rule for Outlier is that it must never make FM cumbersome. Most of w
 measurable before FM ever starts, so this script checks it on every push (tests/test_perf_budget.py) and can be run by
 hand:
 
-    python perf_budget.py                       # the skin in skin/outlier
-    python perf_budget.py --skin path/to/outlier
-    python perf_budget.py --bundles ORIG_DIR PATCHED_DIR   # also compare patched bundles against FM's originals
+    python builder/perf_budget.py                       # the skin in skin/outlier
+    python builder/perf_budget.py --skin path/to/outlier
+    python builder/perf_budget.py --bundles ORIG_DIR PATCHED_DIR   # also compare patched bundles against FM's originals
 
 What it measures, and why it costs FM time:
 - Style sheet size and selector count. FM matches every selector bucket against every element it restyles, so more
@@ -288,7 +288,7 @@ def check_bundles(orig_dir, patched_dir):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Check Outlier against its performance budget.")
-    ap.add_argument('--skin', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skin', 'outlier'))
+    ap.add_argument('--skin', default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin', 'outlier'))
     ap.add_argument('--bundles', nargs=2, metavar=('ORIGINALS', 'PATCHED'))
     a = ap.parse_args(argv)
     summary, fails = check_skin(a.skin)

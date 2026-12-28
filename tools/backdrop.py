@@ -7,8 +7,8 @@ Two layers (owner 13 Dec 20:05: the single 1024 px picture looked blurry stretch
   so each stays inside the perf budget (images at most 1024 px). Transparent apart from the marks, so they stay small.
 menus.py places the tiles (olr-art) over the wash; menus.uss sizes them to quarters and halves of the screen.
 
-python tools_backdrop.py skin/outlier/assets                                 (21:9: 3440 x 1440, the default)
-python tools_backdrop.py <folder> --size 2560x1440                           (16:9: the tiles in skin/variants/16x9/assets)
+python tools/backdrop.py skin/outlier/assets                                 (21:9: 3440 x 1440, the default)
+python tools/backdrop.py <folder> --size 2560x1440                           (16:9: the tiles in skin/variants/16x9/assets)
 
 A screen size changes only the tiles (olr-art, olr-grid): the marks keep their pixel size on a 1440-tall screen and the
 art grid's columns follow the width so its cells stay square. The washes (olr-backdrop, olr-bd-wash) scale and crop, so
@@ -30,7 +30,7 @@ def _size(argv):
     m = re.fullmatch(r'(\d+)x(\d+)', argv[i + 1] if i + 1 < len(argv) else '')
     w, h = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
     if w <= 0 or h <= 0 or w % COLS or h % ROWS or w // COLS > 1024 or h // ROWS > 1024:
-        sys.exit(f'tools_backdrop: --size must be WxH with W a multiple of {COLS} and H of {ROWS}, '
+        sys.exit(f'backdrop.py: --size must be WxH with W a multiple of {COLS} and H of {ROWS}, '
                  f'each tile at most 1024 px (got {argv[i + 1] if i + 1 < len(argv) else "nothing"})')
     return w, h
 

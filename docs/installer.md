@@ -31,7 +31,7 @@ Outlier changes FM's untouched files. If another add-on has changed them, the in
 
 ## Game versions
 
-I make each release for the FM builds listed in [`fmversions.py`](../fmversions.py), now 27.2.1.2536568. Before it writes
+I make each release for the FM builds listed in [`fmversions.py`](../builder/fmversions.py), now 27.2.1.2536568. Before it writes
 anything, the installer checks the game's version and that every file it replaces is FM's own for that version, or Outlier's
 earlier change of it. If not, it names the file and stops, with nothing changed.
 

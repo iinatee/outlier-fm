@@ -3,7 +3,7 @@ patches come after those they build on. That each fits FM's own templates shows 
 import inspect, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine
 import patches
 import playerpage as P

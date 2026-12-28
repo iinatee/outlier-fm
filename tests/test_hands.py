@@ -1,7 +1,7 @@
 """No hand cursor over headings that can't be clicked (hands.py), on a small stand-in with the shape of FM's templates."""
 import os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import engine
 import patches  # noqa: F401  (first: every patch registered, in the order of a real run)
 import hands as H

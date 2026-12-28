@@ -26,7 +26,7 @@ At 16:9 FM's grid is the layout's own 20 columns: Upcoming Match 12 | the right 
 News 6 | Fixture Schedule 6 | General Performance 8 (FM's 8 | 4 | 6 left 2 columns empty). OppShape finds no free column
 and shows nothing.
 
-    python opposition.py <folder with ui-tileslayouts_assets_all.bundle> <output folder>
+    python builder/opposition.py <folder with ui-tileslayouts_assets_all.bundle> <output folder>
         runs only this module's patch (to add it to a tile layouts bundle that already holds the other patches)
 """
 import os

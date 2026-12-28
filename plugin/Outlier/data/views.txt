@@ -1,4 +1,4 @@
-# Made by playerviews.py: python playerviews.py
+# Made by playerviews.py: python builder/playerviews.py
 view|15278|Overview
 view|18425|Transfers
 view|25079|Prospects

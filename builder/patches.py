@@ -1,12 +1,12 @@
 """Outlier's layout patches, and the command line for running them.
 
 Usage:
-  python patches.py patch <folder with FM's bundles> <output folder> [--aspect 16:9]
+  python builder/patches.py patch <folder with FM's bundles> <output folder> [--aspect 16:9]
       Runs every patch below on copies read from the first folder; writes the changed bundles to the second. The screen
       shape is 21:9 unless --aspect says 16:9 (docs/release-16x9.md).
-  python patches.py check <folder with FM's bundles>
+  python builder/patches.py check <folder with FM's bundles>
       Reads, re-saves and re-reads FM's four interface bundles (in a temporary folder) to show the engine can write them.
-  python patches.py list
+  python builder/patches.py list
       Lists the patches.
 
 Never point either folder at the game itself: copy the bundles out first, with FM closed. The installer does all of this.
@@ -1408,7 +1408,7 @@ def nav_tiles(ctx):
 # fits the professional theme"; 21:09: club colours not removed ENTIRELY, just not overwhelming. Every screen frame
 # (#Card-frame, an SIImage that draws FM's club picture) gets Outlier's backdrop as its FIRST child, absolutely placed
 # behind the screen's content: an opaque slate wash (assets/olr-bd-wash.png; 21:50 one look on every screen), plus a fine data grid at full resolution in eight tiles (olr-grid-RC.png,
-# tools_backdrop.py). screens.uss sizes it. 9 elements per screen frame.
+# backdrop.py). screens.uss sizes it. 9 elements per screen frame.
 BACKDROP_FRAMES = {GAMEWORLD: ('ClubScreen', 'RecruitmentScreen', 'NationScreen', 'NationalPoolScreen', 'ContractNegotiationToolTemplate'),
                    GLOBAL: ('FigmaBaseToolTemplate', 'FigmaBaseToolTabbedTemplate', 'FigmaBaseToolMultiGridTemplate',
                             'FigmaBaseToolHeaderTemplate', 'FigmaBaseToolTabbedHeaderTemplate', 'FigmaBaseToolMultiGridHeaderTemplate',
@@ -1529,9 +1529,9 @@ patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9
 
 
 def unsafe(orig, out, log=print):
-    """what FM could not run in the bundles just written (tools_bindings.py): any of it can close the game"""
-    import tools_bindings
-    return tools_bindings.check(orig, out, log)
+    """what FM could not run in the bundles just written (bindings.py): any of it can close the game"""
+    import bindings
+    return bindings.check(orig, out, log)
 
 
 def main(argv):

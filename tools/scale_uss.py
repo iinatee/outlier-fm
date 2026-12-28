@@ -13,8 +13,8 @@ import os, re, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(HERE, 'plugin', 'Outlier', 'Scale.cs')
 STYLES = os.path.join(HERE, 'skin', 'outlier', 'styles')
-sys.path.insert(0, HERE)
-import tools_specificity
+sys.path.insert(0, os.path.join(HERE, 'tools'))
+import specificity
 WASHES = (16, 26, 40)                       # the alpha of a step's fills, in percent
 BANDS = ('low', 'middle', 'good', 'top')
 
@@ -188,8 +188,8 @@ PLACES = (('natural', 20), ('accomplished', 16), ('competent', 12), ('unconvinci
 
 def boosted(sel):
     """FM's rule of the same specificity wins over the skin's, so a class is repeated: once is enough over a rule of one
-    class, which all of RULES are; selectors of more parts go through tools_specificity.py like the other sheets"""
-    return sel + sel if re.fullmatch(r'\.[\w-]+', sel) else tools_specificity.boost(sel)
+    class, which all of RULES are; selectors of more parts go through specificity.py like the other sheets"""
+    return sel + sel if re.fullmatch(r'\.[\w-]+', sel) else specificity.boost(sel)
 
 
 def sheets():

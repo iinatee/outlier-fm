@@ -45,7 +45,7 @@ def test_the_plugin_has_a_heading_for_every_column():
 
 
 def test_what_the_plugin_looks_for_is_there():
-    cs, py = read('plugin', 'Outlier', 'MatchTable.cs'), read('matchtactics.py')
+    cs, py = read('plugin', 'Outlier', 'MatchTable.cs'), read('builder', 'matchtactics.py')
     for name in ('OlrWaitLine', 'OlrWaitText'): assert f'"{name}"' in cs and f"'{name}'" in py
     assert "'Changes waiting'" in py and 'Waits = "Changes waiting"' in read('plugin', 'Outlier', 'MatchTableRule.cs')
     assert "b.words(waits[0], 'No changes waiting'" in py            # the bar's left end says so while there are none
@@ -59,7 +59,7 @@ def test_each_cell_is_used_and_has_one_file_of_fms():
 def test_no_two_modules_write_over_the_same_file_of_fms():
     """An unused template of FM's becomes a page or cell of ours; used by two modules, one screen would show the other's"""
     by = collections.defaultdict(set)
-    for f in glob.glob(os.path.join(ROOT, '*.py')):
+    for f in glob.glob(os.path.join(ROOT, 'builder', '*.py')):
         for name, guid in re.findall(r"'([\w-]*(?:[Pp]hone|Cell)[\w-]*)', *'([0-9a-f]{32})'", open(f, encoding='utf-8').read()): by[guid].add(os.path.basename(f))
     twice = {g: sorted(v) for g, v in by.items() if len(v) > 1 and g not in SHARED}
     assert not twice
@@ -102,14 +102,14 @@ def test_what_the_plugins_match_pages_read_is_there_at_16_9_too(name):
 
 def test_every_class_of_ours_has_a_rule():
     sheets = ''.join(re.sub(r'/\*.*?\*/', '', open(f, encoding='utf-8').read(), flags=re.S) for f in glob.glob(os.path.join(ROOT, 'skin', 'outlier', 'styles', '*.uss')))
-    code = ''.join(read(n + '.py') for n in NAMES)
+    code = ''.join(read('builder', n + '.py') for n in NAMES)
     given = set(re.findall(r"'(olr-(?:m[a-z]+|match[a-z-]*|sq[a-z-]*)(?:-[a-z]+)*)'", code)) - set(mt.COLUMNS)
     assert given and not {c for c in given if '.' + c not in sheets}
 
 
 def test_the_plugins_match_page_finds_what_it_needs_of_fms():
     """MatchNow.cs looks for these by name and reads or presses FM's own; one it can't find leaves a part of the page empty"""
-    cs, py = read('plugin', 'Outlier', 'MatchNow.cs'), read('matchdata.py')
+    cs, py = read('plugin', 'Outlier', 'MatchNow.cs'), read('builder', 'matchdata.py')
     for name in ('OlrNowOr', 'OlrNow', 'OlrNowPitch', 'OlrNowDugout', 'OlrNowMomentum', 'OlrBreak', 'OlrNowXg'): assert f'"{name}"' in cs and f"'{name}'" in py, name
     assert '$"OlrNowPass{i}"' in cs and "f'OlrNowPass{i}'" in py
     assert 'or.SetVisible(1)' in cs                                  # the second side is the page of 0.19: _now fills the first
@@ -120,7 +120,7 @@ def test_the_plugins_match_page_finds_what_it_needs_of_fms():
 
 def test_the_plugins_tactics_page_finds_what_it_needs_of_fms():
     """MatchShape.cs lays Outlier's two lists over FM's table and presses its lists; without one of these it leaves FM's page as it is"""
-    cs, py = read('plugin', 'Outlier', 'MatchShape.cs'), read('matchtactics.py')
+    cs, py = read('plugin', 'Outlier', 'MatchShape.cs'), read('builder', 'matchtactics.py')
     for name in ('OlrManNo', 'OlrMatchFoot', 'OlrWaitLine', 'OlrWaitText'): assert f'"{name}"' in cs and re.search(rf"name='{name}'|, '{name}'", py), name
     assert "_set(t, switch, name='OlrWaits')" in py and 'Q("OlrWaits"' in read('plugin', 'Outlier', 'MatchTool.cs')
     assert "_set(t, number, name='OlrManNo')" in py                  # the name comes with its flag: without it it is none in the game
@@ -151,7 +151,7 @@ def test_the_ways_a_man_runs_are_placed_from_the_edges_of_his_marker():
     """FM puts the two arrows 4 from the left and right of what they are in. 0.21 put each in an element with no size of its own, and
     they came out over and behind the player's face (owner, 24 Dec: "Bug with the direction indicators on squad tactics")"""
     assert mt.WHOLE == dict(position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0)
-    assert re.search(r"for way in \('IPRoleRemapper', 'OOPRoleRemapper'\): instead\(.*\*\*WHOLE\)", read('matchtactics.py'))
+    assert re.search(r"for way in \('IPRoleRemapper', 'OOPRoleRemapper'\): instead\(.*\*\*WHOLE\)", read('builder', 'matchtactics.py'))
     # 16 wide each: clear of the face, and of the pencil that stands 6 out of it on the right
     import pitch, tactics
     beside = (pitch.WIDE - pitch.FACE) / 2

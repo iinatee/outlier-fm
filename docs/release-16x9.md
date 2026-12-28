@@ -68,7 +68,7 @@ The table widths above were estimates. The squad table was measured on 20 Dec: 1
   below).
 - Backdrop pictures: the loading-screen art (olr-art-RC) and the in-game grid (olr-grid-RC) are drawn at 3440 x 1440
   and laid out as quarters and halves of the screen, so a 16:9 screen squeezes them to 74% of their width (round points
-  become ovals). 16:9 decision: the same pictures drawn at 2560 x 1440 by tools_backdrop.py.
+  become ovals). 16:9 decision: the same pictures drawn at 2560 x 1440 by tools/backdrop.py.
 - Washes (olr-backdrop, olr-bd-wash) scale and crop: fine at any shape. The match-loading backdrop (.olr-mload-bg, 2,260
   wide, centred) is cropped at the sides at 16:9: fine.
 - Other fixed widths in the sheets (Player Stats picker 560, Loans side panel 360, profile side 450, club info 380, set

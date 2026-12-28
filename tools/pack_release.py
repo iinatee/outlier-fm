@@ -8,7 +8,7 @@ the hash below. The plugin must be the build of installer.VERSION: its own versi
 import argparse, hashlib, json, os, re, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import installer, loader  # noqa: E402
 
 BEPINEX = '6.0.0-be.791'
@@ -53,7 +53,7 @@ def pack(exe, plugin, bepinex, out, bepinex_sha256=BEPINEX_SHA256):
         z.writestr(f'{loader.FILES}/release.json', json.dumps(about, indent=2))
         z.writestr(f'{loader.FILES}/Outlier.dll', dll)
         z.writestr(f'{loader.FILES}/BepInEx.zip', packed, zipfile.ZIP_STORED)
-        for n in sorted(os.listdir(os.path.join(ROOT, 'licences'))): z.write(os.path.join(ROOT, 'licences', n), f'{loader.FILES}/licences/{n}')
+        for n in sorted(os.listdir(os.path.join(ROOT, 'docs', 'licences'))): z.write(os.path.join(ROOT, 'docs', 'licences', n), f'{loader.FILES}/licences/{n}')
         z.write(os.path.join(ROOT, 'LICENSE'), f'{loader.FILES}/licences/Outlier-MIT.txt')
     return path
 
