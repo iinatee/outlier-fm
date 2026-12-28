@@ -14,6 +14,17 @@ The owner asked for every press conference, not just the first at a club, to loo
 - **If something is missing** (FM's part not found, no question to read, a press that does nothing) FM's own page is shown and the log says why.
 - **Switch:** Preferences, "Press conferences" under "Club and career", or `[Views] PressConference`. Log: "matchday: Press Conference".
 - No new hook. The interview, Team Talk and all other pages are drawn as before.
+## 28 Dec 2026: The staff pop-up: one card with everything (NOT YET SEEN IN GAME)
+
+FM's hover card of a member of staff cut the names of the jobs, showed one kind of attributes at a time and left most of its width empty. It is one template (`NonPlayerReportPreviewTooltip`), so every hover icon beside a member of staff gets the new card, at 21:9 and 16:9 (`staffpopup.py`).
+
+- Banner: name, job, nation, age, club and national team, wage and end of contract.
+- All 24 attributes at once in three columns, the ones that count for the job lit; under them up to five tendencies.
+- Reputation, qualification, personality, media handling, formation and style, "Not known" where FM has no answer; formation and style only where FM has them.
+- Preferred jobs with their whole names, up to seven, and the last four jobs of the career with club and years.
+- People without attributes (directors, owners) get a shorter card without the attributes and the jobs.
+- Not possible in a template: the present job in bold in the list of jobs. It stands under the name.
+- A row of the career is written over `PersonNameRow`, which nothing in FM asks for (`taken.py`). The template budget allows the card 100 elements more; they are made only while the mouse is on the icon.
 
 ## 28 Dec 2026: What the run of 0.47.2 showed: borrowed templates given back, 16:9 words (NOT YET SEEN IN GAME)
 
