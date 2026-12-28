@@ -284,7 +284,6 @@ def _plays_for(t, team, other=None, name=PLAYS_FOR):
 # card in the "Colours of the club they play for". Card and shirt are the loan's club's, a mark in the card says "On loan", and in a
 # list the name has an arrow and the other club's badge after it: away to it, or back from it.
 MARK, MARK_INK, WAY = (0.859, 0.910, 0.969, 1.0), (0.071, 0.161, 0.290, 1.0), (0.576, 0.733, 0.902, 1.0)
-WHOLE = 'olr-fin-whole'      # rework.uss: one line, drawn narrower from the left (with FM's SquashToFit)
 
 
 def _on_loan(b, ink, parent, top, *classes):
