@@ -90,7 +90,7 @@ static class Tests
         var w = new World(); string before = w.GamePrint();
         Is(w.Look() == State.NotInstalled, "not installed"); w.Install(); Is(w.Look() == State.Installed, "installed: " + w.Look());
         foreach (var f in _own) Is(!File.ReadAllBytes(w.In(f.Key)).SequenceEqual(f.Value), f.Key + " is Outlier's");
-        Put(w.G("BepInEx/interop/x.dll"), B("made")); Put(w.G("BepInEx/LogOutput.log"), B("log"));
+        Put(w.G("BepInEx/interop/x.dll"), B("made")); Put(w.G("BepInEx/LogOutput.log"), B("log")); Is(File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "no console"); Put(w.G("BepInEx/config/BepInEx.cfg"), B("filled in by BepInEx"));
         Is(w.Uninstall() == null, "nothing to say"); Is(w.GamePrint() == before, "FM as before"); Is(w.Look() == State.NotInstalled, "gone");
         Is(!Directory.Exists(w.G("BepInEx")) && !Directory.Exists(w.G("dotnet")), "no folders left"); Is(!Directory.Exists(Path.Combine(w.Skins, "outlier")), "skin gone");
     }
@@ -120,7 +120,7 @@ static class Tests
         var w = new World(); w.ByHand(); w.Uninstall();
         Is(!File.Exists(w.G("winhttp.dll")) && !File.Exists(w.G("backup/BepInEx/plugins/Outlier/Outlier.dll")), "off");
         Is(File.Exists(Path.Combine(w.Skins, "outlier-backup", "bepinex-before", "doorstop_config.ini")), "kept"); Is(w.Look() == State.NotInstalled, "gone");
-        w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine" && !File.Exists(w.G("BepInEx/config/BepInEx.cfg")), "settings taken along");
+        w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine" && File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "settings taken along");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/tacticstars.txt")) == "stars", "abilities taken along");
         Is(File.Exists(w.G("backup/BepInEx/config/outlier.cfg")), "old folder stays");
     }

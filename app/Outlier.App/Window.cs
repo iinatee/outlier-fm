@@ -139,7 +139,7 @@ namespace Outlier.App
         void Ready(string had)
         {
             string v = _engine.Version;
-            Action put = () => Work(() => { _engine.Install(Say); return "Start FM and choose Outlier in Preferences. The first start can take a few minutes and needs the internet."; }, "Outlier " + v + " is installed");
+            Action put = () => Work(() => { _engine.Install(Say); return "FM's first start can take a few minutes with nothing on the screen, and needs the internet. Then choose Outlier in Preferences."; }, "Outlier " + v + " is installed");
             const string safe = "A copy of FM's own files is kept, so Uninstall can always put them back.";
             if (_state == State.NotInstalled) Show("Ready to install Outlier " + v, Screen169() ?? safe, "Install", put, false);
             else if (_state == State.Older) Show(had == null ? "An earlier Outlier is installed" : "Outlier " + had + " is installed", "Update to " + v + ". Your settings and bookmarks stay.", "Update", put, true);

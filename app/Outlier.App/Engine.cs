@@ -163,6 +163,8 @@ namespace Outlier.App
                     if (has != h || ours.ContainsKey(f.Key)) ours[f.Key] = h;
                 }
                 root = Path.Combine(_game, "BepInEx");
+                string cfg = Path.Combine(root, "config", "BepInEx.cfg");
+                if (!File.Exists(cfg)) todo.Write(cfg, Encoding.ASCII.GetBytes(Loader.Quiet));
                 string before = Text(_st, "loader_before");                                 // what a plugin put in by hand kept: settings, bookmarks, abilities
                 if (before != null)
                     foreach (string f in new[] { "config", "outlier-probe" }.Select(d => Path.Combine(At(_game, before), d)).Where(Directory.Exists)
@@ -252,7 +254,7 @@ namespace Outlier.App
                     if (ours.Count > 0)
                     {
                         foreach (var f in ours) if (ShaOf(At(_game, f.Key)) == (string)f.Value) todo.Remove(At(_game, f.Key));
-                        clean.AddRange(Loader.MadeFolders.Concat(Loader.MadeFiles).Select(n => Path.Combine(bep, n)));
+                        clean.AddRange(Loader.MadeFolders.Concat(Loader.MadeFiles).Select(n => At(bep, n)));
                         _st.Remove("loader");
                     }
                     else                                    // put in by hand: its folder stays, FM just doesn't start it any more
@@ -271,7 +273,7 @@ namespace Outlier.App
             Run(todo, say, 0.2);
             foreach (string c in clean)
                 try { if (Directory.Exists(c)) Directory.Delete(c, true); else if (File.Exists(c)) File.Delete(c); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            if (bep != null) { Changes.Prune(Path.Combine(bep, "plugins")); Changes.Prune(Path.Combine(bep, "patchers")); Changes.Prune(bep); }
+            if (bep != null) { Changes.Prune(Path.Combine(bep, "plugins")); Changes.Prune(Path.Combine(bep, "patchers")); Changes.Prune(Path.Combine(bep, "config")); Changes.Prune(bep); }
             return steam ? "The kept copy of some FM files is missing. " + SteamCheck.Replace(" Then try again.", "") : null;
         }
 

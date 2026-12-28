@@ -18,7 +18,9 @@ namespace Outlier.App
         /// <summary>What makes FM start BepInEx.</summary>
         public static readonly string[] Starters = { "winhttp.dll", "doorstop_config.ini" };
         /// <summary>Made by BepInEx itself while FM runs.</summary>
-        public static readonly string[] MadeFolders = { "interop", "cache", "unity-libs" }, MadeFiles = { "LogOutput.log", "ErrorLog.log" };
+        public static readonly string[] MadeFolders = { "interop", "cache", "unity-libs" }, MadeFiles = { "LogOutput.log", "ErrorLog.log", "config/BepInEx.cfg" };
+        /// <summary>BepInEx's own window stays away; it adds its other settings to this file, and still writes its log.</summary>
+        public const string Quiet = "[Logging.Console]\r\n\r\nEnabled = false\r\n";
 
         /// <summary>The BepInEx folder FM starts, or null.</summary>
         public static string Find(string game)
