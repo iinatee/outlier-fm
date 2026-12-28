@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Staff offers: the hover card is the one every other page has (NOT YET SEEN IN GAME)
+
+On 0.48.2 the card on Staff > Staff Recruitment was still the older one: attributes of one kind only, no career, the attributes that count in the loud colour.
+
+- It is drawn as the card FM's own pages have since 0.48 (`builder/staffpopup.py`): coaching, mental, analysis and medical, and knowledge at once, tendencies, the facts with formation and style, up to seven preferred jobs, and the career. Directors have the short one. "No club", "None known" and "Not known" stand where FM's card has them.
+- Under the name is the job the person has, or the one that suits them when they have no contract, as on FM's card; the job they are offered is the row they stand in. The box "Your offer" is gone: job, wage and status are on the page.
+- The badge beside the name (free agent, wanted) isn't on it. The card on Responsibilities stays as it was.
+- FM's own card can't be put on our page: this one is drawn by the plugin (`StaffCardPlan.Whole`), read by `StaffCard`. Log: "staffcard: known after N ms: ... analysis and medical 3, career 4". Tests: `StaffDutiesTests.TheWholeCardFitsWhateverFmGives`; pictures: club-preview `staffcard-whole`.
+
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
