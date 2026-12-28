@@ -62,6 +62,7 @@ internal sealed class ClubView
     private readonly string _part;                                 // whose page it is, for the box (BlackBox)
     public int Made;                                               // elements, for the log
 
+    private const double ButtonMs = 3;                             // of a frame, for making FM's own buttons
     private int _pressed = -1;                                                  // the frame of the last press that was answered
     public ClubView(string name, string part, Action<string> clicked)
     {
@@ -166,7 +167,9 @@ internal sealed class ClubView
         if (_buttons.Count > 0)
         {
             float now = Time.realtimeSinceStartup;
-            for (int i = _buttons.Count - 1; i >= 0; i--) if (_buttons[i].B.Look(now)) _buttons.RemoveAt(i);
+            // the first ones first, and no more of FM's own made than a frame can take (28 Dec 2026: 44 at once were 11 ms)
+            long most = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ButtonMs / 1000.0);
+            for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
         }
         if (_making.Count == 0) { More(); return true; }
         BlackBox.Made(_part);
@@ -366,7 +369,7 @@ internal sealed class ClubView
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
         if (b.Stars.Known) { var stars = DealView.Stars(e, b.Stars); if (_small != 1) Sized(stars, _small); }      // FM's pictures have a size of their own
-        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small); t.Buttons.Add(x); _buttons.Add((t, x)); }
+        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small, t.Key); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
         {
             var bar = new VisualElement { pickingMode = PickingMode.Ignore };
