@@ -49,16 +49,16 @@ internal static partial class MatchGrid
     // What stands on the wall. Low: how high it is; Many: small crests all over it, as behind a press conference, else one large one
     private sealed class Stage
     {
-        public Named Club = new(), You = new(), Beside = new(); public uint? Ink; public bool Many, Talk; public float H, Cut, Mine, At, Said, Cross;
+        public Named Club = new(), You = new(), Beside = new(); public uint? Ink; public bool Many, Talk, Flat; public float H, Cut, Mine, At, Said, Cross;
         public string Under = "", Air = "", Words = "", Yours = ""; public List<(string, string)> Before;
     }
 
     private static void Wall(Bx page, DayFacts f, Stage s, float x, float y, float w)
     {
         float h = s.H; var (side, mid) = StageRule.Wall(s.Ink ?? Olr.EdgeStrong); var wall = page.Add(new Bx { Key = "wall", X = x, Y = y, W = w, H = h });
-        wall.Add(new Bx { W = w, H = h, Sig = $"wall,{side},{mid}", Draw = p =>
+        wall.Add(new Bx { W = w, H = h, Sig = $"wall,{side},{mid},{s.Flat}", Draw = p =>
         {
-            const int n = 40; float r = Olr.Panel - 1; p.Area(HomePlan.Crown(w, h, r), side, 1); float step = (w - 2 * r) / n;
+            const int n = 40; float r = s.Flat ? 0 : Olr.Panel - 1; if (r == 0) p.Rect(0, 0, w, h, side, 1); else p.Area(HomePlan.Crown(w, h, r), side, 1); float step = (w - 2 * r) / n;
             for (int i = 0; i < n; i++) { double a = Math.Sin(Math.PI * (i + 0.5) / n); p.Rect(r + i * step, 0, step + 0.5f, h, Theme.Blend(side, mid, a), 1); }
         } });
         if (s.Club.Is)
@@ -178,7 +178,7 @@ internal static partial class MatchGrid
     {
         foreach (var k in page.Kids)
         {
-            k.Fade = !still && k.Key is not ("ground" or "wall" or "strip" or "rule" or "close" or "aside" or "stage" or "say" or "menu"); if (!k.Fade) { k.Late = 0; continue; }
+            k.Fade = !still && k.Key is not ("ground" or "wall" or "strip" or "rule" or "close" or "aside" or "stage" or "say" or "before" or "menu"); if (!k.Fade) { k.Late = 0; continue; }
             if (brisk) { k.Slow = BriskIn; k.Late = 0; continue; }
             k.Slow = k.Key == "yours" ? SaidIn : CalmIn;
         }

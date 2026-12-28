@@ -409,6 +409,7 @@ internal static partial class MatchDay
         a.Ask(match, "IsHomeTeamHuman", v => r.OursHome ??= ClubAsk.Yes(v));
         a.Ask(match, "HomeTeam", v => { if (v.Get() != null) r.Side[0].Team ??= Fm.Rewrap(v); });
         a.Ask(match, "AwayTeam", v => { if (v.Get() != null) r.Side[1].Team ??= Fm.Rewrap(v); });
+        if (ClubOurs.Human is { } you) a.Named(you, "", f.You, 0, false);
         a.Named(match, "Competition", f.League, 2, also: v => r.Comp ??= v);
         a.Text(match, "KickoffTime", s => f.Time = s, false);
         a.Ask(match, "FixtureDate", v => f.Day = DayRule.When(ClubRead.Day(ClubAsk.Str(v))), false);
@@ -427,6 +428,7 @@ internal static partial class MatchDay
         if (k != null) { MatchStage.Stood(k.Stage); f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Ground = k.Ground; f.Score = k.Score; r.Filled = true; }
         Note($"the interview after the match: {(k != null ? "what was known at full time is there" : "nothing kept")}, {(fixture != null ? "FM names the match" : "FM doesn't name the match")}");
         if (_heard is { } men) { f.Us.Eleven.AddRange(men.Eleven); f.Us.Bench.AddRange(men.Bench); } else if (k != null) MatchGrid.Played(f, k);
+        if (ClubOurs.Human is { } you) a.Named(you, "", f.You, 0, false);
         if (fixture == null) return r;
         a.Named(fixture, "HomeTeam", r.Host); a.Named(fixture, "AwayTeam", r.Guest);
         if (k == null) Plainly(r);

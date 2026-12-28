@@ -67,6 +67,7 @@ internal sealed class DayFacts
     public readonly List<Say> Says = new(), More = new();                      // More: "Hand over to", "Additional actions"
     public string MoreName = ""; public Say Out;                               // Out: what ends a meeting, on a button of its own (MeetRule.WayOut)
     public bool Acts => More.Count > 0 || Out != null;
+    public readonly Named You = new();         // in an interview, beside what you said
     public bool Brisk, Fresh;                  // he answers quickly; he has just answered (QuickRule)
     public string Said = "";                   // what you chose, once you have
     public string[] Groups = Array.Empty<string>(); public int Group; public string GroupKey = DayRule.Everybody; public bool Alone, Done, Turning;       // who is spoken to (Group -1: nobody chosen yet; GroupKey: FM's own name of it); Alone: one by one; Done: nothing can be said any more; Turning: others were just chosen, and what can be said to them is still to come

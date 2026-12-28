@@ -38,7 +38,7 @@ internal static partial class MatchGrid
         var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(talk, w); Middle(page, f, talk, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5));
         if (t.Facts && !f.Bare) { int n = page.Kids.Count; if (f.Report != null) Behind(page, f, talk, t, h); else Ahead(page, f, t, h); for (; n < page.Kids.Count; n++) Calm(page.Kids[n]); }
         if (t.People && !(f.Bare && f.Us.Eleven.Count == 0)) { People(page, f, talk, true, Cell(t, t.Px, h, 0, 0, 2, 3)); People(page, f, talk, false, Cell(t, t.Px, h, 0, 3, 2, 2)); }
-        foreach (var b in page.Kids) b.Fade = !still && b.Key != "ground"; if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
+        if (talk) foreach (var b in page.Kids) b.Fade = !still && b.Key != "ground"; else Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
     }
     // A player's page belongs to the match page and the reports: nothing here answers a press (the hover icons do their own)
     private static void Calm(Bx b) { b.Do = null; b.Lit = false; if (b.Kids != null) foreach (var k in b.Kids) Calm(k); }
@@ -49,9 +49,9 @@ internal static partial class MatchGrid
     private const float In = 16, TookH = 76, ActH = 30;
     private static void Middle(Bx page, DayFacts f, bool talk, (float X, float Y, float W, float H) at)
     {
-        var (x, y, w, h) = at; Panel(page, "ground", x, y, w, h, talk ? "Team talk" : "Tunnel interview", talk ? Listens(f) : f.Over ? Ended(f) : "Before the match"); x += 1; y += 1; w -= 2; h -= 2; float foot = h - 14 - ActH;
+        var (x, y, w, h) = at; if (!talk) { Asked(page, f, x, y, w, h); return; } Panel(page, "ground", x, y, w, h, "Team talk", Listens(f)); x += 1; y += 1; w -= 2; h -= 2; float foot = h - 14 - ActH;
         if (f.More.Count > 0) Action(page, f, x + w - In, y + foot);
-        if (talk) Talked(page, f, x, y, w, foot); else Asked(page, f, x, y, w, h);
+        Talked(page, f, x, y, w, foot);
     }
 
     // Who listens, in a line
@@ -179,29 +179,26 @@ internal static partial class MatchGrid
 
     // ---- the interview ----------------------------------------------------------------------------------------------------------------------------------------------
 
-    private const float WhoH = 104, PastH = 104;
+    // The one who asks before the wall in your club's colour, his question in a bubble that points at him and your last answer in one that points at you; under it, in a frame each, what
+    // can be said and what was said before: as the talks with players and agents have it since 0.50 (owner 28 Dec 2026, 23:45: "Interviews need better framing too."). The three keep
+    // their places from the first question to the last
+    private const float PastH = 104, TunnelH = 240;
     private static void Asked(Bx page, DayFacts f, float x, float y, float w, float h)
     {
-        float iw = w - 2 * In; bool ask = f.Question != "" || f.Says.Count > 0;
-        // who asks, and how he takes it, stay while his questions come and go
-        if (f.Asker.Is || f.Of > 0)
-        {
-            var t = page.Add(new Bx { Key = "asker", X = x + In, Y = y + HeadH, W = iw, H = WhoH }); Hr(t, 0, 0, iw); float mid = WhoH / 2, nx = 76 + 16; HomePlan.Ringed(t, 0, mid - 38, 76, f.Asker, Olr.Rule, 1); float nw = Room(f.Asker.Name, 17); T(t, nx, mid - 24, nw, f.Asker.Name, 17, White); if (f.Paper != "") T(t, nx, mid + 2, 420, f.Paper, 14, Soft);
-            Mooded(t, "a", nx + nw + 8, mid - 12, f.AskerSaid, DayRule.Tone(f.AskerSaid, f.AskerLevel, false), false, 200);
-            if (f.Of > 0)
-            {
-                int now = Math.Clamp(f.Asked, 1, f.Of); T(t, iw - 200, mid - 21, 200, $"Question {now} of {f.Of}", 13.5f, Soft, false, 1).Live = "of"; float bw = Math.Min(44, 200f / f.Of - 4); for (int i = 0; i < f.Of; i++) t.Add(new Bx { X = iw - (f.Of - i) * (bw + 4) + 4, Y = mid + 6, W = bw, H = 4, Fill = i + 1 < now || f.Done ? BlueRim : i + 1 == now ? Ink : Olr.Rule, Round = 2, Live = "q" + i });
-            }
-        }
-        float top = HeadH + WhoH, low = h - 14 - PastH + 8;
-        if (ask) Questioned(page, f, x + In, y + top, iw, low - 8 - top);
-        else if (f.Done) T(page.Add(new Bx { Key = "asks", X = x + In, Y = y + top, W = iw, H = 60 }), 0, 6, iw, "No more questions", 17, Soft);
+        const float air = 8; string words = f.Question != "" ? f.Question : f.Done ? "No more questions" : "", last = f.Said != "" ? f.Said : f.Past.Count > 0 ? f.Past[^1].Said : "";
+        Panel(page, "ground", x, y, w, HeadH + TunnelH + air, "Tunnel interview", f.Over ? Ended(f) : "Before the match");
+        Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = f.You, H = TunnelH, Cut = 176, Mine = 118, At = 10, Said = w > 1200 ? 330 : words.Length > 200 ? 214 : 264, Talk = true, Flat = true, Under = f.Paper, Words = words, Yours = last, Before = f.Past.AsEnumerable().Reverse().SelectMany(p => new[] { ("You", p.Said), (Or(f.Asker.Name, "Question"), p.Asked) }).ToList() }, x + 1, y + 1 + HeadH, w - 2);
+        float top = y + HeadH + TunnelH + air + Gap, low = y + h - PastH, ih = low - Gap - top;
+        Panel(page, "say", x, top, w, ih, "Your answers"); Questioned(page, f, x + 1 + In, top + HeadH + 4, w - 2 - 2 * In, ih - HeadH - 10, true);
+        // all of it on hover, where there is more than these two lines say
+        Panel(page, "before", x, low, w, PastH, "Previous answers", f.Past.Count > 1 ? $"{f.Past.Count} questions" : null); float side = f.More.Count > 0 ? ActW(f) + 20 : 0, iw = w - 2 - 2 * In - side, room = iw * 0.97f;
         if (f.Past.Count > 0)
         {
-            // all of it on hover, where there is more than these two lines say
-            var (q, a) = f.Past[^1]; float side = f.More.Count > 0 ? ActW(f) + 20 : 0, room = (iw - side) * 0.97f; bool more = f.Past.Count > 1 || Wide(q, 14.5f) > room || Wide(a, 14.5f) > room; var t = page.Add(new Bx { Key = "past", X = x + In, Y = y + low, W = iw - side, H = PastH - 8, TipTitle = more ? "Previous answers" : null, Tip = more ? f.Past.Select(p => (p.Asked, p.Said)).ToList() : null }); page.Add(new Bx { Key = "over", X = x + In, Y = y + low - 1, W = iw, H = 1, Fill = Rule }); Head(t, 6, iw - side + 24, "Previous answers"); t.Kids[0].X = 0;
-            T(t, 0, 35, iw - side, ReportPlan.Within(q, 14.5f, room, 1), 14.5f, Soft); T(t, 0, 57, iw - side, ReportPlan.Within(a, 14.5f, room, 1), 14.5f, White);
+            var (q, a) = f.Past[^1]; bool more = f.Past.Count > 1 || Wide(q, 14.5f) > room || Wide(a, 14.5f) > room; var t = page.Add(new Bx { Key = "past", X = x + 1 + In, Y = low + HeadH + 4, W = iw, H = PastH - HeadH - 8, TipTitle = more ? "Previous answers" : null, Tip = more ? f.Past.Select(p => (p.Asked, p.Said)).ToList() : null });
+            T(t, 0, 7, iw, ReportPlan.Within(q, 14.5f, room, 1), 14.5f, Soft); T(t, 0, 29, iw, ReportPlan.Within(a, 14.5f, room, 1), 14.5f, White);
         }
+        else if (f.Settled) T(page.Add(new Bx { Key = "past", X = x + 1 + In, Y = low + HeadH + 4, W = iw, H = PastH - HeadH - 8 }), 0, 7, iw, "No questions answered yet", 14, Soft);
+        if (f.More.Count > 0) Action(page, f, x + w - 1 - In, y + h - 15 - ActH);
     }
 
     // The question, and under it what can be said, in FM's groups

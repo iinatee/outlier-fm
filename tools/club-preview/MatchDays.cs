@@ -161,7 +161,7 @@ internal static class MatchDays
     }
     internal static DayFacts Press(DayFacts f)
     {
-        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = ""; f.Done = false; f.Past.Clear(); f.Past.Add(("Roda have made a perfect start to the season. Can you keep it up?", "We take it one match at a time, and the next one is always the hardest."));
+        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = ""; f.Done = false; f.Past.Clear(); f.You.Name = "Sam Carter"; f.You.Raw = "Sam Carter"; f.You.Ref = "j_boss"; f.Past.Add(("Roda have made a perfect start to the season. Can you keep it up?", "We take it one match at a time, and the next one is always the hardest."));
         f.Says.AddRange(Three(new[] { "It's something that can provide a little bit of an edge and a boost in confidence. We know we'll have the upper hand and believe we can win.", "It gives us the confidence to go out there and really take the game to them. They'll be aware of the record too but they have the pressure of trying to bring it to an end." },
             new[] { "I'm not going to get drawn into a discussion about statistics that don't matter. The only thing I'm concerned about is how my team matches up to theirs." },
             new[] { "I hope it doesn't lead to complacency. What has happened in the past bears no relation to what could happen in the future and we need to approach the match in the right frame of mind.", "These runs always have to come to an end at some point and when they do they should be celebrated because the bar has then been set for everybody else." }));

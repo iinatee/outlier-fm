@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: The interviews before and after a match have the frame of the talks (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 23:45: "Interviews need better framing too." The middle of the page (`MatchGridTalk.Asked`) is three panels: the interviewer before a wall in your club's colour with the question in a bubble, you with your last answer in yours; your answers; previous answers. They keep their places from the first question to the last. The facts at the left and your players at the right are as they were, and so is the team talk. FM is asked for your own picture as well (`DayFacts.You`). Quick answers: the entry below. Off: `[Views] MatchDayPages`.
+
 ## 28 Dec 2026: Talks keep up with quick clicking (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 23:34: "Interactions are better but need to be so much smoother when clicking through quickly, as I commonly do." Press conferences, interviews, meetings, short talks and an agent's window. From the log of that session: an answer every 0.4 to 0.6 s, the next question 185 to 200 ms after each, of which FM took about 20, and then fades of 240 ms.
