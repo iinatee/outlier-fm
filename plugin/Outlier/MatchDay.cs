@@ -951,7 +951,7 @@ internal static partial class MatchDay
                     if (r.Meet is { Good: false } || p.Do != null || Find(r, arg) is not { } s) return;
                     p.Do = new Press { Path = arg, Text = s.Say.Text, Parent = s.Parent, Item = s.Item, From = Time.realtimeSinceStartup };
                     // seen at once, before FM has said anything to it
-                    if (s.Item < 0 && (arg.StartsWith("opt") || arg.StartsWith("req"))) { r.Chose = s.Say.Text; r.Kept = f.Says.ToList(); f.Said = r.Chose; p.Light = true; if (r.Meet != null) { r.Meet.Owed = r.Chose; p.PressedAt = Time.realtimeSinceStartup; } }
+                    if (s.Item < 0 && (arg.StartsWith("opt") || arg.StartsWith("req"))) { r.Chose = s.Say.Text; if (r.Room != null) { r.Room.Turn++; if (f.Says.Sum(q => q.Head ? q.In.Count : 1) < 2) r.Room.Acts.Add(r.Chose); } r.Kept = f.Says.ToList(); f.Said = r.Chose; p.Light = true; if (r.Meet != null) { r.Meet.Owed = r.Chose; p.PressedAt = Time.realtimeSinceStartup; } }
                     return;
             }
         }

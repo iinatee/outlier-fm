@@ -196,11 +196,11 @@ internal static partial class MatchGrid
     // ---- the table and the other grounds --------------------------------------------------------------------------------------------------------------------------
 
     internal static uint? Zoned(int zone) => CompSitePlan.ZoneInk(zone);
-    private static void Table(Bx page, StageFacts f, float x, float y, float w, float h, string title = "Live table")
+    private static void Table(Bx page, StageFacts f, float x, float y, float w, float h, string title = "Live table", float most = 28)
     {
         // the whole league as long as a row keeps 19 (twenty clubs in the team talk's); of a larger one the part with us in it
         var n = f.Now; var t = Panel(page, "table", x, y, w, h, title, f.League.Name); float iw = w - 2, ih = h - 2 - HeadH - 22 - 4; if (n.Table.Count == 0) { Nothing(t, w, h, n.NoTable ? "No table in this competition" : "Loading"); return; }
-        float rh = Math.Min(28, ih / n.Table.Count); if (rh < 19) rh = 21; int fit = (int)((ih + 1) / rh); var (from, to) = NowRule.Window(n.Table, fit); bool full = n.Table.Any(r => !double.IsNaN(r.Won));
+        float rh = Math.Min(most, ih / n.Table.Count); if (rh < 19) rh = 21; int fit = (int)((ih + 1) / rh); var (from, to) = NowRule.Window(n.Table, fit); bool full = n.Table.Any(r => !double.IsNaN(r.Won));
         var cols = full ? new[] { ("P", 19f), ("W", 19f), ("D", 18f), ("L", 18f), ("GD", 28f), ("Pts", 28f) } : new[] { ("P", 28f), ("GD", 36f), ("Pts", 34f) };
         // (two figures each once ten matches are played: "38" and "20" ran into one another)
         float Most(Func<NowRow, double> of) => n.Table.Max(r => Wide(double.IsNaN(of(r)) ? "" : of(r).ToString("0", Inv), 13, false)) + 5; var need = full ? new[] { Most(r => r.Played), Most(r => r.Won), Most(r => r.Drawn), Most(r => r.Lost), Most(r => r.Diff), Most(r => r.Points) + 1 } : new[] { Most(r => r.Played), Most(r => r.Diff), Most(r => r.Points) + 1 }; for (int i = 0; i < cols.Length; i++) cols[i].Item2 = Math.Max(cols[i].Item2, need[i]);

@@ -258,7 +258,7 @@ internal static partial class HomePlan
         };
     }
     // With both upper corners round
-    private static float[] Crown(float w, float h, float round)
+    internal static float[] Crown(float w, float h, float round)
     {
         var o = new List<float> { 0, h }; const int n = 5; if (round <= 0) { o.AddRange(new[] { 0f, 0, w, 0 }); } else for (int i = 0; i <= 2 * n + 1; i++) { bool right = i > n; double q = Math.PI / 2 * (right ? i - n - 1 : i) / n; float a = round * (float)(right ? Math.Sin(q) : Math.Cos(q)), b = round * (float)(right ? Math.Cos(q) : Math.Sin(q)); o.Add(right ? w - round + a : round - a); o.Add(round - b); }
         o.Add(w); o.Add(h); return o.ToArray();
