@@ -71,7 +71,14 @@ internal sealed class Dealing
     public bool? CanAccept, CanStall, CanEnd, CanTalk;             // what FM allows with it now, as far as it said
     public object Tag;                                             // FM's offer, for its buttons
     public string Ref = "";                                        // which of FM's own it is just now: a button for another is made again
+    public Reply Reply;
+    public bool Left;                                              // rejected, and FM's lists are without it: shown in its place until the page is left
+    public int Place;                                              // where it stands while the page is open, 0: by the rule (RecruitRule.Ordered)
 }
+
+// What was answered to an offer, for as long as FM itself doesn't say so (Replies). Rejected: one that waited for an answer; Ended: one of
+// ours withdrawn, or a deal called off
+internal enum Reply : byte { None, Accepted, Stalled, Rejected, Ended }
 
 // A club that looks for a player like ours (TransferRoom)
 internal sealed class Wanted { public readonly Named Club = new(); public string Words = "", As = "", Fits = ""; public int Mask, Count = -1; public bool Loan; }
