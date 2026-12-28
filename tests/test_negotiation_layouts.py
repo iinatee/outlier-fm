@@ -99,3 +99,33 @@ def test_every_class_in_the_sheet_is_given_to_something():
         + ''.join(f"'olr-np-{k}'" for k in ('first', 'mid', 'last')) + open(os.path.join(root, 'plugin/Outlier/Negotiation.cs')).read()
     used = set(re.findall(r'\.(olr-n[a-z]+-[\w-]+)', re.sub(r'/\*.*?\*/', '', _sheet(), flags=re.S)))
     assert used and not {c for c in used if f"'{c}'" not in given and f'"{c}"' not in given}
+
+
+def _sheet_169():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return open(os.path.join(root, 'skin/variants/16x9/styles/negotiation.add.uss')).read()
+
+
+def test_the_transfer_card_has_a_fact_a_line_at_16_9():
+    """two by two they need 557; FM's card at 16:9 is 312 wide, and the stars lay over the next name (the owner, 28 Dec 2026)"""
+    lines = (('value', 'wage'), ('ends', 'clubs'), ['now', 'one day'], ['score', 'rating'], ('positions',), ('status',))
+    assert N._beside('21:9', lines) == list(lines)
+    one = N._beside('16:9', lines)
+    assert [len(x) for x in one] == [1] * 10 and [x[0] for x in one][:4] == ['value', 'wage', 'ends', 'clubs']
+    # a number each for the boxes: ten, and Outlier's own two start at 170
+    assert len(one) <= 10
+
+
+def test_the_notes_keep_their_room_under_ten_facts_at_16_9():
+    """the card is 640 high (8 rows of 82 less a gap). What isn't the band (at most 118: a long club, its country under it), the
+    facts and their paddings is the director's notes': 200 at the least, a heading on two lines and five lines of text"""
+    sheet = _sheet_169()
+    facts = 10 * _height(sheet, '.olr-neg-tool .olr-neg-pair.olr-neg-pair.olr-neg-pair')
+    assert 8 * 82.03 - 16.4 - 118 - facts - 14 - 8 - 20 >= 200
+
+
+def test_the_wrapping_club_line_of_the_report_does_not_grow():
+    """FM's layout engine counts a line's only growing part as nothing wide, so it is never put on a line of its own"""
+    sheet = _sheet_169()
+    assert re.search(r'^\.olr-neg-tool #nationality_club_frame \.olr-nr-mark \{ flex-grow: 0;', sheet, re.M)
+    assert re.search(r'^\.olr-neg-tool \.olr-nr-line\.olr-nr-line\.olr-nr-line \{[^}]*flex-wrap: wrap;', sheet, re.M)

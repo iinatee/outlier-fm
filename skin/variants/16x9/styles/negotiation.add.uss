@@ -1,0 +1,38 @@
+
+/* ==== 16:9 only (variants.py puts this at the end of negotiation.uss). The talks pages have FM's own places here: the cards at the left are
+   four columns, 312 wide (21:9: 557 for a transfer), and the offer 968. ==== */
+
+/* the transfer card: every fact has a line of its own (negotiation.py), lower than the ten would be at 21:9's height, so the notes keep
+   their room */
+.olr-neg-tool .olr-neg-pair.olr-neg-pair.olr-neg-pair { height: 25px; }
+.olr-neg-on #ContentFrame { padding: 8px 16px 6px 16px; }
+
+/* its band is as high as what is in it: a long club's country goes under it. The picture is a little smaller, for the names beside it */
+.olr-neg-band.olr-neg-band.olr-neg-band { height: auto; min-height: 104px; padding: 6px 10px 0 12px; }
+.olr-neg-band .olr-neg-pic { width: 88px; height: 88px; margin-right: 8px; }
+.olr-neg-band .cell-large #primary-text { font-size: 20px; }
+.olr-neg-band #AgeAndPosition { font-size: 13px; margin-top: 1px; }
+.olr-neg-from { flex-wrap: wrap; margin: 2px 0 5px 8px; }
+
+/* the report on the contract pages: a club too long to stand beside the age goes under it, and the facts are that much lower */
+.olr-neg-tool .olr-nr-band.olr-nr-band.olr-nr-band { padding: 0 8px 0 12px; }
+.olr-neg-tool .olr-nr-pic.olr-nr-pic.olr-nr-pic { width: 88px; height: 88px; margin-right: 10px; }
+.olr-neg-tool .olr-nr-who { height: 92px; }
+.olr-neg-tool .olr-nr-name.olr-nr-name.olr-nr-name { font-size: 20px; }
+.olr-neg-tool .olr-nr-line.olr-nr-line.olr-nr-line { height: auto; min-height: 20px; flex-shrink: 0; flex-wrap: wrap; }
+.olr-neg-tool .olr-nr-mark { height: 20px; }
+/* (it must not grow: a line's only growing part counts as nothing wide, and never goes to the next one) */
+.olr-neg-tool #nationality_club_frame .olr-nr-mark { flex-grow: 0; margin-left: 0; }
+.olr-neg-tool .olr-nr-line #AgeEtc { margin-right: 8px; }
+.olr-neg-tool .olr-nr-list .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 26px; }
+
+/* a staff member's: a long name is kept in the card (the plugin writes it smaller), a long job has two lines. (A width in units: a
+   text that only gives way to its neighbours isn't broken into lines again) */
+#nonplayer-visible .olr-nr-who > .olr-nr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#nonplayer-visible .olr-nr-who > #Frame > #text { width: 166px; flex-shrink: 0; font-size: 13px; }
+
+/* a signing can have four warnings: closer together */
+.olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 23px; }
+
+/* a signing's transfer budget has a card of FM's own under this one */
+.olr-neg-tool .olr-neg-far.olr-neg-far.olr-neg-far { display: none; }
