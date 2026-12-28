@@ -2,13 +2,22 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
+
+On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
+
+- **Cause:** FM says a clause twice, in its name and in its value ("After League Appearances", "£2,400,000 after 20 league appearances"). The two were drawn beside each other whatever they took, and the sample pages had only short ones, so no test saw it.
+- Each clause is said once: what has to happen at the left, the amount at the right ("After 20 league appearances", "£2.4M"; "3 instalments, every 12 months", "£9M"). An amount is written short only where nothing of it is lost (`OfferRule.Clause`).
+- What still doesn't fit beside its value has more lines, or the value stands under it. Nothing lies over anything, whatever FM says (`DealsPlan.Clause`). The same where several offers for a player are beside each other.
+- The fee is "£5M", with "Up to £22.5M in all" under it, for FM's "£5M (£22.5M)". The wage that FM has under the fee is one of the terms, "Wage on offer", and the player's own is "Current wage" then. "No add-ons" is said only of an offer that has none.
+- The list: Fee is 16 wider for "£4.3M (£21.8M)".
+
 ## 28 Dec 2026: Recruitment and contract pages: amounts read as in FM, and "Not for sale" is said (NOT YET SEEN IN GAME)
 
 Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
 
 - The transfer budget was £152M on Transfers, Targets and Scouting, and £151M on Home and in FM's Finances. It is £151,599,410: FM cuts an amount and never rounds it, and Outlier rounded. `OfferFigures.Short` and `Exact` now cut (`MoneyRule`), so every amount on these pages, the page list's tooltips and the negotiation pages does.
 - What is about the club's own money (`RecruitRule.Money`: budgets, wages left, what is left after a deal, the budget in Quality and Price) has FM's two places as well: £9.17M, not £9.2M. Values and wages in the lists keep one place, cut. `BudgetRule` writes every amount as FM does, so £110K and £22.5K more are £132K, as FM will say it.
-- Transfer Offers, one offer: the right half has 24 more, for "£56.98M now" beside "£60.11M after".
 - Targets, Deal Assessment: Price said "Value not known" of a player whom the list beside it called "Not for Sale". It says FM's own word now, "Not for sale", and so does Transfer Offers.
 
 ## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (NOT YET SEEN IN GAME)
