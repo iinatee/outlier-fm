@@ -8,7 +8,7 @@ The Performance Data tile is the plugin's (ProfileFill.cs, Hover.cs), and so are
 (RatingStrip.cs)."""
 from engine import GAMEWORLD, GLOBAL, GP_T, Tree, patch, vs
 from negotiation import _bare, _copy, _kind, _parent, _text_of
-from overview import STARS, Build, _asked, _fn, _path, _swap_arg
+from overview import STARS, WHOLE, Build, loan_mark, _asked, _fn, _path, _swap_arg
 from pitch import Inline
 from popup import HEADING, RULE, Unexpected, _asks, _classes, _cut, _data, _dress, _heading, _instances, _only, _open, _set, _shown, _swap, _under
 from rework import _move
@@ -217,17 +217,19 @@ def pro_con(ctx):
 
 @patch(GAMEWORLD, 'Player overview: a player of the squad as one row')
 def squad_row(ctx):
-    """Rank, name, ability now and to come, and FM's own mark on the player the page is about (from its comparison tables). It
+    """Rank, name, the other club of a player on loan (overview.loan_mark), ability now and to come, and FM's own mark on the player the page is about (from its comparison tables). It
     stands in a row of FM's that one tile has (the board's feedback), hidden there (.olr-fc)."""
     t = _open(ctx, SQUAD_ROW[0]); b = Build(ctx, t); ink = Inline(ctx, t); table, report = _open(ctx, 'ScoutedSquadComparisonRowElement'), _open(ctx, 'CoachReportBlock_8x10')
     root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); t.add_class(_only(t.children(root), 'row'), 'olr-fc-bar')
     holder = b.box(root, 'olr-fc', name='OlrSquadRow'); ink.put(holder, height=SQUAD_H)
     row = _bare(t, table, _only((r for r in table.refs if _kind(table, r) == 'SIStyleSetter'), 'highlight'), holder, b._id(), ['row-direction-normal', 'align-items-center', 'olr-sq-row']); ink.put(row, flex_grow=1, padding_left=6.0, border_left_width=3.0)
     ink.put(b.words(row, '[%number#1]', *SOFT, values=['binding.Ranking']), width=RANK_W, flex_shrink=0)
-    ink.put(b.text(row, 'binding.Player.InitialSurname', *PLAIN, 'content-ellipsis'), flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
+    who = b.box(row, 'row-direction-normal', 'align-items-center'); ink.put(who, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, margin_right=6.0)
+    name = b.text(who, 'binding.Player.InitialSurname', *PLAIN, WHOLE); _set(t, name, SquashToFit=1); ink.put(name, flex_shrink=1, min_width=0.0)      # whole, also with the mark of a loan after it
     for which in ('Current', 'Potential'):
         cell = b.names(row, 'flex-no-shrink-class', starrating=f'binding.{which}AbilityStarRange'); ink.put(cell, width=STARS_W); _copy(t, report, _instances(report, STARS[0])[0], cell, b._id(), [])
-    ink.save(); t.save(); return 'rank, name, two rows of stars'
+    _, loan = b.when(who, 'binding.Player.LoanContract.IsValid', 'flex-no-shrink-class', inner=()); loan_mark(b, ink, loan, 'binding.Player')
+    ink.save(); t.save(); return 'rank, name, loan, two columns of stars'
 
 
 @patch(GLOBAL, 'Attributes: names with room for the tails of their letters')
