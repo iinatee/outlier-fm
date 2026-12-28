@@ -45,7 +45,7 @@ internal sealed class RoomFacts
 }
 internal static partial class MatchGrid
 {
-    private static readonly string[] Yes = { "Positive", "Agree", "Praise", "Confident", "Accept", "Very Interested", "Interested" }, No = { "Negative", "Disagree", "Criticise", "Aggressive", "Threaten" };
+    private static readonly string[] Yes = { "Positive", "Agree", "Praise", "Confident", "Accept", "Very Interested", "Interested", "Slightly Interested" }, No = { "Negative", "Disagree", "Criticise", "Aggressive", "Threaten" };
     private static uint PressTone(string s) => Yes.Contains(s) ? Olr.Good : No.Contains(s) ? Olr.Bad : Olr.Mute;
 
     internal static Bx PressRoom(RoomFacts r, float w, float h, bool still = false)
@@ -56,16 +56,24 @@ internal static partial class MatchGrid
         void Put(int col, int row, int cols, int rows, Action<Bx, float, float, float, float> draw) { var (x, y, a, b) = Cell(t, t.Fx, h, col, row, cols, rows); draw(page, x, y, a, b); }
         if (all)
         {
-            Put(0, 0, 1, 4, (p, x, y, a, b) =>
-            {
-                if (!f.Settled && f.Table.Count == 0) { Panel(p, "table", x, y, a, b, "League table"); return; }       // (nothing is said of it until it is known)
-                var s = new StageFacts { League = f.League }; s.Now.NoTable = r.NoTable || f.Settled; static double N(string v) => double.TryParse(v, System.Globalization.NumberStyles.Any, Inv, out double n) ? n : double.NaN; if (r.Next.Count > 0) s.Now.Home.Team = f.Last.Count > 0 ? r.Next[0].Opp : s.Now.Home.Team; s.Now.Table.AddRange(f.Table.Select(q => new NowRow { Team = q.Team, Place = q.Pos, Zone = q.Zone, Ours = q.Ours, Played = N(q.Played), Won = N(q.Won), Drawn = N(q.Drawn), Lost = N(q.Lost), Diff = N(q.Diff), Points = N(q.Points) })); Table(p, s, x, y, a, b, "League table");
-            });
-            bool played = f.Last.Count > 0; Put(1, 0, 1, played ? 2 : 4, (p, x, y, a, b) => Coming(p, r, x, y, a, b)); if (played) Put(1, 2, 1, 2, (p, x, y, a, b) => { var l = f.Last.Take(Shown(b - 2 - HeadH - 4)).ToList(); var q = Panel(p, "last", x, y, a, b, "Your last matches", Went(l, 90)); Games(q, l, HeadH, a - 2, b - 2 - HeadH - 4, 37); });
+            Put(0, 0, 1, 4, (p, x, y, a, b) => League(p, r, x, y, a, b));
+            bool played = f.Last.Count > 0; Put(1, 0, 1, played ? 2 : 4, (p, x, y, a, b) => Coming(p, r, x, y, a, b)); if (played) Put(1, 2, 1, 2, (p, x, y, a, b) => Lately(p, f, x, y, a, b));
             Put(0, 4, 2, 1, (p, x, y, a, b) => Boss(p, r, x, y, a, b));
         }
         var j = Cell(t, t.Px, h, 0, 0, 2, 3); Writers(page, r, j.X, j.Y, j.W, j.H); var q = Cell(t, t.Px, h, 0, 3, 2, all ? 2 : 1); Answers(page, r, q.X, q.Y, q.W, q.H); if (!all) { var z = Cell(t, t.Px, h, 0, 4, 2, 1); Boss(page, r, z.X, z.Y, z.W, z.H); }
         foreach (var k in page.Kids) k.Fade = !still && k.Key != "ground"; if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
+    }
+    // The league as it stands, your next opponent marked in it
+    private static void League(Bx p, RoomFacts r, float x, float y, float a, float b)
+    {
+        var f = r.Day; if (!f.Settled && f.Table.Count == 0) { Panel(p, "table", x, y, a, b, "League table"); return; }       // (nothing is said of it until it is known)
+        static double N(string v) => double.TryParse(v, System.Globalization.NumberStyles.Any, Inv, out double n) ? n : double.NaN;
+        var s = new StageFacts { League = f.League }; s.Now.NoTable = r.NoTable || f.Settled; if (r.Next.Count > 0 && f.Last.Count > 0) s.Now.Home.Team = r.Next[0].Opp;
+        s.Now.Table.AddRange(f.Table.Select(q => new NowRow { Team = q.Team, Place = q.Pos, Zone = q.Zone, Ours = q.Ours, Played = N(q.Played), Won = N(q.Won), Drawn = N(q.Drawn), Lost = N(q.Lost), Diff = N(q.Diff), Points = N(q.Points) })); Table(p, s, x, y, a, b, "League table");
+    }
+    private static void Lately(Bx p, DayFacts f, float x, float y, float a, float b)
+    {
+        var l = f.Last.Take(Shown(b - 2 - HeadH - 4)).ToList(); var q = Panel(p, "last", x, y, a, b, "Your last matches", Went(l, 90)); Games(q, l, HeadH, a - 2, b - 2 - HeadH - 4, 37);
     }
     // Your club's name, for FM's bar: its title follows
     internal static Bx PressBar(string club)

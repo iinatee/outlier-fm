@@ -2,6 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Player talks, team meetings and the agent window (NOT YET SEEN IN GAME)
+
+The owner asked for an overhaul of the player interactions and of the agent's window, and said yes to the drawings. 21:9 and 16:9.
+
+- **What it covers:** `PlayerAndAgentMeetingDynamicCard` (a talk with one player, his agent beside him), `TeamSpeakToDynamicCard` (team meetings), `AgentChatCard` (the window of a player's agent) and `QuickChatDynamicCard` (a short talk with a player, in the agent window's layout). Meetings with the board and staff, the club vision and short talks with staff stay FM's.
+- **The pages** (`MeetingPlan.cs`): what is said and the answers in the middle, as in a press conference (`MatchGrid.Asked`). With one player: his profile, contract, league stats, happiness and promises, who is there, the conversation so far and those of the squad in his position. With the team: every player with his playing time happiness and body language, the reactions summed up, the league table and the matches. Without the room (16:9) the stats, rivals, table and matches are left out.
+- **At the end** the middle says what came of it: highlights, promises, targets and actions, which FM spreads over four pages.
+- **The windows:** the conversation, and beside it the player with what he asks for (agent) or how he feels (short talk). They stand in the middle of the screen; the cross is FM's own.
+- **How it works** (`MatchDayMeet.cs`): the same session, reading, presses and way back as a press conference (`MatchDay`, `Page.Meet`). Answers are pressed on FM's own buttons, which stay out of sight. What was said is kept by Outlier, since FM's history may hold only the last speaker's lines (`MeetRule.Join`).
+- "Pessimistic", "Unhappy" and "Concerned" are amber here, angrier moods red. "Slightly Interested" is a positive answer.
+- **If something is missing** FM's own page or window is shown and the log says why. A single fact FM doesn't give is left out.
+- **Switches:** Preferences, or `[Views]` `PlayerTalks` (short talks too), `TeamMeetings`, `AgentWindow`. Log: "matchday: Player Meeting", "Team Meeting", "Agent", "Player chat". In Preferences the group "Match" is now "Match and meetings".
+- No new hook. All other pages but Preferences are drawn as before.
+
 ## 28 Dec 2026: Press conferences in the look of the interview (NOT YET SEEN IN GAME)
 
 The owner asked for every press conference, not just the first at a club, to look like the interview before a match, and said yes to the drawing. 21:9 and 16:9.
