@@ -56,8 +56,17 @@ internal static class RecruitOffers
     // An answer is given to one of FM's own offers. While they are being read again it isn't certain that each button still has the one it
     // is drawn beside, so a press waits for that moment (FmButton, HeldPress)
     internal static bool Unsure => Behind || _next != null;
-    internal static readonly AnswerLock Lock = new();
-    internal static readonly HeldPress Held = new();
+    private sealed class Mine : AnswerDesk
+    {
+        internal override bool Unsure => RecruitOffers.Unsure;
+        internal override string Says(FmAct act) => RecruitOffers.Says(act);
+        internal override bool Current(FmAct act) => RecruitOffers.Current(act);
+        internal override void Heard(FmAct act) => RecruitOffers.Heard(act);
+        internal override bool Pressed(float now, FmAct act, bool can, bool going, int held) => RecruitOffers.Pressed(now, act, can, going, held);
+    }
+    internal static readonly AnswerDesk Desk = new Mine();
+    internal static AnswerLock Lock => Desk.Lock;
+    internal static HeldPress Held => Desk.Held;
     private static readonly Replies Given = new();                 // what was answered, and the offers' places on the open page
     private static string _rows = "";
 

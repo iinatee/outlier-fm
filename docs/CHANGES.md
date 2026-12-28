@@ -16,6 +16,18 @@ The owner asked for an overhaul of the player interactions and of the agent's wi
 - **Switches:** Preferences, or `[Views]` `PlayerTalks` (short talks too), `TeamMeetings`, `AgentWindow`. Log: "matchday: Player Meeting", "Team Meeting", "Agent", "Player chat". In Preferences the group "Match" is now "Match and meetings".
 - No new hook. All other pages but Preferences are drawn as before.
 
+## 28 Dec 2026: Staff offers by department, with enough or too many (NOT YET SEEN IN GAME)
+
+The owner, 28 Dec 2026 04:31: "Redesign this page. Staff should be grouped by department and allow you to see if you have enough/too many offers out." Built as drawn (screens/staff-offers/v1). Staff > Staff Recruitment, the offers; 21:9 and 16:9 (`PageScale`). `[Views] StaffOffers = false` gives FM's page.
+
+- Coaching, Recruitment and Medical side by side, FM's own three groups (`Staff...SubGroup.StaffSubGroupJobsData`). Each job has its staff, offers, places and what it comes to if all sign: "2 too many", "1 short", "Enough" or "Full". A mark a place under it. The offers stand under their job, with FM's Change and Withdraw.
+- FM has one number of places for all coaches, so assistant, goalkeeping and fitness coaches count together (`StaffOffersRule.Group`). A job in none of FM's groups gets a row without places or verdict. Someone with an offer whom FM counts among the staff already is counted once. An offer that was turned down or withdrawn takes no place.
+- At the right the chosen offer, and who has that job now with wage and contract. Shown first: one that needs an answer, then one of a job with too many.
+- At the foot other clubs' offers for our staff, with what the job comes to if they leave. Accept acts on the first press, Reject and Withdraw ask twice, and no answer greys out another offer (as in transfer offers). The answer stands in place of its button at once, and the row keeps its place: FM may say nothing of it until the next Continue. A press while the offers are read is held (`HeldPress`). `FmButton` now asks the page's own `AnswerDesk` for all this; Transfer Offers has one too and works as before.
+- Wages left if all sign: FM's own sum of the offers where it gives one, else theirs added up; nothing where a wage isn't known.
+- The staff pop-up (`StaffCard`) opens from every hover icon here, with club, wage and status in place of the responsibilities.
+- One thing the drawing didn't have: a link to FM's own page.
+
 ## 28 Dec 2026: Press conferences in the look of the interview (NOT YET SEEN IN GAME)
 
 The owner asked for every press conference, not just the first at a club, to look like the interview before a match, and said yes to the drawing. 21:9 and 16:9.
@@ -28,6 +40,7 @@ The owner asked for every press conference, not just the first at a club, to loo
 - **If something is missing** (FM's part not found, no question to read, a press that does nothing) FM's own page is shown and the log says why.
 - **Switch:** Preferences, "Press conferences" under "Club and career", or `[Views] PressConference`. Log: "matchday: Press Conference".
 - No new hook. The interview, Team Talk and all other pages are drawn as before.
+
 ## 28 Dec 2026: The staff pop-up: one card with everything (NOT YET SEEN IN GAME)
 
 FM's hover card of a member of staff cut the names of the jobs, showed one kind of attributes at a time and left most of its width empty. It is one template (`NonPlayerReportPreviewTooltip`), so every hover icon beside a member of staff gets the new card, at 21:9 and 16:9 (`staffpopup.py`).

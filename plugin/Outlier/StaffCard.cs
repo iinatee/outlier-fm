@@ -13,7 +13,7 @@ internal static class StaffCard
 {
     private const string Part = "staffcard";
     private const double Ms = 2.0; private const float Cap = 2f;
-    private sealed class One { public ClubAsk Ask; public StaffFacts F = new(); public TypedValue Who, Job; public ClubAsk.Place Place; public readonly List<Role> Roles = new(); public int Step; public float From; public bool Known; }
+    private sealed class One { public ClubAsk Ask; public StaffFacts F = new(); public TypedValue Who, Job; public ClubAsk.Place Place; public readonly List<Role> Roles = new(); public int Step; public float From; public bool Known; public string Said; }
     private sealed class Role { public string Kind = ""; public ManagerPlan.Attr A = new(); public TypedValue Type; }
     private static readonly Dictionary<string, One> All = new();
     private static int _lines;
@@ -33,7 +33,7 @@ internal static class StaffCard
         var f = o.F; f.P = p.P; f.Job = p.Job; f.Count = p.Count; f.Areas = areas.Select(a => (a.Name, a.All.Count(d => d.Key == p.Key))).Where(a => a.Item2 > 0).ToList(); return StaffCardPlan.Card(f);
     }
 
-    private static One Asked(Il2CppSystem.Object who, float now)
+    private static One Asked(Il2CppSystem.Object who, float now, bool elsewhere = false)
     {
         var o = new One { Who = Fm.AsTyped(who), From = now, Ask = new ClubAsk(Part) { Stays = true } }; var a = o.Ask; var f = o.F; var p = o.Who; At(o);
         void Text(string path, Action<string> into) => a.Text(p, path, into);
@@ -44,7 +44,8 @@ internal static class StaffCard
         Text("CoachingBadges.CoachingQualificationBadgeString", s => f.Badge = s); Text("Personality", s => f.Personality = s); Text("MediaHandling", s => f.Media = s);
         Text("PreferredFormationString", s => f.Formation = s); Text("MostLikelyTacticalStyle", s => f.Style = s);
         a.List(p, "TendenciesTendsTo", rows => { f.Tends.Clear(); foreach (var r in rows) a.Text(r, "DisplayString", s => { if (s != "" && !f.Tends.Contains(s)) f.Tends.Add(s); }); }, most: 6);
-        if (ClubOurs.Club != null) a.Named(Fm.Rewrap(ClubOurs.Club), "", f.Club, 1);
+        if (elsewhere) a.Named(p, "Club", f.Club, 1);
+        else if (ClubOurs.Club != null) a.Named(Fm.Rewrap(ClubOurs.Club), "", f.Club, 1);
         a.Ask(p, "JobType", v => { if (v.Get() != null) o.Job ??= Fm.Rewrap(v); });
         foreach (string kind in new[] { "Managerial", "Coaching", "Scouting", "Medical" }) a.List(p, $"StaffRoles.{kind}StaffRoles", rows =>
         {
@@ -52,6 +53,16 @@ internal static class StaffCard
             foreach (var row in rows) { var r = new Role { Kind = kind }; o.Roles.Add(r); a.Text(row, "JobString", s => r.A.Name = s); a.Num(row, "PropertyValue", n => r.A.Value = n); a.Ask(row, "JobType", v => { if (v.Get() != null) r.Type = Fm.Rewrap(v); }); }
         }, most: 14);
         return o;
+    }
+
+    // The same for one of the staff on another page: theirs is the club FM says, which may be another's or none, and what is said of them there (heading, lines) stands
+    // where the responsibilities would. key: a name for them that isn't one of Responsibilities'
+    internal static Bx Of(string key, Named who, string job, string heading, List<(string, string)> lines, float now)
+    {
+        if (key == "" || who.Ref is not Il2CppSystem.Object man) return null;
+        if (!All.TryGetValue(key, out var o)) { All[key] = o = Asked(man, now, true); o.Said = job; }
+        if (!o.Known || !o.F.Any) return null;
+        var f = o.F; f.P = who; f.Job = job; f.Aside = heading; f.Lines = lines; return StaffCardPlan.Card(f);
     }
 
     // FM gives a person's jobs and attributes where it finds the person and the job by name, as its own card gives them
@@ -76,7 +87,7 @@ internal static class StaffCard
         foreach (var (no, o) in All)
         {
             if (o.Known) continue; busy = true; if (!o.Ask.Empty) { o.Ask.Pump(Idle.ForPage()); continue; } bool cap = now - o.From > Cap; if (!o.Ask.AllIn && !cap) continue;
-            if (o.Step++ == 0) { Attributes(o, job(no)); if (cap) o.From = now; continue; }
+            if (o.Step++ == 0) { Attributes(o, o.Said ?? job(no)); if (cap) o.From = now; continue; }
             var f = o.F; if (f.Code != "") f.Nation.Name = f.Code; foreach (var l in new[] { f.Own, f.Mental, f.Knowledge }) l.RemoveAll(x => x.Name == ""); o.Known = true; string missing = o.Ask.AllIn ? "" : $"; not answered: {o.Ask.Missing}";
             Say($"known after {(now - o.From) * 1000:0} ms: {f.Kind} {f.Own.Count}, mental {f.Mental.Count}, knowledge {f.Knowledge.Count}, lit {f.Own.Concat(f.Mental).Concat(f.Knowledge).Count(x => x.Key)}, {f.Jobs.Count} jobs, reputation {(f.Reputation == "" ? "none" : "given")}{missing}");
             o.Ask.End(); Tip.Again();

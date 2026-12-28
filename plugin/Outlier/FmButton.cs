@@ -53,6 +53,9 @@ internal sealed class FmButton
     internal static void NewSave() => Said.Clear();
     private readonly string _key;
     private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
+    private readonly bool _answers;                         // it sends an answer: never two for one double click
+    private readonly AnswerDesk _desk;                      // whose offers they are: Transfer Offers', or the page's own
+    private readonly string _kind;                          // which answer
     private readonly string _who;                           // its name for that: the tile and the offer, the same when it is made again
     private bool _confirm;                                  // it says "Confirm" now
     private Label _words;
@@ -67,16 +70,16 @@ internal sealed class FmButton
         _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
-        _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _who = $"{tile}|{act.Offer}";
+        _twice = (act.Twice || act.Cell == RecruitDraw.Cell.End) && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (act.Cell != "") Once();
+        if (_answers) Once();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
         if (act.Cell == "") return;
         float at = Time.realtimeSinceStartup;
-        if (RecruitOffers.Lock.Settling(at)) Dim(true);
-        if (RecruitOffers.Held.Is(act.Offer, act.Cell, at)) Waits(true); else if (_twice && RecruitOffers.Lock.Asked(_who, at)) Confirm(true);
+        if (_desk.Lock.Settling(at)) Dim(true);
+        if (_desk.Held.Is(act.Offer, act.Cell, at)) Waits(true); else if (_twice && _desk.Lock.Asked(_who, at)) Confirm(true);
     }
 
     // Which button this is: the action, and FM's number for whom or what it is for
@@ -101,7 +104,7 @@ internal sealed class FmButton
     private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
-    private bool Passes(float now) => !RecruitOffers.Lock.Shut(_act.Offer, now, RecruitOffers.Unsure) && (!_twice || RecruitOffers.Lock.Confirms(_who, now));
+    private bool Passes(float now) => !_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) && (!_twice || _desk.Lock.Confirms(_who, now));
 
     // FM's button sends its answer at every release of the mouse. A press is heard here first, on its way down to FM's button, and goes no
     // further where it isn't to reach FM: one that is to be confirmed, and the second of a double click on the same offer (AnswerLock).
@@ -116,17 +119,17 @@ internal sealed class FmButton
             bool on = false;
             try
             {
-                float now = Time.realtimeSinceStartup; var l = RecruitOffers.Lock;
+                float now = Time.realtimeSinceStartup; var l = _desk.Lock;
                 bool may = _able == true && !_waits && !_sent;
                 if (_twice && !l.Confirms(_who, now))
                 {
                     if (may && !l.Settling(now)) { l.Ask(_who, now); if (!_confirm) Confirm(true); }
                 }
-                else if (may && l.Down(_act.Offer, _act.Cell, now))
+                else if (may && l.Down(_act.Offer, _kind, now))
                 {
                     _held = now;
-                    on = !_shut && _fm != null && _fm.enabledInHierarchy && !l.Shut(_act.Offer, now, RecruitOffers.Unsure);       // _shut: FM's isn't under the mouse until the next frame
-                    if (on) RecruitOffers.Held.Off(); else RecruitOffers.Held.Down(_act.Offer, _act.Cell);      // one or the other: never twice
+                    on = !_shut && _fm != null && _fm.enabledInHierarchy && !l.Shut(_act.Offer, now, _desk.Unsure);       // _shut: FM's isn't under the mouse until the next frame
+                    if (on) _desk.Held.Off(); else _desk.Held.Down(_act.Offer, _kind);      // one or the other: never twice
                 }
             }
             catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
@@ -137,13 +140,13 @@ internal sealed class FmButton
         {
             try
             {
-                if (e.button != 0 || !RecruitOffers.Held.Up(_act.Offer, _act.Cell, RecruitOffers.Says(_act), Time.realtimeSinceStartup)) return;
+                if (e.button != 0 || !_desk.Held.Up(_act.Offer, _kind, _desk.Says(_act), Time.realtimeSinceStartup)) return;
                 _held = -100f;
-                RecruitOffers.Lock.Forget(_who); RecruitOffers.Heard(_act); Waits(true);
+                _desk.Lock.Forget(_who); _desk.Heard(_act); Waits(true);
             }
             catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
         };
-        Action<PointerLeaveEvent> off = e => RecruitOffers.Held.Off();
+        Action<PointerLeaveEvent> off = e => _desk.Held.Off();
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
         var u = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
@@ -161,14 +164,14 @@ internal sealed class FmButton
         _held = -100f;
         bool going = InLine();
         if (going) { _going = this; _goingAt = now; }
-        if (RecruitOffers.Pressed(now, _act, _able == true, going, held)) Sent();
+        if (_desk.Pressed(now, _act, _able == true, going, held)) Sent();
     }
     // One that was held goes to FM as FM's own keyboard and gamepad press a button: the same line, the same answer
     private void Release(float now)
     {
-        if (RecruitOffers.Lock.Shut(_act.Offer, now, RecruitOffers.Unsure) || !RecruitOffers.Current(_act)) return;
+        if (_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) || !_desk.Current(_act)) return;
         if (_fm?.TryCast<SIButton>() is not { } b || b.panel == null || !b.enabledInHierarchy) return;
-        int ms = RecruitOffers.Held.Go(_act.Offer, _act.Cell, now);
+        int ms = _desk.Held.Go(_act.Offer, _kind, now);
         if (ms < 0) return;
         b.Submit();
         Pressed(now, ms);
@@ -219,14 +222,14 @@ internal sealed class FmButton
     internal bool Look(float now, long until)
     {
         if (_holder.panel == null) return false;
-        if (_act.Cell != "" && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
-        if (_act.Cell != "" && !_sent)
+        if (_answers && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_answers && !_sent)
         {
-            if (_waits != RecruitOffers.Held.Is(_act.Offer, _act.Cell, now)) Waits(!_waits);
+            if (_waits != _desk.Held.Is(_act.Offer, _kind, now)) Waits(!_waits);
             if (_waits) try { Release(now); } catch (Exception e) { if (_none++ < 4) Note($"{_act.Text}, held: {Hover.FirstLine(e.Message)}"); }
-            if (_dim != RecruitOffers.Lock.Settling(now)) Dim(!_dim);
+            if (_dim != _desk.Lock.Settling(now)) Dim(!_dim);
         }
-        if (_twice && !_sent && !_waits && _confirm != RecruitOffers.Lock.Asked(_who, now)) Confirm(!_confirm);
+        if (_twice && !_sent && !_waits && _confirm != _desk.Lock.Asked(_who, now)) Confirm(!_confirm);
         if (now < _next) return false;
         if (_at < 0) _at = now;
         try
@@ -373,8 +376,8 @@ internal sealed class FmButton
         _box.style.opacity = on && !_dim ? 1f : 0.4f;
         if (on) return;
         // (while the offers are read this may be the button of one that is about to be drawn anew: the press waits for that)
-        if (_act.Cell != "" && !RecruitOffers.Unsure && RecruitOffers.Current(_act)) { RecruitOffers.Held.Forget(_act.Offer, _act.Cell); if (_waits) Waits(false); }
-        if (_twice) { RecruitOffers.Lock.Forget(_who); if (_confirm) Confirm(false); }
+        if (_answers && !_desk.Unsure && _desk.Current(_act)) { _desk.Held.Forget(_act.Offer, _kind); if (_waits) Waits(false); }
+        if (_twice) { _desk.Lock.Forget(_who); if (_confirm) Confirm(false); }
         Tip.NotHot(_box); Plain();
     }
 

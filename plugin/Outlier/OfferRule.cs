@@ -264,6 +264,17 @@ internal sealed class HeldPress
     internal void Clear() { _for.Clear(); _down = null; }
 }
 
+// What a page knows of the offers its answers are for (FmButton): the presses, and what was read. Each page has its own: one that is away lets go of what it held
+internal abstract class AnswerDesk
+{
+    internal readonly AnswerLock Lock = new(); internal readonly HeldPress Held = new();
+    internal abstract bool Unsure { get; }                          // they are being read again: a press waits
+    internal abstract string Says(FmAct act);                       // all that the offer says; null: there is none
+    internal abstract bool Current(FmAct act);                      // the button is for the offer as it was read last
+    internal abstract void Heard(FmAct act);                        // a press is held
+    internal abstract bool Pressed(float now, FmAct act, bool can, bool going, int held);      // it went to FM. True: the page says so from now on
+}
+
 // When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was
 // old: The owner 23 Dec 04:45 "targets is slow to load" was 42 players from before more leagues were ticked, and 69 in their place 3.4 s
 // later. Now it is made again when what it comes from has changed, before a page is opened.
