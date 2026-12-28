@@ -71,6 +71,18 @@ internal static class RatingForm
     // The height the bars have in a row of this height, with what stands over and under them; before FM has laid the row out, a plain one.
     internal static float Room(float row, float rest) => float.IsNaN(row) || row < rest + 30f ? 60f : row - rest;
 
+    // No matches in FM's list. FM keeps them one by one for some players only (its own Form box says "Data not being tracked" then),
+    // so a player who has played this season isn't one without a rated match (test run of 0.48.0). games: NaN when not known.
+    internal static string Nothing(double games) => games > 0 ? "No match ratings kept by FM" : "No matches rated yet";
+
+    // Appearances as FM gives them: a number, or words with the ones as a substitute apart ("9 (3)").
+    internal static double Games(double? number, string words)
+    {
+        if (number is { } n && !double.IsNaN(n)) return n;
+        var m = System.Text.RegularExpressions.Regex.Matches(words ?? "", @"\d+");
+        return m.Count == 0 ? double.NaN : m.Sum(x => double.Parse(x.Value, CultureInfo.InvariantCulture));
+    }
+
     internal static string Unrated(int n) => n == 1 ? "1 without a rating" : n + " without a rating";
 
     // The match in the hint's title: its teams, or its place when FM gave none.

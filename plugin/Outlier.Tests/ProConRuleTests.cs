@@ -35,4 +35,12 @@ public class ProConRuleTests
         Assert.Equal(3 * R, ProConRule.Scroll(0, 4 * R, 6 * R));
         Assert.Equal(R, ProConRule.Scroll(3 * R, 4 * R, R));
     }
+
+    [Fact]
+    public void AnEmptySquadListSaysWhatIsMissing()
+    {
+        Assert.Equal("Needs a scouting report", ProConRule.Nobody(false));        // França, Sosa, Guendouzi in the run of 0.48.0
+        Assert.Equal("Nobody to compare with", ProConRule.Nobody(true));
+        Assert.Equal("Nobody to compare with", ProConRule.Nobody(null));          // as the page has it, until FM has said
+    }
 }
