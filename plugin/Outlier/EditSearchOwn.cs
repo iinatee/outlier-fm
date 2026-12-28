@@ -159,11 +159,11 @@ internal static class EditSearchOwn
             for (int i = 0; i < m; i++) if (Key(_theirs[i]) is var k && k != 0) keys.Add(k);
             for (int i = 0; i < n; i++) if (them[i] = keys.Contains(Key(_fms[i]))) found++;
             _them = them;
-            if (found == m) { _doubt = 0; Tell(n, m, found); return them; }
+            if (found == m && !Wrong()) { _doubt = 0; Tell(n, m, found); return them; }
             // the two lists may come one after the other. If they still don't agree a moment later, FM has other numbers in the one: by name
             float now = Time.realtimeSinceStartup;
             if (_doubt == 0) _doubt = now + 0.3f;
-            if (now <= _doubt) return them;
+            if (found != m && now <= _doubt) return them;
             _doubt = 0; _byName = true;
         }
         if (ByName() is not { } named || named.Length != n) return null;
@@ -174,12 +174,13 @@ internal static class EditSearchOwn
     // null while FM hasn't said all the names
     private static bool[] ByName() => _names == null || _their == null || _names.Contains(null) || _their.Contains(null) ? null : _names.Select(x => x != "" && _their.Contains(x)).ToArray();
 
-    // A name came. Were FM's numbers only places in each of its lists, they would tell the wrong rule: the names have the last word
+    // Were FM's numbers only places in each of its lists, they would tell the wrong rule: the names have the last word
+    private static bool Wrong() => _them != null && ByName() is { } named && named.Length == _them.Length && named.Count(x => x) == _their.Length && !named.SequenceEqual(_them);
+
     private static void Named()
     {
-        if (_byName) { _again = true; return; }
-        if (_them == null || ByName() is not { } named || named.Length != _them.Length || named.Count(x => x) != _their.Length || named.SequenceEqual(_them)) return;
-        _byName = _again = true; _told = false;
+        if (!_byName && Wrong()) { _byName = true; _told = false; }
+        if (_byName) _again = true;
     }
 
     private static void Tell(int n, int m, int found)
