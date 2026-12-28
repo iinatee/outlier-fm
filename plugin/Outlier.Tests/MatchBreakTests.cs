@@ -259,4 +259,12 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
         Assert.Equal("After extra time", f.Called); f.Pens = (2, 4); Assert.Equal($"After extra time, {f.Now.Away.Short} won 4 - 2 on penalties", f.Called); f.Pens = (0, 0); Assert.Equal("After extra time", f.Called);
         f.Now.Minute = 94; f.Pens = null; Assert.Equal("Full time", f.Called);
     }
+
+    // FM says 0 and 0 of a match without one (0.47.1)
+    [Fact]
+    public void AShootOutIsShownOnlyWhereThereWasOne()
+    {
+        const float w = 2258, h = 883; var r = MatchReports.Facts(true); List<string> Said() => All(MatchGrid.BreakPart(r, "events", w, h)).Where(b => b.Text?.StartsWith("Penalties", StringComparison.Ordinal) == true).Select(b => b.Text).ToList();
+        r.Pens = (0, 0); Assert.Null(r.Pens); Assert.Empty(Said()); r.Pens = (4, 3); Assert.Equal(new[] { "Penalties, 4-3" }, Said()); r.Pens = (0, 3); Assert.Equal(new[] { "Penalties, 0-3" }, Said());
+    }
 }

@@ -20,7 +20,10 @@ internal sealed class BreakFacts
     public readonly List<(NowMan Off, NowMan On, string Why, string Offer, string State)> Changes = new();      // State: "", or what has become of it ("Set", "Waiting")
     public NowFacts Now => Stage.Now;
     // FM has the same report before extra time and in the middle of it
-    public (int Home, int Away)? Pens;                                         // the shoot-out, where there was one
+    // The shoot-out, where there was one: FM says 0 and 0 where there was none, and nobody has won one that way (0.47.1: "Penalties, 0-0" at full time, in the interview
+    // and in Breaking News after a league match)
+    public (int Home, int Away)? Pens { get => _pens; set => _pens = value is { } p && p.Home + p.Away > 0 ? p : null; }
+    private (int Home, int Away)? _pens;
     private string Shot => Pens is { } p && p.Home != p.Away ? $", {(p.Home > p.Away ? Now.Home : Now.Away).Short} won {Math.Max(p.Home, p.Away)} - {Math.Min(p.Home, p.Away)} on penalties" : "";
     public string Called => Over ? (Now.Minute > 105 ? "After extra time" : "Full time") + Shot : Now.Minute > 100 ? "Half-time in extra time" : Now.Minute > 60 ? "Before extra time" : "Half-time";
     public bool Early => !Over && Now.Minute <= 60;
