@@ -524,6 +524,21 @@ internal static class Rail
         return hit ?? (at >= 0 && at < all.Count ? all[at] : null);
     }
 
+    // The tab FM shows as the open one, by its name; "" for none
+    internal static string LitTab()
+    {
+        string s = "";
+        try
+        {
+            _tabs?.Query(null, "navigation-secondary-text-portal-default-active-true").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
+            {
+                if (s == "" && Up(e) && (e.Q(null, "secondary-navigation-tab-text") ?? e).TryCast<TextElement>()?.text is { } t) s = t;
+            }));
+        }
+        catch { }
+        return s;
+    }
+
     private static SIButton ButtonOf(VisualElement part)
     {
         SIButton b = null;

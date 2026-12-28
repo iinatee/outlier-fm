@@ -2,6 +2,21 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: what the runner found in 0.49.0 in 21:9: Training, a talk with a player, hidden attributes (NOT YET SEEN IN GAME)
+
+The mended 0.49.0 ran without a crash. These points were wrong on its new pages.
+
+- **The calendar went empty** after a session was set, after Undo, a drag or a paste. A tile that is made again came last on the page, so the calendar's ground lay over its days. It goes back to its place in the page's order (`Bx.Above`, `ClubView.Pump`).
+- **A choice in a row's drop-down did nothing** on Individual. The press also chose the player, his details came in, and the row was made again with FM's list open in it. The details no longer make the rows again, and the page waits while one of FM's lists is open (`FmButton.Choosing`).
+- **Tactical Effectiveness and Advice stayed at "Reading"**: FM keeps those scores one step further in, and wants to know which phase is meant.
+- **Attributes stayed at "Reading"**: FM gives them for a role, so they are asked for with the one the player trains for.
+- **Injury Risk** was "-" for everyone: FM gives a number there, now shown in FM's own words. A condition FM doesn't know (-1) is "-".
+- **The bar beside each day** was empty: the days take their intensity from the week.
+- **Intensity**: "Normal Intensity" and FM's other names are whole in the rows. On Training Intensity a player's own setting stood there as words only, because the names of the choices never came. FM's own list is there then.
+- **Hidden attributes**: the switch never came on a player's Overview. It was looked for under an element that isn't drawn, and those are never walked. It is found by its neighbours now.
+- **A talk with a player**: the reasons are whole sentences (they were the player's name alone), and "End Chat" is a button of its own when it is the only way out, not a line inside "Additional Actions".
+- For the next run the log says which tab FM lights after a press for Individual (it stayed on Overview), and what the rows of a player's own intensities are.
+
 ## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (NOT YET SEEN IN GAME)
 
 0.49.0 as first built closed FM in the test run at 16:40, about twelve seconds after a save had loaded. Training is read ahead while Home is open, and the asks for a month's weeks carried the month as a number. FM's own pages give the whole row of `MonthsDropdown` (a DisplayValuePair), and FM looks up the number in it without a check. With a bare number its data side stops: every ask after it stays unanswered, then "Application Error", and no log has a word of it.

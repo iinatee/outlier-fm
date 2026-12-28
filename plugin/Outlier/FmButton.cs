@@ -73,7 +73,7 @@ internal sealed class FmButton
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (_answers) Once();
+        if (_answers) Once(); else if (act.Own != "") Opens();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -194,6 +194,24 @@ internal sealed class FmButton
         return false;
     }
     internal bool Its => ReferenceEquals(_going, this);
+
+    // One of FM's drop-downs is open, or what was chosen in it is on its way. Its list hangs on the drop-down: made again in between, the list stands there for nothing
+    // and the choice never gets to FM (a player's focus, 28 Dec 2026: the press on his row asked for his details, and with those in all the rows were made again)
+    private static FmButton _choosing;
+    private static float _choseAt;
+    internal bool Chooses => ReferenceEquals(_choosing, this);
+    private void Opens()
+    {
+        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+    }
+    internal static bool Choosing(float now)
+    {
+        if (_choosing == null) return false;
+        try { if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null && (m.IsOpen || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending)) _choseAt = now; } catch { }
+        if (now - _choseAt is >= 0 and < 0.6f) return true;
+        _choosing = null; return false;
+    }
     private bool InLine() { try { return _fm?.TryCast<SIButton>()?.Events?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending; } catch { return false; } }
 
     // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page

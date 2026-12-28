@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 
 namespace Outlier;
@@ -13,6 +14,9 @@ namespace Outlier;
 // changes one tile, not the page.
 internal sealed class Bx
 {
+    // The tile that key's lies right under: the next one of the page's own order (from the lowest up) that is up. null: none, it is the topmost, or not one of the page's
+    internal static string Above(List<string> order, string key, Func<string, bool> up) { int at = order.IndexOf(key); return at < 0 ? null : order.Skip(at + 1).FirstOrDefault(up); }
+
     public string Key;                         // a tile, for its place in the page (Sheet.Tiles)
     public float X, Y, W, H;                   // in the parent's own box, its outline not counted
     public uint? Fill, Edge;

@@ -16,6 +16,10 @@ internal static class TrainingRule
         ("PassingStyle", "Passing Style"), ("BuildUpStrategy", "Build Up"), ("ChanceCreation", "Chance Creation"), ("InPossessionShape", "In Possession Shape"),
         ("PressingTrap", "Pressing Trap"), ("LineOfEngagement", "Line of Engagement"), ("PressingIntensity", "Pressing Intensity"), ("OutOfPossessionShape", "Out Of Possession Shape"),
     };
+    // Where FM's scores stand in a tactic's effectiveness: everything but the score of the whole is a thing with a score of its own in it
+    private const string Score = "OverallEffectiveness";
+    internal static readonly string[] Scores = { Score, "TacticalUnderstanding." + Score, "PlayerAbility." + Score, "PlayerBuyIn." + Score, "NextMatchInformation." + Score };
+    internal static string AreaNow(string key) => $"TacticalUnderstanding.{key}.{Score}";
     internal static List<TrainArea> Areas() => Eight.Select((e, i) => new TrainArea { Key = e.Key, Name = e.Name, Type = -1 }).ToList();
     private static string Plain(string s) => new((s ?? "").ToLowerInvariant().Where(char.IsLetter).ToArray());
 
@@ -174,6 +178,10 @@ internal static class TrainingRule
         ("PossessionTactical", "Possession Tactical"), ("PossessionTechnical", "Possession Technical"), ("Fitness", "Fitness"), ("Goalkeeping", "Goalkeeping"), ("SetPieces", "Set Pieces"),
     };
     internal static TrainCell[] Cells() => CoachAreas.Select(_ => new TrainCell()).ToArray();
+
+    // FM's six steps of an injury risk: its number up to and with each limit
+    private static readonly (double To, string Name)[] Risks = { (0, "None"), (94, "Low"), (149, "Normal"), (249, "Increased"), (349, "High"), (double.MaxValue, "Very High") };
+    internal static string Risk(double n) => double.IsNaN(n) || n < 0 ? "" : Risks.First(r => n <= r.To).Name;
 
     internal static readonly string[] Conditions = { "Very poor", "Poor", "Fair", "Good", "Excellent" };
     internal static string Level(int no) => no switch { 0 => "No pitch or gym work", 1 => "Half", 2 => "Normal", 3 => "Double", _ => "" };

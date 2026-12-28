@@ -62,11 +62,12 @@ internal static class TrainingPages
         if (_pages < 12) Note($"{s.Key}: FM's page {how}{(s.Held ? "" : ", in view")}"); return s.Held;
     }
 
-    private static float _pollAt, _movedUntil = -1f;
+    private static float _pollAt, _movedUntil = -1f, _litAt = -1f;
     internal static void Moved() => _movedUntil = Time.realtimeSinceStartup + 0.6f;
     private static void Poll(float now)
     {
         if (now < _pollAt && now >= _movedUntil) return; _pollAt = now + 0.1f; if (_tab != "" && (now > _tabUntil || Rail.PressTab(_tab, -1))) _tab = "";
+        if (_litAt > 0 && now > _litAt) { _litAt = -1f; Note($"1 s after our press for Individual the bar has \"{Rail.LitTab()}\" lit"); }
         if (_root?.panel == null) return; _menu ??= _root.Q("MenuBody", (string)null); _report ??= _root.Q("ReportBody", (string)null);
         foreach (var body in new[] { _menu, _report }) for (int i = (body?.hierarchy.childCount ?? 0) - 1; i >= 0; i--) { var e = body.hierarchy[i]; if (Named(e) is { } s && s.Page == null && (s.On == null || s.On.Pointer != e.Pointer) && ClubStage.Showing(e)) Notice(s, e, "seen"); }
     }
@@ -223,7 +224,7 @@ internal static class TrainingPages
                 case "sort": L.Sort = of; break;
                 case "tab": L.Tab = of; break;
                 case "assign": TrainingWrite.Everyone(); break;
-                case "focus": L.Man = of; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); break;
+                case "focus": L.Man = of; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
                 case "group": case "edit": _away = s; s.Stage.ToFm(s.Back); return;
                 case "drop": if (f.Groups.Find(g => g.Id == of) is { } gone) { TrainingWrite.Drop(gone); f.Groups.Remove(gone); } break;

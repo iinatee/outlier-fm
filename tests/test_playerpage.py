@@ -61,6 +61,9 @@ def test_the_places_of_the_hidden_attributes():
     view = open(os.path.join(ROOT, 'plugin', 'Outlier', 'HiddenView.cs'), encoding='utf-8').read(); src = inspect.getsource(P.state)
     for n in ('OlrHiddenBar', 'OlrHidden', 'OlrProsCons', 'OlrProfileHead', 'OlrProfileLine'): assert f'"{n}"' in view and f"'{n}'" in src, n
     assert "_set(t, r, name=name); ink.put(r, display='none'" in src and "if not wide: ink.put(says, display='none'" in src
+    # What isn't shown is never walked through (Census.cs), and the switch isn't until there are numbers: it is found by what stands beside it and is shown. 0.49.0 waited for the switch itself
+    wants = re.search(r'bool Wants\(string nm\) => (.*);', view).group(1); assert 'Icons' in wants and 'Head' in wants and 'BarName' not in wants
+    walk = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Census.cs'), encoding='utf-8').read(); line = next(l for l in walk.splitlines() if 'HiddenView.Wants' in l); assert line.strip().startswith('if (')      # the pros and cons want the icons too
     # 21:9: the switch, eight rows, the person's three facts and three of the squad
     rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'HiddenRule.cs'), encoding='utf-8').read(); high = float(re.search(r'RowH = ([\d.]+)f', rule).group(1))
     assert 474 - 16 - 34 - 8 * high - (6 + 24 + 3 * 40) - (10 + 24) >= 3 * P.SQUAD_H

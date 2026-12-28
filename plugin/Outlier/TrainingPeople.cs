@@ -39,7 +39,7 @@ internal static class TrainingPeople
     // One of FM's drop-downs: what is chosen, as FM says it
     internal static void Choose(Bx p, float x, float y, float w, TrainMan m, string drop, string s, TrainFacts f, float h = 30)
     {
-        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt); if (m.Src == null) return;
+        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : 12); if (m.Src == null) return;
         b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = s, Key = $"{m.Id} {s}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
     internal static object ClubHuman, ClubJudge;           // FM's values of the manager and of who judges the players: set by TrainingPages
@@ -67,11 +67,14 @@ internal static class TrainingPeople
     internal static List<TrainMan> Men(TrainFacts f, TrainLook l) => TrainingRule.Sorted(f.Men.Where(m => TrainingRule.In(m, l.Filter)), l.Sort);
     internal static TrainMan Chosen(List<TrainMan> men, string id) => men.Find(m => m.Id == id) ?? men.FirstOrDefault();
 
-    internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick)
+    // What the rows of Individual Training say of it: a player's details come with the press on his row, and his row hasn't changed for that
+    private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
+
+    internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick, Func<TrainMan, string> says = null)
     {
         t.Add(new Bx
         {
-            X = 0, Y = y, W = w, H = h, Scrolls = true, Sig = key, Rows = men.Count, RowH = rh, Holds = Said(men.Select(Row)),
+            X = 0, Y = y, W = w, H = h, Scrolls = true, Sig = key, Rows = men.Count, RowH = rh, Holds = Said(men.Select(says ?? Row)),
             Row = i => { var m = men[i]; var r = new Bx { X = 0, Y = i * rh, W = w - 8, H = rh, Pick = pick ? "man:" + m.Id : null, Do = pick ? "man:" + m.Id : null }; Hair(r, 0, rh - 1, w - 8); fill(m, r); return r; },
         });
     }
@@ -95,15 +98,15 @@ internal static class TrainingPeople
         const float side = 646; float lw = w - 2 * Left - Gap - side, ph = h - 2 * Top; var page = new Bx { W = w, H = h }; var men = Men(f, l); var on = Chosen(men, l.Man); page.Pick = on == null ? "" : "man:" + on.Id;
         var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training");
         float right = Filters(t, lw - 2 - 12, f, l); if (l.Said != "") T(t, 230, 9, right - 470, TrainingPlan.Fitted(l.Said, right - 474), 13, Olr.Amber); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27);
-        // name, position, rating, recent change, praise, focus, role, intensity
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 138, 58, 132, 76, 190, 226, 116); float hy = HeadH + 5;
+        // name, position, rating, recent change, praise, focus, role, intensity ("Normal Intensity" was cut at 116)
+        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 138, 58, 132, 76, 186, 214, 148); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Position", (string)null), (2, "Rating", "rating"), (3, "Recent Change", null), (4, "Praise", null), (5, "Individual Focus", null), (6, "IP Role", null), (7, "Intensity", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
         else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
         {
             Faced(r, m, c[0].W, RowH); T(r, c[1].X, RowH / 2 - 9.5f, c[1].W, m.Position, SizeFor(m.Position, c[1].W), Txt); Rating(r, c[2].X, RowH / 2, m.Rating); Changes(r, c[3].X, RowH / 2, c[3].W, m.Recent, m.RecentIn);
             Judge(r, c[4].X, 13, m, true); Judge(r, c[4].X + 38, 13, m, false); Choose(r, c[5].X, 13, c[5].W, m, Drop.Focus, m.Focus, f); Choose(r, c[6].X, 13, c[6].W, m, Drop.Role, m.Role, f); Choose(r, c[7].X, 13, c[7].W, m, Drop.Intensity, m.Intensity, f); return true;
-        }, true);
+        }, true, Brief);
         if (on != null) Detail(page, f, l, on, w - Left - side, side, ph);
         if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }
