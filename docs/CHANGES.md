@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Individual Training opens on the player, and has traits again
+
+NOT YET SEEN IN GAME. For the version after 0.49.0.
+
+- **Development > Training on one of your own players** opens Individual Training on them: the row is chosen and in view before the page is seen. FM names the player to the page (`selectedplayer`), and 0.49.0 didn't read it. A filter that would hide the row is taken off. Players of another club still get FM's own page. Opening the page in any other way brings the chosen row into view too. Log: `training: opened for a player: row n of m`.
+- **Trait training** was gone: FM has it only in the "Actions" menu of the page Outlier replaced. The player's panel has it now, with the trait in training and whether it is being learned or unlearned (our reading: one the player has can only be unlearned). Beside it are the weaker foot, and Actions with the rest of that menu: position, rest, recall from holiday, training report. FM's own buttons lie over ours, so its rules and choices are FM's. New tab "Traits" with the ones the player has. After a press the player's details are read again. Log: `training: a trait pressed for a player`.
+- **Still only on FM's page**: actions for several players at once, and FM's saved squad filters.
+- **The top bar after Individual Training > a player's name > Back** kept the player's name and tabs. FM leaves the bar alone for this page, as it is a tab of a player's Development as well. It is named for Training again when the page wasn't opened for a player (`TabLists.Back`). Log: `tabs: the bar is #PlayerReport's on Individual Training`.
+- **Training calendar** after a load: only the next match was there. Who a match is against comes after everything else, and the reading had ended by then. A match without an opponent is waited for (two seconds at most), and a month is listened to for eight more. Log: `training: more of month:n came`.
+- Off: `[Views] Training`. Tests: `TrainingTests`, `TabRuleTests`.
+
 ## 28 Dec 2026: A player's card in a match opens on the match
 
 Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.

@@ -17,6 +17,10 @@ internal static class TrainingPeople
         internal const string Focus = "f1df2eefcd5970242b864a86179c4529", Role = "546f250eb26e3844592e110afeea6db5", Oop = "24bfa5ae0b69b714e814b375c7ed3a90", Intensity = "61a2f46c946446a4e831f8b0268f4dde";
     }
 
+    // What is heard of a press on the rest of FM's own (FmButton.Chosen); FM's list of actions that its own Individual Training has behind "Actions"
+    internal static class Tells { internal const string Trait = "a trait", Foot = "the weaker foot", Actions = "Actions"; }
+    private const string Actions_ = "545340c490dfbbd4bbfad3331e116039";
+
     // ---- shared with the other pages ------------------------------------------------------------------------------------------------------------------------------------------
 
     internal static void Rating(Bx p, float x, float mid, double r)
@@ -43,6 +47,12 @@ internal static class TrainingPeople
         string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym";
         var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : 12); if (m.Src == null) return;
         b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = said, Key = $"{m.Id} {said}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
+    }
+    // One of FM's actions with choices of its own, under a field that says how it stands
+    private static void Choose(Bx p, float x, float y, float w, TrainMan m, uint act, string told, string s, bool on, float h = 30)
+    {
+        var b = TrainingPlan.Field(p, x, y, w, h, s, null, false, on ? Txt : Soft, Wide(s, 13) <= w - 34 ? 13 : 12);
+        if (m.Src != null) b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Id = act, On = m.Src, Text = told, Key = $"{m.Id} {s}", Told = told, Bare = true, With = new[] { ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
     internal static object ClubHuman, ClubJudge;           // FM's values of the manager and of who judges the players: set by TrainingPages
 
@@ -72,11 +82,11 @@ internal static class TrainingPeople
     // What the rows of Individual Training say of it: a player's details come with the press on his row, and his row hasn't changed for that
     private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
 
-    internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick, Func<TrainMan, string> says = null)
+    internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick, Func<TrainMan, string> says = null, int turn = 0, TrainMan to = null)
     {
         t.Add(new Bx
         {
-            X = 0, Y = y, W = w, H = h, Scrolls = true, Sig = key, Rows = men.Count, RowH = rh, Holds = Said(men.Select(says ?? Row)),
+            X = 0, Y = y, W = w, H = h, Scrolls = true, Sig = key, Rows = men.Count, RowH = rh, Holds = Said(men.Select(says ?? Row)), Turn = turn, To = to == null ? 0 : TrainingRule.Into(men.IndexOf(to), men.Count, rh, h),
             Row = i => { var m = men[i]; var r = new Bx { X = 0, Y = i * rh, W = w - 8, H = rh, Pick = pick ? "man:" + m.Id : null, Do = pick ? "man:" + m.Id : null }; Hair(r, 0, rh - 1, w - 8); fill(m, r); return r; },
         });
     }
@@ -108,7 +118,7 @@ internal static class TrainingPeople
         {
             Faced(r, m, c[0].W, RowH); T(r, c[1].X, RowH / 2 - 9.5f, c[1].W, m.Position, SizeFor(m.Position, c[1].W), Txt); Rating(r, c[2].X, RowH / 2, m.Rating); Changes(r, c[3].X, RowH / 2, c[3].W, m.Recent, m.RecentIn);
             Judge(r, c[4].X, 13, m, true); Judge(r, c[4].X + 38, 13, m, false); Choose(r, c[5].X, 13, c[5].W, m, Drop.Focus, m.Focus, f); Choose(r, c[6].X, 13, c[6].W, m, Drop.Role, m.Role, f); Choose(r, c[7].X, 13, c[7].W, m, Drop.Intensity, m.Intensity, f); return true;
-        }, true, Brief);
+        }, true, Brief, l.Turn, on);
         if (on != null) Detail(page, f, l, on, w - Left - side, side, ph);
         if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }
@@ -126,13 +136,29 @@ internal static class TrainingPeople
     {
         var t = page.Add(new Bx { Key = "one", X = x, Y = Top, W = side, H = ph, Fill = Tile, Edge = Edge, Round = 8, Clip = true }); string age = double.IsNaN(m.Age) ? "" : $"{m.Age:0} years old, "; float y = Top_(t, m, side, m.Tells != "" ? m.Tells : age + m.Position, true) + 12;
         float cw = (side - 2 - 32 - 16) / 2, dy = y; int k = 0; foreach (var (name, drop, s) in new[] { ("Individual Focus", Drop.Focus, m.Focus), ("IP Role", Drop.Role, m.Role), ("OOP Role", Drop.Oop, m.Oop), ("Intensity", Drop.Intensity, m.Intensity) }) { float cx = 16 + k % 2 * (cw + 16); y = dy + k++ / 2 * 58; T(t, cx, y, cw, name, 12, Soft); Choose(t, cx, y + 20, cw, m, drop, s, f); }
+        // FM's own page had these behind "Actions" (after 0.49.0, owner 28 Dec 2026 22:02: "There's also nowhere to select trait training."). The caption says whether it is learned or unlearned
+        y = dy + k / 2 * 58; string learns = TrainingRule.Learns(m); const float aw = 104; float fw = cw - aw - 10;
+        T(t, 16, y, cw, learns == "" ? "Trait Training" : "Trait Training: " + learns, 12, Soft); Choose(t, 16, y + 20, cw, m, TrainingPlan.Act.Trait, Tells.Trait, m.Trait != "" ? m.Trait : m.DetailIn ? "None" : "-", m.Trait != "");
+        T(t, 32 + cw, y, fw, "Weaker Foot", 12, Soft); Choose(t, 32 + cw, y + 20, fw, m, TrainingPlan.Act.Foot, Tells.Foot, m.Foot ? "In training" : m.DetailIn ? "Not trained" : "-", m.Foot);
+        if (m.Src != null) t.Add(new Bx { X = 32 + cw + fw + 10, Y = y + 20, W = aw, H = 30, Act = new FmAct { On = m.Src, Text = "Actions", Key = m.Id + " ", Told = Tells.Actions, Groups = Actions_ } });
         y += 64; Hair(t, 16, y, side - 34); y += 10; T(t, 16, y, 104, "Training Rating", 12, Soft); Rating(t, 16, y + 30, m.Rating); float fx = 134;
         foreach (var (name, s) in new[] { ("Current Ability", m.Now), ("Potential Ability", m.Then) }) { T(t, fx, y, 104, name, 12, Soft); if (s.Known) t.Add(new Bx { X = fx, Y = y + 22, W = 72, H = 16, Stars = s }); else T(t, fx, y + 19, 90, "-", 13, Mute); fx += 114; }
         if (m.Happiness != "") fx = Fact(t, fx, y, "Happiness", TrainingPlan.Fitted(m.Happiness, side - fx - 120, 13)); if (!double.IsNaN(m.Condition) && fx < side - 100) Fact(t, fx, y, "Condition", $"{m.Condition:0}%", Scale.Band((int)m.Condition));
-        y += 50; Hair(t, 16, y, side - 34); y += 10; bool report = l.Tab == "report"; float tx = 16;
-        foreach (var (name, key) in new[] { ("Attributes", ""), ("Coach Report", "report") }) tx = RecruitDraw.Choice(t, tx, y, name, l.Tab == key, "tab:" + key);
-        if (!report && m.Trained.Count > 0) { const string s = "Trained by the individual focus"; float sw = Wide(s, 12) + 6; t.Add(new Bx { X = side - 18 - sw - 11, Y = y + 7, W = 3, H = 14, Fill = Olr.Accent }); T(t, side - 18 - sw, y + 6, sw, s, 12, Soft); }
-        y += 38; if (report) Report(t, m, y, side, ph); else Attributes(t, m, y, side, ph);
+        y += 50; Hair(t, 16, y, side - 34); y += 10; bool report = l.Tab == "report", traits = l.Tab == "traits"; float tx = 16;
+        foreach (var (name, key) in new[] { ("Attributes", ""), ("Coach Report", "report"), ("Traits", "traits") }) tx = RecruitDraw.Choice(t, tx, y, name, l.Tab == key, "tab:" + key);
+        if (!report && !traits && m.Trained.Count > 0) { const string s = "Trained by the individual focus"; float sw = Wide(s, 12) + 6; t.Add(new Bx { X = side - 18 - sw - 11, Y = y + 7, W = 3, H = 14, Fill = Olr.Accent }); T(t, side - 18 - sw, y + 6, sw, s, 12, Soft); }
+        y += 38; if (report) Report(t, m, y, side, ph); else if (traits) Traits(t, m, y, side, ph); else Attributes(t, m, y, side, ph);
+    }
+
+    // The traits the player has, and the one being learned or unlearned
+    private static void Traits(Bx t, TrainMan m, float y, float side, float ph)
+    {
+        if (m.Traits.Count == 0 && m.Trait == "") { T(t, 16, y + 6, side - 40, m.DetailIn ? "No traits yet" : "Reading\u2026", 13, Mute); return; }
+        string learns = TrainingRule.Learns(m); foreach (string s in learns == "Learning" ? m.Traits.Prepend(m.Trait) : m.Traits)
+        {
+            if (y + 31 > ph - 6) return; bool on = s == m.Trait; if (on) t.Add(new Bx { X = 16, Y = y, W = 3, H = 30, Fill = Olr.Accent }); T(t, 26, y + 5.5f, side - 160, s, 13.5f, Txt, on);
+            if (on) T(t, side - 18 - 100, y + 6, 100, learns, 13, Soft, false, 1); y += 31; Hair(t, 16, y - 1, side - 34);
+        }
     }
 
     private static void Report(Bx t, TrainMan m, float y, float side, float ph)

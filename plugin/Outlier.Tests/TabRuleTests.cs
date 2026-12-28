@@ -55,4 +55,9 @@ public class TabRuleTests
     [InlineData("Overview", "Individual Training", true)] [InlineData("Individual Training", "Individual Training", false)] [InlineData("Individual Training 2", "Individual Training", false)]
     [InlineData("", "Development", true)] [InlineData("Overview", "", false)]
     public void Another_tab_than_the_pages_own_is_lit(string lit, string own, bool other) => Assert.Equal(other, TabRule.Other(lit, own));
+
+    // 0.49.0: Individual Training, a player's name, Back: the page was Training's again and the bar still the player's
+    [Theory]
+    [InlineData("PlayerReport", false, true)] [InlineData("PlayerReport", true, false)] [InlineData("TrainingScreen", false, false)] [InlineData("TrainingIntensityCard", false, false)] [InlineData("TeamIndividualTrainingTool", false, false)] [InlineData("", false, false)] [InlineData(null, false, false)]
+    public void The_bar_of_a_players_page_is_wrong_on_Trainings_own_Individual_Training(string named, bool player, bool strayed) => Assert.Equal(strayed, TabRule.Strayed(named, player));
 }
