@@ -21,7 +21,7 @@ internal sealed class PlayerMemory
     internal const int Record = 0x288, PersonAt = 0x2B0, Marks = 0x150, Hundred = 0x278, Self = 0x2F8, Size = 0x300;
 
     // where each of HiddenRule.Items is: the first eight from Self, the rest among the attributes
-    private static readonly int[] Selves = { 0, 1, 7, 2, 3, 4, 5, 6 }, Others = { 0x3B, 0x38, 0x3E, 0x3F, 0x40 };
+    internal static readonly int[] Selves = { 0, 1, 7, 2, 3, 4, 5, 6 }, Others = { 0x3B, 0x38, 0x3E, 0x3F, 0x40 };
     // attributes in sight, to compare with FM's own answers: for whoever doesn't have the editor they are the only proof. All but the last two are proven
     // by Rice's numbers in the run of 28 Dec 2026 (log and editor); the first list here had one right of nine, and only FM's answers for the hidden ones,
     // which it gives with the editor, kept the switch there
