@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: New messages on Home: the message list itself goes to its newest (NOT YET SEEN IN GAME)
+
+In the run of 0.48.2 the page's name after a press conference was right, and so was Confirm in Preferences. The message list on Home was not: scrolled on Messages, it stood there after Continue, six new messages out of sight, and the log said nothing.
+
+- **Cause:** every message's row holds a list of its own for its tags (`#Tags`), with a scroll view and an upright bar of its own. In the tree these stand before the bar of the message list, and `HomeMail` took the first bar. That one is always at the top, so there was nothing to do.
+- `HomeMail` now looks for FM's message list itself (`MessagesStreamedObjectList`), the one of the open tab, and takes that list's own bar (`HomeMailRule.Pick`).
+- How often FM may put the list back is counted from when Home is looked at. What happens while the game goes on doesn't use it up.
+- Log: once after new messages what the list looked like, such as "homemail: new messages came: the list on Home, #..., stood at 640 of 0 to 2100 (17 upright bars in the tile)", or that no message list is on show; a line each time it is put to the newest; and how it ended: "the newest message is on top", "the user has scrolled the list or pressed in it" or "FM put it back".
+
 ## 28 Dec 2026: Transfer Offers: an answer stays until FM shows what came of it (NOT YET SEEN IN GAME)
 
 In the run of 0.48.1 a row said "Accepted", "Rejected" or "Withdrawn" and was back at "Made you an offer" 1.5 s later, with grey buttons, until the page was left and opened again. It looked as if the answer had been lost. FM had taken all three.
@@ -26,9 +35,9 @@ FM asks "Withdraw offer?" itself. Ours asked as well, said "Withdrawn" while FM'
 - FM's window is known by a mark on itself, not by its address: a new one at the address of the last would not have been listened to.
 - Log: "staffoffers: FM asks about ...", "FM's question about ... is gone: Yes" or "not Yes".
 
-## 28 Dec 2026: The page's name after a press conference, Confirm in Preferences, and new messages on Home (NOT YET SEEN IN GAME)
+## 28 Dec 2026: The page's name after a press conference, Confirm in Preferences, and new messages on Home (first two SEEN IN GAME in 0.48.2)
 
-Three faults of the first run of 0.48.0. Plugin only.
+Three faults of the first run of 0.48.0. Plugin only. The third didn't work yet: see the entry on new messages on Home above.
 
 - **After "Leave Press Conference" the bar and the list said Home, and the page was Messages.** FM names the page anew when a panel has closed, and looks for the highest one in that panel's own layer or below it (`PanelManager.PanelClosed`). Press conferences, player talks, team and board meetings are in `Menu`, below the pages that lie over a main screen, so it found Home under the message it had just opened. (In FM both are one tab, "Portal", and nobody sees it.) `TabLists.Named` holds the page that is open against the one FM named, and has FM name it again where they differ: at once after a window or talk has closed, after a second at any other time, twice at most for one page. Log: "tabs: FM named #PortalScreen while #PortalMessagesTool is open: named again".
 - **Confirm in Preferences over the Data Hub led to Home.** FM does that itself: whenever a setting was changed and Home isn't open somewhere below, it closes everything and opens Home (`ContinueManagerModule.OnPreferencesApplied`), since Preferences takes a page's place in FM. With Outlier the page is still there, or comes back, so it stays now (`PrefReturn.AppliedPrefix`, `PrefReturnRule.Stays`). Squad, Tactics and the other main screens stay too. Where nothing is open any more, FM goes to Home as before. One new hook, tried with `tools/hook-check`. Log: "prefreturn: a setting was changed and FM would open Home".
