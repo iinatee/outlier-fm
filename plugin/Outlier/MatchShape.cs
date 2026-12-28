@@ -107,6 +107,7 @@ internal static class MatchShape
         if (!p.Pitch.areAncestorsAndSelfDisplayed || !(Left(p) >= ShapeRule.Least)) return false;
         Note("room beside FM's pitch again: ours comes back"); p.Aside = _two = false; p.NextRoom = p.NextFind = 0;
         if (p.Table?.panel != null) Put(p, p.Table, q => q.opacity = 0, q => q.opacity = StyleKeyword.Null);          // not FM's table for the moment ours takes
+        p.Lift = null;                                                       // ended with ours: the page goes up under the bar again
         p.Table = null; return true;
     }
     // What FM's pitches leave of the page's width once their column is as wide as they are; none on the screen: NaN
