@@ -11,6 +11,9 @@
   next opened.
 - FM's files are not in the app, only what Outlier changes in them. The app makes the result from your own copy.
 
+**Screen shape.** The app holds Outlier for 21:9 and for 16:9. It picks one from your main screen; the two buttons at the foot of
+its window choose the other, now or later. If you play FM in a window, choose the shape of that window.
+
 **The plugin** runs in BepInEx 6.0.0-be.791. When FM doesn't have it, the app downloads it from BepInEx's own site
 (builds.bepinex.dev) and checks its SHA-256. BepInEx that is there already is used where it is; an older Outlier plugin is
 replaced. Uninstall takes BepInEx out too, unless another plugin uses it. Settings and bookmarks always stay.
