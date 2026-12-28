@@ -6,7 +6,7 @@ using Xunit;
 public class TeamHeatTests
 {
     // a player who was at one place (across, along: 0 to 1) and round it
-    private static float[] Man(float across, float along, float reach = .08f, int a = 65, int l = 100)
+    internal static float[] Man(float across, float along, float reach = .08f, int a = 65, int l = 100)
     {
         var g = new float[a * l];
         for (int i = 0; i < a; i++) for (int k = 0; k < l; k++)
@@ -147,15 +147,23 @@ public class TeamHeatTests
     [InlineData("DataHubTeamAnalyticsGridComposition-Large", false)]
     [InlineData("PastMatchTeamReportHumanGridComposition-Large", true)]
     public void A_saved_copy_of_the_last_layout_is_moved_aside(string file, bool moved) => Assert.Equal(moved, LayoutGuard.IsMatchLayout(file));
+}
 
+/// <summary>Tests of time that a busy machine can fail: run after the others, never beside them.</summary>
+[CollectionDefinition("alone", DisableParallelization = true)]
+public class Alone { }
+
+[Collection("alone")]
+public class TeamHeatTimeTests
+{
     [Fact]
     public void A_whole_team_takes_little_time()
     {
-        var man = Man(.4f, .4f, .3f); var t = new TeamHeatPlan(); t.Add(man, 65, 100); TeamHeatPlan.Picture(t.Lying(), 65, 100, 1);
+        var man = TeamHeatTests.Man(.4f, .4f, .3f); var t = new TeamHeatPlan(); t.Add(man, 65, 100); TeamHeatPlan.Picture(t.Lying(), 65, 100, 1);
         var w = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 100; i++) t.Add(man, 65, 100);
         double add = w.Elapsed.TotalMilliseconds / 100;
-        // the quickest of 20: the average also counts the tests that run beside this one, and on a busy machine that alone passed 200
+        // the quickest of 20, and with no other test beside it: on GitHub's machine those alone made it pass 200
         double all = double.MaxValue;
         for (int i = 0; i < 20; i++) { w.Restart(); TeamHeatPlan.Picture(t.Lying(), 65, 100, 0xFFDE2E); all = System.Math.Min(all, w.Elapsed.TotalMilliseconds); }
         System.Console.WriteLine($"teamheat: {add:0.000} ms a player, {all:0.00} ms a team's picture, beside the game");

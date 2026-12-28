@@ -21,3 +21,6 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: dotnet test plugin/Outlier.Tests
+      # the app people download, on a stand-in FM folder (.NET Framework, so with mono here)
+      - run: sudo apt-get update -q && sudo apt-get install -y -q mono-runtime libmono-system-web-extensions4.0-cil libmono-system-io-compression4.0-cil
+      - run: dotnet build -c Release app/Outlier.App.Tests && mono app/Outlier.App.Tests/bin/Release/net48/Outlier.App.Tests.exe

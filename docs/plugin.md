@@ -2,7 +2,7 @@
 
 The plugin (`plugin/Outlier`, C# for BepInEx 6) draws Outlier's data views: Key Findings, the Data Hub graphs, the player
 card, squad data, the match page's statistics and more. I make it for BepInEx 6.0.0-be.791 (Unity IL2CPP, win-x64) on
-FM 27.2.1. The installer puts it in the game.
+FM 27.2.1. The app puts it in the game.
 
 ## Settings
 
