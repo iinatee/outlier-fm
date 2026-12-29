@@ -78,7 +78,7 @@ internal static partial class MatchGrid
     // Whose place is there: one of the eleven in your table, or one on the bench. What a drag onto FM's pitch begins with
     internal static (ShapeMan Man, bool Bench)? ShapeMan(ShapeFacts s, StageFacts f, float x, float y, float w, float h)
     {
-        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } q8 && x >= q8.X && x < q8.X + q8.W) { var l = Seating(s); int i = (int)MathF.Floor((y - q8.Y - 1 - HeadH) / SeatH(l.Count, q8.H)); return i < 0 || i >= l.Count ? null : (l[i], true); }
+        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } q8 && x >= q8.X && x < q8.X + q8.W) { var l = Seating(s); int i = (int)MathF.Floor((y - q8.Y - 1 - HeadH - LeftH) / SeatH(l.Count, q8.H)); return i < 0 || i >= l.Count ? null : (l[i], true); }
         if (!Blocks(w) && ShapeAt(s, "seats", w, h) is { } b && y >= b.Y && y < b.Y + b.H) { var l = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(l.Count, b.W - 2, b.H - 2); int c = (int)MathF.Floor((x - 1 - BenchLab) / cw), r = (int)MathF.Floor((y - b.Y - 1) / rh), i = r * cols + c; return x < 1 + BenchLab || c >= cols || r < 0 || r >= rows || i >= l.Count ? null : (l[i], true); }
         if (ShapeAt(s, "own", w, h) is { } o && x >= o.X && x < o.X + o.W && y >= o.Y + 1 + TeamTop) { int i = (int)MathF.Floor((y - o.Y - 1 - TeamTop) / TeamRow(o.H)); var men = f.Now.Of(s.Home).Men; return i < men.Count && i < 11 && s.Of(men[i].No) is { } q ? (q, false) : null; } return null;
     }

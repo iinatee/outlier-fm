@@ -83,7 +83,7 @@ internal static partial class MatchGrid
     {
         var l = new List<Target>(); var men = f.Now.Of(s.Home).Men;
         if (ShapeAt(s, "own", w, h) is { } o) { float rh = TeamRow(o.H); for (int i = 0; i < men.Count && i < 11; i++) if (s.Of(men[i].No) is { } q && (bench || q == man)) l.Add(new Target(q.No, o.X + 1, o.Y + 1 + TeamTop + i * rh, o.W - 2, rh, ShapeRule.Fits(man, q), false)); }
-        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } b) { var seats = Seating(s); float rh = SeatH(seats.Count, b.H); for (int i = 0; i < seats.Count; i++) if (!bench || seats[i] == man) l.Add(new Target(seats[i].No, b.X + 1, b.Y + 1 + HeadH + i * rh, b.W - 2, rh, !seats[i].Out && ShapeRule.Fits(seats[i], man), false)); }
+        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } b) { var seats = Seating(s); float rh = SeatH(seats.Count, b.H); for (int i = 0; i < seats.Count; i++) if (!bench || seats[i] == man) l.Add(new Target(seats[i].No, b.X + 1, b.Y + 1 + HeadH + LeftH + i * rh, b.W - 2, rh, !seats[i].Out && ShapeRule.Fits(seats[i], man), false)); }
         return l;
     }
 }

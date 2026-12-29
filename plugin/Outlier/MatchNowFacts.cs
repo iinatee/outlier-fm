@@ -116,7 +116,7 @@ internal sealed class NowFacts
 {
     public readonly NowSide Home = new(), Away = new();
     public bool OursHome = true, Known;
-    public int Minute = -1, Subs = -1, Stops = -1; public bool Extra;          // Subs, Stops: how many changes and stoppages you have left
+    public int Minute = -1, Subs = -1, SubsOf = -1, Stops = -1, StopsOf = -1; public bool Extra;          // Subs, Stops: how many changes and stoppages you have left
     public float[] MomentumAt = Array.Empty<float>();                       // the minute each of them begins, and the last one's end; empty: five minutes each from kick-off
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
@@ -137,7 +137,7 @@ internal sealed class NowFacts
         }
         if (Momentum.Count == 0) { Momentum.AddRange(was.Momentum); MomentumAt = was.MomentumAt; }
         if (Table.Count == 0) Table.AddRange(was.Table); if (Scores.Count == 0) Scores.AddRange(was.Scores); if (Events.Count == 0) Events.AddRange(was.Events);
-        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
+        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; if (SubsOf < 0) SubsOf = was.SubsOf; if (StopsOf < 0) StopsOf = was.StopsOf; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
     }
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }

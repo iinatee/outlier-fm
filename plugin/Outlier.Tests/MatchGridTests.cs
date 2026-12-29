@@ -54,6 +54,23 @@ public class MatchGridTests
     public void TheCardOfADraggedManIsHeldByItsMiddle(float x, float y, float left, float top) =>
         Assert.Equal((left, top), MatchGrid.GhostAt(x, y, 300, 52, 1920, 1080));
 
+    // owner 29 Dec 2026: a ball for each goal, a boot for each assist, one with its number where they have no room, never out of the room
+    [Fact]
+    public void GoalsAndAssistsAreDrawn()
+    {
+        int Of(System.Collections.Generic.List<Bx> l, string what) => l.Count(b => b.Sig == what);
+        var m = new NowMan { Goals = 3, Assists = 2 }; Assert.Empty(MatchGrid.Deeds(new NowMan(), 17, 200)); var l = MatchGrid.Deeds(m, 17, 200); Assert.Equal((3, 2), (Of(l, "goal"), Of(l, "assist")));
+        l = MatchGrid.Deeds(m, 17, 80); Assert.Equal((1, 1), (Of(l, "goal"), Of(l, "assist"))); Assert.Equal(new[] { "3", "2" }, l.Where(b => b.Text != null).Select(b => b.Text)); Assert.Empty(MatchGrid.Deeds(m, 17, 20));
+        for (int g = 0; g < 7; g++) for (int a = 0; a < 5; a++) for (float room = 0; room < 160; room += 7) Assert.True(MatchGrid.Long(MatchGrid.Deeds(new NowMan { Goals = g, Assists = a }, 17, room)) <= room + 0.5f);
+    }
+    // so many segments as FM allows, so many lit as are left; without FM's number only the figure
+    [Fact]
+    public void WhatIsLeftIsABarForEach()
+    {
+        (int All, int Lit) Bars(int left, int of) { var p = new Bx { W = 200, H = 40 }; MatchGrid.Allowed(p, 0, 0, 100, "Changes", left, of); var b = (p.Kids ?? new()).Where(k => k.Text == null).ToList(); Assert.True(b.Count == 0 || b.Max(k => k.X + k.W) <= 100.5f); return (b.Count, b.Count(k => k.FillA == 1)); }
+        Assert.Equal((5, 2), Bars(2, 5)); Assert.Equal((6, 0), Bars(0, 6)); Assert.Equal((3, 3), Bars(3, 3)); Assert.Equal((0, 0), Bars(3, -1)); Assert.Equal((4, 4), Bars(4, 3)); Assert.Equal((0, 0), Bars(-1, 5));
+    }
+
     [Fact]
     public void AnotherMatchBeginsOnTheMatchNotTheSeason()
     {

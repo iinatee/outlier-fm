@@ -106,13 +106,14 @@ internal static partial class MatchGrid
 
     // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition, and how he feels under the mouse (owner 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
     private static List<ShapeMan> Seating(ShapeFacts s) => ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList();
-    private static float SeatH(int men, float h) => Math.Min(52, (h - 2 - HeadH - 2) / Math.Max(1, men));
+    private const float LeftH = 36;             // how many changes and stoppages are left, over the seats
+    private static float SeatH(int men, float h) => Math.Min(52, (h - 2 - HeadH - LeftH - 2) / Math.Max(1, men));
     private static void Benched(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
     {
-        var t = Panel(page, "seats", x, y, w, h, "Bench", s.Subs < 0 ? "" : s.Subs == 1 ? "1 change left" : s.Subs + " changes left"); float iw = w - 2; var l = Seating(s); if (l.Count == 0) { Nothing(t, w, h, s.Known ? "No substitutes" : ""); return; } float rh = SeatH(l.Count, h), mid = rh / 2; bool two = rh >= 34; var swaps = ShapeRule.Changes(s); bool choose = picked is { On: true };
+        var t = Panel(page, "seats", x, y, w, h, "Bench"); float iw = w - 2, half = (iw - 24 - 20) / 2, begin = HeadH + LeftH; Allowed(t, 12, HeadH + 6, half, "Changes left", s.Subs, s.SubsOf); Allowed(t, 12 + half + 20, HeadH + 6, half, "Stoppages left", s.Stops, s.StopsOf); var l = Seating(s); if (l.Count == 0) { Nothing(t, w, h, s.Known ? "No substitutes" : ""); return; } float rh = SeatH(l.Count, h), mid = rh / 2; bool two = rh >= 34; var swaps = ShapeRule.Changes(s); bool choose = picked is { On: true };
         for (int i = 0; i < l.Count; i++)
         {
-            var q = l[i]; var m = q.M; bool good = swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked), open = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, Lit = true, Fill = good ? Olr.Good : open ? Field : Back, FillA = good ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Hr(r, 10, 0, iw - 20);
+            var q = l[i]; var m = q.M; bool good = swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked), open = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = begin + i * rh, W = iw, H = rh, Do = choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, Lit = true, Fill = good ? Olr.Good : open ? Field : Back, FillA = good ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Hr(r, 10, 0, iw - 20);
             r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; 
             T(r, iw - 10 - vw, two ? mid - 18.5f : mid - 9, vw, v, 13, m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
             if (!two) { Icon(r, nx - 2, mid, m.P); NameOf(r, nx + 17, mid + 0.5f, 87, m, 15); float at = nx + 110; ReportPlan.Fit(r, at, mid - 9, iw - 10 - vw - 8 - at, m.Hurt ? m.Harmed : plays, 12, m.Hurt ? HarmWord(m.Knock) : Soft); continue; }

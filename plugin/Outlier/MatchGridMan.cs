@@ -36,6 +36,7 @@ internal static partial class MatchGrid
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
         if (m.Pos != 0) Spot(t, 106, 48, 56, m.Pos);
         if (m.Hurt) { var j = Inj(m, true); j.X = m.Pos != 0 ? 170 : 106; j.Y = 40; if (j.X + j.W < right) t.Add(j); }
+        { float dx = (m.Pos != 0 ? 170 : 106) + (m.Hurt ? Inj(m, true).W + 8 : 0); foreach (var q in Deeds(m, 21, right - dx - 6)) { q.X += dx; q.Y += 37.5f; t.Add(q); } }
         // under it what he plays, and at its end his number and his time: they have the whole width there
         string under = k.Roles != "" ? k.Roles : m.Plays, time = $"Number {m.No}, {(played ? MatchNowCard.Time(n, m) : "on the bench")}"; float tw = Math.Min(Room(time, 13), 220); ReportPlan.Fit(t, iw - 12 - tw, 61, tw, time, 13, Soft, false, 1).Live = "time"; if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118 - tw - 16, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
 

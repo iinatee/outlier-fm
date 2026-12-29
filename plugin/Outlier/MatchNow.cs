@@ -485,6 +485,7 @@ internal static partial class MatchNow
             m.Scores = new("the other grounds", 10f, () => m.At, (q, u, row) => { var o = new NowScore(); q.Named(row, "HomeTeam", o.Home, 0, true, null); q.Named(row, "AwayTeam", o.Away, 0, true, null); q.Text(row, "HomeTeam.ShortName", x => o.Home.Brief = x, false); q.Text(row, "AwayTeam.ShortName", x => o.Away.Brief = x, false); q.Text(row, "KickoffTime", x => o.Time = NowRule.Plain(x), false); u.Text(row, "Result", x => o.Result = NowRule.Plain(x)); u.Yes(row, "HasFinalResult", x => o.Final = x); u.Yes(row, "IsFutureMatch", x => o.Ahead = x); return o; });
             m.Lists.List(v, "MatchLatestScores", l => m.Scores.Come(l), m.At, 30);
             m.Figures.Num(v, "Tactic.SubsRemaining", n => { if (f.Subs != (int)n) { f.Subs = (int)n; m.Mark("squad"); } }); m.Figures.Num(v, "Tactic.StoppagesRemaining", n => { if (f.Stops != (int)n) { f.Stops = (int)n; m.Mark("squad"); } });
+            m.Figures.Num(v, "Tactic.TotalSubsAllowed", n => { if (f.SubsOf != (int)n) { f.SubsOf = (int)n; m.Mark("squad"); } }); m.Figures.Num(v, "Tactic.TotalStoppagesAllowed", n => { if (f.StopsOf != (int)n) { f.StopsOf = (int)n; m.Mark("squad"); } });
             m.Figures.Yes(v, "Tactic.CanRevert", on => { if (m.Stage.F.Waits == on) return; m.Stage.F.Waits = on; m.Mark("set"); });
         }
         m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("advice"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("advice"); });
