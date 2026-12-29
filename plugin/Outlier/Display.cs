@@ -76,7 +76,7 @@ internal static class Display
     // player's own judgement, whatever the look.
     internal const int Slots = 3;
     internal static readonly string[] Looks = { "", "", "" };
-    internal static readonly string[] Fields = { "theme", "accent", "bar", "tint", "from", "pitch", "behind", "attributes", "percentiles" };
+    internal static readonly string[] Fields = { "theme", "accent", "bar", "tint", "from", "pitch", "behind", "attributes", "percentiles", "training" };
 
     internal static string Line(Func<string, string> of) => string.Join("; ", Fields.Select(f => f + "=" + Clean(of(f))));
     private static string Clean(string s) => (s ?? "").Replace(";", "").Replace("\n", "").Trim();
@@ -85,6 +85,11 @@ internal static class Display
         var d = new Dictionary<string, string>();
         foreach (string p in (line ?? "").Split(';')) { int e = p.IndexOf('='); if (e > 0 && Array.IndexOf(Fields, p[..e].Trim()) >= 0) d[p[..e].Trim()] = p[(e + 1)..].Trim(); }
         return d;
+    }
+    // One saved before training's ratings had colours of their own (0.53.0): they have its set, as everything did
+    internal static Dictionary<string, string> Look(string line)
+    {
+        var d = Read(line); if (!d.ContainsKey("training") && d.TryGetValue("percentiles", out var p)) d["training"] = p.Split(',')[0].Trim(); return d;
     }
     // Named by what is in it, so nothing has to be typed: "Pine" and "Full gradient"
     internal static (string Theme, string Ratings) Named(string line)

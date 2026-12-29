@@ -13,14 +13,14 @@ namespace Outlier;
 // last one, and its page lies in the room of FM's. While ours is open FM's page is out of sight and its picked tab looks like the others;
 // a press on any of FM's tabs, or the window closing, puts both back. Nothing of FM's settings is read or changed.
 //
-//   #PreferencesFMMenuCard > ... > TabbedGridLayoutElement > ... > the row of tabs > (template) > SIButton #navigation-tab-default-default
+//   #PreferencesFMMenuCard (from the start menu #PreferencesFullscreenMenuCard) > ... > TabbedGridLayoutElement > ... > the row of tabs > (template) > SIButton #navigation-tab-default-default
 //
 // Saved with FM's Confirm button, and put back when the window closes without it (PrefHold.cs).
 //
 // Not made as expected: no tab, and a line in the log. [Views] PreferencesTab. Log: "prefs:".
 internal static class PrefPage
 {
-    private const string Panel = "PreferencesFMMenuCard", FmTab = "navigation-tab-default-default", FmWords = "navigation-tab-title-text", IsOn = "--active-true", IsOff = "--active-false", Part = "prefs";
+    private const string FmTab = "navigation-tab-default-default", FmWords = "navigation-tab-title-text", IsOn = "--active-true", IsOff = "--active-false", Part = "prefs";
     private const string Button = "buttongroup__button", Chosen = "buttongroup__button--active";      // FM's row is a group of buttons too: the line under the picked one is this class's
     private const float GiveUp = 4;
 
@@ -58,7 +58,7 @@ internal static class PrefPage
     // Fade's hook for every panel FM opens
     internal static void Opened(VisualElement panel)
     {
-        if (panel?.name != Panel) return;
+        if (!PrefPlan.IsWindow(panel?.name)) return;
         Own(panel); PrefHelp.Opened(panel);
         if (_off || !Settings.On("PreferencesTab")) return;
         if (_panel != null && _panel.Pointer == panel.Pointer && _panel.panel != null) return;
@@ -359,12 +359,13 @@ internal static class PrefPage
             case "theme": ThemeUi.Set(() => Theme.Choose(p[1])); break;
             case "bar": ThemeUi.Set(() => ThemeUi.BarClub = p[1] == "club"); break;
             case "tint": ThemeUi.Set(() => { ThemeUi.Tint = p[1] != "off"; if (ThemeUi.Tint) ThemeUi.Screen = p[1] == "screen"; }); break;
-            case "scale": S.Percent = p[1] == "pct"; S.Step = -1; break;
+            case "scale": S.Percent = p[1] == "pct"; S.Training = p[1] == "training"; S.Step = -1; break;
             case "look": S.Step = -1; Scale.ChooseSet(p[1]); SaveScales(); Note("colour set: " + p[1]); break;
             case "mine": if (r.Mine != "") { r.Load(r.Mine); ScaleUi.Save(r); } break;
             case "step": S.Step = S.Step == N(1) ? -1 : N(1); break;
             case "swatch": if (S.Step >= 0 && (N(1) >= 0 || r.Own(S.Step) >= 0)) { r.Set(S.Step, N(1)); ScaleUi.Save(r); } break;
             case "limit": if (r.Limit(N(1), N(2))) ScaleUi.Save(r, false); break;
+            case "list": S.Step = -1; if (r.Moved) r.Limits(); if (r.Edited) r.Drop(); ScaleUi.Save(r, false); Note("one list of colours put back to standard"); break;
             case "numbers": Show(() => Display.Numbers.Choose(p[1])); Note("attributes shown as " + Display.Numbers.Now); break;
             case "rows": Show(() => Display.Rows.Choose(p[1])); Note("table rows " + Display.Rows.Now); break;
             case "behind": Show(() => Display.Behind.Choose(p[1])); break;
@@ -388,7 +389,7 @@ internal static class PrefPage
     }
 
     private static void Keep_() { try { Store?.Invoke(); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); } }
-    private static void SaveScales() { ScaleUi.Save(Scale.Attributes, false); ScaleUi.Save(Scale.Percentiles, false); }
+    private static void SaveScales() { foreach (var r in Scale.All) ScaleUi.Save(r, false); }
 
     // What the page on show can set, back to how Outlier comes. Saved looks stay.
     private static void Reset()
@@ -400,7 +401,7 @@ internal static class PrefPage
             case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics, Display.Side, Display.Dugout }) s.Choose(s.First); Keep_(); break;
             case PrefPlan.Layout: Layouts.Pick(LayoutRule.Home, 0); Layouts.Pick(LayoutRule.Continue, 0); break;
             case PrefPlan.Rating:
-                S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
+                S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); foreach (var r in Scale.All) if (r.Moved) r.Limits();
                 SaveScales(); break;
             default:
                 Display.Behind.Choose(Display.Behind.First); Keep_();
@@ -412,7 +413,7 @@ internal static class PrefPage
     // A saved look: used, saved to an empty place, or cleared at the second press
     private static void Slot(int i, string how, int emptied)
     {
-        if (how == "load") { Use(Display.Read(Display.Looks[i])); return; }
+        if (how == "load") { Use(Display.Look(Display.Looks[i])); return; }
         if (how == "clear" && emptied != i) { S.Emptied = i; return; }
         Display.Looks[i] = how == "clear" ? "" : Display.Line(Now);
         Keep_();
@@ -422,15 +423,15 @@ internal static class PrefPage
     {
         "theme" => Theme.Choice, "accent" => Theme.Accent?.Key ?? "theme", "bar" => ThemeUi.BarClub ? "club" : "theme", "tint" => ThemeUi.Tint ? "on" : "off",
         "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now,
-        "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(),
-        "attributes, own" => Scale.Attributes.Mine, "percentiles, own" => Scale.Percentiles.Mine, "limits" => Scale.Attributes.SaveLimits(),
+        "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(), "training" => Scale.Training.Save(),
+        "attributes, own" => Scale.Attributes.Mine, "percentiles, own" => Scale.Percentiles.Mine, "training, own" => Scale.Training.Mine, "limits" => Scale.Attributes.SaveLimits(), "training limits" => Scale.Training.SaveLimits(),
         "layout, home" => LayoutRule.Home.Words[Layouts.Home], "layout, continue" => LayoutRule.Continue.Words[Layouts.Continue],
         _ => field.StartsWith(Look_, StringComparison.Ordinal) ? Display.Looks[field[^1] - '0'] : Array.Find(Display.All, s => s.Key == field)?.Now ?? "",
     };
 
     // What the tab can change: a look, and what isn't part of one
     private const string Look_ = "look ";
-    private static readonly string[] Kept = Display.Fields.Concat(new[] { "attributes, own", "percentiles, own", "limits", "layout, home", "layout, continue" }).Concat(Display.All.Where(s => s != Display.Behind).Select(s => s.Key)).Concat(Enumerable.Range(0, Display.Slots).Select(i => Look_ + i)).ToArray();
+    private static readonly string[] Kept = Display.Fields.Concat(new[] { "attributes, own", "percentiles, own", "training, own", "limits", "training limits", "layout, home", "layout, continue" }).Concat(Display.All.Where(s => s != Display.Behind).Select(s => s.Key)).Concat(Enumerable.Range(0, Display.Slots).Select(i => Look_ + i)).ToArray();
 
     private static void Use(Dictionary<string, string> look)
     {
@@ -439,7 +440,9 @@ internal static class PrefPage
         for (int i = 0; i < Display.Slots; i++) if (look.TryGetValue(Look_ + i, out var was)) Display.Looks[i] = was;
         if (look.TryGetValue("attributes, own", out var own)) Scale.Attributes.KeepAs(own);
         if (look.TryGetValue("percentiles, own", out own)) Scale.Percentiles.KeepAs(own);
+        if (look.TryGetValue("training, own", out own)) Scale.Training.KeepAs(own);
         if (Has("limits", out var from)) Scale.Attributes.LoadLimits(from);
+        if (Has("training limits", out from)) Scale.Training.LoadLimits(from);
         if (Has("layout, home", out var lay)) Layouts.Pick(LayoutRule.Home, LayoutRule.Home.Read(lay));
         if (Has("layout, continue", out lay)) Layouts.Pick(LayoutRule.Continue, LayoutRule.Continue.Read(lay));
         foreach (var s in Display.All) if (Has(s.Key, out var to)) s.Choose(to);
@@ -455,6 +458,7 @@ internal static class PrefPage
         if (Has("behind", out var b)) Display.Behind.Choose(b);
         if (Has("attributes", out b)) Scale.Attributes.Load(b);
         if (Has("percentiles", out b)) Scale.Percentiles.Load(b);
+        if (Has("training", out b)) Scale.Training.Load(b);
         SaveScales(); Keep_();
     }
 }

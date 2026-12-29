@@ -19,7 +19,7 @@ namespace Outlier;
 internal static class ScaleUi
 {
     private static Color Ink => Hex(Olr.Deep); private static Color Panel => Hex(Olr.Bar); private static Color Edge => Hex(Olr.EdgeStrong); private static Color Quiet => Hex(Olr.Well);
-    internal static Action<bool, string> Store;   // Settings: writes the line to outlier.cfg (true: the percentiles' scale)
+    internal static Action<Scale.Ramp> Store;     // Settings: writes a scale to outlier.cfg
 
     // ---- the classes -----------------------------------------------------------------------------------------------
 
@@ -517,7 +517,7 @@ internal static class ScaleUi
             cs.backgroundColor = bg;
             Border(card, 1, bd); Radius(card, 6);
             pair.Add(card);
-            Slots.Click(card, () => { Scale.ChooseSet(preset.Key); Save(Scale.Attributes); Save(Scale.Percentiles); _again = true; }, PopKeep);
+            Slots.Click(card, () => { Scale.ChooseSet(preset.Key); foreach (var r in Scale.All) Save(r); _again = true; }, PopKeep);
             Tip.Hot(card, bg, on ? Hex(Olr.Action) : Hex(Olr.Bar), bd, Hex(Olr.Accent));
             var name = Row(card);
             name.style.alignItems = Align.Center; name.style.height = 20;
@@ -576,12 +576,12 @@ internal static class ScaleUi
         return b;
     }
 
-    // A scale as it is now, written to outlier.cfg (its colours, and the attributes' limits)
+    // A scale as it is now, written to outlier.cfg (its colours and its limits)
     // made: the player has just coloured a step, which makes it a set of their own (a saved look that is loaded is not one)
     internal static void Save(Scale.Ramp r, bool made = true)
     {
         if (made) r.Keep();
-        try { Store?.Invoke(r == Scale.Percentiles, r.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
+        try { Store?.Invoke(r); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
     }
 
     private static void Pick(Action a)

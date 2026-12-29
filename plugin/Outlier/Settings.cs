@@ -34,6 +34,7 @@ internal static class Settings
         public readonly string[] Parts;
         public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
         public bool On = true, Was = true;      // Was: what the file said when FM started
+        public bool Starts = true;              // what a file without a line for it gets. False: on trial, for whoever switches it on
         public Func<bool> Reads, Saved; public Action<bool> Writes;      // what the file says, which is for the next start of FM; Reads: or will say with Confirm (PrefHold)
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
@@ -77,6 +78,7 @@ internal static class Settings
         new("StaffDuties", "Staff Responsibilities: who has what in every area and all that one person has, on Overview; how each area is split between you and the staff, on Delegation. Off: FM's own Overview.", "staffduties"),   // after 0.32.0
         new("Training", "Training's pages as Outlier's: Overview with the tactical effectiveness on top, a session chosen beside its slot, sessions and days dragged to copy them, and Undo; Individual Training with praise and criticism on every row; Development, how every player has come on; Mentoring, Intensity and Coach Assignments. Off: FM's own pages.", "training"),   // after 0.48.2
         new("StaffOffers", "Staff > Staff Recruitment > offers as Outlier's page: your offers under the job they are for, by department, with how many staff, offers and places each job has and whether you have too many or too few offers out. Off: FM's own page.", "staffoffers"),   // after 0.47.2
+        new("Wonderkids", "Messages: FM's NXGN list of the best young players as Outlier's page, all of them at once with position, age and club, your own marked, and with Scout all and Shortlist all. Off: FM's own message.", "nxgn"),   // after 0.53
         new("PhotoEdges", "Players' photos read from a graphics folder have no faint line along their top. Off: as FM draws them.", "photoedge"),   // after 0.25.0
         new("StillMarkers", "The player markers on the tactics pitches keep their place when a card opens over one for the first time. Off: FM places them all again, a dot or less to a side.", "pitchstill"),   // 0.15
         new("SharpFaces", "The players' pictures on the tactics pitches sharpened once more. Off: as FM makes them.", "pitchfaces"),   // after 0.49.0
@@ -138,10 +140,10 @@ internal static class Settings
         new("PagePictures", "A page you have been on is there at once, as you left it, its name and tabs along the top with it, while FM makes it anew under that picture: by the list on the left, the tabs along the top, a link or Back. For a page you have not been on yet, a picture of the page you leave covers what FM takes off and puts on until the next one is whole. The last pages, 4 to 30 by the graphics card's memory (3 % of it, 450 MB at most), let go when a match begins on cards under 12 GB. Off: the page you leave stays until the next one is there. Goes with Transitions, SmoothScreens and ListPress.", "pagepicture"),   // after 0.39.1
         new("ShortWaits", "Before FM shows a page it waits up to a tenth of a second for parts that have nothing to say; with this less than half of that. FM's own number for it, changed only while a page opens. Off: FM's wait.", "openwait"),   // after 0.41
         new("NewsWhole", "A page of News is shown once the pictures of its stories are there, for a third of a second at most; one that comes later fades in where it belongs. After a Continue the stories of the day before are not shown first. Off: its words come first, and then its pictures one by one.", "news"),   // after 0.50.0
-        new("NewsAhead", "The stories in sight on News > Home are fetched beside the screen in a quiet moment after each Continue, with their pictures, so that the page opens quickly. Off: they are fetched as you open it.", "newsahead"),   // after 0.50.0
         new("MenuGlide", "The mark of the open page, in the page list on the left, on the tabs along the top and among the bookmarks, goes to the next one as that page is asked for, however you get there, in a sixth of a second at most. FM begins on a page pressed in the list once the mark is there, about a tenth of a second at most. Off: FM's way, which lights it once the page is ready.", "glide"),   // after 0.50.0
         new("RowsInTurn", "The rows of FM's lists are made a few in each frame while a page is still out of sight, and so are the ones FM keeps ready below what is in sight as the mouse is first on a list. Off: all of them in one frame, which stands still for up to a fifth of a second.", "rowpace"),   // after 0.51.0
         new("PagesKept", "Squad and Tactics stay loaded once you leave them, and are there at once when you go back by the list on the left or by Back, with FM's figures in them up to date. They go when the game moves on, when you change anything, and when a match or a save is loaded; FM makes them anew then. Off: they are made anew at every visit.", "pagekeep"),   // after 0.51.0
+        new("MorePagesKept", "On trial, off unless you set it to true: News and Player Database stay loaded as Squad and Tactics do, and a page that is no longer up to date is cleared away while the mouse rests. Needs PagesKept.") { Starts = false },   // after 0.53.0
         new("ListPress", "A page opens as the mouse goes down on its row in the page list on the left, not as it comes up again. Off: FM's way.", "listpress"),   // after 0.38.1
         new("FullHeight", "Pages of tiles fill the screen down to its foot: each row of tiles is a little higher than FM's. Off: FM's rows, with the same empty strip above and below them. On screens as wide as 21:9 only."),   // 0.12
         new("GraphOrder", "Team and Player Analytics keep the graphs you select in one order: overview pizzas, general, goalkeeping, defence, possession, creating, scoring; together they fill the page, however many are selected, and Deselect all leaves none. Off: FM's order and size, and FM's own Choose Visuals button."),   // 0.16
@@ -171,7 +173,7 @@ internal static class Settings
         var held = new List<string>();
         foreach (var v in Views)
         {
-            var entry = cfg.Bind("Views", v.Key, true, v.Desc);
+            var entry = cfg.Bind("Views", v.Key, v.Starts, v.Desc);
             v.On = v.Was = entry.Value; v.Reads = () => PrefHold.Switch(v.Key) ?? entry.Value; v.Saved = () => entry.Value; v.Writes = on => PrefHold.Write(v.Key, on, () => { if (entry.Value != on) entry.Value = on; });
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
             else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
@@ -195,14 +197,23 @@ internal static class Settings
         // after 0.30: the attributes' limits, changed in Preferences > Outlier
         var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
         if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
-        ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else { attr.Value = v; limits.Value = Scale.Attributes.SaveLimits(); } };
+        // after 0.53.0: training's ratings, coloured by themselves. "-": a file from before that, which has the percentiles' set for them too
+        var train = cfg.Bind("Colours", "TrainingRatings", "-", "The colours of training ratings. Changed in the game: Preferences, the Outlier tab, Rating colours. Written as the ones above, with where a step begins in hundredths, as in: gradient, 800=8");
+        var trainFrom = cfg.Bind("Colours", "TrainingLimits", Scale.Training.SaveLimits(), "The lowest training rating of each step, in hundredths (800 is 8.00), from the second step to the eighth, each higher than the one before. Changed in the same place.");
+        if (!Scale.Training.LoadLimits(trainFrom.Value)) Out.Line($"settings: [Colours] TrainingLimits '{trainFrom.Value}' not understood: {Scale.Training.SaveLimits()}");
         // after 0.32: the last colours of the player's own, kept while a ready-made set is in use. "-": a file from before that, read once
         var mineA = cfg.Bind("Colours", "AttributesOwn", "-", "Your own colours for attributes as last made, for \"My own\" in Preferences > Outlier. Written by Outlier.");
         var mineP = cfg.Bind("Colours", "PercentilesOwn", "-", "The same for percentiles. Written by Outlier.");
         if (mineA.Value == "-" && Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
-        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
-        var store = ScaleUi.Store;
-        ScaleUi.Store = (p, v) => PrefHold.Write(p ? "percentiles" : "attributes", () => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; });
+        var mineT = cfg.Bind("Colours", "TrainingOwn", "", "The same for training ratings. Written by Outlier.");
+        if (train.Value == "-") { Scale.Training.Choose(Scale.Percentiles.Base.Key); train.Value = Scale.Training.Save(); }
+        else if (!Scale.Training.Load(train.Value)) Out.Line($"settings: [Colours] TrainingRatings '{train.Value}' only partly understood: read as '{Scale.Training.Save()}'");
+        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP), (Scale.Training, mineT) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
+        ScaleUi.Store = r => PrefHold.Write("scale " + Array.IndexOf(Scale.All, r), () =>
+        {
+            var (now, own, from) = r == Scale.Attributes ? (attr, mineA, limits) : r == Scale.Percentiles ? (pct, mineP, null) : (train, mineT, trainFrom);
+            now.Value = r.Save(); own.Value = r.Mine; if (from != null) from.Value = r.SaveLimits();
+        });
         LoadTheme(cfg);
         LoadDisplay(cfg);
         // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in Preferences > Outlier > Layouts
@@ -237,11 +248,12 @@ internal static class Settings
             Out.Line("recruitdata: FM closed the last time the data list was opened, before it had stood for a moment: the page opens on FM's own list");
         }
         Loaded = true;
-        var off = new List<string>();
-        foreach (var v in Views) if (!v.On && !held.Contains(v.Key)) off.Add(v.Key);
+        var off = new List<string>(); var trial = new List<string>(); int all = Views.Length - held.Count;
+        foreach (var v in Views) if (!v.Starts) { all--; if (v.On) trial.Add(v.Key); } else if (!v.On && !held.Contains(v.Key)) off.Add(v.Key);
         Out.Line((off.Count == 0
-            ? $"settings: all {Views.Length - held.Count} views on (outlier.cfg)"
-            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count - held.Count} other views on")
+            ? $"settings: all {all} views on (outlier.cfg)"
+            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {all - off.Count} other views on")
+            + (trial.Count > 0 ? "; switched on for a trial: " + string.Join(", ", trial) : "")
             + (held.Count > 0 ? "; held back in this version, FM's own shows there: " + string.Join(", ", held) : "")
             + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
     }

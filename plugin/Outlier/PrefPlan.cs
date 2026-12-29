@@ -17,13 +17,17 @@ namespace Outlier;
 // PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here. The measures are preferences.py's.
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
-// clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
+// clear), "scale:pct" (attr, training), "list" (the scale on show, back to standard), "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
 // "motion:off", "side:collapsed", "dugout:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
 internal static class PrefPlan
 {
     internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.",
         Graphics = "Match graphics", GraphicsHelp = "Lighter draws a match faster, with slightly rougher edges and softer shadows.",
         Dugout = "Dugout pop-ups", DugoutHelp = "Advice from your staff over the play. When off, it is still in the Dugout panel.";
+
+    // FM's window has two names (27.2.1): one in a save, and one opened from the start menu, where the tab was missing until 0.53.0 (owner 29 Dec 2026 19:12: "You can't select the
+    // outlier preferences tab from the game start screen"). Both are made of the same template
+    internal static bool IsWindow(string panel) => panel is "PreferencesFMMenuCard" or "PreferencesFullscreenMenuCard";
 
     internal const int Colours = 0, Rating = 1, Shown = 2, List = 3, Layout = 4;      // the pages; List: every one of Outlier's screens, opened from Display
 
@@ -33,7 +37,7 @@ internal static class PrefPlan
         public int Home, Continue;               // the layouts in use
         public bool Narrow;                      // a 16:9 screen
         public bool BarClub, Tint, Screen;       // the top bar in club colour; the tint, and whether it is the club's on screen
-        public bool Percent;                     // which scale the limits are of
+        public bool Percent, Training;           // which scale the limits are of: neither, the attributes'
         public int Step = -1;                    // the step whose colour is being picked
         public int View;                         // the page of the preview: Views
         public int Hue = 21;                     // the highlight colour of your own that was last picked
@@ -42,7 +46,7 @@ internal static class PrefPlan
         public uint? Club;                       // your club's colour
         public Func<string, bool> Shows = _ => true; public bool Waiting, Unsaved;     // which screens are Outlier's from the next start; and whether that is a change
         public float X = -1, Y = -1;             // where the mouse is, in the page
-        internal Scale.Ramp Ramp => Percent ? Scale.Percentiles : Scale.Attributes;
+        internal Scale.Ramp Ramp => Training ? Scale.Training : Percent ? Scale.Percentiles : Scale.Attributes;
         // What can be pointed at, and what is said about it at the foot; made with the page
         internal readonly List<(float X, float Y, float W, float H, string Name, string Words)> Helps = new();
         internal float K = 1, PageW, PageH;
@@ -202,7 +206,7 @@ internal static class PrefPlan
         {
             List => "Every screen in Outlier's version again.",
             Colours => "All colours on this page as Outlier comes. Saved looks stay.",
-            Rating => "The colour set and the limits as Outlier comes. Saved looks stay.",
+            Rating => "The colour set and all limits as Outlier comes. Saved looks stay.",
             Layout => "Both layouts as Outlier comes: Matchday and Full.",
             _ => "Tables, movement and frame rates as Outlier comes. The screens stay as chosen.",
         }));
@@ -372,10 +376,12 @@ internal static class PrefPlan
         ("R. Aldana", new[] { 14, 8, 16 }, new[] { 70, 33, 86 }), ("K. Brandt", new[] { 4, 10, 19 }, new[] { 8, 55, 97 }), ("P. Novak", new[] { 11, 15, 7 }, new[] { 52, 78, 28 }),
     };
 
+    private static readonly int[,] Sessions = { { 745, 812, 768 }, { 688, 705, 721 }, { 830, 779, 801 }, { 660, 732, 695 }, { 612, 648, 672 }, { 715, 742, 690 } };      // training's ratings
+
     // picked: the row that is a picked one, -1 none
-    private static void Players(Bx t, float x, float y, float w, int n, float row, State s, bool percent, int picked = -1)
+    private static void Players(Bx t, float x, float y, float w, int n, float row, State s, bool percent, int picked = -1, bool training = false)
     {
-        var r = percent ? Scale.Percentiles : Scale.Attributes; const float col = 54; bool box = Display.Numbers.Is("box") && !percent;
+        var r = training ? Scale.Training : percent ? Scale.Percentiles : Scale.Attributes; const float col = 54; bool box = Display.Numbers.Is("box") && !percent;
         for (int i = 0; i < n; i++)
         {
             var (name, v, share) = Squad[i % Squad.Length]; float ry = y + i * row, mid = ry + Whole((row - 20) / 2);
@@ -383,6 +389,7 @@ internal static class PrefPlan
             T(t, x, mid, w - 3 * col - 8, name, 14, Word);
             for (int j = 0; j < 3; j++)
             {
+                if (training) { int of = Sessions[i % Squad.Length, j]; uint tc = Theme.Raw(r.Plain(r.Step(of))); var pill = t.Add(new Bx { X = x + w - (3 - j) * (col + 6) + 5, Y = ry + Whole((row - 22) / 2), W = 50, H = 22, Fill = tc, Round = 4 }); T(pill, 0, 1.5f, 50, (of / 100.0).ToString("0.00", Inv), 13, MatchDayPlan.Ink(tc, Olr.OnFill), true, 0); continue; }
                 int one = percent ? share[j] : v[j]; uint c = Theme.Raw(r.Plain(r.Step(one))); float cx = x + w - (3 - j) * col;
                 if (box) { float bh = Math.Min(24, row - 4); var b = t.Add(new Bx { X = cx + (col - 34) / 2, Y = ry + Whole((row - bh) / 2), W = 34, H = bh, Fill = c, Round = 4 }); T(b, 0, Whole((bh - 20) / 2), 34, one.ToString(Inv), 14, Olr.OnFill, true, 0); }
                 else T(t, cx, mid, col, one.ToString(Inv), 14, c, true, 0);
@@ -390,11 +397,11 @@ internal static class PrefPlan
         }
     }
 
-    private static void Example(Column c, string key, int n, float row, State s, bool percent)
+    private static void Example(Column c, string key, int n, float row, State s, bool percent, bool training = false)
     {
         var g = c.Next(key, key == "sample" ? "Example players" : "Preview", 10 + n * row + 12);
         var t = g.T.Add(new Bx { Y = Head + 10, W = c.W, H = n * row + 12, Fill = Olr.Deep, Edge = Rim, Round = 6 });
-        Players(t, 14, 5, c.W - 30, n, row, s, percent);
+        Players(t, 14, 5, c.W - 30, n, row, s, percent, -1, training);
     }
 
     // ---- Rating colours ------------------------------------------------------------------------------------------------------------
@@ -411,15 +418,15 @@ internal static class PrefPlan
         foreach (var set in Scale.Presets.OrderBy(p => p.Key != "gradient").Append(null))
         {
             bool on = set == null ? r.Edited : r.Base == set && !r.Edited;
-            var rgb = set?.Rgb ?? (r.Edited ? Enumerable.Range(0, Scale.Steps).Select(r.Plain).ToArray() : r.MineRgb());
-            string name = set?.Name ?? "My own", help = set == null ? "The colours you changed in the list at the right." : About(set.Key) + ", for attributes, percentiles, match ratings, form and condition.";
+            var rgb = set != null ? Enumerable.Range(0, Scale.Steps).Select(i => r.Of(set, i)).ToArray() : (r.Edited ? Enumerable.Range(0, Scale.Steps).Select(r.Plain).ToArray() : r.MineRgb());
+            string name = set?.Name ?? "My own", help = set == null ? "The colours you changed in the list at the right." : About(set.Key) + ", for attributes, percentiles, match and training ratings, form and condition.";
             var row = g.T.Add(new Bx { Y = g.At + 1, W = c.W, H = Row - 1, Fill = on ? On : null, Round = 4 });
             if (!on && rgb != null) { row.Do = set == null ? "mine" : "look:" + set.Key; row.Lit = true; row.Hot = Lift; }
             float y = g.At; if (y > Head) g.T.Add(new Bx { Y = y, W = c.W, H = 1, Fill = Rim, FillA = 0.6f }); g.At += Row; g.Say(0, y, c.W, Row, name, help);
             T(row, 10, 8, c.W - Wide_ - 28, name, 14, on ? Pure : Word, on);
             if (rgb == null) T(row, c.W - Wide_ - 10, 9, Wide_, "Change a colour in the list", 13, Second, false, 1); else Strip(row, c.W - Wide_ - 10, 12, Wide_, 12, rgb);
         }
-        Example(c, "sample", 3, Row - 4, s, s.Percent);
+        Example(c, "sample", 3, Row - 4, s, s.Percent, s.Training);
     }
 
     private static void Strip(Bx t, float x, float y, float w, float h, uint[] rgb)
@@ -432,14 +439,15 @@ internal static class PrefPlan
     {
         var r = s.Ramp; const float chip = 40, sign = 28, num = 62;
         var g = c.Next("limits", "Limits and colours", (Scale.Steps + 1) * Row); float w = c.W, right = w - chip - 12, left = right - 2 * sign - num;
-        g.Choose("Scale", "Which of the two the list below is about. A colour set is always for both.", s.Percent ? 1 : 0, ("Attributes", "scale:attr"), ("Percentiles", "scale:pct"));
+        if (r.Moved || r.Edited) { Button(g.T, w - 130, 0, 130, 26, "Reset this list", "list"); g.Say(w - 130, 0, 130, 26, "Reset this list", "Standard limits and the set's colours, for the list on show only."); }
+        g.Choose("Ratings", s.Training ? "How each player trains. Match ratings have the colours of percentiles." : "Which ratings the list below is for. A colour set is always for all three.", s.Training ? 2 : s.Percent ? 1 : 0, ("Attributes", "scale:attr"), ("Percentiles", "scale:pct"), ("Training", "scale:training"));
         for (int step = Scale.Steps - 1; step >= 0; step--)
         {
-            string name = s.Percent ? r.Names[step] : Words[Scale.Steps - 1 - step];
+            string name = s.Percent || s.Training ? r.Names[step] : Words[Scale.Steps - 1 - step];
             float y = g.Next(name, s.Percent ? "Press the colour to choose another." : step == 0 ? "Everything under the limit above it. Press the colour to choose another." : "Move where it begins with minus and plus. Press the colour to choose another.", false, w - left);
             if (!s.Percent)
             {
-                T(g.T, left + sign, y + 9, num, r.Names[step], 14, Word, true, 0);
+                if (!s.Training || step > 0) T(g.T, left + sign, y + 9, num, s.Training ? r.Start(step) : r.Names[step], 14, Word, true, 0);
                 if (step > 0) foreach (int by in new[] { -1, 1 })
                 {
                     bool can = r.CanLimit(step, by);

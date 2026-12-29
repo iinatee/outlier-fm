@@ -57,7 +57,7 @@ internal static partial class RecruitData
     private static League.Template _as;           // "Score as": another position's or a role's weights; null: the player's own
     private static (Col Col, int At, bool Down) _by = (Col.Score, 0, true);
     private static Who _me, _other;               // the player beside the list; the one compared with
-    private static bool _comparing;
+    private static bool _comparing, _rests;
 
     // FM's page
     private static VisualElement _root, _frame, _head, _own, _left;
@@ -294,9 +294,13 @@ internal static partial class RecruitData
         try
         {
             bool here = _root != null && _root.panel != null;
+            // after 0.53.0: the page stands beside the screen until it is opened again (PageKeep). It stays as it is, and nothing is read or drawn for it meanwhile
+            bool rests = here && PageKeep.Beside(_root);
             if (_upAt >= 0 && now - _upAt > Stands) { _upAt = -1f; _stood = true; if (Open) Kept("data"); }
-            RecruitStore.Tick(now, here && Open && _page != null);
+            RecruitStore.Tick(now, here && !rests && Open && _page != null);
             if (_root == null) return;
+            if (rests) { if (!_rests) { CloseMenu(); Stop(); } _rests = true; return; }
+            _rests = false;
             if (!here)
             {
                 // off the screen: FM may bring the same page back, so it is kept for a while as it is

@@ -440,7 +440,12 @@ internal sealed class ClubView
             if (q.button != 1) return; var o = e.worldBound; float k = _small > 0 ? _small : 1, px = (q.position.x - o.x) / k, py = (q.position.y - o.y) / k; mine = at == null || at(px, py); if (!mine) return;
             q.StopPropagation(); _do($"{act}:{Math.Round(x / k + px).ToString(Sheet.Inv)}:{Math.Round(y / k + py).ToString(Sheet.Inv)}");
         });
-        Hear<PointerUpEvent>(q => { if (q.button == 1 && mine) { mine = false; q.StopPropagation(); } });
+        // A release is stopped wherever a right click is the page's own, though the press wasn't heard here: it may have been on a tile that was made anew since, or beside this one
+        Hear<PointerUpEvent>(q =>
+        {
+            if (q.button == 0) return; var o = e.worldBound; float k = _small > 0 ? _small : 1; bool stop = mine || at == null || at((q.position.x - o.x) / k, (q.position.y - o.y) / k);
+            mine = false; if (stop) q.StopPropagation();
+        });
     }
 
     // A pizza and what stands for its slices round it and beside it light up together (Glow). By name, so that a table in a tile of its own is

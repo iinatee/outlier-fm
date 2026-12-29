@@ -9,7 +9,7 @@ namespace Outlier.Tests;
 public class RatingsTests : IDisposable
 {
     public RatingsTests() => Dispose();
-    public void Dispose() { Ratings.Forget(); Scale.Percentiles.Load(""); }
+    public void Dispose() { Ratings.Forget(); Scale.ChooseSet("gradient"); }
 
     // 230 players like an Eredivisie autumn: most between 6.6 and 7.3
     private static List<(float, float)> League(int n = 230)
@@ -26,7 +26,7 @@ public class RatingsTests : IDisposable
         Assert.Null(Ratings.TrainingStep(0)); Assert.Null(Ratings.TrainingStep(float.NaN)); int? match = Ratings.Step(7.2f);
         Ratings.Read(League()); Assert.Equal(4, Ratings.TrainingStep(7.2f)); Ratings.Forget(); Assert.Equal(match, Ratings.Step(7.2f)); Assert.NotEqual(InkRule.Rgb(InkRule.Kind.Pill, 7.3f), InkRule.Rgb(InkRule.Kind.Pill, 7.3f, true));
         // whatever set is chosen, 8.00 has a colour that 7.99 hasn't
-        foreach (var p in Scale.Presets) { Scale.Percentiles.Choose(p.Key); Assert.NotEqual(Scale.Percentiles.Plain(Ratings.TrainingStep(7.99f).Value), Scale.Percentiles.Plain(Ratings.TrainingStep(8f).Value)); }
+        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); Assert.NotEqual(Scale.Training.Plain(6), Scale.Training.Plain(7)); Assert.NotEqual(Ratings.TrainingInk(7.99f), Ratings.TrainingInk(8f)); }
     }
 
     // The owner 21 Dec 22:59: "coloured the same as their percentile ranking when compared to other players in the league"

@@ -120,7 +120,7 @@ internal static class MatchGrids
         foreach (var t in MatchGrid.Strip(f, wide, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
     }
     internal static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }
-    private static Bx Low(StageFacts f) { Bench(f); var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
+    private static Bx Low(StageFacts f) { Bench(f); var one = f.Now.Away.Men[6]; if (one.Goals < 1) { one.Shirt = "Bruno G."; one.Goals = 1; } var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
     private static readonly (string, string)[] Seen = { ("Trujillo", "f_trujillo"), ("Gilberto", "f_gilberto"), ("Cáceres", "t_caceres"), ("Winklaar", "f_winklaar"), ("Perez", "f_perez"), ("Rodić", "f_rodic"), ("Breant", "f_breant"), ("Misffut", "f_misffut") };
     internal static void Roles(StageFacts f) { foreach (var s in new[] { f.Now.Home, f.Now.Away }) foreach (var m in s.Men.Concat(s.Rest)) if (m.Role == "") m.Role = Spots.Line(m.Pos).Row switch { 0 => "BGK", 1 => "BCB", 2 => "WB", 3 => "DLP", 4 => "AP", 5 => "AM", _ => "DLF" }; }
     internal static void Bench(StageFacts f)

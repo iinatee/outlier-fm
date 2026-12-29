@@ -167,7 +167,7 @@ internal static class TrainingPeople
 
     // What the rows of a list say, as one number: only then are they made again
     internal static ulong Said(IEnumerable<string> all) { ulong n = 14695981039346656037; foreach (string s in all) foreach (char c in s + "\n") n = (n ^ c) * 1099511628211; return n; }
-    internal static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
+    internal static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), Ratings.TrainingInk((float)m.Rating), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
 
     // In the order of one of the columns it shows, else as FM has them
     internal static List<TrainMan> InOrder(TrainFacts f, TrainLook l, ColList list) => l.Cols.Shown(list).Find(c => l.Sort != "" && (c.Sort == l.Sort || c.As != ColAs.Page && l.Sort == ColumnRule.By + c.Key)) is not { } by ? f.Men : by.Sort != "" ? TrainingRule.Sorted(f.Men, l.Sort) : f.Of == null ? f.Men : ColumnRule.Sorted(f.Men, m => f.Of(m.Id, by.Key), by.Low);
@@ -180,7 +180,7 @@ internal static class TrainingPeople
     internal static TrainMan Chosen(List<TrainMan> men, string id) => men.Find(m => m.Id == id) ?? men.FirstOrDefault();
 
     // What the rows of Individual Training say of it: a player's details come with the press on his row, and his row hasn't changed for that
-    private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
+    private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), Ratings.TrainingInk((float)m.Rating), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
 
     internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick, Func<TrainMan, string> says = null, int turn = 0, TrainMan to = null)
     {

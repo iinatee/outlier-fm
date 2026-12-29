@@ -242,7 +242,8 @@ internal static partial class MatchStage
     }
 
     // "Laan-Oosterhout" for "van der Laan-Oosterhout", "O-Chamberlain" for "Oxlade-Chamberlain": where the names don't have the room
-    internal static string Brief(string s) { int i = s.LastIndexOf(' '); return i > 0 ? s[(i + 1)..] : NowRule.Halved(s); }
+    // without what goes before the family's name; "Bruno G." is Bruno, never "G."
+    internal static string Brief(string s) { int i = s.LastIndexOf(' '); return i > 0 && s.EndsWith('.') ? s[..i] : i > 0 ? s[(i + 1)..] : NowRule.Halved(s); }
 
     internal static void Named(Bx p, float x, float y, float w, string name, float size) => ReportPlan.Fit(p, x, y, w, Wide(name, 11.5f, true) <= w ? name : Wide(Brief(name), 11f, true) <= w || Brief(name).LastIndexOf('-') is not (> 0 and var i) ? Brief(name) : Brief(name)[(i + 1)..], size, White, true);
 
