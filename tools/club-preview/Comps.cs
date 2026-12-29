@@ -38,7 +38,7 @@ internal static class Comps
         foreach (var g in all.Split('|').Select(s => s.Split(';')))
         {
             bool over = g[2].Contains('-');
-            f.Games.Add(new CompGame { Home = Team(g[1], g[0]), Away = Team(g[4], g[3]), Over = over, Score = over ? g[2] : "", Time = over ? "" : g[2], Day = g[5], No = int.Parse(g[6]) });
+            f.Games.Add(new CompGame { Home = Team(g[1], g[0]), Away = Team(g[4], g[3]), Over = over, Score = over ? g[2] : "", Time = over ? "" : g[2], Day = g[5], No = int.Parse(g[6]), Link = over ? Linked(g[2]) : new() });
         }
         f.GamesIn = true;
     }
@@ -162,7 +162,7 @@ internal static class Comps
         var plain = Data(League(), false); plain.Data = false;                                   // the home table
         var past = Data(Cup(), true); past.Data = past.Form = false; past.F.Games.Clear();       // a season gone by
         var near = Data(Cup(), true); near.Data = false; near.Near = true;                       // FM has no figures of its own for this stage
-        for (int i = 0; i < near.F.Table.Count; i++) { var x = near.F.Table[i].Team; var y = near.F.Table[near.F.Table.Count - 1 - i].Team; if (i < near.F.Table.Count / 2) near.F.Games.Add(new CompGame { Home = x, Away = y, Score = "3 - 1", Over = true, Day = "14/9/2033", Time = "20:00", Round = "League Phase", No = 2 }); near.F.Games.Add(new CompGame { Home = y, Away = x, Day = "18/10/2033", Time = "20:00", Round = "League Phase", No = 3 }); }
+        for (int i = 0; i < near.F.Table.Count; i++) { var x = near.F.Table[i].Team; var y = near.F.Table[near.F.Table.Count - 1 - i].Team; if (i < near.F.Table.Count / 2) near.F.Games.Add(new CompGame { Home = x, Away = y, Score = "3 - 1", Over = true, Link = Linked("3 - 1"), Day = "14/9/2033", Time = "20:00", Round = "League Phase", No = 2 }); near.F.Games.Add(new CompGame { Home = y, Away = x, Day = "18/10/2033", Time = "20:00", Round = "League Phase", No = 3 }); }
         var small = Data(League(), false); small.F.Table.RemoveRange(10, 8);
         var start = Data(Start(), false); start.Data = false; foreach (var r in start.F.Table) r.Form = "";
         var most = Data(Long(), true); most.F.Table.AddRange(most.F.Table.Take(16).ToList());
@@ -188,14 +188,17 @@ internal static class Comps
         }
         return t;
     }
+    // A score as FM links it to its match
+    internal static Named Linked(string score) => MatchLinkRule.Of("\u0001fixture:7\u0002" + score + "\u0001");
+
     // Rounds of ties for the same page: a first round, a late one, one with everything long, one whose days nobody knows, and the most there can be
     internal static IEnumerable<(string, TableFacts)> Rounds()
     {
         CompTie Of(string a, string pa, string da, string b, string pb, string db, string day, string time, string score = null, sbyte won = 0, string under = "") => new()
         {
-            Home = Team(a, pa), Away = Team(b, pb), HomeOf = W(da), AwayOf = W(db), Day = day, Time = time, Over = score != null, Main = score ?? "", Under = under, Won = won, Ours = a == Roda || b == Roda, HomeIsOurs = a == Roda,
+            Home = Team(a, pa), Away = Team(b, pb), HomeOf = W(da), AwayOf = W(db), Day = day, Time = time, Over = score != null, Link = score != null ? Linked(score) : new(), Main = score ?? "", Under = under, Won = won, Ours = a == Roda || b == Roda, HomeIsOurs = a == Roda,
         };
-        CompGame G(string a, string pa, string s, string b, string pb, string day, string round) => new() { Home = Team(a, pa), Away = Team(b, pb), Score = s, Over = true, Day = day, Time = "20:00", Round = round };
+        CompGame G(string a, string pa, string s, string b, string pb, string day, string round) => new() { Home = Team(a, pa), Away = Team(b, pb), Score = s, Over = true, Day = day, Time = "20:00", Round = round, Link = Linked(s) };
         TableFacts T(string name, string yours, IEnumerable<CompTie> ties, IEnumerable<CompGame> games)
         {
             var t = new TableFacts { Fixtures = true }; t.F.Us = W(Roda); t.F.Yours = yours; t.F.GamesIn = true;

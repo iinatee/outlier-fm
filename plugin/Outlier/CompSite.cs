@@ -143,7 +143,7 @@ internal static class CompSite
         {
             if (Watch.Look(now) is { } p) { _ours = true; Notice(p); }
             if (_found != null) Page(now);
-            else if (Stage.On) Live(now);
+            else if (Stage.On) { Live(now); MatchLink.Look(now); }
         }
         catch (Exception e)
         {
@@ -466,7 +466,11 @@ internal static class CompSite
                 t.Nations = true;
                 a.Named(row, "HomeTeam.Team.Nation", t.HomeNat, 3, false); a.Named(row, "AwayTeam.Team.Nation", t.AwayNat, 3, false);
             }, false);
-            a.Num(row, "ScoreType", n => t.T.Over = n != 0);
+            a.Num(row, "ScoreType", n =>
+            {
+                bool was = t.T.Over; t.T.Over = n != 0;
+                if (t.T.Over && !was) a.Ask(row, "Fixture.ResultLinkable", v => t.T.Link = MatchLinkRule.Of(v.AsString()), false);
+            });
             a.Num(row, "HomeScore", n => t.H = n, false); a.Num(row, "AwayScore", n => t.A = n, false);
             a.Ask(row, "DisplayAggregateScore", v => t.Agg = ClubAsk.Yes(v), false);
             a.Num(row, "AggregateHomeScore", n => t.AggH = n, false); a.Num(row, "AggregateAwayScore", n => t.AggA = n, false);
@@ -581,7 +585,12 @@ internal static class CompSite
         Team(a, row, "HomeTeam", g.Home); Team(a, row, "AwayTeam", g.Away);
         a.Ask(row, "FixtureDate", v => g.Day = ClubRead.Day(ClubAsk.Str(v)));
         a.Text(row, "KickoffTime", s => g.Time = s, false);
-        a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v));
+        a.Ask(row, "HasFinalResult", v =>
+        {
+            if (g.Over || !ClubAsk.Yes(v)) { g.Over = ClubAsk.Yes(v); return; }
+            g.Over = true;
+            a.Ask(row, "ResultLinkable", l => g.Link = MatchLinkRule.Of(l.AsString()), false);
+        });
         a.Num(row, "HomeScore", n => { h = n; Score(); }, false); a.Num(row, "AwayScore", n => { w = n; Score(); }, false);
         a.Num(row, "MatchdayNumber", n => g.No = (int)n, false);
         a.Text(row, "StageName", s => g.Round = s, false);
@@ -835,6 +844,7 @@ internal static class CompSite
         if (_r == null || !Stage.On) return;
         try
         {
+            if (MatchLink.Clicked(what, Stage.View.Root)) return;
             string arg = what.Substring(what.IndexOf(':') + 1);
             if (what.StartsWith("go:")) { if (Way(arg) is { } b) b.Submit(); else if (!Tab(arg, true)) Note($"FM's link to {arg} not found"); return; }
             if (what.StartsWith("news:"))
