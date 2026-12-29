@@ -13,7 +13,7 @@ public class PrefPlanTests : IDisposable
 {
     private static Scale.Ramp A => Scale.Attributes;
     public PrefPlanTests() => Dispose();
-    public void Dispose() { Theme.Choose("outlier"); Theme.Highlight(null); Theme.Ground("green"); foreach (var s in Display.All) s.Choose(s.First); Array.Fill(Display.Looks, ""); Scale.ChooseSet("gradient"); A.Limits(); A.KeepAs(""); }
+    public void Dispose() { Theme.Choose("outlier"); Theme.Highlight(null); Theme.Ground("green"); foreach (var s in Display.All) s.Choose(s.First); Array.Fill(Display.Looks, ""); Scale.ChooseSet("gradient"); foreach (var r in Scale.All) { r.Limits(); r.KeepAs(""); } }
 
     private static IEnumerable<(string Name, PrefPlan.State S)> States()
     {
@@ -23,6 +23,7 @@ public class PrefPlanTests : IDisposable
             yield return (pct ? "percentiles, club" : "attributes, club", new() { Page = 1, Percent = pct, BarClub = true, Tint = true, Screen = true });
             for (int i = 0; i < 8; i++) yield return ($"step {i}", new() { Page = 1, Percent = pct, Step = i, Sure = i == 1 });
         }
+        yield return ("training", new() { Page = 1, Training = true }); for (int i = 0; i < 8; i++) yield return ($"training step {i}", new() { Page = 1, Training = true, Step = i, Sure = i == 1 });
         foreach (bool on in new[] { false, true }) yield return ("colours " + on, new() { Emptied = on ? 0 : -1, Sure = on, Tint = on, BarClub = on, Club = 0xE01A22, X = 400, Y = 60 });
         for (int i = 0; i < 3; i++) yield return ("preview " + i, new() { View = i, BarClub = i == 1 });
         yield return ("display", new() { Page = 2 });
@@ -66,7 +67,45 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr|training)|list|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+    }
+
+    // The owner 29 Dec 2026 19:12: "You can't select the outlier preferences tab from the game start screen". FM opens another window there, made of the same template
+    [Theory]
+    [InlineData("PreferencesFMMenuCard", true)] [InlineData("PreferencesFullscreenMenuCard", true)] [InlineData("MatchPreferencesCard", false)] [InlineData("", false)] [InlineData(null, false)]
+    public void The_tab_is_in_both_of_FMs_Preferences_windows(string panel, bool has) => Assert.Equal(has, PrefPlan.IsWindow(panel));
+
+    // The owner 29 Dec 2026 19:12: "Make training rating colours adjustable somewhere in the outlier tab in preferences"
+    [Fact]
+    public void Training_ratings_have_a_list_of_their_own_with_limits_colours_and_a_way_back()
+    {
+        var t = Scale.Training; List<string> Do() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Do != null).Select(b => b.Do).ToList();
+        List<string> Says() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Text != null).Select(b => b.Text).ToList();
+        for (int i = 1; i < 8; i++) { Assert.Contains($"limit:{i}:1", Do()); Assert.Contains($"limit:{i}:-1", Do()); Assert.Contains("step:" + i, Do()); }
+        Assert.Contains("8.00 and higher", Says()); Assert.Contains("7.70\u20137.99", Says()); Assert.Contains("Under 6.20", Says()); Assert.DoesNotContain("list", Do());
+        Assert.True(t.Limit(7, -1)); Assert.Contains("7.95 and higher", Says()); Assert.Contains("7.70\u20137.94", Says()); Assert.Contains("list", Do());
+        t.Limits(); Assert.DoesNotContain("list", Do()); t.Set(7, 3); Assert.Contains("list", Do()); t.Drop(); Assert.DoesNotContain("list", Do());
+    }
+
+    [Fact]
+    public void What_is_changed_for_training_changes_nothing_else_and_is_read_back()
+    {
+        var t = Scale.Training; uint?[] Match() => new[] { 6.1f, 6.9f, 7.4f, 8.2f }.Select(r => InkRule.Rgb(InkRule.Kind.Pill, r)).ToArray(); var match = Match(); uint attr = Scale.Attr(20), pct = Scale.Band(100), was = Ratings.TrainingInk(7.95f).Value, top = Ratings.TrainingInk(8f).Value;
+        Assert.NotEqual(was, top); Assert.True(t.Limit(7, -1)); Assert.Equal(top, Ratings.TrainingInk(7.95f)); t.Set(7, 11);
+        Assert.Equal(Ratings.TrainingInk(8f), Scale.Live(top)); Assert.NotEqual(top, Ratings.TrainingInk(8f));                     // what stands on the screen gets the new colour
+        Assert.Equal(match, Match()); Assert.Equal((attr, pct), (Scale.Attr(20), Scale.Band(100))); Assert.False(Scale.Attributes.Moved || Scale.Percentiles.Moved);
+        string line = t.Save(), from = t.SaveLimits(); Assert.Equal("gradient, 800=12", line); Assert.Equal("620, 650, 680, 710, 740, 770, 795", from);
+        t.Limits(); t.Drop(); Assert.Equal(was, Ratings.TrainingInk(7.95f)); Assert.True(t.LoadLimits(from) && t.Load(line)); Assert.Equal((line, from), (t.Save(), t.SaveLimits()));
+        Assert.False(t.LoadLimits("620, 650, 680, 710, 740, 770, 1001")); Assert.False(t.Moved); Assert.False(t.LoadLimits("620, 610, 680, 710, 740, 770, 800"));
+        // as far as it goes: every step keeps a rating of its own, and none begins over 10
+        while (t.Limit(7, 1)) { } Assert.Equal(1000, t.From[7]); while (t.Limit(6, 1)) { } Assert.Equal(995, t.From[6]);
+    }
+
+    // One saved before they had colours of their own has the set for them; one that says them says them
+    [Fact]
+    public void A_look_saved_earlier_has_its_set_for_training_too()
+    {
+        Assert.Equal("cb", Display.Look("theme=pine; attributes=cb; percentiles=cb, 90=8")["training"]); Assert.Equal("clear, 800=3", Display.Look("percentiles=cb; training=clear, 800=3")["training"]); Assert.False(Display.Look("theme=pine").ContainsKey("training"));
     }
 
     // The owner 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"

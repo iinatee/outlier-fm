@@ -31,8 +31,8 @@ internal static class Probe
         PStaff = t => Staff.Tick(t), PProcTime = t => { ProcTime.Tick(t); DayWatch.Tick(t); }, PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
-        PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PPageKeep = PageKeep.Tick, PNews = NewsSite.Tick, PNewsAhead = NewsSite.TickAhead, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PPageKeep = PageKeep.Tick, PNews = NewsSite.Tick, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PNxgn = t => NxgnPage.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PFrameRate = t => FrameRate.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -136,6 +136,7 @@ internal static class Probe
         Run("intensity", PIntensity, t);   // after 0.51: what each team instruction does to the intensity
         Run("tacticsetup", PTacticSetup, t);   // Create New Tactic: the pictures on its cards, the squad in the formation
         Run("staffduties", PStaffDuties, t);   // Staff > Responsibilities: who has what
+        Run("nxgn", PNxgn, t);   // Messages: the NXGN list, with "Scout all" and "Shortlist all"
         Run("staffoffers", PStaffOffers, t);   // Staff > Staff Recruitment > offers, by department
         Run("editsearch", PEditSearch, t);   // 0.15: Edit Search on one page
         Run("cardcancel", PCardCancel, t);   // 0.15: Cancel on the roles and a player's instructions
@@ -166,7 +167,6 @@ internal static class Probe
         Run("hometurn", PHomeTurn, t);     // after 0.37, right after the fades: is Home in sight yet?
         Moves(t);
         Run("pagepicture", PPicture, t);   // after 0.39.1: taken when nothing moves
-        Run("newsahead", PNewsAhead, t);   // after 0.50: made ready in the same moments
         if (OpenWait.On) OpenWait.Tick(t);   // after 0.41.0
         Run("loader", PLoader, t);   // 0.10.18: the passing move while something loads
         Run("ltdiag", PLtDiag, t);

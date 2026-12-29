@@ -113,6 +113,23 @@ public class MatchPastTests
         Assert.True(bad.Count == 0, bad.Count + ":\n" + string.Join("\n", bad.Distinct().Take(20)));
     }
 
+    // Shown as soon as all but the graphs is in; what comes later comes into a place kept for it (0.53.0: 1.6 s each time, waiting for graphs FM had not)
+    [Fact]
+    public void ThePageDoesNotWaitForGraphs()
+    {
+        var p = new PastFacts(); p.Report.Settled = false; Assert.False(PastRule.Ready(p, false, 0.3f)); Assert.False(PastRule.Ready(p, true, 0.3f));      // FM hasn't said yet whether it has any
+        foreach (bool has in new[] { true, false }) { p.Graphs = has; Assert.True(PastRule.Ready(p, true, 0.1f)); Assert.False(PastRule.Ready(p, false, 0.3f)); Assert.True(PastRule.Ready(p, false, 1f)); Assert.Equal(has, PastRule.Awaited(p)); }
+        Assert.True(PastRule.Over(p, true, true, 0.2f)); Assert.False(PastRule.Over(p, true, false, 1f)); Assert.True(PastRule.Over(p, true, false, 1.7f)); p.Graphs = true; Assert.False(PastRule.Over(p, true, false, 1.7f)); Assert.True(PastRule.Over(p, true, false, 5.1f));
+    }
+
+    [Theory, InlineData(2112f), InlineData(1690f)]
+    public void NothingMovesAsTheGraphsComeIn(float w)
+    {
+        static string Places(Bx b) => string.Join(" ", b.Kids.Select(k => $"{k.Key}:{k.X},{k.Y},{k.W},{k.H}")); var p = MatchPasts.Facts(false); p.Graphs = true; p.Report.Settled = false; string full = Places(MatchGrid.Past(p, w, MatchGrid.ReportH)), plan = MatchGrid.PastPlan(p);
+        var n = p.Report.Now; n.Wait = "Loading"; n.Momentum.Clear(); p.Report.Chances.Clear(); foreach (var s in new[] { n.Home, n.Away }) { s.Net = null; s.Heat.Pic = s.Heat.Right = null; for (int i = 0; i < s.Shots.Length; i++) s.Shots[i] = (0, 0); } for (int i = 0; i < 3; i++) p.Zones[i] = double.NaN;
+        var bare = MatchGrid.Past(p, w, MatchGrid.ReportH); Assert.Equal(full, Places(bare)); Assert.Equal(plan, MatchGrid.PastPlan(p)); Assert.True(All(bare).Count(b => b.Text == "Loading") >= 5); Assert.DoesNotContain(All(bare), b => b.Text == "Comes after a few minutes");
+    }
+
     [Fact]
     public void ButtonsAreThereOnlyWhereFMHasThem()
     {

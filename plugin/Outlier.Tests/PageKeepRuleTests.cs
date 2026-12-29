@@ -21,13 +21,63 @@ public class PageKeepRuleTests
     public void Each_page_is_one_FM_has_and_its_row_opens_it()
     {
         var table = PageTable.Read(new StringReader(Source("data/pages.txt")));
-        Assert.All(PageKeepRule.Pages, p => { Assert.True(table.ContainsKey(p.Uid), p.Name); Assert.Equal(p.Row, PagePictureRule.RowOf(p.Name)); Assert.Same(p, PageKeepRule.Of(p.Uid)); });
-        Assert.Null(PageKeepRule.Of(989379584));       // Home: HomeTurn's
-        Assert.Null(PageKeepRule.Of(0));
+        Assert.All(PageKeepRule.Pages, p => { Assert.True(table.ContainsKey(p.Uid), p.Name); Assert.Equal(p.Row, PagePictureRule.RowOf(p.Name)); Assert.Same(p, PageKeepRule.Of(p.Uid, true)); });
+        Assert.Null(PageKeepRule.Of(989379584, true));       // Home: HomeTurn's
+        Assert.Null(PageKeepRule.Of(0, true));
+    }
+
+    // To 0.53.0 no two were in one layer. One that comes back then takes the place of another that is to stay: that one must not go on being taken for one on its way out
+    [Fact]
+    public void Several_in_one_layer_and_each_row_and_number_once()
+    {
+        Assert.Contains(PageKeepRule.Pages.GroupBy(p => p.Layer), g => g.Count() > 1);
+        Assert.All(PageKeepRule.Pages, p => Assert.Contains(p.Layer, new[] { "MenuBody", "ReportBody" }));
+        Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Row).Distinct().Count());
+        Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Uid).Distinct().Count());
+        string source = Source("PageKeep.cs");
+        foreach (string method in new[] { "private static bool Stays(Panel p)", "private static void Comes(One k" })
+        {
+            int at = source.IndexOf(method, StringComparison.Ordinal), to = source.IndexOf("\n    }\n", at, StringComparison.Ordinal);
+            Assert.True(at > 0 && source[at..to].Contains("Gone.RemoveAll("), method);
+        }
+    }
+
+    [Theory]
+    [InlineData("SquadButton")]
+    [InlineData("ClubTacticsButton")]
+    [InlineData("OlrNewsButton")]            // after 0.53.0: the next slowest of the list, once the first two were seen to be kept and right
+    [InlineData("OlrPlayersButton")]
+    public void These_are_kept(string row) => Assert.Contains(PageKeepRule.Pages, p => p.Row == row);
+
+    // ---- on trial ----
+
+    // What came after 0.53.0's run has not been seen in FM. Without [Views] MorePagesKept, which starts off, nothing is other than it was in that run
+    [Fact]
+    public void Without_the_trial_all_is_as_it_was_seen_to_work()
+    {
+        Assert.Equal(new[] { "TeamSquadReport", "TacticalPlannerTool" }, PageKeepRule.Kept(false).Select(p => p.Name));
+        Assert.Equal(PageKeepRule.Pages, PageKeepRule.Kept(true));
+        Assert.All(PageKeepRule.Pages, p => Assert.Equal(!p.New, PageKeepRule.Of(p.Uid, false) != null));
+        foreach (uint id in new uint[] { 0x526D434F, 0x55634969, 0x4D366264 }) Assert.True(PageKeepRule.Changes(id, false), $"{id:X8}");
+        foreach (uint id in new uint[] { 0x6B3E1644, 0x4B, 0x19 }) Assert.False(PageKeepRule.Changes(id, false), $"{id:X8}");
+        Assert.False(PageKeepRule.Nothing("report.ReportSelectedPosition", false));
+        Assert.True(PageKeepRule.Nothing("continue.IdleTime", false));
+        Assert.True(PageKeepRule.MayGo(false, true, 0f, 0.1f));           // the mouse may be on its way
+        Assert.False(PageKeepRule.MayGo(false, false, 9f, 4f));
+        Assert.True(PageKeepRule.MayGo(false, false, 0f, 4.1f));
     }
 
     [Fact]
-    public void No_two_in_one_layer() => Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Layer).Distinct().Count());
+    public void The_trial_starts_off_and_what_is_new_asks_for_it()
+    {
+        string line = Assert.Single(Source("Settings.cs").Split('\n'), l => l.StartsWith("        new(\"MorePagesKept\""));
+        Assert.Contains("{ Starts = false }", line);
+        Assert.Contains("cfg.Bind(\"Views\", v.Key, v.Starts, v.Desc)", Source("Settings.cs"));
+        Assert.Single(Source("Settings.cs").Split('\n'), l => l.Contains("Starts = false"));
+        string keep = Source("PageKeep.cs"); int at = keep.IndexOf("internal static void DayGoes()", StringComparison.Ordinal);
+        Assert.StartsWith("if (!_more) return;", keep[(keep.IndexOf('{', at) + 1)..].TrimStart());
+        Assert.All(keep.Split('\n').Where(l => l.Contains("ContinueCard.Comes") || l.Contains("Twice(l.K.P)")), l => Assert.Contains("_more &&", l));
+    }
 
     // ---- what it is about ----
 
@@ -80,9 +130,17 @@ public class PageKeepRuleTests
     [Fact]
     public void Whatever_is_not_known_to_change_nothing_changes_something()
     {
-        foreach (uint id in new uint[] { 0, 1, 0x33586F70, 0x547776B8, uint.MaxValue }) Assert.True(PageKeepRule.Changes(id), $"{id:X8}");
-        foreach (uint id in new uint[] { 0x6B3E1644, 0x4B, 0x8A, 0x62644C73 }) Assert.False(PageKeepRule.Changes(id), $"{id:X8}");
+        foreach (uint id in new uint[] { 0, 1, 0x33586F70, 0x547776B8, uint.MaxValue }) Assert.True(PageKeepRule.Changes(id, true), $"{id:X8}");
+        foreach (uint id in new uint[] { 0x6B3E1644, 0x4B, 0x8A, 0x62644C73 }) Assert.False(PageKeepRule.Changes(id, true), $"{id:X8}");
     }
+
+    // On 0.53: the first visit to Premier League let Squad go. FM notes that a page it wanted seen has been seen
+    [Theory]
+    [InlineData(0x526D434Fu)]        // RemoveCompetitionOverviewForcedScreen
+    [InlineData(0x55634969u)]        // RemoveNewsAggregatorForcedScreen
+    [InlineData(0x526D5472u)]        // RemoveTrainingForcedScreen
+    [InlineData(0x4D366264u)]        // RemoveFixturesForcedScreen
+    public void That_a_page_was_seen_changes_nothing(uint id) => Assert.False(PageKeepRule.Changes(id, true));
 
     // On 0.52: FM's own clock of how long nobody has touched anything, written once a second, was taken for a change, and each page was let go within that second
     [Theory]
@@ -93,12 +151,14 @@ public class PageKeepRuleTests
     [InlineData("game.records", true)]
     [InlineData("a.b.Action", true)]
     [InlineData("records", true)]
+    [InlineData("report.ReportSelectedPosition", true)]        // on 0.53: which position of a player is looked at in the coach's report, as the player's page opens
+    [InlineData("report.SelectedPosition", false)]
     [InlineData("person.transferstatus", false)]
     [InlineData("records.name", false)]
     [InlineData("game.myrecords", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void A_clock_and_what_belongs_to_a_question_are_no_change(string path, bool nothing) => Assert.Equal(nothing, PageKeepRule.Nothing(path));
+    public void A_clock_and_what_belongs_to_a_question_are_no_change(string path, bool nothing) => Assert.Equal(nothing, PageKeepRule.Nothing(path, true));
 
     [Theory]
     [InlineData("a.b.game.records", "game.records")]
@@ -200,4 +260,15 @@ public class PageKeepRuleTests
         Assert.Equal(Is.Wrong, PageKeepRule.Look(PageKeepRule.Longest, false));
         Assert.Equal(Is.Right, PageKeepRule.Look(PageKeepRule.Longest, true));      // after a stop of FM's of two seconds
     }
+
+    // ---- when it is taken apart ----
+
+    // On 0.53: 30 to 48 ms in one frame, 0.1 to 0.2 s after whatever had just been pressed
+    [Theory]
+    [InlineData(true, 0.4f, 1f, true)]
+    [InlineData(true, 0.1f, 1f, false)]           // the mouse is on its way: it would be seen to stop
+    [InlineData(true, 0f, 19f, false)]
+    [InlineData(false, 5f, 1f, false)]            // something moves on the screen
+    [InlineData(false, 0f, 21f, true)]            // but not for ever
+    public void One_goes_while_nothing_moves_and_nobody_does(bool calm, float still, float since, bool goes) => Assert.Equal(goes, PageKeepRule.MayGo(true, calm, still, since));
 }

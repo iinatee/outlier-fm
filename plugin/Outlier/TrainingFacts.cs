@@ -63,7 +63,7 @@ internal sealed class TrainAdvice { public string Text = ""; public bool Good, K
 // A player as the pages about people say it. Fields that come from one of FM's own drop-downs keep only the words of what is chosen
 internal sealed class TrainMan
 {
-    public Named P = new(); public string Id = "", Status = "", Position = "", Words = "", Focus = "", Role = "", Oop = "", Intensity = "", Happiness = "", Injury = "", Tells = "";      // Words: how heavy the workload is; Tells: FM's line on who this is
+    public Named P = new(), Nation = new() { Kind = 3 }; public string Id = "", Status = "", Position = "", Words = "", Focus = "", Role = "", Oop = "", Intensity = "", Happiness = "", Injury = "", Tells = "";      // Words: how heavy the workload is; Tells: FM's line on who this is
     public double Age = double.NaN, Rating = double.NaN, Condition = double.NaN; public object Src, Training; public int LevelNo = -1; public bool Auto; public List<TrainLevel> Choices = new();      // Choices: the intensities FM offers for this player
     public DealRule.Stars Now, Then; public string Mentor = "";
     public List<TrainChange> Recent = new(), Changes = new(); public List<string> Trained = new();      // Trained: the attributes its individual focus works on
@@ -101,6 +101,7 @@ internal sealed class TrainFacts
     public List<(TrainSlot Slot, string When)> Fixtures = new();
     public List<TrainCoach> Coaches = new(); public DealRule.Stars[] Lead = new DealRule.Stars[TrainingRule.CoachAreas.Length]; public bool CoachesIn;
     public object Team;
+    public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;      // what stands under a column of any player (PlayerCols), by the player's Id and the column's key (ColumnRead)
 }
 
 // What is open and chosen on the pages: the player's own, kept from one reading to the next
@@ -109,4 +110,5 @@ internal sealed class TrainLook
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
     public int Month = -1, Undo, Turn, Files = -1;      // Turn: another one, and the list of players goes to the one chosen; Files: schedule files in the folder FM loads them from, -1 not known
     public bool AllAdvice, Sending; public string Sort = "", Filter = "";
+    public ColumnBook Cols = new(); public ColPick Pick = new();      // which columns the lists show; the menu of them
 }

@@ -2,6 +2,87 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The colours of training ratings in Preferences, and the Outlier tab on the start screen (NOT YET SEEN IN GAME)
+
+The owner, 19:12: "Make training rating colours adjustable somewhere in the outlier tab in preferences." and "You can't select the outlier preferences tab from the game start screen."
+
+- **Why the tab was missing.** The start screen opens another window than a save does, made of the same template: `PreferencesFullscreenMenuCard` in place of `PreferencesFMMenuCard`. The tab was only put into the second. Now it is in both (`PrefPlan.IsWindow`), with every page and Confirm as in a save. "Your club" stands for the club of the last session there. In the start screen's window FM's own explanations at the foot and the lit rows work too, as they hung on the same name.
+- **Rating colours has a third list, Training**, beside Attributes and Percentiles: where each of the eight steps begins, with minus and plus (0.05 a press, up to 10.00), and its colour, from the same 24. Three example players show it. Match and average ratings are as they were.
+- **A colour set is for all three.** A step's own colour and the limits are each list's own. With "Four colours", whose last two colours are one, training keeps that one for the last step, as before, and the set's strip shows it.
+- **The way back**: "Reset this list" beside the heading, while something in the list on show isn't standard, for each of the three; "Reset this page" puts back all of them.
+- **At once, and kept with Confirm.** Outlier's Training pages are drawn again (`TrainingPages.Live`), FM's bubbles recoloured (`RatingInk`). Closed without Confirm, all of it goes back. Saved looks have the training colours, not the limits; a look saved earlier has its set for them.
+- outlier.cfg, [Colours]: `TrainingRatings`, `TrainingOwn`, `TrainingLimits` (in hundredths). The scale is `Scale.Training`; `Ratings.TrainingInk` is still the one place a training rating's colour comes from. Plugin only; no new hook. Tests: `PrefPlanTests`, `RatingsTests`, `test_preferences.py`.
+
+## 29 Dec 2026: Your own columns in Individual Training and Development, by a right click (NOT YET SEEN IN GAME)
+
+The owner, 19:12, with a picture of Individual Training: "I'd like to be able to right click and add/remove columns at will throughout outlier screens, such as this. You could use columns already available within the game for this, as well as custom columns such as in the player database." Plugin only, no new hook. The first two lists; the parts are made for the others.
+
+- **A right click on a heading or a row** opens a menu at the mouse: remove the column, move it left or right, and every column there is by kind, with a tick to add or take away. "Columns" in the list's bar opens the same menu. On the name FM's own menu of the player opens as before; no right click reaches FM's buttons and drop-downs in the rows any more (they act on the release of any button).
+- **Over a hundred columns**: each list has those of the other, FM's facts, form, contract and attributes, and Outlier's own (data score, room to grow, time left, clubs interested, the figures every 90 minutes in the colours of the league's players of that position). A press on a heading sorts by it.
+- **Room**: the columns narrow to their least before the list is full; "Hide player details" gives it the panel's room. In a smaller window the last ones wait and come back.
+- **Kept by list, through restarts**: `BepInEx/config/outlier-columns.txt`, one line a list. "Standard columns" goes back. The name always stays, and an unreadable file gives the standard columns. Until something is chosen both lists are as they were.
+- FM is asked only for columns that are shown. A dash is where it gave nothing.
+- Code: `ColumnRule` (choice, widths), `PlayerCols` (the columns), `ColumnMenu`, `ColumnRead` (asks FM), `ColumnStore` (file), `Bx.Alt` (right button on a tile). Log: "columns:". Tests: `ColumnTests`. The code before it: c1843de.
+
+## 29 Dec 2026: Training ratings with a scale of their own, and flags in Individual Training (NOT YET SEEN IN GAME)
+
+The owner on the list of Individual Training, 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+" and "Can we add nationality flags here too, next to the player's name".
+
+- **Why they looked alike.** A training rating had the colour a match rating of the same figure has among the league's averages, where 7.20 can already be among the best tenth: 7.20 and 8.30 had one green.
+- **Its own limits now** (`Ratings.TrainingStep`), fixed and three tenths apart: from 6.20, 6.50, 6.80, 7.10, 7.40, 7.70 and 8.00, in the colours in use (Preferences, any set). The strongest is for 8.00 and more. A set whose last two colours are one ("Four colours") keeps that one for 8.00 and more. The steps under 8.00 are Outlier's choice. Match and average ratings are as they were.
+- **Wherever a training rating shows**: Training > Overview, Individual, Development, and FM's own bubbles (squad tables with a Training Rating column, a player's Training tiles, the youth pages, the training review), which had FM's five bands. FM's setter in seven templates has a class for it (`bubbles.py`, `olr-training-rating`); the figure is read from its text, as FM may pick the class by another number.
+- **Flags** stand before the name in the lists of Individual Training and Development: FM's own pictures, asked from FM. The nation's name is under the mouse. The gaps between the columns of Individual Training are 10 instead of 14, so names keep their room.
+- **One text size for positions** in both lists and on Training Intensity; three positions go on two lines instead of getting smaller.
+- Log: "ratingink: training ratings of FM's own have their scale", "a rating of training's, with its own scale". Plugin and the gameworld bundle; no new hook. Tests: `RatingsTests`, `TrainingTests`, `test_bubbles.py`.
+
+## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
+
+The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowPast.cs`, `MatchPastRule.cs`, `MatchGridPast.cs`, and the hidden part in the global bundle (`builder/matchdata.py`, `past`).
+
+- **What it waited for never came.** The hidden part asked for `fixture.MatchMomentum` and `fixture.XgValue`. Those belong to a match that is played; one that is over has them as `fixture.AnalysisData.MatchMomentumVisual` and `.XgStoryVisual`, which is what FM's own tiles ask for. So neither graph was ever on the page, for any match, and the page waited its whole time for them each time. `test_match_layouts.py` holds the names.
+- **It no longer waits for graphs.** It is shown as soon as the players, the score and the figures are in. FM says whether it has a match's graphs (`HasChalkboardData`): where it has, their places are kept and they come into them, with "Loading" until then and nothing moving; where it hasn't, those panels aren't there from the start.
+- **Action zones** are looked for by the name of FM's tile: they never came either, even with the graphs loaded.
+- Log: "matchreport: told after N ms; FM has its graphs", "all graphs are in after N ms". Tests: `MatchPastTests`.
+
+## 29 Dec 2026: On trial, off unless switched on: News and Player Database stay loaded too, and a kept page goes unseen (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" The run of 0.53.0 showed that Squad and Tactics do: there at once 15 times, no frame after it over 28 ms, nothing old on them. Plugin only, no new hook.
+
+**All of the next four points only with `[Views] MorePagesKept = true`. It starts off (the first switch that does: `Settings.View.Starts`), and then Squad and Tactics are kept, and let go, as in 0.53.0.** Once it has been seen to work it goes, and `PagesKept` is for all four pages: a file written meanwhile says `false` for this one, so its default can't simply be changed.
+
+- **News and Player Database stay loaded as well**, by the same rules (`PageKeepRule.Pages`). They were the next slowest of the list: 50 to 103 ms in one frame at every visit. The three pages Squad, News and Player Database share one layer of FM's.
+- **Player Database could not have been kept**: FM opens it with a number of its own (const.One) of a size `MarkPages` couldn't read, so what it was about "can't be told". Numbers of any size count now, for this only (`MarkPages.Told`). A value that still can't be read is in the log with its type: "marks: page ... is asked for with a ... that can't be told".
+- **Letting a page go was 30 to 48 ms in one frame, right after whatever had just been pressed.** Nearly all of it is one call of FM's. It waits now until nothing on the screen moves and the mouse and the keys have been still for a third of a second, for 20 s at most (`PageKeepRule.MayGo`). At a Continue it waits until Outlier's panel is up and FM is about to work for half a second itself (`PageKeep.DayGoes`).
+- **Opening a player from Home, and the first visit to Premier League, let all of them go** though nothing had changed. FM writes which position of the player is looked at in the coach's report (ReportSelectedPosition), and notes that a page it wanted seen was seen (Remove...ForcedScreen, eleven of them). Both are known by name now.
+- Outlier's part on Player Database rests while the page stands beside the screen (`RecruitData`).
+
+With the switch off as well:
+
+- A kept page that had given way to the other one, Squad to Tactics, was still held for a page on its way out once it was back (`PageKeep.Gone`).
+- **Gone: the stories of News made ready beside the screen after each Continue**, and `[Views] NewsAhead` with it. With all 23 of them ready the page came after 317, 330 and 406 ms, with none after 312 and 334: it is FM's making of the page that takes that long.
+- As before, with the switch on or off: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
+- Off, all of it: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
+
+## 29 Dec 2026: Match page: the low squad bar, a large graph and the minute of a change (NOT YET SEEN IN GAME)
+
+From the run of 0.53.0. Plugin only.
+
+- **The low bar shows match sharpness**: each substitute's sign at the end of his place. Whoever has gone off has none.
+- **"Bruno G." is no longer "G."** once a goal takes some of his room: where a name ends in an initial, what goes is the initial (`MatchStage.Brief`, so everywhere). The goal and assist signs of the low bar get smaller before the name does.
+- **A large graph keeps its tabs and its X when the bar is made low or high.** What it shows was laid out for the new height, the window round it kept the old one (`MatchNowGrid.Widen`, `Sized`).
+- **One change has one minute.** FM gives the minute for who comes on, counted from one, and hardly ever for who went off, whose minute was the one seen on the clock: on 11', off 10'. Both now have FM's (`NowBook.Timed`).
+- Tests: `MatchGridTests.TheLowBarSaysHowSharpAndKeepsANameWithAnInitial`, `OneChangeHasOneMinuteAndFMsStands`. The window round a large graph can only be seen in FM.
+
+## 29 Dec 2026: The NXGN message, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Can options be added under the NXGN Wonderkids list email to scout all/create a shortlist of all", and on a picture of it: "you could make this more intuitive/cool." Plugin only.
+
+- **The message "NXGN 2037: The 50 best wonderkids in football" is a page of ours** between FM's title and FM's foot. The first five stand on large cards (three on a narrow screen), the others in rows below, with number, face, name, position, age and club. At 21:9 all fifty are in view without scrolling. Your own players are in the club's colour. The top line counts how many are yours, being scouted and shortlisted.
+- **Scout all** is FM's own button for its action "Scout Players", given the list of everyone who isn't yours and isn't being scouted. FM asks its own question first.
+- **Shortlist all** makes a shortlist called "NXGN 2037" with everyone who isn't yours. FM is sent what its own "New Shortlist" window sends, then the entry of FM's "Add Players To Shortlist" with that list's name is pressed. A list of that name is used again. If FM offers no such entry nothing is pressed, and the button says "FM didn't add them". It says it is done only when FM's own count for the shortlist has gone up.
+- FM's message comes back when its list can't be read, when there is no room, and with `[Views] Wonderkids = false`. GOAL50 and the other awards are left as they are.
+- Not proven: which entries FM offers for fifty players at once. The log writes them all out ("nxgn: shortlist: FM offers ..."). Tests: `NxgnTests`, `tests/test_nxgn.py`.
+
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
@@ -2174,3 +2255,4 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | An offer with many fees and clauses can be read to its last line, on transfers, loans, contracts and promises (the owner on 0.50, 28 Dec 2026: "If too many clauses, I don't scroll to adjust/review"). NOT YET SEEN IN GAME. **Key Figures over a clause:** they lay over "Percentage Of Profit From Next Sale", and were a goalkeeper's on an attacking midfielder. Both are one fault. Someone who hasn't played this season has no Key Figures, but Outlier drew by what it had kept from the page before, whose player was a goalkeeper, without looking whether there was room. Now such a player has none, and what one page kept is gone on the next. **Offers that can only be read:** FM greys them out whole, with the list their terms scroll in, and greyed-out parts don't get the wheel. Outlier now turns that list itself, by FM's own step and no further than its ends; the look is as before. Offers that can be changed scroll as they did. Laid out with FM's own engine at 21:9 and 16:9 with three and eight more rows in each list: every row keeps its height, none covers another, and the list is taller than its window, so it scrolls. FM's own: that clause without a figure and with a bin beside it is one FM has no choice of values for | `plugin/Outlier/Negotiation.cs` (`KeysKey`, `Drop`), `TalksWheel.cs` (`Shut`), `WheelRule.cs` (`Scrolled`) | `WheelRuleTests` (`AListThatOnlyScrolls`); the pages laid out with many clauses. That the list is inside the greyed-out part is read from FM's templates; that such a part gets no wheel, and what is round it does, from Unity's manual |
 | The Continue pop-up shows the same stretch of days all through a holiday (the owner 29 Dec 2026, on a month's holiday with 0.52: "the fixtures clumped and them disappeared rather than showing a displaying a consistent frame of time"). NOT YET SEEN IN GAME. FM keeps one card up for the whole holiday, so Outlier's panel stood for 126 s on one reading of twelve days. Past those only the days with a match of yours were known, and they were drawn side by side as if one followed the other; then they ran out. **Now** every look draws days in a row from today on, each match on its own day; a day FM hasn't told of yet shows its date and nothing else. **Read on:** once two of the days read are gone, the days, training, matches, table, news and injuries are read again under the panel, 1 ms a frame, and taken over in one step; the time, the messages and the results of the day stay. Four days more than are shown are read, so the row is full meanwhile. The league's lists of the best are left as they are until the game stops | `ContinuePlan.cs` (`From`, `Known`, `Take`), `ContinueCard.cs` (`Onward`) | the holiday played through in `ContinuePlanTests` for four looks (the old code fails it as the run's pictures showed); log "continue: 2 days on with the panel up: read again in .. ms"
 | A click on a result on a competition's pages opens its match (run of 0.52.0, 29 Dec 2026: on the Premier League's overview it did nothing; the results there had never been given a link). NOT YET SEEN IN GAME. The score is FM's own link to the match, as on Breaking News, where that was seen working on 28 Dec. It is lit under the mouse, and the names beside it go on opening the clubs. The same on a cup's overview (ties already played), a cup's rounds under Stages, the results beside a league's table and the Last match column. A press beside the figures is made on the link by its number 0.4 s after the mouse is let go, if nothing has opened by then. A score FM gives no link for is only read, as before. Log: "matchlink:" | `MatchLinkRule.cs`, `MatchLink.cs`, `CompSite.cs`, `CompTable.cs` | `MatchLinkTests` |
+| The news and the messages on the Continue pop-up move on during a holiday (0.53's run, 29 Dec 2026: both stood on the first day's for two weeks, the days above them moved on). NOT YET SEEN IN GAME. **Messages:** FM answers once for the messages since the last stop and doesn't say when more come in. They are asked for again as each day begins, and so are the day's results; the newest is shown, and takes the old one's place in one step. **News:** FM keeps its top story for weeks. What is less than two days old now goes first, in FM's order, then the rest by age. On a holiday the news that has come in since (HumanIncomingNews, as on FM's own card) is read with the days, every second day | `ContinuePlan.cs` (`Hours`, `Fresh`, `Newest`), `ContinueCard.cs` (`Messages`, `Come`, `Today`) | `ContinuePlanTests`; log "continue: 2 days on ..., n news came in, the first now .., n messages"

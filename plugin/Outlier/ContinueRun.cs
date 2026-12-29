@@ -141,7 +141,7 @@ internal static partial class ContinueCard
                 // two frames whole, so the last of them is on the screen while FM works
                 if (_whole < 2 && now - _holdFrom < HoldMost) return;
                 Alpha(1);
-                HubKeep.DayGoes(); NewsSite.DayGoes();
+                HubKeep.DayGoes(); PageKeep.DayGoes();
                 Go(At.Called);
                 HandOn();
                 return;
@@ -168,6 +168,7 @@ internal static partial class ContinueCard
         }
     }
 
+    internal static bool Comes => _at == At.Coming;              // pressed, and FM doesn't have it yet
     internal static bool Moving => _at is At.Coming or At.Card && _alpha < 1 || _at == At.Going;
     // The panel coming and going, in a frame between two beats. What follows on it is for the next beat
     internal static void Between()

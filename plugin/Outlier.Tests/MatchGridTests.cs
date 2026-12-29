@@ -580,6 +580,30 @@ public class MatchGridTests
     }
 
     [Fact]
+    public void TheLowBarSaysHowSharpAndKeepsANameWithAnInitial()
+    {
+        Assert.Equal("Bruno", MatchStage.Brief("Bruno G.")); Assert.Equal("Timber", MatchStage.Brief("J. Timber"));
+        foreach (float w in new[] { 2258f, 2100f, 1680f, 1640f })
+        {
+            var f = Late(); MatchGrids.Bench(f); var us = f.Now.Of(f.Now.OursHome); var m = us.Men[6]; m.Shirt = "Bruno G."; m.Goals = 1; m.Assists = 0; var page = MatchGrid.Strip(f, w, MatchGrid.LowH);
+            Assert.DoesNotContain(All(page), b => b.Text == "G."); Assert.Contains(All(page), b => b.Text is "Bruno G." or "Bruno"); if (w > 2000) Assert.True(All(page).First(b => b.Text is "Bruno G." or "Bruno").Size >= 11);
+            Assert.Equal(us.Rest.Count(q => !(q.Off > 0) && MatchGrid.SharpStep(q.Sharp) > 0), All(page).Count(b => b.Sig?.StartsWith("sharp") == true));
+        }
+    }
+    [Fact]
+    public void OneChangeHasOneMinuteAndFMsStands()
+    {
+        foreach (bool made in new[] { true, false }) foreach (bool late in new[] { true, false })
+        {
+            NowSaid R(int no, double on = double.NaN, double off = double.NaN) => new() { No = no, On = on, Off = off }; var f = new NowFacts { Minute = 10 }; var b = new NowBook(f); var old = Enumerable.Range(1, 11).Select(n => R(n)).ToList(); var next = old.Where(r => r.No != 5).Append(R(14)).ToList();
+            b.Squad(false, Enumerable.Range(1, 20).Select(n => R(n)).ToList()); b.Pitch(false, old); if (made) Assert.True(b.Made(false, 5, 14)); else b.Pitch(false, next); NowMan M(int no) => f.Away.Men.Concat(f.Away.Rest).First(m => m.No == no); Assert.Equal((10, 10), ((int)M(14).On, (int)M(5).Off));
+            b.Squad(false, new[] { R(14, 11) }); Assert.Equal((11, 11), ((int)M(14).On, (int)M(5).Off));                    // FM says when he came on, and nothing of the other
+            var g = new NowFacts { Minute = 46 }; var c = new NowBook(g); if (!late) c.Before(b); c.Pitch(false, next); if (late) c.Before(b); f = g; Assert.Equal((11, 11), ((int)M(14).On, (int)M(5).Off));
+            c.Squad(false, new[] { R(5, double.NaN, 12) }); Assert.Equal((11, 12), ((int)M(14).On, (int)M(5).Off));         // each as FM has it, once it says both
+        }
+    }
+
+    [Fact]
     public void AKnockAndAnInjuryAreToldApartAndNeverOnlyByColour()
     {
         var m = new NowMan { Hurt = true }; Assert.Equal("Injured", m.Harmed); m.Harm = 1; Assert.Equal("Knock", m.Harmed); m.Harm = 2; Assert.Equal("Injured", m.Harmed);

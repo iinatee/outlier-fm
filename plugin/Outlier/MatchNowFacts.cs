@@ -120,7 +120,8 @@ internal sealed class NowFacts
     public float[] MomentumAt = Array.Empty<float>();                       // the minute each of them begins, and the last one's end; empty: five minutes each from kick-off
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
-    public readonly List<NowRow> Table = new(); public bool NoTable; public readonly List<NowScore> Scores = new();
+    public readonly List<NowRow> Table = new(); public bool NoTable; public string Wait;                      // what stands where a graph isn't there yet, for a match that is over; null: one that is played
+    public readonly List<NowScore> Scores = new();
     public bool TipCan, TipHas, TipBack, TipOn, TipSet;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
 
