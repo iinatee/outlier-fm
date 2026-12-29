@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Every goal in the match report (NOT YET SEEN IN GAME)
+
+The test of 0.52.0: the report of Crystal Palace 1-3 Liverpool had no third goal of Liverpool's. Plugin only: `MatchPastRule.cs`, `MatchNowPast.cs`.
+
+- **A man with two goals or more.** Once a match is over FM has one row for each scorer, with all his minutes in it ("23, 71"), and the report took the first. Now each is an event of its own. Who set up which of them isn't said there, so nobody is named beside them.
+- **Own goals and penalties** were called "Goal". FM's numbers in that list are 0 a goal, 1 an own goal, 2 a penalty, 3 a red card, 4 and 5 the shoot-out. An own goal counts for the side its scorer doesn't play for, whichever side's list has it.
+- **Yellow cards and injuries** were missing: that list has neither. They come from the one thing FM keeps of each player. Of one booked and later taken off FM keeps only the change: his card stays beside his name, without a line in Events.
+- **On and off again:** the minute FM has is when he went, not when he came on. When he came on is worked out from the other changes.
+- FM's longer list (`EventInfosLong`) is asked as well, and the fullest is taken. Log: "matchreport: home: ... short [...], long [...], goals 3 of 3". Tests: `MatchPastTests`.
+
 ## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
