@@ -55,7 +55,7 @@ internal static partial class MatchShape
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
-    private static (string What, int Frame) _shut; private static bool _gridOff;
+    private static bool _gridOff;
     private static bool GridOn => MatchNow.GridOn && !_gridOff;
     // Either of the two pages, whole or one part of it
     private static Bx Whole(Page p, State s, float w, float h) => p.Grid ? MatchGrid.ShapePage(s.F, s.M.Stage.F, w, h) : MatchShapePlan.Build(s.F, w, h);
@@ -707,7 +707,7 @@ internal static partial class MatchShape
             if (what.StartsWith("tip:")) { MatchNow.Answer(what); return; }
             if (what.StartsWith("choose:") && what.Split(':') is { Length: 3 } c && int.TryParse(c[1], out int i) && int.TryParse(c[2], out int to)) { g.Menu = ""; p.Set?.Choose(i, to); p.Again = true; return; }
             if (MatchNow.Choose(s.M, what)) { p.Again = true; return; }
-            if (what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Beat.Count))) { p.Card.Shut(); return; }
+            if (what.StartsWith("man:") && p.Card.Open == what) { p.Card.Shut(); return; }
         }
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
@@ -835,8 +835,8 @@ internal static partial class MatchShape
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
         // his page stands beside the others here: a press next to it puts it away
-        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position) && !MatchNow.InWindow(p.Host, e.target)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } });
-        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
+        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position) && !MatchNow.InWindow(p.Host, e.target)) p.Card.Leave(); });
+        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && !p.Card.Stays && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {

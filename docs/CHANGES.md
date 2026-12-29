@@ -21,6 +21,15 @@ The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
 - **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
 - Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
 
+## 29 Dec 2026: The player card in a match (NOT YET SEEN IN GAME)
+
+The owner on 0.52.0: "If season is selected, it should hold until Match is selected. Match should just be the default." and "Can there not be a flash when clicking between player cards, too." Plugin only.
+
+- **Match or Season** holds for every player, on every page of a match, in later matches and after a restart, until the other is pressed (`StageCard.OnSeason`; outlier.cfg [Match] PlayerCard). To 0.52 each card began on Match. Who hasn't played still has only the season.
+- **No flash.** A press beside the card closed it at once, and the next player's was made only then: the page was bare for a moment. The card now stays until it is known whether another player was pressed (`Leave`), and the last player's stays whole until the next one's season and heat map are there, for 0.8 seconds at most. A player of the other side: the card moves over as it changes.
+- **Quicker.** Six of the 45 figures of a season are never answered by FM for most players, and each was waited for: 1.5 seconds. Now 0.3 seconds after the last answer.
+- **Whom the season is compared with** goes by FM's best position of the player. Where that isn't where the player plays now the card says so: "Best position: winger".
+
 ## 29 Dec 2026: The team listed from right to left (NOT YET SEEN IN GAME)
 
 The owner, of the squad bar in 0.52.0: "These would typically be listed from right to left, defensive to offensive". Plugin only.

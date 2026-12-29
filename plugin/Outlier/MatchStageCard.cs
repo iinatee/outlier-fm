@@ -15,7 +15,8 @@ internal sealed class StageMan
     // By Season's What: where he stands among those of his position. Mean: their average, as Value is written; Part, Middle: he and the average, as parts of the most any of them has
     public readonly Dictionary<string, (string Median, string Mean, float Part, int Rank, int Of)> Among = new();
     public readonly List<(string What, string Value)> Facts = new(); public readonly List<(string Opp, string Score, double Mark)> Last = new();
-    public bool Settled;                                                    // FM has said what it will of his season
+    public bool Settled, Awaits;                                            // FM has said what it will of his season; Awaits: the league he is compared with isn't read yet
+    public int Suits; public string Best = "";                              // the places of those he is compared with, and what one of them is called: FM's best position of his
     public bool Listed; public readonly Dictionary<string, List<(string Name, string Do)>> Lists = new();      // Listed: FM's menu of him was read; Lists: what it offers: "role" and "oop" (his roles), "shout", "tweak"
 }
 
@@ -24,9 +25,21 @@ internal static partial class MatchStage
     internal const float CardW = 1560, CardH = 700, BenchW = 1180;
 
     internal static bool Played(NowFacts n, NowMan m) => n.Of(m.Home).Men.Contains(m) || m.On > 0 || m.Off > 0;
-    // What his card shows: what was asked for on it (null: nothing yet), else this match from the first second on, for whoever plays or has played in it. It was his season for
+    // What his card shows: his season where that was chosen (StageCard.OnSeason), else this match from the first second on, for whoever plays or has played in it. It was his season for
     // the first 15 minutes (owner 28 Dec 2026: "when loading into a match, it doesn't default to the player's season comparison"). Who hasn't played has only his season
-    internal static bool OnSeason(NowFacts n, NowMan m, bool? asked) => !Played(n, m) || (asked ?? false);
+    internal static bool OnSeason(NowFacts n, NowMan m, bool asked) => !Played(n, m) || asked;
+
+    // Whether his card can be drawn whole: his season where it is shown (its profile, or in the place of a map), and his map's picture
+    internal static bool Ready(NowFacts n, NowMan m, StageMan k, bool season)
+    {
+        var heat = n.Of(m.Home).Heat; bool map = Played(n, m) && heat.Grids.ContainsKey(m.No);
+        return (k.Settled || k.Awaits || !season && map) && (!map || heat.Pics.GetValueOrDefault(m.No) != null);
+    }
+    // He plays elsewhere than those his season is compared with play: "Best position: winger". "": he doesn't, or it isn't known
+    internal static string Elsewhere(NowMan m, StageMan k)
+    {
+        int at = Spots.Line(m.Pos).Row == 6 ? Spots.Mask("ST") : Spots.Plain(m.Pos); return at == 0 || k.Suits == 0 || k.Best == "" || (at & k.Suits) != 0 ? "" : "Best position: " + k.Best;
+    }
 
     // The men the two arrows go through: those on the pitch; then, of your own side, those beside it
     internal static NowMan Next(NowFacts n, NowMan m, int step)
