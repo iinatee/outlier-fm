@@ -24,6 +24,16 @@ The owner, 29 Dec: "Could the structure/skeleton of each skin be held whilst the
 - As before: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
 - Off: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
 
+## 29 Dec 2026: Match page: the low squad bar, a large graph and the minute of a change (NOT YET SEEN IN GAME)
+
+From the run of 0.53.0. Plugin only.
+
+- **The low bar shows match sharpness**: each substitute's sign at the end of his place. Whoever has gone off has none.
+- **"Bruno G." is no longer "G."** once a goal takes some of his room: where a name ends in an initial, what goes is the initial (`MatchStage.Brief`, so everywhere). The goal and assist signs of the low bar get smaller before the name does.
+- **A large graph keeps its tabs and its X when the bar is made low or high.** What it shows was laid out for the new height, the window round it kept the old one (`MatchNowGrid.Widen`, `Sized`).
+- **One change has one minute.** FM gives the minute for who comes on, counted from one, and hardly ever for who went off, whose minute was the one seen on the clock: on 11', off 10'. Both now have FM's (`NowBook.Timed`).
+- Tests: `MatchGridTests.TheLowBarSaysHowSharpAndKeepsANameWithAnInitial`, `OneChangeHasOneMinuteAndFMsStands`. The window round a large graph can only be seen in FM.
+
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
