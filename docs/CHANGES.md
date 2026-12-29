@@ -43,6 +43,15 @@ The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
 - **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
 - Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
 
+## 29 Dec 2026: Goals and assists as icons, bars for what is left (NOT YET SEEN IN GAME)
+
+The owner on 0.52.0: "Goals/assists could be more prevalent along the bottom. Little icons would be good, like you'd find in football site displays", "You could apply the same to the formation graphs when expanded." and "I need to see how many breaks in play I'm allowed, too. Put nice bars in."; on the first drawing "More detailed/recognisable icons", on the second "Build all as drawn". Plugin only, drawn in code (`MatchDeeds.cs`).
+
+- **A ball for each goal, a boot for each assist** in the squad bar, high and low; one of a kind with its number where they have no room. The minute a player came on stands beside a green arrow. The mood gives way to them and is in the hover.
+- **The enlarged Formation and Passes**: goals at the lower right of the face, assists at the lower left, a card or an injury at the left, the minute of a change over it; on Formation the rating too, and the minute beside those who went off in the list.
+- **The same icons** on the player card, in Notable players and Player of the match (match page, breaks, match report), on the momentum and beside the scorers.
+- **Changes and stoppages left**: a bar for each FM allows, the used ones faded, in the squad bar and over the bench on Tactics. The totals are FM's own (`TotalSubsAllowed`, `TotalStoppagesAllowed`), so extra time counts as FM counts it. Until FM has said them there is only the figure.
+
 ## 29 Dec 2026: The player card in a match (NOT YET SEEN IN GAME)
 
 The owner on 0.52.0: "If season is selected, it should hold until Match is selected. Match should just be the default." and "Can there not be a flash when clicking between player cards, too." Plugin only.

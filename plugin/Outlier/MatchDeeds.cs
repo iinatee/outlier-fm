@@ -15,7 +15,7 @@ internal static partial class MatchGrid
     internal static Bx BallIcon(float d) => new() { W = d, H = d, Sig = "goal", Draw = p => Football(p, 0, 0, d) };
     internal static Bx BootIcon(float d) { float w = BootW(d), h = w * 78 / 106; return new Bx { W = w, H = h, Sig = "assist", Draw = p => Boot(p, w / 106) }; }
     private static float BootW(float d) => R(d * 1.22f);
-    private const uint Lines_ = 0x0B1118, Sole = 0x8FB8EA;
+    private const uint Lines_ = Olr.Deep, Sole = 0x8FB8EA;
     internal static void Football(IPen p, float x, float y, float d)
     {
         float m = x + d / 2, my = y + d / 2, k = d / 100; (float X, float Y) At(float r, double a) => (m + r * k * (float)Math.Cos(a), my + r * k * (float)Math.Sin(a)); float[] Of(params (float X, float Y)[] l) => l.SelectMany(q => new[] { q.X, q.Y }).ToArray();
