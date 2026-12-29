@@ -66,12 +66,35 @@ static class Trainings
         for (int a = 0; a < 9; a++) f.Lead[a] = DealRule.Stars.Halves(7 + a % 3, 7 + a % 3); return f;
     }
 
+    // What FM would say under a column of any player: its own texts, as long as they come
+    internal static ColVal Says(string id, string key)
+    {
+        int i = int.Parse(id.Substring(1)); var c = TrainingPeople.OfIndividual.Of(key); if (c == null || c.As == ColAs.Page || i == 5) return null; string Any(params string[] all) => all[i % all.Length]; double n = double.NaN;
+        switch (c.As)
+        {
+            case ColAs.Attribute: return PlayerCols.Attribute(1 + (i * 7 + key.Length * 3) % 20, i % 6 == 4 ? 20 : double.NaN);
+            case ColAs.Stars: return PlayerCols.Star(15 + i % 5, 15 + i % 5); case ColAs.Grow: return PlayerCols.Grow(14 + i % 3, 14 + i % 3, 17, 17);
+            case ColAs.Score: return new() { Text = (30 + i * 3).ToString(), Num = 30 + i * 3, Ink = Scale.Band(30 + i * 3) }; case ColAs.Sum: return new() { Text = "0.42", Num = 0.42 };
+            case ColAs.Stat: return PlayerCols.Stat(c.Path, c.Path.EndsWith("%") ? 41 + i : c.Path == "Pas" ? 48.3f + i : 0.4f * i, i % 7 == 3 ? null : i * 5);
+        }
+        string t = key switch { "nation" => Any("England", "Bosnia and Herzegovina", "Republic of Ireland"), "foot" => Any("Right", "Left Only", "Either"), "personality" => Any("Fairly Professional", "Resolute", "Model Citizen", "Light-Hearted", "Spirited"), "homegrown" => Any("Trained at club (0-21)", "Trained in nation (15-21)", ""),
+            "apps" => Any("14 (3)", "2", "21 (11)"), "missed" => Any("40% missed", "0% missed"), "morale" => Any("Superb", "Very Good", "Fairly Good", "Abysmal"), "playing" => Status[i % 13], "wage" => Any("£150,000 p/w", "£9.5K p/w", "£1,250 p/w"), "expires" => Any("30/6/2029", "31/12/2027"), "left" => Any("2 years, 183 days", "264 days", "31 days"),
+            "value" => Any("£78M - £101M", "£700K - £2.1M", "Not for Sale"), "release" => Any("N/A", "£105,750,000"), "status" => Any("Not set", "Transfer listed", "Listed for loan"), "height" => Any("188", "6'1\""), _ => "" };
+        n = key switch { "age" => 17 + i, "number" => 1 + i, "caps" => i * 6, "capgoals" => i, "average" => 6.2 + i * 0.1, "goals" => i, "assists" => i / 2, "best" => i % 4, "condition" => i % 4 == 0 ? -1 : 71 + i, "sharp" => 900 * (1 + i % 10), "risk" => i * 5, "clubs" => i % 4, _ => n }; return PlayerCols.Value(c, t, n);
+    }
+    // A list with other columns than its own, and the menu of them
+    internal static TrainLook Chose(ColList list, bool alone, string pick, string group, params string[] keys) { var l = new TrainLook { Man = "p1" }; foreach (var c in l.Cols.Shown(list).Skip(1).ToList()) if (!keys.Contains(c.Key)) l.Cols.Turn(list, c.Key); foreach (string k in keys) if (!l.Cols.Has(list, k)) l.Cols.Turn(list, k); if (alone) l.Cols.Side(list); if (pick != null) l.Pick = new ColPick { Open = true, X = 620, Y = 90, Col = pick, Group = group }; return l; }
+
     internal static IEnumerable<(string, Bx)> Pages() => Pages(2030, 867).Concat(Pages(TrainingPlan.MinW, TrainingPlan.MinH).Select(p => (p.Item1 + "-small", p.Item2)));
     internal static IEnumerable<(string, Bx)> Pages(float w, float h)
     {
         {
             var f = Facts(); const string n = ""; yield return ("training-overview" + n, TrainingPlan.Build(f, new TrainLook { Undo = 1, Copied = "20260817" }, w, h)); yield return ("training-sessions" + n, TrainingPlan.Build(f, new TrainLook { Menu = "slot:20260826:0", Week = "20260824" }, w, h));
             yield return ("training-plans-own" + n, TrainingPlan.Build(f, new TrainLook { Menu = "plan:20260831", Kinds = "Custom Schedules", Files = 0 }, w, h)); yield return ("training-plans" + n, TrainingPlan.Build(f, new TrainLook { Menu = "plan:20260831", Said = "FM did not take the change. Press again to use FM's own window." }, w, h)); yield return ("training-individual" + n, TrainingPeople.Individual(f, new TrainLook { Man = "p1" }, w, h)); yield return ("training-report" + n, TrainingPeople.Individual(f, new TrainLook { Man = "p4", Tab = "report", Menu = "filter" }, w, h)); yield return ("training-traits" + n, TrainingPeople.Individual(f, new TrainLook { Man = "p14", Tab = "traits" }, w, h));
+            f.Of = Says; f.Known = (_, _) => true; var li = TrainingPeople.OfIndividual; var ld = TrainingPeople.OfDevelopment;
+            yield return ("training-cols-menu", TrainingPeople.Individual(f, Chose(li, false, "position", "Contract", "position", "rating", "recent", "praise", "focus", "role", "intensity", "age", "expires"), w, h)); yield return ("training-cols-first", TrainingPeople.Individual(f, Chose(li, false, "", "Player", li.Standard), w, h));
+            yield return ("training-cols-alone", TrainingPeople.Individual(f, Chose(li, true, null, "", "position", "age", "rating", "praise", "focus", "role", "intensity", "now", "then", "score", "average", "condition", "sharp", "wage", "expires", "value"), w, h)); yield return ("training-cols-few", TrainingPeople.Individual(f, Chose(li, false, "a:pace", "Physical", "rating", "a:pace", "a:stamina"), w, h));
+            yield return ("training-cols-development", TrainingPeople.Development(f, Chose(ld, true, "changes", "Stats: attacking", "age", "position", "now", "then", "line", "changes", "focus", "works", "rating", "personality", "grow", "s:g", "s:xg"), w, h));
             yield return ("training-development" + n, TrainingPeople.Development(f, new TrainLook { Man = "p3" }, w, h)); yield return ("training-mentoring" + n, TrainingGroups.Mentoring(f, new TrainLook(), w, h)); yield return ("training-intensity" + n, TrainingGroups.Intensity(f, new TrainLook(), w, h)); yield return ("training-coaches" + n, TrainingGroups.Coaches(f, new TrainLook(), w, h));
         }
         var e = Facts(false); yield return ("training-empty", TrainingPlan.Build(e, new TrainLook(), w, h)); yield return ("training-empty2", TrainingPeople.Individual(e, new TrainLook(), w, h)); yield return ("training-empty3", TrainingGroups.Intensity(e, new TrainLook(), w, h));

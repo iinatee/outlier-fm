@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Your own columns in Individual Training and Development, by a right click (NOT YET SEEN IN GAME)
+
+The owner, 19:12, with a picture of Individual Training: "I'd like to be able to right click and add/remove columns at will throughout outlier screens, such as this. You could use columns already available within the game for this, as well as custom columns such as in the player database." Plugin only, no new hook. The first two lists; the parts are made for the others.
+
+- **A right click on a heading or a row** opens a menu at the mouse: remove the column, move it left or right, and every column there is by kind, with a tick to add or take away. "Columns" in the list's bar opens the same menu. On the name FM's own menu of the player opens as before; no right click reaches FM's buttons and drop-downs in the rows any more (they act on the release of any button).
+- **Over a hundred columns**: each list has those of the other, FM's facts, form, contract and attributes, and Outlier's own (data score, room to grow, time left, clubs interested, the figures every 90 minutes in the colours of the league's players of that position). A press on a heading sorts by it.
+- **Room**: the columns narrow to their least before the list is full; "Hide player details" gives it the panel's room. In a smaller window the last ones wait and come back.
+- **Kept by list, through restarts**: `BepInEx/config/outlier-columns.txt`, one line a list. "Standard columns" goes back. The name always stays, and an unreadable file gives the standard columns. Until something is chosen both lists are as they were.
+- FM is asked only for columns that are shown. A dash is where it gave nothing.
+- Code: `ColumnRule` (choice, widths), `PlayerCols` (the columns), `ColumnMenu`, `ColumnRead` (asks FM), `ColumnStore` (file), `Bx.Alt` (right button on a tile). Log: "columns:". Tests: `ColumnTests`. The code before it: c1843de.
+
 ## 29 Dec 2026: Training ratings with a scale of their own, and flags in Individual Training (NOT YET SEEN IN GAME)
 
 The owner on the list of Individual Training, 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+" and "Can we add nationality flags here too, next to the player's name".

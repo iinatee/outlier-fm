@@ -55,6 +55,7 @@ internal static class TrainingRead
     internal static void Again(string key) { Hush(key); if (Open.Remove(key, out var p)) p.A.End(); Old.Add(key); }
 
     private static ClubAsk.Place At(params (string Name, TypedValue Value)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, more.Append(("judge", Judge)).Append(("numberofplayers", TypedValue.Create(3))).ToArray());
+    internal static ClubAsk.Place Place() => At();
     private static TypedValue Judge => TrainingPeople.ClubJudge as TypedValue;
     private static TypedValue Human => ClubOurs.Human;
     private static TypedValue Team => ClubOurs.Team;
