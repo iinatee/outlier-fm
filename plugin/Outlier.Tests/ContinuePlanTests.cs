@@ -105,12 +105,20 @@ public class ContinuePlanTests
     public void The_time_is_in_FMs_date(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.TimeIn(s));
 
     [Fact]
-    public void Sessions_are_told_once()
+    public void Another_teams_name_goes_without_the_clubs() { Assert.Equal("Under-21s", ContinuePlan.Side("Roda JC Kerkrade Under-21s", "Roda JC Kerkrade")); Assert.Equal("Jong Ajax", ContinuePlan.Side("Jong Ajax", "Ajax")); }
+
+    // The owner 29 Dec 2026: "Can this show the training schedule a bit cleaner?"
+    [Theory, InlineData(Look_.Full), InlineData(Look_.Strip)]
+    public void A_days_three_sessions_stand_in_order_in_their_kinds_colours_and_rest_is_words(int look)
     {
-        Assert.Equal(new[] { "Set pieces", "Attacking" }, ContinuePlan.Merge(new() { "Set pieces", "Attacking", "Set pieces" }));
-        Assert.Equal(new[] { "Defending, all day" }, ContinuePlan.Merge(new() { "Defending", "Defending", "Defending" }));
-        Assert.Equal(new[] { "Rest" }, ContinuePlan.Merge(new() { "Rest" }));
-        Assert.Equal("Under-21s", ContinuePlan.Side("Roda JC Kerkrade Under-21s", "Roda JC Kerkrade")); Assert.Equal("Jong Ajax", ContinuePlan.Side("Jong Ajax", "Ajax"));
+        var f = Continues.Day(); f.Days.Clear(); var d = new ContinueDay { Date = f.Today }; f.Days.Add(d);
+        d.Train("Pressing Trap", 4); d.Train("Rest", 300); d.Train("Light Conditioning", 302); d.Games.Add(new ContinueGame { Opp = new Named("PSG"), Team = "U21s", At = "H" });
+        var day = ContinuePlan.Build(f, look, 1967, look == Look_.Full ? 752 : 334).Kids.First(k => k.Key == "day0"); var all = day.Kids;
+        Bx Word(string s) => all.Single(k => k.Text == s);
+        Assert.True(Word("Pressing Trap").Y < Word("Rest").Y && Word("Rest").Y < Word("Light Conditioning").Y && Word("Light Conditioning").Y < Word("U21s, home").Y);
+        Assert.Equal(new[] { TrainingRule.Colour(TrainingRule.Kind.Tactics), TrainingRule.Colour(TrainingRule.Kind.Physical) }, all.Where(k => k.Kids?.Count == 1 && k.H == 26).Select(k => k.Kids[0].Fill.Value));
+        d.Games.Insert(0, new ContinueGame { Opp = new Named("Ajax"), At = "H", Time = "20:00" });          // a match of yours takes their place
+        var match = ContinuePlan.Build(f, look, 1967, look == Look_.Full ? 752 : 334).Kids.First(k => k.Key == "day0"); Assert.DoesNotContain(match.Kids, k => k.Text is "Rest" or "Pressing Trap"); Assert.Contains(match.Kids, k => k.Text == "U21s, home");
     }
 
     [Fact]
