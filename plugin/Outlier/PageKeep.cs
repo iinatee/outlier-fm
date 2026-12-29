@@ -334,6 +334,8 @@ internal static class PageKeep
                 if (closing[i] is { } q) { Fade.Cancel(q); Aside(q); PanelManager.UnblockAllInput(q); if (!Gone.Exists(g => g.Pointer == q.Pointer)) Gone.Add(q); }
             root.style.display = DisplayStyle.Flex;
             if (walks) nav.OnBeforePanelIsAttached(root, p, layer, resets);
+            // Its place for the keyboard and the pad was closed as it was put aside, with all that is in it: opened as for a page FM makes (Panel.SetState). What is in it follows once it shows
+            p.m_focusContentInitialised = false; p.m_focusAcquired = false; p.EnsureFocusPaneOpen();
             pm.m_registry.m_panelInfos.Add(k.Info);
             open.Add(p);
             pm.m_onPanelOpened?.Invoke(p);
