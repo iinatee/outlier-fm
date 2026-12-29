@@ -402,9 +402,11 @@ internal static class Marks
     }
 
     // The mark under the lit one goes there from the one before (Glide). Drawn anew, the rows have no place yet: it comes to stand under its own then, without the way
-    private static bool _again;
+    private static bool _again, _glided;
     private static void Glides()
     {
+        // (the lit row has the fill and the line itself where the mark has gone, or hasn't come yet)
+        if (_glided != Glide.On && _rows != null) { _glided = Glide.On; for (int i = 0; i < _rows.Count && i < Els.Count; i++) if (_rows[i].Mark is { } m) Mark(i, m == _lit); }
         if (!Glide.On || _sv == null) return;
         int at = string.IsNullOrEmpty(_lit) ? -1 : _rows.FindIndex(r => r.Mark == _lit);
         if (at < 0 || at >= Els.Count) { Glide.Book.Rule.None(); _again = false; return; }
