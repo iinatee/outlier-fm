@@ -38,6 +38,53 @@ public class GlideRuleTests
         Assert.True(g.At.Y > Row(1).Y + 0.7f * 240);
     }
 
+    // ---- after 0.51.0 (owner 29 Dec 2026: "Menu highlights when transitioning to FM screens still stutter."): FM waits for it
+
+    private static float There(GlideRule g, float f) { int n = 0; while (!g.There && n < 200) { g.Step(f, 1); n++; } return n * f; }
+
+    [Theory]
+    [InlineData(1, 2)] [InlineData(1, 6)] [InlineData(1, 25)] [InlineData(20, 0)]
+    public void WhereFmWaitsItIsThereInATenthOfASecond(int from, int to)
+    {
+        var g = At(from); g.To("r" + to, Row(to), false, true); Assert.False(g.There);
+        Assert.InRange(There(g, 1f / 90f), 0.04f, 0.115f); Assert.True(Math.Abs(g.At.Y - Row(to).Y) <= 1f);
+        for (int i = 0; i < 5; i++) g.Step(F, 1); Assert.Equal(Row(to), g.At); Assert.Equal(0f, g.Left);
+    }
+
+    // the longest wait FM is kept for holds for every way there is, at 60 frames a second
+    [Fact]
+    public void ItIsNeverCutShortByTheLongestWait()
+    {
+        var a = new GlideRule.Box(0, 0, 60, 55); var b = new GlideRule.Box(1300, 0, 140, 55);
+        Assert.Equal(GlideRule.Far, GlideRule.Swift(a, b)); Assert.Equal(GlideRule.Near, GlideRule.Swift(a, a));
+        var g = new GlideRule(); g.To("a", a, true); g.To("b", b, false, true); Assert.True(There(g, F) < GlideRule.Wait);
+        var h = new GlideRule(); h.To("a", a, false, true); Assert.True(There(h, F) < GlideRule.Wait);                  // and where it only comes
+    }
+
+    // a tab next to it: the words are wider, so it isn't there before it is as wide
+    [Fact]
+    public void ItsWidthCountsToo()
+    {
+        var g = new GlideRule(); g.To("a", new(100, 0, 60, 55), true); g.To("b", new(100, 0, 160, 55), false, true); g.Step(F, 1);
+        Assert.InRange(g.Left, 2f, 99f); Assert.False(g.There);
+    }
+
+    // where nothing waits for it, it goes as before, also after a press that did
+    [Fact]
+    public void TheNextOneGoesAtItsUsualPace()
+    {
+        var g = At(1); g.To("r9", Row(9), false, true); There(g, F); for (int i = 0; i < 6; i++) g.Step(F, 1);
+        g.To("r1", Row(1)); int n = 0; while (g.Moving && n < 60) { g.Step(F, 1); n++; } Assert.InRange(n * F, 0.15f, 0.18f);
+    }
+
+    [Fact]
+    public void WithoutMovementItIsThereInOneFrame() { var g = At(1); g.To("r9", Row(9), false, true); g.Step(F, 0); Assert.True(g.There); }
+
+    // a link: FM begins at once, so the mark goes once the page is there, and never waits for longer than Most
+    [Theory]
+    [InlineData(0.05f, false, true)] [InlineData(0.05f, true, true)] [InlineData(0.12f, false, false)] [InlineData(0.5f, true, true)] [InlineData(0.85f, true, false)]
+    public void APageNothingWasPressedFor(float since, bool busy, bool holds) => Assert.Equal(holds, GlideRule.Holds(since, busy));
+
     [Fact]
     public void AnotherPressOnItsWayGoesOnFromWhereItIs()
     {

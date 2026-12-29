@@ -178,11 +178,20 @@ internal static class Rail
             if (!Rows.TryGetValue(a.Pointer, out var row)) continue;
             if (Marks.Busy || !row.Of.CanSubmit || !row.Of.enabledInHierarchy) return;
             _left = _over; Tip.Drop(); Watch("the press");  // after 0.41.0: what it says is over with the press, and isn't to be in the picture of the page that is left
-            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); Glide.Pressed(row.Button); PagePicture.Press(row.Button);
-            row.Of.Submit();
+            // after 0.51.0: FM begins on the page once the mark is there, or both would stop half-way (Glide). One that stands open is there at once
+            bool stands = HomeTurn.Stands(row.Button);
+            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); Glide.Pressed(row.Button, !stands); PagePicture.Press(row.Button);
+            if (stands) { Glide.Stop(); row.Of.Submit(); } else { bool card = ContinueCard.On; Glide.Then(() => Submit(row.Of, row.Button, card)); }
             e.StopImmediatePropagation();
             return;
         }
+    }
+
+    // card: the game was going on as the row was pressed, and FM lets it be pressed then
+    private static void Submit(SIButton of, string button, bool card)
+    {
+        if (!_on || of.panel == null || Marks.Busy || !of.CanSubmit || !of.enabledInHierarchy || ContinueCard.On && !card) { Glide.Not(); return; }
+        PagePicture.Goes(button); of.Submit();
     }
 
     private static void Set()

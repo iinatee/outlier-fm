@@ -371,7 +371,7 @@ internal static class MarkPages
         var p = g.Page;
         bool mine = p.Args.All(a => a.Kind != 'm' || Mine.ContainsKey(a.Value));
         bool all = mine && g.Of.Count == g.Unique.Count && now - g.From > 0.02f;
-        if (!all && now - g.From < 1.5f) return;
+        if (!all && now - g.From < 1.5f || now - g.From < GlideRule.Wait && !Glide.There) return;      // after 0.51.0: the mark is there first (Glide)
         _going = null;
         Fm.Release(g.Asks);
         if (!mine) { g.Done("FM didn't say who that is now"); return; }
