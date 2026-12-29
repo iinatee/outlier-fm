@@ -62,6 +62,16 @@ From the run of 0.53.0. Plugin only.
 - **One change has one minute.** FM gives the minute for who comes on, counted from one, and hardly ever for who went off, whose minute was the one seen on the clock: on 11', off 10'. Both now have FM's (`NowBook.Timed`).
 - Tests: `MatchGridTests.TheLowBarSaysHowSharpAndKeepsANameWithAnInitial`, `OneChangeHasOneMinuteAndFMsStands`. The window round a large graph can only be seen in FM.
 
+## 29 Dec 2026: The NXGN message, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Can options be added under the NXGN Wonderkids list email to scout all/create a shortlist of all", and on a picture of it: "you could make this more intuitive/cool." Plugin only.
+
+- **The message "NXGN 2037: The 50 best wonderkids in football" is a page of ours** between FM's title and FM's foot. The first five stand on large cards (three on a narrow screen), the others in rows below, with number, face, name, position, age and club. At 21:9 all fifty are in view without scrolling. Your own players are in the club's colour. The top line counts how many are yours, being scouted and shortlisted.
+- **Scout all** is FM's own button for its action "Scout Players", given the list of everyone who isn't yours and isn't being scouted. FM asks its own question first.
+- **Shortlist all** makes a shortlist called "NXGN 2037" with everyone who isn't yours. FM is sent what its own "New Shortlist" window sends, then the entry of FM's "Add Players To Shortlist" with that list's name is pressed. A list of that name is used again. If FM offers no such entry nothing is pressed, and the button says "FM didn't add them". It says it is done only when FM's own count for the shortlist has gone up.
+- FM's message comes back when its list can't be read, when there is no room, and with `[Views] Wonderkids = false`. GOAL50 and the other awards are left as they are.
+- Not proven: which entries FM offers for fifty players at once. The log writes them all out ("nxgn: shortlist: FM offers ..."). Tests: `NxgnTests`, `tests/test_nxgn.py`.
+
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
