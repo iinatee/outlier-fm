@@ -15,7 +15,7 @@ internal sealed class NowSaid
     public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "", Plays = "";
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
     public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
-    public bool? Yellow, Red, Hurt;
+    public bool? Yellow, Red, Hurt; public int Harm;
     public object Row, Who;                                                   // FM's own of it, and of the player
 }
 
@@ -107,7 +107,7 @@ internal sealed class NowBook
         if (r.Mood != "") m.Mood = r.Mood;
         if (r.Doing != "") m.Doing = r.Doing;
         if (r.Plays != "") m.Plays = r.Plays;
-        if (r.Hurt == true) m.Hurt = true;
+        if (r.Hurt == true) m.Hurt = true; if (r.Harm > 0) (m.Hurt, m.Harm) = (true, r.Harm);
         if (r.Goals >= 0) { m.Goals = (int)r.Goals; Count(home, m, NowKind.Goal, m.Goals); }
         if (r.Assists >= 0) m.Assists = (int)r.Assists;
         if (r.Yellow is { } y) { m.Yellow = y; Count(home, m, NowKind.Yellow, y ? 1 : 0); }
@@ -153,7 +153,7 @@ internal sealed class NowBook
             for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
             if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
             if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On; if (m.Role == "") (m.Role, m.RoleId) = (old.Role, old.RoleId); if (m.Plays == "") m.Plays = old.Plays;
-            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt;
+            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt; if (m.Harm == 0) m.Harm = old.Harm;
         }
         // nobody is on the pitch as far as FM's new lists say yet: those who were, until they do
         var s = _f.Of(i == 0); if (s.Men.Count == 0 && then.Count > 0) s.Men.AddRange(then.Select(m => all[m.No])); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }
