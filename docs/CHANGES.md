@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Training schedules can be imported from the week's menu (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 01:30, of the menu of a week's schedule on Training > Overview: "You also can't easily import downloaded/installed schedules."
+
+- **What was in the way.** FM has no import where a week's schedule is chosen, before Outlier or now: a file is loaded on FM's page for a custom schedule only, in the drop-down at its top left, under Custom Schedules. And FM lists the files of one folder, `Documents\Sports Interactive\Football Manager 27\schedules`, which isn't there until it is made. The folder is from the guides for FM26 and FM27, not from FM itself.
+- **Import Schedule** stands beside Create Custom Schedule. It opens FM's page for a custom schedule and, 0.3 s after it is there, FM's own window of schedule files over it (`AddOnLoadBrowser`, given what FM's drop-down gives it). What is loaded shows on the page and is kept with FM's Save Schedule. If the window doesn't open, the drop-down on that page still does it.
+- **No files yet.** While that folder is missing or empty the menu says so, with Open Folder, which makes it if need be and opens it. Nothing is moved or copied.
+- **Imported schedules are in the menu.** FM's group of custom schedules is read anew each time the menu is opened, up to 150 schedules of a group (it was read once for a week, and 40).
+- **Names in full.** The menu is as wide as its longest name. On the week, the group's name isn't said twice ("Tactical Focus" over "In Possession"); a long name goes smaller, then on two lines, and is whole when pointed at.
+- If FM has given no custom schedule to work on, both buttons now open FM's own page instead of doing nothing.
+- Log: "training: FM's window of schedule files opened (n in the folder)", "didn't open: no files shown", "the schedules folder made and opened". Off: as before, `[Views] Training`. Plugin only (`TrainingPages.cs`, `TrainingFiles.cs`, `TrainingPlan.cs`); no new hook. Tests: `TrainingTests`.
+
 ## 29 Dec 2026: Dugout pop-ups can be turned off (NOT YET SEEN IN GAME)
 
 The owner, 01:10: "Implement a setting to turn off dugout popups".
