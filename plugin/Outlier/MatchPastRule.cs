@@ -10,7 +10,7 @@ namespace Outlier;
 internal sealed class PastFacts
 {
     public BreakFacts Report = new() { Over = true };
-    public string HomeBoss = "", AwayBoss = "", Day = "", Ground = "", Weather = "", Crowd = "", Sum = "", Watch = "Goals"; public bool CanWatch, CanStats, CanLoad;      // Watch: what FM's button plays; CanLoad: FM has graphs of it that aren't loaded; Sum: over two legs
+    public string HomeBoss = "", AwayBoss = "", Day = "", Ground = "", Weather = "", Crowd = "", Sum = "", Watch = "Goals"; public bool CanWatch, CanStats, CanLoad; public bool? Graphs;      // Watch: what FM's button plays; CanLoad: FM has graphs of it that aren't loaded; Graphs: FM has loaded them (its HasChalkboardData), null while it hasn't said; Sum: over two legs
     public readonly List<(string Name, double Home, double Away, char How)> Figures = new();
     public readonly double[] Zones = { double.NaN, double.NaN, double.NaN }, Theirs = { double.NaN, double.NaN, double.NaN };     // how much of a side's play was in each third, the home side attacking to the right; Theirs: only where FM's two sides differ
 }
@@ -89,6 +89,13 @@ internal static class PastRule
     internal static List<NowEvent> Marked(bool home, IEnumerable<PastMan> men, IReadOnlyCollection<NowEvent> told) => men.Where(m => m.What is 3 or 4 or 5 && m.At > 0 && m.At < 200)
         .Select(m => new NowEvent { Home = home, Minute = (int)m.At, Kind = m.What == 3 ? NowKind.Yellow : m.What == 4 ? NowKind.Red : NowKind.Hurt, Who = Says(m.S) }).Where(e => e.Who != "" && !told.Any(q => q.Kind == e.Kind && q.Who == e.Who)).ToList();
     internal static string Says(NowSaid s) => s.Shirt != "" ? s.Shirt : OfferFigures.Surname(s.P.Name);
+
+    // Whether there is a place for graphs that aren't in yet: where FM has them, so that nothing moves as they come; while it hasn't said, until it has had its time
+    internal static bool Awaited(PastFacts p) => p.Graphs is { } has ? has && !p.CanLoad : !p.Report.Settled && !p.CanLoad;
+    // Whether the page can be shown. told: all but the graphs is in; age: seconds since it was asked for. FM's graphs aren't waited for: where there are some their places are kept
+    internal static bool Ready(PastFacts p, bool told, float age) => p.Report.Settled || (told || age > 0.9f) && (p.Graphs != null || p.CanLoad);
+    // Whether nothing more is to come. drawn: every graph is in
+    internal static bool Over(PastFacts p, bool told, bool drawn, float age) => told && drawn || age > (p.Graphs == true ? 5f : 1.6f);
 
     // How long it was: 90, or 120 where something happened after that
     internal static int Length(IEnumerable<NowEvent> events, float last) => last > 100 || events.Any(e => e.Minute > 90) ? 120 : 90;

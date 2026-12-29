@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
+
+The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowPast.cs`, `MatchPastRule.cs`, `MatchGridPast.cs`, and the hidden part in the global bundle (`builder/matchdata.py`, `past`).
+
+- **What it waited for never came.** The hidden part asked for `fixture.MatchMomentum` and `fixture.XgValue`. Those belong to a match that is played; one that is over has them as `fixture.AnalysisData.MatchMomentumVisual` and `.XgStoryVisual`, which is what FM's own tiles ask for. So neither graph was ever on the page, for any match, and the page waited its whole time for them each time. `test_match_layouts.py` holds the names.
+- **It no longer waits for graphs.** It is shown as soon as the players, the score and the figures are in. FM says whether it has a match's graphs (`HasChalkboardData`): where it has, their places are kept and they come into them, with "Loading" until then and nothing moving; where it hasn't, those panels aren't there from the start.
+- **Action zones** are looked for by the name of FM's tile: they never came either, even with the graphs loaded.
+- Log: "matchreport: told after N ms; FM has its graphs", "all graphs are in after N ms". Tests: `MatchPastTests`.
+
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
