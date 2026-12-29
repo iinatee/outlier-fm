@@ -22,6 +22,7 @@ import struct
 from engine import GAMEWORLD, GP_T, INT_T, TABLE_VIEWS, Tree, patch, vs
 
 import overview
+import staffflags
 from negotiation import _kind, _parent
 from overview import CREST, SOFT, _fn, _path, _swap_arg
 from pitch import Inline
@@ -33,7 +34,6 @@ CARD = 'NonPlayerReportPreviewTooltip'
 JOBS, HISTORY = ('NonPlayerAttributesBlock_Tooltip', 'cabc30ebfc7cf7649acc3b0c6b28e3f1'), ('PersonNameRow', '3d62e852f8eda98499366f705414f03e')
 ATTRIBUTE, TENDENCY = ('NonPlayerAttributeCell', 'eb24dd6a3f8a1b741b5e2a6be5a3614a'), ('NonPlayerTendencyCell', '6d94174c80801ee4da3ea83d469ca95c')      # FM's rows
 JOBS_VIEW = 'NonPlayerReportJobTooltipTableViewSettings'
-BADGES = ('PlayerStatusFlagWidget', '6f18bd2a96130494ea196cf109c4400b')
 SPELL = 1332036217      # FM's type number for an entry of Person.StaffHistory
 
 # the card's measures, in FM's units
@@ -54,7 +54,7 @@ class Staff(overview.Build):
     """overview.Build with what this card needs besides"""
 
     def __init__(self, ctx, t, uid):
-        super().__init__(ctx, t); self.uid, self.ink = uid, Inline(ctx, t); gw = ctx.other(GAMEWORLD)
+        super().__init__(ctx, t); self.ctx = ctx; self.uid, self.ink = uid, Inline(ctx, t); gw = ctx.other(GAMEWORLD)
         def tree(name):
             if name not in gw: raise Unexpected(f'no {name}')
             return Tree(gw[name])
@@ -116,7 +116,7 @@ def _banner(b, left, tint, face, setter):
     who = b.box(setter); b.put(who, flex_grow=1, flex_shrink=1, flex_basis=0.0, padding_left=14.0)
     line = b.box(who, 'row-direction-normal', 'align-items-center')
     b.put(b.text(line, 'person.Name', 'fm-universe-20px', 'white'), white_space='nowrap', flex_shrink=0)
-    b.put(b.place(line, BADGES, 'flex-no-shrink-class'), margin_left=10.0)
+    b.put(staffflags.row(b.ctx, t, b.ink, line, staffflags.PATHS[staffflags.ONE], b._id()), margin_left=10.0)
     none, has = b.when(who, 'contract.IsValid', 'flex-no-shrink-class', inner=())
     for side, path in ((none, 'person.PreferredJob.JobString'), (has, 'person.ContextJob.JobString')): b.put(b.text(side, path, 'body-md', 'white'), white_space='nowrap', margin_top=3.0)
     line = b.box(who, 'row-direction-normal', 'align-items-center'); b.put(line, margin_top=3.0)
