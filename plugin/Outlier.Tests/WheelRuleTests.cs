@@ -78,4 +78,14 @@ public class WheelRuleTests
         Assert.Equal(-1, WheelRule.Step(-1, 6, 1, 1, null));    // no choice made yet: left alone
         Assert.Equal(2, WheelRule.Step(2, 6, 0, 1, null));
     }
+
+    // an offer that can only be read, with more clauses than there is room for (owner 28 Dec 2026 23:37)
+    [Theory]
+    [InlineData(0f, 806f, 487f, 54f, 54f)]        // eight more terms on a transfer: down
+    [InlineData(300f, 806f, 487f, 54f, 319f)]     // to the last one, no further
+    [InlineData(20f, 806f, 487f, -54f, 0f)]       // and back to the first
+    [InlineData(0f, 480f, 487f, 54f, 0f)]         // all of it is seen
+    [InlineData(0f, float.NaN, 487f, 54f, 0f)]    // not laid out yet
+    [InlineData(0f, 806f, 0f, 54f, 0f)]
+    public void AListThatOnlyScrolls(float at, float content, float seen, float turn, float to) => Assert.Equal(to, WheelRule.Scrolled(at, content, seen, turn));
 }
