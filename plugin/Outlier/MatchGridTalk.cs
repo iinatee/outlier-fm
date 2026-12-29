@@ -68,19 +68,29 @@ internal static partial class MatchGrid
 
     // FM's further actions: its own word for them, and a list that opens above it
     private static float ActW(DayFacts f) => Room(Or(f.MoreName, "Additional actions"), 14) + 44;
-    private static float OutW(DayFacts f) => f.Out == null ? 0 : Room(f.Out.Text, 14) + 34;
+    private static float OutW(DayFacts f) => f.Out == null || f.Done ? 0 : Room(f.Out.Text, 14) + 34;
     private static void Action(Bx page, DayFacts f, float right, float y)
     {
-        if (f.Out is { } end)
+        if (f.Out is { } end && !f.Done)
         {
-            float ow = OutW(f); var o = page.Add(new Bx { Key = "out", X = right - ow, Y = y, W = ow, H = ActH, Fill = f.Done ? Olr.Main : Olr.Bar, Edge = f.Done ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = "say:" + end.Path, Lit = true, Hot = f.Done ? null : Olr.Rule });
-            T(o, 0, ActH / 2 - 10.8f, ow - 2, end.Text, 14, f.Done ? White : Ink, false, 0); if (f.More.Count == 0) return; right -= ow + 8;
+            float ow = OutW(f); var o = page.Add(new Bx { Key = "out", X = right - ow, Y = y, W = ow, H = ActH, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "say:" + end.Path, Lit = true, Hot = Olr.Rule });
+            T(o, 0, ActH / 2 - 10.8f, ow - 2, end.Text, 14, Ink, false, 0); if (f.More.Count == 0) return; right -= ow + 8;
         }
         float w = ActW(f); var b = page.Add(new Bx { Key = "more", X = right - w, Y = y, W = w, H = ActH, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "menu:more", Lit = true, Hot = Olr.Rule }); T(b, 13, ActH / 2 - 10.8f, w - 40, Or(f.MoreName, "Additional actions"), 14, Ink); Chevron(b, w - 25, ActH / 2 - 4);
     }
+    // It is over (owner 29 Dec 2026, 01:21, on 0.51: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished."): where the
+    // answers were, under what came of it. Its room is kept from the moment it is over, so nothing moves as it comes
+    private const float LeaveH = 42, LeaveRoom = LeaveH + 20;
+    private static float Left(DayFacts f) => f.Done ? LeaveRoom : 0;
+    private static void Leaves(Bx page, DayFacts f, string said, float x, float y, float w)
+    {
+        if (!f.Done || !f.Leave) return; float bw = Math.Min(w, Math.Max(220, Room(said, 17) + 64)); var b = page.Add(new Bx { Key = "leave", X = R(x + (w - bw) / 2), Y = R(y), W = bw, H = LeaveH, Fill = Olr.Main, Edge = Olr.MainEdge, Round = 5, Do = "leave", Lit = true }); T(b, 0, LeaveH / 2 - 17 * 0.76f, bw - 2, said, 17, White, false, 0);
+    }
+    // Nothing else stands there: in the middle of its height, but never far below where the first answer was
+    private static float Alone(float room) => Math.Clamp((room - LeaveH) / 2, 0, 110);
     private static Bx Acts(DayFacts f, float w, float h, Trio t, (float X, float Y, float W, float H) at)
     {
-        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = Math.Max(at.X + In, at.X + at.W - 1 - In - (f.Out == null ? 0 : OutW(f) + 8) - lw), y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
+        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = Math.Max(at.X + In, at.X + at.W - 1 - In - (OutW(f) is > 0 and var ow ? ow + 8 : 0) - lw), y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
         var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = high, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "menu:stay" }); var into = all > most ? b.Add(new Bx { W = lw - 2, H = high - 2, Scrolls = true, Sig = "acts" }) : b;
         for (int i = 0; i < f.More.Count; i++)
         {
@@ -189,7 +199,8 @@ internal static partial class MatchGrid
         Panel(page, "ground", x, y, w, HeadH + TunnelH + air, "Tunnel interview", f.Over ? Ended(f) : "Before the match");
         Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = f.You, H = TunnelH, Cut = 176, Mine = 118, At = 10, Said = w > 1200 ? 330 : words.Length > 200 ? 214 : 264, Talk = true, Flat = true, Under = f.Paper, Words = words, Yours = last, Before = f.Past.AsEnumerable().Reverse().SelectMany(p => new[] { ("You", p.Said), (Or(f.Asker.Name, "Question"), p.Asked) }).ToList() }, x + 1, y + 1 + HeadH, w - 2);
         float top = y + HeadH + TunnelH + air + Gap, low = y + h - PastH, ih = low - Gap - top;
-        Panel(page, "say", x, top, w, ih, "Your answers"); Questioned(page, f, x + 1 + In, top + HeadH + 4, w - 2 - 2 * In, ih - HeadH - 10, true);
+        Panel(page, "say", x, top, w, ih, "Your answers"); Questioned(page, f, x + 1 + In, top + HeadH + 4, w - 2 - 2 * In, ih - HeadH - 10 - Left(f), true);
+        Leaves(page, f, "Leave Interview", x, f.Says.Count > 0 ? top + ih - 12 - LeaveH : top + HeadH + Alone(ih - HeadH), w);
         // all of it on hover, where there is more than these two lines say
         Panel(page, "before", x, low, w, PastH, "Previous answers", f.Past.Count > 1 ? $"{f.Past.Count} questions" : null); float side = f.More.Count > 0 ? ActW(f) + 20 : 0, iw = w - 2 - 2 * In - side, room = iw * 0.97f;
         if (f.Past.Count > 0)

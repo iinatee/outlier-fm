@@ -45,6 +45,26 @@ internal static partial class MatchDay
         catch (Exception e) { Note("leaving: " + Hover.FirstLine(e.Message)); Shown(); }
     }
 
+    // It is over: the button in the middle that leaves comes once what came of it can have been read. After a press on it FM goes, or its next way out is taken
+    private static void Ends(Page p, Reading r, float now)
+    {
+        var f = r.F; if (!f.Done) { if (f.Question != "") p.DoneAt = -1; } else if (p.DoneAt < 0 && p.Shown) p.DoneAt = now;
+        bool leave = f.Done && p.DoneAt >= 0 && now - p.DoneAt >= AwayRule.Reads; if (leave != f.Leave) { f.Leave = leave; if (leave || !f.Done) p.Light = true; }
+        if (p.LeaveAt >= 0 && now - p.LeaveAt > AwayRule.Tries && p.Do == null) LeaveBy(p, r);
+    }
+    // A whole page has FM's own button for it in its bar ("Leave Meeting", "Leave Press Conference", the match's Continue); a window what FM offers as an answer ("End Chat"), or its cross
+    private static void LeaveBy(Page p, Reading r)
+    {
+        p.LeaveAt = Time.realtimeSinceStartup;
+        while (p.LeaveStep < 3) switch (p.LeaveStep++)
+        {
+            case 0: if (p.Bar?.Q("continue-button", (string)null)?.TryCast<SI.Bindable.SIButton>() is { } b) { Note($"{Name(p)}: left by FM's \"{Reads(b)}\""); b.SimulateButtonClick(false); return; } break;
+            case 1: if (r.F.Out is { } end && Find(r, end.Path) is { } s) { Note($"{Name(p)}: left by \"{end.Text}\""); p.Do = new Press { Path = end.Path, Text = s.Say.Text, Parent = s.Parent, Item = s.Item, From = p.LeaveAt }; return; } break;
+            case 2: if (p.Window || p.Meet != null) { Note($"{Name(p)}: left by FM's cross"); Shut(p); return; } break;
+        }
+        p.LeaveAt = -1; p.LeaveStep = 0; p.Shutting = false; Note($"{Name(p)}: FM stays after the press to leave");
+    }
+
     // Ours out of FM's panel, where it stands, over everything
     private static void Lift(Page p, float now)
     {

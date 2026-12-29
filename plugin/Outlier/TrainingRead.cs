@@ -289,7 +289,7 @@ internal static class TrainingRead
                             var x = new TrainPlan(); g.All.Add(x); a.Text(one, "DescriptionShort", s => { if (s != "") x.Name = s; }); a.Text(one, "Name", s => { if (x.Name == "") x.Name = s; }, false); a.Text(one, "Description", s => { x.About = s; }, false); a.Ask(one, "Recommended", q => x.Recommended = ClubAsk.Yes(q)); a.Ask(one, "IsCustomSchedule", q => x.Own = ClubAsk.Yes(q));
                             a.Ask(one, "EventData", q => x.Data = Fm.Rewrap(q)); Effects(a, one, x.Effects, false);
                         }
-                    }, true, At(("date", date), ("trainingschedulecategory", r)), 40);
+                    }, true, At(("date", date), ("trainingschedulecategory", r)), 150);      // one can have dozens of downloaded ones
                 });
             }
         }, most: 14);

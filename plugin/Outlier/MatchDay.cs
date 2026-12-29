@@ -128,7 +128,7 @@ internal static partial class MatchDay
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
-        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
+        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt, DoneAt = -1, LeaveAt = -1; public int LeaveStep; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
         public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
@@ -264,6 +264,7 @@ internal static partial class MatchDay
         if (_p != p) return;
         if (p.Which is Talk or Interview && r.Speaks == p.Which) Echo(p, r, now);
         if (p.Do != null) { Pressed(p, r, now); if (_p != p) return; }
+        if (p.Which == Interview) { Ends(p, r, now); if (_p != p) return; }
         Paint(p, r, now);
     }
 
@@ -947,6 +948,7 @@ internal static partial class MatchDay
                 case "do": case "sort": Advice(p, r, arg, head == "do"); return;
                 case "go": if (Way(p) is { } way) way.SimulateButtonClick(false); else { Note("FM's way to the opposition instructions was not found"); } return;
                 case "close": p.Shutting = true; Shut(p); return;
+                case "leave": if (f.Leave && p.Do == null && p.LeaveAt < 0) { p.Shutting = true; LeaveBy(p, r); } return;
                 case "menu": f.Open = arg; p.Light = true; return;
                 case "grp":
                     if (!int.TryParse(arg, out int g) || g < 0 || g >= GroupButtons.Count) return;

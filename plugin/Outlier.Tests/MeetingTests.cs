@@ -176,10 +176,41 @@ public class MeetingTests
     [InlineData(false, true)] [InlineData(false, false)] [InlineData(true, true)]
     public void WhatEndsATalkHasAButtonOfItsOwn(bool agent, bool more)
     {
-        var r = new MeetFacts { Kind = agent ? MeetKind.Agent : MeetKind.Player, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = f.Done = true; f.MoreName = "Additional Actions"; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" }); f.More.Add(new Say { Text = "End Chat", Path = "exit:0" });
+        var r = new MeetFacts { Kind = agent ? MeetKind.Agent : MeetKind.Player, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = true; f.MoreName = "Additional Actions"; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" }); f.More.Add(new Say { Text = "End Chat", Path = "exit:0" });
         MeetRule.WayOut(f); Assert.Equal("End Chat", f.Out.Text); Assert.Equal(more ? 1 : 0, f.More.Count); var page = r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, 2258, 856, true);
         var end = All(page).Single(b => b.Do == "say:exit:0"); Assert.Contains("End Chat", Words(end)); var menu = All(page).Where(b => b.Do == "menu:more").ToList(); Assert.Equal(more ? 1 : 0, menu.Count);
         if (more) Assert.True(menu[0].X >= 0 && menu[0].X + menu[0].W < end.X);
         f.Out = null; f.More.Clear(); for (int i = 0; i < 2; i++) f.More.Add(new Say { Text = "Way " + i, Path = "exit:" + i }); MeetRule.WayOut(f); Assert.Null(f.Out); Assert.Equal(2, f.More.Count);      // more than one: the list says which
+    }
+
+    // Once it is over (owner 29 Dec 2026, 01:21): one button in the middle, no second one in the corner, and its room is there before it is
+    [Theory]
+    [InlineData(0, 2258)] [InlineData(0, 1680)] [InlineData(1, 2258)] [InlineData(1, 1680)] [InlineData(2, 1080)] [InlineData(3, 1080)]
+    public void OverItIsLeftFromTheMiddle(int of, int w)
+    {
+        var kind = new[] { MeetKind.Player, MeetKind.Team, MeetKind.Agent, MeetKind.Chat }[of]; foreach (int told in new[] { 0, 1, 14 }) foreach (bool more in new[] { false, true })
+        {
+            var r = new MeetFacts { Kind = kind, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = f.Done = true; f.Out = new Say { Text = "End Chat", Path = "exit:0" }; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" });
+            if (told > 0) r.Ended.Add(("Notable highlights", Enumerable.Range(0, told).Select(i => ("The conversation appeared to have a negative impact on his morale " + i, "")).ToList())); for (int i = 0; i < told; i++) r.Past.Add((N("He"), "Something was said here", i % 2 == 0));
+            Bx Page() => r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, w, 856, true); var before = Page(); f.Leave = true; var page = Page();
+            Assert.DoesNotContain(All(before), b => b.Do == "leave"); var leave = page.Kids.Single(b => b.Do == "leave"); Assert.DoesNotContain(All(page), b => b.Do == "say:exit:0");
+            Assert.Equal(before.Kids.Select(b => (b.Key, b.X, b.Y, b.W, b.H)), page.Kids.Where(b => b != leave).Select(b => (b.Key, b.X, b.Y, b.W, b.H)));
+            Assert.True(leave.X >= 0 && leave.X + leave.W <= page.W && leave.Y + leave.H <= page.H - 8, $"{kind} {told}");
+            foreach (var b in page.Kids.Where(b => b.Key is "outcome" or "more" or "heard" or "around")) Assert.False(b.X < leave.X + leave.W && leave.X < b.X + b.W && b.Y < leave.Y + leave.H && leave.Y < b.Y + b.H, $"{kind} {told} {b.Key}");
+        }
+    }
+    [Fact]
+    public void APressConferenceAndAnInterviewAreLeftFromTheMiddle()
+    {
+        var f = new DayFacts { Ready = true, Settled = true, Done = true, Leave = true }; Assert.Contains("Leave Interview", Words(All(MatchGrid.Speak(f, false, 2258, 883)).Single(b => b.Do == "leave")));
+        var r = new RoomFacts(); r.Day.Ready = r.Day.Settled = r.Day.Done = r.Day.Leave = true; Assert.Contains("Leave Press Conference", Words(All(MatchGrid.PressRoom(r, 2258, 856)).Single(b => b.Do == "leave"))); r.Day.Done = false; Assert.DoesNotContain(All(MatchGrid.PressRoom(r, 2258, 856)), b => b.Do == "leave");
+        Assert.True(AwayRule.Reads > 0.6f);
+    }
+    // "in at least hal...": a long promise goes on on a second line
+    [Fact]
+    public void APromiseIsSaidInFull()
+    {
+        var r = new MeetFacts { Kind = MeetKind.Player, Man = new MeetMan { P = N("He"), Felt = true } }; const string vow = "Play him in his preferred position as an Attacking Midfielder (Centre) in a free role role in at least half of the matches"; r.Man.Promises.Add(new MeetPromise { Said = vow, Days = 200 });
+        var t = MatchGrid.Meeting(r, 2258, 856, true).Kids.Single(k => k.Key == "feels"); var said = All(t).Single(b => b.Text != null && b.Text.StartsWith("Play him")); Assert.StartsWith(vow, said.Text); Assert.True(said.Wrap && said.Y + said.H <= t.H && said.H >= ReportPlan.High(2, 13));
     }
 }

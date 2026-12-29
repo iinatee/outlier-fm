@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: A button in the middle that leaves (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 01:21, with a picture of a player meeting that was over: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished." Plugin only.
+
+- **"Leave Meeting", "Leave Press Conference", "Leave Interview", "Leave Talk"** stand where the answers were, under what came of it (`MatchGrid.Leaves`): meetings, press conferences, the interview before and after a match, short talks and an agent's window. "End Chat" in the corner goes as soon as it is over; while a talk goes on it is there as before.
+- **It comes 0.7 s after the end** (`AwayRule.Reads`), so a quick press meant for one more answer doesn't leave before the outcome can be read. Its room is kept from the start: nothing moves.
+- **What it presses** (`MatchDay.LeaveBy`): on a whole page FM's own button in the bar ("Leave Meeting", in the tunnel the match's Continue), in a window FM's "End Chat", else its cross. Where FM hasn't gone after 0.8 s, the next of these.
+- After the last question in the tunnel FM may go on by itself (0.48.0, after a match): then there is nothing to leave.
+- **A long promise** in the panel Happiness goes on on a second line ("in at least hal...").
+- Log: "matchday: ... left by". Tests: `MeetingTests`. The code before it: 56d9acb.
+
 ## 29 Dec 2026: The mark of the open page no longer stops half-way (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 29 Dec 01:02: "Menu highlights when transitioning to FM screens still stutter. The game handles loading to those screens poorly." `Glide.cs`, `GlideRule.cs`, `Rail.cs`, `Marks.cs`, `MarkPages.cs`, `PagePicture.cs`. Plugin only; no new hook.
@@ -21,6 +32,18 @@ The same words of the owner's. What of the wait was Outlier's own. `PageReveal.c
 - **Pages of Outlier's own over FM's.** Transfers, Scouting, Targets and Training were drawn, and then stood out of sight for 60 to 80 ms more until FM's page under them was still, which nobody sees. They are shown two frames after they are drawn now, once FM has changed the name along the top (0.25 s at most), so that the old one is never seen over them.
 - **Competitions** was shown after 718 and 787 ms, the slowest of the list. 0.35 s of it was waiting for lists to fill: FM keeps 27 in its four columns and 20 never have a row. Those don't count any more once there are three with rows for every two columns, and it is shown about 0.25 s sooner.
 - Log: "fade: ... Outlier's own page is there", "comppage: ... (N without a row)". Tests: `PageRevealTests`, `PageFillTests`.
+
+## 29 Dec 2026: Training schedules can be imported from the week's menu (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 01:30, of the menu of a week's schedule on Training > Overview: "You also can't easily import downloaded/installed schedules."
+
+- **What was in the way.** FM has no import where a week's schedule is chosen, before Outlier or now: a file is loaded on FM's page for a custom schedule only, in the drop-down at its top left, under Custom Schedules. And FM lists the files of one folder, `Documents\Sports Interactive\Football Manager 27\schedules`, which isn't there until it is made. The folder is from the guides for FM26 and FM27, not from FM itself.
+- **Import Schedule** stands beside Create Custom Schedule. It opens FM's page for a custom schedule and, 0.3 s after it is there, FM's own window of schedule files over it (`AddOnLoadBrowser`, given what FM's drop-down gives it). What is loaded shows on the page and is kept with FM's Save Schedule. If the window doesn't open, the drop-down on that page still does it.
+- **No files yet.** While that folder is missing or empty the menu says so, with Open Folder, which makes it if need be and opens it. Nothing is moved or copied.
+- **Imported schedules are in the menu.** FM's group of custom schedules is read anew each time the menu is opened, up to 150 schedules of a group (it was read once for a week, and 40).
+- **Names in full.** The menu is as wide as its longest name. On the week, the group's name isn't said twice ("Tactical Focus" over "In Possession"); a long name goes smaller, then on two lines, and is whole when pointed at.
+- If FM has given no custom schedule to work on, both buttons now open FM's own page instead of doing nothing.
+- Log: "training: FM's window of schedule files opened (n in the folder)", "didn't open: no files shown", "the schedules folder made and opened". Off: as before, `[Views] Training`. Plugin only (`TrainingPages.cs`, `TrainingFiles.cs`, `TrainingPlan.cs`); no new hook. Tests: `TrainingTests`.
 
 ## 29 Dec 2026: Dugout pop-ups can be turned off (NOT YET SEEN IN GAME)
 

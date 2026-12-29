@@ -8,6 +8,21 @@ namespace Outlier;
 // change and to take it back, and what is said about a player's focus. The figures are all FM's
 internal static class TrainingRule
 {
+    // ---- the names of schedules -----------------------------------------------------------------------------------------------------------------------------------------
+
+    // FM names a schedule with its group before it ("Tactical Focus - In Possession"): where the group stands beside it, once is enough
+    internal static string Short(string name, string group)
+    {
+        name = (name ?? "").Trim(); group = (group ?? "").Trim(); if (group == "" || name.Length <= group.Length || !name.StartsWith(group, StringComparison.OrdinalIgnoreCase)) return name;
+        string rest = name.Substring(group.Length), cut = rest.TrimStart(' ', '-', '\u2013', '\u2014', ':'); return cut == "" || cut == rest || cut.Length == rest.TrimStart().Length ? name : cut;
+    }
+    // A name on two lines, the first as long as has room; one long word stays whole
+    internal static (string, string) Two(string name, Func<string, bool> fits)
+    {
+        var words = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries); int n = Math.Min(1, words.Length); while (n < words.Length && fits(string.Join(" ", words.Take(n + 1)))) n++;
+        return (string.Join(" ", words.Take(n)), string.Join(" ", words.Skip(n)));
+    }
+
     // ---- the eight areas ------------------------------------------------------------------------------------------------------------------------------------------------
 
     // FM's eight areas of a tactic, by its name for the score, and the session that trains each (FM's session numbers 0 to 7; the names on the page are the sessions' own)
