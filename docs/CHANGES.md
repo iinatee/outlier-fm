@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
+
+- **Under OUTLIER it says "Football Manager 27 · skin version 0.53.0"**, where it said "data skin": on FM's warning at the start, over its start-up film and on its loading screen, which also comes up between big steps in the game.
+- The number stands in `builder/skinversion.py` and in the plugin. The two screens take it from there; the picture over the film is made by `tools/bootmark.py`. A version where one of them is left behind fails `tests/test_skinversion.py`, and the app's build stops on it.
+
 ## 29 Dec 2026: Staff's badges in full, and "Bid" leads to the staff offers (NOT YET SEEN IN GAME)
 
 The owner on 0.52, 29 Dec: "Clicking a staff's 'Bid' icon brings you to the player transfers screen"; of the strip beside it, "That's another icon - could do with being expanded on all screens if possible."; then "Don't expand them for players - we've already tried that and I'm happy with where they are now. Staff will rarely have even more than one so that's fine."

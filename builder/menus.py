@@ -10,6 +10,7 @@ have), add more of them where FM's screens have room, and add headings. Nothing 
 import copy
 
 from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, INIT, TILE_LAYOUTS, DATA_COLLECTIONS
+from skinversion import LINE
 
 # ---------------------------------------------------------------- helpers
 
@@ -252,7 +253,7 @@ def loading_screens(ctx):
             _art(t, root[0], 1761000201)
             mark = _ve(t, root[0], ['olr-load-mark'], 1761000001)
             _label(t, dt, dr, mark, 1761000003, 'OUTLIER', ['olr-wordmark'])
-            _label(t, dt, dr, mark, 1761000005, 'Football Manager 27 · data skin', ['olr-wordmark-sub'])
+            _label(t, dt, dr, mark, 1761000005, LINE, ['olr-wordmark-sub'])
             t.save(); done.append('start-up screen')
         else: print('SKIP: LoadingScreen layout changed')
     t = ctx.tree('LoadGameLoadingScreen')
@@ -343,7 +344,7 @@ def photosensitivity_warning(ctx):
         t.add_class(parts[n][0], cls)
     mark = _ve(t, parts['Container'][0], ['olr-load-mark'], 1764000001)
     _label(t, dt, dr, mark, 1764000003, 'OUTLIER', ['olr-wordmark'])
-    _label(t, dt, dr, mark, 1764000005, 'Football Manager 27 · data skin', ['olr-wordmark-sub'])
+    _label(t, dt, dr, mark, 1764000005, LINE, ['olr-wordmark-sub'])
     t.save()
     return 'tagged, wordmark added'
 
