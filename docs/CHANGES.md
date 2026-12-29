@@ -15,6 +15,15 @@ FM was timed on 0.51.0 as it opened its pages, one after the other. The largest 
 - It doesn't make FM quicker: a page opened for the first time may be whole a little later than before. It takes the long frame apart.
 - [Views] `RowsInTurn`. Log: "rowpace:". Hook: `VirtualisedList.VirtualisationController.BuildView` (hook-check: ok). Tests: `RowRuleTests`, `PageRevealTests`. The code before it: 421a4e4c.
 
+## 29 Dec 2026: What each team instruction does to the Intensity, on Tactics (NOT YET SEEN IN GAME)
+
+The owner, 01:56, of 0.51: each team instruction should show plainly whether it raises or lowers the tactic's Intensity; 02:09 "Build both as drawn". This is Team Instructions outside a match; the match pages have the same marks.
+
+- **An arrow before each choice** of Tempo, Trigger Press, Defensive Transition and Tackling: orange and up where it raises the Intensity, green and down where it lowers it, two points for "Much". The word has the same colour, lighter on the choice that is set. The five steps of Tempo have the arrow alone, and the word beside its name is coloured.
+- **"Intensity", how many raise it and how many lower it**, beside In Possession and Out of Possession over the pitch, for the side on show.
+- **What counts** is FM's own text on Intensity (press, tempo, tackling style, mentality). FM has no figure for one instruction. That Defensive Transition is part of the press is our reading. The rule is `SetRule.Load`, one for both pages.
+- `tactics.py` names the four instructions (`LOADS`) and leaves a place for the count; `IntensityMarks.cs` finds FM's lists by those names and puts the arrows in, again when FM fills a list anew. Read only, no hook of its own. Off: `[Views] IntensityMarks`. Where the choices can't be read (FM in another language) nothing is counted. At 16:9 the page is FM's own and has no arrows.
+
 ## 29 Dec 2026: The injured stand out in a match, and instructions show what they do to the intensity (NOT YET SEEN IN GAME)
 
 The owner, 01:55 and 01:56, of 0.51: "It's really unclear when a player is injured - Inacio in this situation" and "Impact on intensity needs to be clearer - like it is for Trigger Press: More Often and Defensive Transition: Counter-Press". Drawn as v12-injury-intensity, 02:09 "Build both as drawn". Plugin only.

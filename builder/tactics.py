@@ -461,13 +461,18 @@ def set_here(p, parent, number, name='OlrPart'):
     first = p.setter(parent, name, ID=number); p.style.put(first, flex_shrink=0); return in_scope(p, first)
 
 
+# What makes the tactic more or less intense by FM's own words (press, tempo, tackling): the plugin finds these by name and marks
+# each choice of theirs with an arrow (IntensityMarks.cs), and counts them beside the side's name over the pitch (OlrIntensity)
+LOADS = {TEMPO: 'OlrTempo', PRESS: 'OlrTriggerPress', DEFEND_CHANGE: 'OlrDefensiveTransition', TACKLING: 'OlrTackling'}
+
+
 def listed(p, parent, number):
     s = set_here(p, parent, number); named(p, s); p.choices(s, LISTED, 'olr-ti-o')
 
 
 def large(p, parent, number, key=None, down=False):
     """down: FM's list goes from low to high; the highest first, as on the pitch"""
-    s = set_here(p, parent, number); named(p, s, (90.0, 56.0), 14.0, key); p.choices(s, [*LISTED, 'olr-ti-large', *(['olr-ti-zones'] if down else [])], 'olr-ti-o')
+    s = set_here(p, parent, number, LOADS.get(number, 'OlrPart')); named(p, s, (90.0, 56.0), 14.0, key); p.choices(s, [*LISTED, 'olr-ti-large', *(['olr-ti-zones'] if down else [])], 'olr-ti-o')
 
 
 def words(p, parent, number, row=None):
@@ -476,7 +481,7 @@ def words(p, parent, number, row=None):
 
 
 def steps(p, parent, number):
-    s = set_here(p, parent, number); row = p.box(s, 'OlrSteps', ['row-direction-normal'], align_items='center')
+    s = set_here(p, parent, number, LOADS.get(number, 'OlrPart')); row = p.box(s, 'OlrSteps', ['row-direction-normal'], align_items='center')
     set_picture(p, row, (58.0, 44.0), width=58.0, margin_right=8.0)
     right = p.box(row, 'OlrBeside', **EVEN); head = p.box(right, 'OlrStepsHead', ['row-direction-normal'], align_items='center', justify_content='space-between')
     title(p, head)
@@ -607,6 +612,7 @@ def team_page(ctx):
     p.save(); q.save()
     r = Parts(ctx, 'TacticalPlannerTeamInstructionsPitchHeader', start=1791009500)
     for k, c in (('IP', 'olr-in'), ('OOP', 'olr-out')): r.t.refs[_only(r.t.named(k), 'button')]['data']['m_Classes'].append(c)
+    r.box(_only(r.t.named('RHS'), 'the room beside them'), 'OlrIntensity', ['row-direction-normal'], align_items='center', flex_shrink=0)
     r.save(); return 'pitch and instructions side by side'
 
 
