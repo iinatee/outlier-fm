@@ -139,6 +139,7 @@ internal static class StaffOffers
 
     internal static void Tick(float now)
     {
+        StaffBid.Tick(now);
         if (_broken) return;
         try
         {
@@ -171,7 +172,16 @@ internal static class StaffOffers
         if (club?.Get() != null && ClubOurs.Club != null && ClubAsk.Differ(club, ClubOurs.Club)) { ToFm("another club's: FM's shown"); return; }
         var page = _page;
         if (!Stage.Mount(page, card, w, h, k)) { ToFm("FM's page is empty: left as it is"); return; }
-        _on = page; _page = null;
+        _on = page; _page = null; Meant(card);
+    }
+
+    // Opened by "Bid" beside someone: that person is the one shown, if an offer is theirs (else the first, as ever: StaffOffersRule.Order)
+    private static void Meant(VisualElement card)
+    {
+        var who = Fm.Context(card, StaffBid.Person, out _); if (who == null) return;
+        string key = KeyOf(Fm.Rewrap(who)); if (key == "" || key == _chosen) return;
+        _chosen = key; if (_own == null) return;
+        _own.F.Chosen = key; StaffOffersRule.Order(_own.F); _chosen = _own.F.Chosen; _change++;
     }
 
     private static void Live(float now)

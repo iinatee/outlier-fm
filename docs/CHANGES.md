@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Staff's badges in full, and "Bid" leads to the staff offers (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 29 Dec: "Clicking a staff's 'Bid' icon brings you to the player transfers screen"; of the strip beside it, "That's another icon - could do with being expanded on all screens if possible."; then "Don't expand them for players - we've already tried that and I'm happy with where they are now. Staff will rarely have even more than one so that's fine."
+
+FM's list of what each badge opens has one page for a bid that has to do with your club (badge 175): the players' transfers, whoever it is about.
+
+- **"Bid" beside a member of staff opens the staff offers**, on that person's offer if there is one, else as the page always opens. On their own page, on the hover card, in Staff Search and in FM's table of staff offers the badge goes there at once (`builder/staffflags.py`). Where staff stand in a template of the players', FM opens its page, is asked whether that is a player, and the staff offers open over it only if it says no (`StaffBid.cs`). A player's badge is never held up. "Bid" for an offer between other clubs (badge 13) and all other badges open what they did.
+- **All of a member of staff's badges in full**: three have room, more come by the wheel. Before: one, and a strip 4 wide for the next. Their page at its three sizes, FM's older header, the hover card, the tables of staff. The column is 112 wide for 70; the others give about 3% each.
+- **Players' badges are as they were on every screen**: none of their templates or tables is changed.
+- Two of FM's unused templates are written over: `NonPlayerContractExpiryCell` (a badge), `NonPlayerAttributeNameWithIconCell` (the table's cell).
+- No new hook. Log: "staffbid:". Tests: `tests/test_staffflags.py`.
+
 ## 29 Dec 2026: Into a press conference or a meeting in one change (NOT YET SEEN IN GAME)
 
 The owner on 0.52, 04:19, with a picture of the list of messages alone on an empty screen: "Messages are held on the left when going into press conferences - this has been the case for a few updates this isn't new." Plugin only.
