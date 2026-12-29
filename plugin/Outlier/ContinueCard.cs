@@ -26,7 +26,7 @@ internal static partial class ContinueCard
     internal const string HostName = "olr-continue";
     private const string Part = "continue";
     private const float Cap = 4f, Old = 300f, Every = 0.1f;
-    private const int Ahead = 12;                                 // days read: two more than are shown
+    private const int Ahead = 14, Gone = 2;                       // days read: four more than are shown; and how many of them may go by before they are read again
 
     private sealed class Ev { public double Type = double.NaN; public int Kind = -1; public string Session = "", Title = "", Team = "", At = "", Time = "", Result = ""; public Named Opp = new(); }
     private sealed class DayRow { public (int Year, int Month, int Day) Date; public bool Asked, Told; public TypedValue Src; public readonly List<Ev> Events = new(); }
@@ -44,8 +44,10 @@ internal static partial class ContinueCard
         public readonly List<DayRow> Training = new();
         public TypedValue Opp, Date;
         public bool Table;
+        public (int Year, int Month, int Day) Of;      // the day its days begin with
         public float From;
         public int BoardsOf = -1;
+        public bool Up;            // made while the panel was up
     }
 
     private static Reading _own, _next;
@@ -204,6 +206,35 @@ internal static partial class ContinueCard
         int v = _gen * 100000 + (_live?.Version ?? 0) + (_notesAsk?.Version ?? 0) * 7 + (_scoresAsk?.Version ?? 0) * 13;
         if (v != _painted && now >= _paintAt && !_view.Busy) { _painted = v; _paintAt = now + Every; Sort(); Paint(); }
         _view.Pump(2);
+        Onward(now);
+    }
+
+    // On a holiday one panel stands for weeks (a month: 126 s, about 4 s a day): once some of the days read are gone, the next are read under
+    // it, a millisecond a frame. FM answers while it works (0.52's run). The lists of the league's best are left as they are till it stops
+    private static void Onward(float now)
+    {
+        if (_next is { Up: false } && Moved() >= Gone) { _next.A.End(); _next = null; }        // begun before the press, of a day long gone
+        if (_next == null)
+        {
+            if (_at is not (At.Called or At.Card) || now < _againAt || Moved() < Gone || MatchMode.Live || ClubOurs.Team == null || ClubOurs.Human == null) return;
+            _next = Start(now); _next.Up = true;
+            return;
+        }
+        var r = _next;
+        if (!r.Up || !Filled(r, now, Idle.ForPage(1), false)) return;
+        Whole(r); r.A.End(); _next = null;
+        bool good = r.F.Today.Year > 0 && r.Games.Count > 0;
+        if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches; not answered: {r.A.Missing}");
+        if (!good) { _againAt = now + 8f; return; }
+        _againAt = now + 1f;
+        _own.F.Take(r.F); _own.Of = r.F.Today; _gen++;
+    }
+    private static float _againAt;
+    private static int _ups;
+    private static int Moved()
+    {
+        var (a, b) = (_own.Of, _own.F.Today);
+        return a.Year <= 0 || b.Year <= 0 ? 0 : (new DateTime(b.Year, b.Month, b.Day) - new DateTime(a.Year, a.Month, a.Day)).Days;
     }
 
     private static void Quiet(float now)
@@ -227,17 +258,7 @@ internal static partial class ContinueCard
         var r = _next;
         if (!Calm.MayRead(Part)) { r.From += Beat.Delta; return; }
         if (!Idle.Take(now, out long until)) return;
-        r.A.Pump(until);
-        if (!r.A.Empty) return;
-        if (r.F.Today.Year == 0 && now - r.From < 1.5f) return;       // which of the calendar's days are wanted goes by it
-        if (r.Groups.Count > 0) { r.Groups.Dequeue()(); return; }
-        bool boards = Boards(r, now);
-        if (!boards || !r.A.Settled(now, false, Cap)) { if (now - r.From < Cap * 2) return; }
-        // the names and kinds of the sessions hold nothing up, and came after the rest at times (logs of 0.45 to 0.48: 2 of 23 there): a little longer for them
-        if (r.Rest < 0f) r.Rest = now;
-        // (a row FM has no name for stays without one: where a day has others that are named, it isn't waited for)
-        float most = r.Training.Any(d => d.Asked && (!d.Told || d.Events.Count > 0 && d.Events.All(e => e.Session == ""))) ? 1.5f : 0.3f;
-        if (now - r.Rest < most && r.Training.Any(d => d.Asked && (!d.Told || d.Events.Any(e => e.Session == "" || e.Kind < 0)))) return;
+        if (!Filled(r, now, until, true)) return;
         Whole(r);
         if (r.F.Today.Year == 0 || r.F.Table.Count + r.Games.Count == 0)
         {
@@ -257,6 +278,23 @@ internal static partial class ContinueCard
         _own = r; _next = null; _painted = -1;
     }
     private static int _reads;
+
+    // Asks on; true once FM has said what it will. lists: the league's lists too
+    private static bool Filled(Reading r, float now, long until, bool lists)
+    {
+        r.A.Pump(until);
+        if (!r.A.Empty) return false;
+        if (r.F.Today.Year == 0 && now - r.From < 1.5f) return false;       // which of the calendar's days are wanted goes by it
+        if (r.Groups.Count > 0) { r.Groups.Dequeue()(); return false; }
+        bool boards = !lists || Boards(r, now);
+        if (!boards || !r.A.Settled(now, false, Cap)) { if (now - r.From < Cap * 2) return false; }
+        // the names and kinds of the sessions hold nothing up, and came after the rest at times (logs of 0.45 to 0.48: 2 of 23 there): a little longer for them
+        if (r.Rest < 0f) r.Rest = now;
+        // (a row FM has no name for stays without one: where a day has others that are named, it isn't waited for)
+        float most = r.Training.Any(d => d.Asked && (!d.Told || d.Events.Count > 0 && d.Events.All(e => e.Session == ""))) ? 1.5f : 0.3f;
+        if (now - r.Rest < most && r.Training.Any(d => d.Asked && (!d.Told || d.Events.Any(e => e.Session == "" || e.Kind < 0)))) return false;
+        return true;
+    }
     private static float _mountAt;
 
     // ---- while it is up --------------------------------------------------------------------------------------------------------------------------------
@@ -522,6 +560,7 @@ internal static partial class ContinueCard
 
         // the days are ours to count; FM's calendar says what is on in them
         f.Days.Clear();
+        r.Of = f.Today;
         if (f.Today.Year == 0) return;
         var day = new DateTime(f.Today.Year, f.Today.Month, f.Today.Day);
         var games = r.Games.Where(m => m.G.One.Is && m.G.Two.Is).Select(m => (M: m, On: TransferPlan.DateOf(m.G.Day))).ToList();
