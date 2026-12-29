@@ -2,6 +2,26 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The mark of the open page no longer stops half-way (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 29 Dec 01:02: "Menu highlights when transitioning to FM screens still stutter. The game handles loading to those screens poorly." `Glide.cs`, `GlideRule.cs`, `Rail.cs`, `Marks.cs`, `MarkPages.cs`, `PagePicture.cs`. Plugin only; no new hook.
+
+- **Why.** The mark was right about where to go, 14 times of 14 in his log. But FM makes a page in single long frames, and nothing of the screen moves in one: 39 to 200 ms for Messages, 111 to 217 for Squad, 178 to 211 for Tactics, 106 to 111 for the Squad Planner, 50 to 61 for a player. The first comes 80 to 150 ms after the press, and the mark was on its way for 160. It stood still, and then jumped.
+- **A page pressed in the list, and a bookmark:** the mark goes first, in 0.05 to 0.11 s by how far it is, and FM is asked for the page as it is there; after 0.15 s whatever happens. So the page begins that much later than in 0.51. Where a picture of the page is kept, it is still there at once. Home, Tactics, Training and Recruitment, where they stand open under another page, aren't waited with.
+- **A tab along the top:** the mark goes as the mouse goes down, and FM opens the page as it comes up, 35 to 50 ms later as before. Let go of beside the tab, it goes back.
+- **Back and Forward:** FM waits 0.2 s by itself before it begins, and the mark is there by then, as in 0.51.
+- **A link, a shortcut, Continue:** FM begins in the same frame. The mark changes with the page's picture where there is one, else it goes once the page is in sight, after 0.8 s at most. The lit bookmark goes with it.
+- What stays: the long frames themselves are FM's work on the one thread that also draws, and Outlier can't split them.
+- Off: `[Views] MenuGlide`. Log: "glide: there after N frames in M ms, the longest X ms; FM waited Y ms for it", and "pagepicture:" now ends with the length of each frame. Tests: `GlideRuleTests`.
+
+## 29 Dec 2026: Transfers, Scouting, Targets, Training and Competitions stand ready for less long (NOT YET SEEN IN GAME)
+
+The same words of the owner's. What of the wait was Outlier's own. `PageReveal.cs`, `Fade.cs`, `RecruitPages.cs`, `TrainingPages.cs`, `PageFill.cs`, `CompPage.cs`, `PagePicture.cs`.
+
+- **Pages of Outlier's own over FM's.** Transfers, Scouting, Targets and Training were drawn, and then stood out of sight for 60 to 80 ms more until FM's page under them was still, which nobody sees. They are shown two frames after they are drawn now, once FM has changed the name along the top (0.25 s at most), so that the old one is never seen over them.
+- **Competitions** was shown after 718 and 787 ms, the slowest of the list. 0.35 s of it was waiting for lists to fill: FM keeps 27 in its four columns and 20 never have a row. Those don't count any more once there are three with rows for every two columns, and it is shown about 0.25 s sooner.
+- Log: "fade: ... Outlier's own page is there", "comppage: ... (N without a row)". Tests: `PageRevealTests`, `PageFillTests`.
+
 ## 29 Dec 2026: News opens whole (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 28 Dec 23:59: "Loading "News" needs to be smoother and more fluid". Read as News in the page list on the left and its pages, not Breaking News after a match. Plugin only (`NewsSite.cs`, `NewsSiteRule.cs`); no new hook.
@@ -12,7 +32,9 @@ The owner on 0.50, 28 Dec 23:59: "Loading "News" needs to be smoother and more f
 - **Fetched before it is opened.** Once nothing has been opened for a few seconds after a load or a Continue, FM's own rows for the stories in sight on News > Home are made beside the screen, up to 23, one at a time in idle frames and never while something moves. FM has the stories and their pictures from then on. They go after News has been open, with the next Continue, a match or another save. Where two of them take over 45 ms each no more are made in that session.
 - Off: `[Views] NewsWhole`, `NewsAhead`. A crash while the first ones are made switches NewsAhead off at the next start. Log: "news:" says how many pictures were in sight, how many still to come as it was shown and how long the last one took, and what the making ready cost. Tests: `NewsSiteRuleTests`.
 
-## 29 Dec 2026: The mark of the open page goes with the page (NOT YET SEEN IN GAME)
+## 29 Dec 2026: The mark of the open page goes with the page
+
+Seen on 0.51, 29 Dec 01:02: it goes to the right place, and stutters on the way to FM's screens (the entry above).
 
 The owner on 0.50, 00:08: "Highlights need to follow the screen more fluidly throughout the game.", "No, menu highlights." The page list on the left, the tabs along the top, the bookmarks (`Glide.cs`, `GlideRule.cs`, `navigation.uss`). Plugin and styles; no new hook.
 
@@ -23,7 +45,9 @@ The owner on 0.50, 00:08: "Highlights need to follow the screen more fluidly thr
 - A page that is in no row (a player, another club) has no mark: it fades out in 0.09 s where it stood.
 - Off: `[Views] MenuGlide`. After four faults it is off by itself, and FM lights its rows and tabs as before. Log: "glide:". Tests: `GlideRuleTests`.
 
-## 29 Dec 2026: The mouse's forward button presses Continue again (NOT YET SEEN IN GAME)
+## 29 Dec 2026: The mouse's forward button presses Continue again
+
+Seen on 0.51, 29 Dec 01:02, the owner: "Mouse button works."
 
 The owner on 0.50, 00:09: "My front mouse button doesn't continue anymore either - what happened there?" `Inputs.cs`, `SideRule.cs`. Ours, and since 0.9.3; in his own sessions it last worked in 0.35.
 

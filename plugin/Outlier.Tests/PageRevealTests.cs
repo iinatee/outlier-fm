@@ -221,6 +221,25 @@ public class PageRevealTests
         for (int k = 0; k < 8; k++) Assert.False(q.Look(F, true, 40, 5, 4, 0), "FM hasn't answered it yet");
     }
 
+    // ---- after 0.51.0: Outlier's own page lies over it ---------------------------------------------------------
+
+    // his log: Transfers 109 ms, Scouting 113, Training 112, with nothing FM was asked for: 60 to 80 of it after ours was drawn
+    [Fact]
+    public void Outliers_own_page_does_not_wait_for_what_lies_under_it()
+    {
+        var p = new PageReveal(40); int k = 0;
+        for (; k < 60; k++) { p.Ours = k >= 2; if (p.Look(k == 0 ? 0.05f : F, true, 60, 3, 0, k < 2 ? 1 : 0)) break; }
+        Assert.Equal("Outlier's own page is there", p.Why); Assert.Equal(4, k);
+        Assert.Equal(-1, p.Without(40));
+    }
+
+    [Fact]
+    public void Nor_is_it_shown_while_a_part_of_it_is_being_made()
+    {
+        var p = new PageReveal(0) { Ours = true };
+        for (int k = 0; k < 10; k++) Assert.False(p.Look(F, false, 0, 0, 0, 1));
+    }
+
     // what a page was shown without says nothing where FM was not done
     [Fact]
     public void Nothing_is_learned_from_a_page_shown_at_the_cap()

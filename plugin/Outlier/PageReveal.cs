@@ -32,6 +32,10 @@ namespace Outlier;
 // was kept 80 to 100 ms for it each time. How many of its tables a page was shown without, all its asks answered, is remembered (Fade), and not waited for again:
 // Short. Should one fill after all, it fades in by itself.
 //
+// After 0.51.0 (owner 29 Dec, on 0.51: "The game handles loading to those screens poorly."): on Transfers, Scouting, Targets and Training a page of Outlier's own lies over all of
+// FM's, and was drawn within 0 to 80 ms. FM's under it has no table and asks nothing, so it stood out of sight for 0.09 to 0.115 s more until FM was still: at every visit, for what
+// nobody sees. With Ours it is shown once that was laid out.
+//
 // One Look a frame, with what Flow and the page's tables say.
 internal sealed class PageReveal
 {
@@ -39,12 +43,14 @@ internal sealed class PageReveal
     public const float Quiet = 0.03f, QuietNoAnswer = 0.12f;
     public const float QuietIdle = 0.045f, IdleBusy = 0.11f;   // with every ask answered: still, or busy all the same
     public const float QuietFull = 0.03f;    // and with every table full
-    private const int IdleLooks = 3;
+    private const int IdleLooks = 3, OursLooks = 2;
     public const float Cap = 0.28f, PartCap = 0.36f;
     public const float RealCap = 0.6f;       // by the clock, whatever the frames: FM can take many long ones in a row
     private const float Most = 0.7f;
     public bool Quick;                       // whole once its tables are full and nothing is open
 
+    public bool Ours;                        // Outlier's own page is there, over all of it
+    private int _ours;
     public int Short;                        // so many of its tables don't fill (Without, the last time)
 
     public float Age { get; private set; }
@@ -73,6 +79,7 @@ internal sealed class PageReveal
         if (known && pending == _base && _low == _base) _idle += step; else _idle = 0f;
         if (_real >= RealCap) return Say("cap, long frames");
         if (parts > 0) return Age >= PartCap && Say("cap, a part of Outlier's still open");
+        if (Ours && ++_ours > OursLooks) return Say("Outlier's own page is there");
         if (Age >= Cap) return Say("cap");
         if (_looks > IdleLooks && _idle > 0f)
         {
@@ -92,7 +99,7 @@ internal sealed class PageReveal
     public bool Done => Why != "" && !Why.StartsWith("cap") && _idle > 0f;
 
     // For the next visit, once it is shown: the tables it was shown without. Below 0: that says nothing, FM was not done or nothing was filled
-    public int Without(int pending) => Why.StartsWith("cap") || _full == 0 || pending > _base || _low < _base ? -1 : _tables - _full;
+    public int Without(int pending) => Ours || Why.StartsWith("cap") || _full == 0 || pending > _base || _low < _base ? -1 : _tables - _full;
 
     private bool Say(string why) { Why = why; return true; }
 
