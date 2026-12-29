@@ -33,10 +33,12 @@ internal static class Display
         MenuRate = Of60("MenuFrameRate", "180"), MatchRate = new("MatchFrameRate", "60", ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("180", "180")),
         Graphics = new("MatchGraphics", "full", ("full", "Full"), ("lighter", "Lighter")),       // MatchGraphicsRule
         // the main pages at the left (owner 28 Dec 2026 15:22: "an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9")
-        Side = new("SideList", "auto", ("auto", "By the screen"), ("expanded", "Expanded"), ("collapsed", "Collapsed"));
+        Side = new("SideList", "auto", ("auto", "By the screen"), ("expanded", "Expanded"), ("collapsed", "Collapsed")),
+        // what the dugout says over the play (owner 29 Dec 2026 01:10: "Implement a setting to turn off dugout popups"); MatchNow.Quieted
+        Dugout = new("DugoutPopUps", "on", ("on", "On"), ("off", "Off"));
     // Whether that list is whole. Until it is chosen: at 21:9 it is, at 16:9 (narrow) it is a strip of icons
     internal static bool SideWhole(bool narrow) => Side.Is("expanded") || Side.Is("auto") && !narrow;
-    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics, Side };
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics, Side, Dugout };
 
     // ---- frames a second (owner 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
     // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz
