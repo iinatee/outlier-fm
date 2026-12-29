@@ -254,6 +254,7 @@ internal static class Fade
         try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
         try { TeamFigures.Turned(__instance); } catch { }   // 0.13: the team's figures beside its instructions
+        try { IntensityMarks.Turned(__instance); } catch { }   // after 0.51: which of them raise the intensity
         try { TacticSetup.Turned(__instance); } catch { }   // Create New Tactic, its three steps
         try { StaffDuties.Turned(__instance); } catch { }   // Staff > Responsibilities
         try { EditSearch.Turned(__instance); } catch { }   // 0.15: Edit Search on one page

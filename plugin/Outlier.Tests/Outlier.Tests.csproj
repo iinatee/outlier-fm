@@ -205,6 +205,7 @@
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
+    <Compile Include="../Outlier/IntensityRule.cs" Link="Plugin/IntensityRule.cs" />
     <Compile Include="../Outlier/MatchGridSet.cs" Link="Plugin/MatchGridSet.cs" />
     <Compile Include="../Outlier/MatchGridSide.cs" Link="Plugin/MatchGridSide.cs" />
     <Compile Include="../Outlier/MatchGridShape.cs" Link="Plugin/MatchGridShape.cs" />
