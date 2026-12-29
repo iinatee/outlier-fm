@@ -192,9 +192,8 @@ public class MeetingTests
         {
             var r = new MeetFacts { Kind = kind, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = f.Done = true; f.Out = new Say { Text = "End Chat", Path = "exit:0" }; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" });
             if (told > 0) r.Ended.Add(("Notable highlights", Enumerable.Range(0, told).Select(i => ("The conversation appeared to have a negative impact on his morale " + i, "")).ToList())); for (int i = 0; i < told; i++) r.Past.Add((N("He"), "Something was said here", i % 2 == 0));
-            Bx Page() => r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, w, 856, true); var before = Page(); f.Leave = true; var page = Page();
+            Bx Page() => r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, w, 856, true); var page = Page(); f.Done = false; var before = Page(); f.Done = true;
             Assert.DoesNotContain(All(before), b => b.Do == "leave"); var leave = page.Kids.Single(b => b.Do == "leave"); Assert.DoesNotContain(All(page), b => b.Do == "say:exit:0");
-            Assert.Equal(before.Kids.Select(b => (b.Key, b.X, b.Y, b.W, b.H)), page.Kids.Where(b => b != leave).Select(b => (b.Key, b.X, b.Y, b.W, b.H)));
             Assert.True(leave.X >= 0 && leave.X + leave.W <= page.W && leave.Y + leave.H <= page.H - 8, $"{kind} {told}");
             foreach (var b in page.Kids.Where(b => b.Key is "outcome" or "more" or "heard" or "around")) Assert.False(b.X < leave.X + leave.W && leave.X < b.X + b.W && b.Y < leave.Y + leave.H && leave.Y < b.Y + b.H, $"{kind} {told} {b.Key}");
         }
@@ -202,9 +201,18 @@ public class MeetingTests
     [Fact]
     public void APressConferenceAndAnInterviewAreLeftFromTheMiddle()
     {
-        var f = new DayFacts { Ready = true, Settled = true, Done = true, Leave = true }; Assert.Contains("Leave Interview", Words(All(MatchGrid.Speak(f, false, 2258, 883)).Single(b => b.Do == "leave")));
-        var r = new RoomFacts(); r.Day.Ready = r.Day.Settled = r.Day.Done = r.Day.Leave = true; Assert.Contains("Leave Press Conference", Words(All(MatchGrid.PressRoom(r, 2258, 856)).Single(b => b.Do == "leave"))); r.Day.Done = false; Assert.DoesNotContain(All(MatchGrid.PressRoom(r, 2258, 856)), b => b.Do == "leave");
-        Assert.True(AwayRule.Reads > 0.6f);
+        var f = new DayFacts { Ready = true, Settled = true, Done = true }; Assert.Contains("Leave Interview", Words(All(MatchGrid.Speak(f, false, 2258, 883)).Single(b => b.Do == "leave")));
+        var r = new RoomFacts(); r.Day.Ready = r.Day.Settled = r.Day.Done = true; Assert.Contains("Leave Press Conference", Words(All(MatchGrid.PressRoom(r, 2258, 856)).Single(b => b.Do == "leave"))); r.Day.Done = false; Assert.DoesNotContain(All(MatchGrid.PressRoom(r, 2258, 856)), b => b.Do == "leave");
+        
+    }
+    // It is there at once (owner 29 Dec 2026, 04:08), and one more press meant for an answer doesn't leave
+    [Fact]
+    public void APressMeantForAnAnswerDoesNotLeave()
+    {
+        foreach (float next in new[] { 0.4f, 0.5f, 0.6f }) Assert.False(AwayRule.Meant(true, next - 0.1f, next));      // his own pace, the mouse where it was
+        Assert.True(AwayRule.Meant(false, 0.25f, 0.35f));                                                             // it went to the button
+        Assert.False(AwayRule.Meant(false, 0.05f, 0.4f));                                                            // nobody is that quick
+        Assert.True(AwayRule.Meant(true, 0.6f, 0.75f)); Assert.True(AwayRule.Meant(true, 0.3f, 60));                   // it was over without an answer just before
     }
     // "in at least hal...": a long promise goes on on a second line
     [Fact]

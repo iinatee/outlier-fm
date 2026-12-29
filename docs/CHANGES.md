@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The button that leaves is there at once (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
+
+- **No wait of ours any more**: the button came 0.7 s after the end; now it is drawn with what came of it, in the same moment and without a fade, for every meeting, press conference, interview, short talk and agent (`DayFacts.Leave` and `AwayRule.Reads` are gone). By earlier logs FM's end is read about 65 ms after its page changes.
+- **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
+- Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
+
 ## 29 Dec 2026: Every goal in the match report (NOT YET SEEN IN GAME)
 
 The test of 0.52.0: the report of Crystal Palace 1-3 Liverpool had no third goal of Liverpool's. Plugin only: `MatchPastRule.cs`, `MatchNowPast.cs`.

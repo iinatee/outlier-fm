@@ -44,7 +44,7 @@ internal static class PressRooms
         var e = new RoomFacts(); e.Day.Ready = e.Day.Settled = false; yield return ("press-room-empty" + n, P(e));
         var s = Before(); s.Day.Said = s.Day.Says[0].In[0].Text; yield return ("press-room-said" + n, P(s));
         var m = Before(); m.Day.Open = "more"; m.Day.More.Clear(); foreach (string x in new[] { "Add a comment of your own", "Send your assistant manager to finish it", "Storm out" }) m.Day.More.Add(new Say { Text = x, Path = "more:0" }); yield return ("press-room-more" + n, P(m));
-        var d = Before(); d.Day.Done = d.Day.Leave = true; d.Day.Question = ""; d.Day.Says.Clear(); d.Day.More.Clear(); d.Day.Asked = d.Day.Of; yield return ("press-room-done" + n, P(d));
+        var d = Before(); d.Day.Done = true; d.Day.Question = ""; d.Day.Says.Clear(); d.Day.More.Clear(); d.Day.Asked = d.Day.Of; yield return ("press-room-done" + n, P(d));
         var c = Before(); c.NoTable = true; c.Day.Table.Clear(); c.Day.Last.Clear(); c.Next.Clear(); c.Past.Clear(); yield return ("press-room-nation" + n, P(c));
         var l = Before(); for (int i = 0; i < 14; i++) l.Writers.Add(new Writer { P = J(i % 9), Paper = "Yorkshire Evening Post", Mood = "Disappointed", Level = 2 }); for (int i = 0; i < 6; i++) l.Past.Add(l.Past[i % 3]); yield return ("press-room-many" + n, P(l));
     }

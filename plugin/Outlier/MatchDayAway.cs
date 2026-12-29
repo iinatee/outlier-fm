@@ -45,12 +45,22 @@ internal static partial class MatchDay
         catch (Exception e) { Note("leaving: " + Hover.FirstLine(e.Message)); Shown(); }
     }
 
-    // It is over: the button in the middle that leaves comes once what came of it can have been read. After a press on it FM goes, or its next way out is taken
+    // It is over: since when the button that leaves is there, and whether the mouse stood in its place before it came. After a press on it FM goes, or its next way out is taken
     private static void Ends(Page p, Reading r, float now)
     {
-        var f = r.F; if (!f.Done) { if (f.Question != "") p.DoneAt = -1; } else if (p.DoneAt < 0 && p.Shown) p.DoneAt = now;
-        bool leave = f.Done && p.DoneAt >= 0 && now - p.DoneAt >= AwayRule.Reads; if (leave != f.Leave) { f.Leave = leave; if (leave || !f.Done) p.Light = true; }
+        if (!r.F.Done || p.View.Where("leave") is not { } at) p.StoodAt = -1;
+        else
+        {
+            var mouse = PointerDeviceState.GetPointerPosition(0, ContextType.Player); bool on = at.Contains(new Vector2(mouse.x, mouse.y));
+            if (p.StoodAt < 0) { p.StoodAt = now; p.Under = on; if (p.PressedAt > 0) Note($"{Name(p)}: over, the button that leaves is there {(now - p.PressedAt) * 1000:0} ms after the last answer{(on ? ", under the mouse" : "")}"); } else if (!on) p.Under = false;
+        }
         if (p.LeaveAt >= 0 && now - p.LeaveAt > AwayRule.Tries && p.Do == null) LeaveBy(p, r);
+    }
+    // A press that was still meant for an answer doesn't leave
+    private static bool Meant(Page p)
+    {
+        float now = Time.realtimeSinceStartup; if (p.StoodAt >= 0 && AwayRule.Meant(p.Under, now - p.StoodAt, now - p.PressedAt)) return true;
+        Note($"{Name(p)}: a press on the button that leaves {(now - p.PressedAt) * 1000:0} ms after the last answer was meant for another"); return false;
     }
     // A whole page has FM's own button for it in its bar ("Leave Meeting", "Leave Press Conference", the match's Continue); a window what FM offers as an answer ("End Chat"), or its cross
     private static void LeaveBy(Page p, Reading r)
