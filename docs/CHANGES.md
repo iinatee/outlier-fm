@@ -33,6 +33,29 @@ The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowP
 - **Action zones** are looked for by the name of FM's tile: they never came either, even with the graphs loaded.
 - Log: "matchreport: told after N ms; FM has its graphs", "all graphs are in after N ms". Tests: `MatchPastTests`.
 
+## 29 Dec 2026: News and Player Database stay loaded too, and a kept page goes unseen (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" The run of 0.53.0 showed that Squad and Tactics do: there at once 15 times, no frame after it over 28 ms, nothing old on them. Plugin only, no new hook.
+
+- **News and Player Database stay loaded as well**, by the same rules (`PageKeepRule.Pages`). They were the next slowest of the list: 50 to 103 ms in one frame at every visit. The three pages Squad, News and Player Database share one layer of FM's: one that comes back takes the place of another that is to stay, and that one was still held for a page on its way out (`PageKeep.Gone`).
+- **Player Database could not have been kept**: FM opens it with a number of its own (const.One) of a size `MarkPages` couldn't read, so what it was about "can't be told". Numbers of any size count now, for this only (`MarkPages.Told`). A value that still can't be read is in the log with its type: "marks: page ... is asked for with a ... that can't be told".
+- **Letting a page go was 30 to 48 ms in one frame, right after whatever had just been pressed.** Nearly all of it is one call of FM's. It waits now until nothing on the screen moves and the mouse and the keys have been still for a third of a second, for 20 s at most (`PageKeepRule.MayGo`). At a Continue it waits until Outlier's panel is up and FM is about to work for half a second itself (`PageKeep.DayGoes`).
+- **Opening a player from Home, and the first visit to Premier League, let all of them go** though nothing had changed. FM writes which position of the player is looked at in the coach's report (ReportSelectedPosition), and notes that a page it wanted seen was seen (Remove...ForcedScreen, eleven of them). Both are known by name now.
+- Outlier's part on Player Database rests while the page stands beside the screen (`RecruitData`).
+- **Gone: the stories of News made ready beside the screen after each Continue**, and `[Views] NewsAhead` with it. With all 23 of them ready the page came after 317, 330 and 406 ms, with none after 312 and 334: it is FM's making of the page that takes that long.
+- As before: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
+- Off: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
+
+## 29 Dec 2026: Match page: the low squad bar, a large graph and the minute of a change (NOT YET SEEN IN GAME)
+
+From the run of 0.53.0. Plugin only.
+
+- **The low bar shows match sharpness**: each substitute's sign at the end of his place. Whoever has gone off has none.
+- **"Bruno G." is no longer "G."** once a goal takes some of his room: where a name ends in an initial, what goes is the initial (`MatchStage.Brief`, so everywhere). The goal and assist signs of the low bar get smaller before the name does.
+- **A large graph keeps its tabs and its X when the bar is made low or high.** What it shows was laid out for the new height, the window round it kept the old one (`MatchNowGrid.Widen`, `Sized`).
+- **One change has one minute.** FM gives the minute for who comes on, counted from one, and hardly ever for who went off, whose minute was the one seen on the clock: on 11', off 10'. Both now have FM's (`NowBook.Timed`).
+- Tests: `MatchGridTests.TheLowBarSaysHowSharpAndKeepsANameWithAnInitial`, `OneChangeHasOneMinuteAndFMsStands`. The window round a large graph can only be seen in FM.
+
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
