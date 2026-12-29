@@ -16,7 +16,7 @@ its window choose the other, now or later. If you play FM in a window, choose th
 
 **The plugin** runs in BepInEx 6.0.0-be.791. When FM doesn't have it, the app downloads it from BepInEx's own site
 (builds.bepinex.dev) and checks its SHA-256. BepInEx that is there already is used where it is; an older Outlier plugin is
-replaced. Uninstall takes BepInEx out too, unless another plugin uses it. Settings and bookmarks always stay. The app starts with one setting off, "Squad and Tactics stay loaded once you leave them" (`PagesKept`), because it slows 0.52 more than it helps. A choice of your own stays.
+replaced. Uninstall takes BepInEx out too, unless another plugin uses it. Settings and bookmarks always stay.
 
 **After an FM update**, wait for the Outlier release for that version. The app checks this and changes nothing if it doesn't
 match. Uninstall always works.

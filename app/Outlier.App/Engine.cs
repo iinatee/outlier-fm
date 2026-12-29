@@ -153,7 +153,6 @@ namespace Outlier.App
             return null;
         }
 
-        const string Settings = "outlier.cfg";
         const string SteamCheck = "In Steam, right-click Football Manager 27, then Properties > Installed Files > Verify integrity of game files. Then try again.";
 
         // ---- install, update, repair: the same thing
@@ -173,7 +172,7 @@ namespace Outlier.App
 
             string root = Loader.Find(_game);
             var ours = Map("loader");
-            bool fresh = root == null; byte[] mine = null;
+            bool fresh = root == null;
             if (!fresh && ours.Count == 0 && Loader.VersionOf(root) != Loader.Version)
                 throw new Stop("FM has BepInEx " + (Loader.VersionOf(root) ?? "of an unknown version") + " from another add-on. Outlier needs " + Loader.Version + ".");
 
@@ -199,9 +198,7 @@ namespace Outlier.App
                              .SelectMany(Directory.GetFiles).Where(f => Loader.Kept.Contains(Path.GetFileName(f)) || Path.GetFileName(f).StartsWith("outlier")))
                     {
                         string to = Path.Combine(root, Path.GetFileName(Path.GetDirectoryName(f)), Path.GetFileName(f));
-                        if (File.Exists(to)) continue;
-                        byte[] kept = File.ReadAllBytes(f); todo.Write(to, kept);
-                        if (Path.GetFileName(f) == Settings) mine = kept;
+                        if (!File.Exists(to)) todo.Write(to, File.ReadAllBytes(f));
                     }
             }
 
@@ -241,9 +238,6 @@ namespace Outlier.App
             byte[] plugin = _payload["Outlier.dll"];
             if (ShaOf(dll) != Sha(plugin)) todo.Write(dll, plugin);
             _st["plugin"] = new Dictionary<string, object> { { "path", Rel(dll) }, { "sha256", Sha(plugin) }, { "version", Version } };
-            string set = Path.Combine(root, "config", Settings);
-            byte[] started = Loader.Started(File.Exists(set) ? File.ReadAllBytes(set) : mine);
-            if (started != null) todo.Write(set, started);
             _st["version"] = Version; _st["aspect"] = Shape;
             todo.Write(StatePath, StateBytes());
             Run(todo, say, 0.85);
@@ -282,8 +276,6 @@ namespace Outlier.App
             if (bep != null)
             {
                 foreach (string p in Loader.Dlls(Path.Combine(bep, "plugins")).Where(Loader.IsOutlier)) todo.Remove(p);
-                string set = Path.Combine(bep, "config", Settings);                         // FM never ran: only what this app wrote is in it
-                if (ShaOf(set) == Sha(Loader.Started(null))) todo.Remove(set);
                 if (Loader.OtherPlugins(bep).Count == 0)
                 {
                     if (ours.Count > 0)
