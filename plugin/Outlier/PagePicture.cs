@@ -93,6 +93,8 @@ internal static class PagePicture
     // The page that is coming is seen already
     internal static bool Shows => Covers && !Rule.Held;
     internal static bool Moving => _up != null;
+    // The bar lies under a picture: 0 no, 1 with the tabs of the page that is left, 2 with those of the page that comes (Glide)
+    internal static int BarCovered => _up == null ? 0 : _all ? 1 : _strip == null || _strip.style.display == DisplayStyle.None ? 0 : Rule.Held ? 1 : 2;
     // On its way out, for the log: that is to go evenly
     internal static bool Even => _up != null && Rule.At == PagePictureRule.Is.Leaves;
 
@@ -125,10 +127,12 @@ internal static class PagePicture
         if (_broken) return;
         try
         {
-            if (!On || Resting) return;
+            bool rests = !On || Resting; if (rests && !Glide.On) return;
             uint uid = MarkPages.Uid(e.PanelID?.AssetGUID); if (uid == 0) return;                                  // no full page
             float now = Now; string key = null, why = null;
             try { key = MarkPages.Asks(uid, e.Arguments); } catch (Exception x) { why = Hover.FirstLine(x.Message); }      // that page as FM opens it, the others as ever
+            Glide.Asked(uid, key, Glide.On && Layers() ? Of(Top())?.Key : null);
+            if (rests) return;
             if (key != null && !string.IsNullOrEmpty(e.Anchor)) key += " at " + e.Anchor;
             if (key == HomeUid.ToString()) key = Row(HomeRow);
             if (Asks.Count > 8) Asks.RemoveAt(0);
@@ -159,10 +163,12 @@ internal static class PagePicture
         if (_broken) return;
         try
         {
-            float now = Now; if (!On || Resting || at == _backTo && now - _backAt < 1f || !Layers()) return;
+            float now = Now; bool rests = !On || Resting; if (rests && !Glide.On || at == _backTo && now - _backAt < 1f || !Layers()) return;
             _backAt = now; _backTo = at;
             var (uid, number, open) = MarkPages.Entry(history, at);
-            var top = Top(); if (uid == 0 || top == null) return;
+            var top = Top();
+            Glide.Asked(uid, number != 0 && Known.TryGetValue(number, out var known) ? known : null, Of(top)?.Key);
+            if (rests || uid == 0 || top == null) return;
             Leave(top, now);
             string key = !open && number != 0 && Known.TryGetValue(number, out var k) ? k : null; if (key != null && Shows && _up.Key == key) return;
             var pic = key == null || _up == null && Of(top)?.Key == key ? null : Kept(key);
@@ -344,7 +350,7 @@ internal static class PagePicture
         int over = 0; for (int i = _root.hierarchy.childCount - 1; i >= 0 && over == 0; i--) if (_root.hierarchy[i]?.name is { } n && (n is "MenuBody" or "ReportBody" or "Report" || all && n == "MenuTitle")) over = i + 1;
         Put(_pane, over);
         int at = 0; for (var b = Rail.Bar; b != null && at == 0; b = b.hierarchy.parent) if (b.hierarchy.parent?.Pointer == _root.Pointer) at = _root.hierarchy.IndexOf(b) + 1;
-        bool bar = !all && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
+        bool bar = !all && !Glide.Stays && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
         if (bar) { Put(_strip, at); Lay(_strip, pic.BarAt, pic.Bar); }
         Lay(_pane, pic.At, pic.Of); _pane.style.backgroundColor = KeyFindings.Hex(Olr.Deep);
         if (held) Rule.Hold(parts); else Rule.Begin();

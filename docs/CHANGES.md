@@ -2,6 +2,26 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The mark of the open page goes with the page (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 00:08: "Highlights need to follow the screen more fluidly throughout the game.", "No, menu highlights." The page list on the left, the tabs along the top, the bookmarks (`Glide.cs`, `GlideRule.cs`, `navigation.uss`). Plugin and styles; no new hook.
+
+- **Why it lagged.** FM lights a row or a tab once its page is ready. In the log of that session: a row 110 to 175 ms after Back, a link or Continue began the page, a pressed tab as late, and the picture of the page that is left (`PagePicture`) covered the tabs with the old one lit until the next page was whole, 100 to 490 ms. Then it was somewhere else in one frame.
+- **One mark that moves.** The fill and the line are an element of their own under the words. It goes from one row or tab to the next in 0.16 s, most of the way in the first frames, by its place on the screen only: nothing is laid out for it. Pressed again on its way, it goes on from where it is.
+- **It goes as the page is asked for**, however that is: row, tab, link, bookmark, shortcut, Back, Continue. The row is the one FM's own map has the page under, or what FM lit for it the last time; the tab is the pressed one, or the one with the page's number. FM's word counts once it has named the page.
+- **A page with the same tabs keeps the bar as it is** while it comes: no picture of the bar is put over it, so the mark can go at once and the next tab can be pressed. With other tabs the mark goes in the frame in which they are there.
+- A page that is in no row (a player, another club) has no mark: it fades out in 0.09 s where it stood.
+- Off: `[Views] MenuGlide`. After four faults it is off by itself, and FM lights its rows and tabs as before. Log: "glide:". Tests: `GlideRuleTests`.
+
+## 29 Dec 2026: The mouse's forward button presses Continue again (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 00:09: "My front mouse button doesn't continue anymore either - what happened there?" `Inputs.cs`, `SideRule.cs`. Ours, and since 0.9.3; in his own sessions it last worked in 0.35.
+
+- **Why.** The button was put on Continue once, about a minute after the start, by looking at the actions FM had switched on in that moment. FM has its own Back on the mouse's back button, and switches it on wherever there is a page to go back to. Then "the side buttons are in use" was the answer, and both were left alone for the whole session. It only worked where nobody had left Home by then.
+- Continue is looked up in FM's own set of actions now, on or off, as soon as a career is open, and only another action on the forward button itself keeps it off. It is looked at again every five seconds and put back if FM has taken it off.
+- The back button is FM's own Back. Nothing of ours is on it any more.
+- Log: "inputs: the mouse's forward button presses Continue". Tests: `SideRuleTests`.
+
 ## 29 Dec 2026: Back from a talk to the screen you were on (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 00:10: "Transitions when leaving interviews/interactions needs to bring you back to your same screen fluidly." Plugin only (`MatchDayAway.cs`, `AwayRule.cs`). It begins in the moment FM closes its panel (`PageStay`'s two hooks), before FM moves it; no new hook.

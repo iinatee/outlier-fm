@@ -88,6 +88,7 @@ internal static class Rail
         RecruitPages.Moved(); TrainingPages.Moved();
         RailRead.Moved();
         _left = _over; Tip.Again();                       // it would lie over the page just opened
+        var (began, whole) = MarkPages.Next(__instance, __0); Glide.Begins(began, whole);
         Watch("the page began");
     }
 
@@ -113,7 +114,7 @@ internal static class Rail
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
-        RailFold.Take(bar, rail, _holder);
+        RailFold.Take(bar, rail, _holder); Glide.Take(bar, rail);
         _on = false; _parts = 0; _mail = null; Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
@@ -177,7 +178,7 @@ internal static class Rail
             if (!Rows.TryGetValue(a.Pointer, out var row)) continue;
             if (Marks.Busy || !row.Of.CanSubmit || !row.Of.enabledInHierarchy) return;
             _left = _over; Tip.Drop(); Watch("the press");  // after 0.41.0: what it says is over with the press, and isn't to be in the picture of the page that is left
-            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); PagePicture.Press(row.Button);
+            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); Glide.Pressed(row.Button); PagePicture.Press(row.Button);
             row.Of.Submit();
             e.StopImmediatePropagation();
             return;
@@ -257,7 +258,7 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); BarName.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = null; return; }
+            if (_rail.panel == null) { Glide.Drop(); Tip.Gone(_rail); BarTabs.NewBar(); BarName.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
@@ -276,6 +277,7 @@ internal static class Rail
         if (_on && RailFold.Slim) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
         if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
+        Glide.Tick(now);
     }
 
     // A page with tabs of its own in the bar (BarTabs) has one tab of FM's too.

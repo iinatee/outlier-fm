@@ -133,14 +133,26 @@ internal static class MarkPages
     private static int _careerTries;
     private static float _careerAt;
 
-    internal static void NewSave() { Mine.Clear(); _askedAt = -100f; Career = ""; _careerTries = 0; _careerAt = 0f; _going = null; _late.Clear(); }
+    // The manager, team, club and team's squad that are ours, as Asks says them
+    private static HashSet<string> _own;
+    internal static ICollection<string> Own
+    {
+        get
+        {
+            if (_own != null) return _own;
+            var o = new HashSet<string>(); foreach (var (name, _) in Ours) if (name != "opponent" && Mine.TryGetValue(name, out var v) && Said(v) is { Length: > 0 } s) o.Add(s);
+            return _own = o;
+        }
+    }
+
+    internal static void NewSave() { Mine.Clear(); _own = null; _askedAt = -100f; Career = ""; _careerTries = 0; _careerAt = 0f; _going = null; _late.Clear(); }
 
     // Asked again whenever it is about to matter: the club may have changed. The last answer stands until then.
     internal static void Refresh(float now)
     {
         if (now - _askedAt < 1f) return;
         _askedAt = now;
-        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
+        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); _own = null; if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
     }
 
     private static int Kind(TypedValue v) => ClubAsk.RecordKind(v);
