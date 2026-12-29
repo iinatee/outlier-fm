@@ -30,7 +30,7 @@ public class MatchDayPlanTests
             Inside(name, page, w, card ? h + 54 : h);
             var keys = page.Kids.Select(k => k.Key).ToList();
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
-            if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say";       // what others lie on
+            if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say" or "before";       // what others lie on
             foreach (var a in page.Kids) foreach (var b in page.Kids)
                 if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key)) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
@@ -192,7 +192,7 @@ public class MatchDayPlanTests
         foreach (bool talk in new[] { true, false })
         {
             var f = talk ? MatchDays.Alone() : MatchDays.Press(MatchDays.Roda()); Dictionary<string, string> Look() => MatchGrid.Speak(f, talk, 2258, 883).Kids.ToDictionary(k => k.Key, Shape); var was = Look();
-            f.Said = talk ? f.Says[1].Text : f.Says[0].In[1].Text; Same("an answer"); if (!talk) continue;
+            f.Said = talk ? f.Says[1].Text : f.Says[0].In[1].Text; if (talk) Same("an answer"); else Same("an answer", "yours"); if (!talk) continue;
             f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Us.Eleven[3].Took = "Appeared more confident and happier"; f.Us.Eleven[3].TookLevel = 7; f.Us.Bench[2].Took = "Nothing specific noted"; f.Us.Bench[2].TookLevel = 4; Same("long words for one", "ground", "taken"); f.Group = 2; Same("another group", "ground", "taken");
             void Same(string what, params string[] but) { var now = Look(); foreach (var (k, v) in now) if (!but.Contains(k)) Check(was.TryGetValue(k, out var w) && w == v, $"{what}: {k}"); }
         }

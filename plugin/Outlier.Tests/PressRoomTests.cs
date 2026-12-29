@@ -125,3 +125,33 @@ public class OpeningTests
         Assert.True(OpeningRule.Goes(true, false, 0)); Assert.False(OpeningRule.Goes(false, false, 0.1f)); Assert.True(OpeningRule.Goes(false, false, 0.31f)); Assert.False(OpeningRule.Goes(false, true, 0.5f)); Assert.True(OpeningRule.Goes(false, true, 1.1f));
     }
 }
+
+// Answers given one after the other without a pause (QuickRule)
+public class QuickTests
+{
+    private static readonly string[] Old = { "Yes", "No" }, New = { "Never", "Always" };
+
+    [Fact]
+    public void AnotherQuestionIsShownAtOnceAndTheOldOneNeverForIt()
+    {
+        Assert.True(QuickRule.Other("How?", "Why?", Old, New, false)); Assert.False(QuickRule.Other("How?", "How?", Old, New, false)); Assert.False(QuickRule.Other("How?", "Why?", Old, Old, false));
+        Assert.False(QuickRule.Other("How?", "Why?", Old, new[] { "Never", "" }, false)); Assert.False(QuickRule.Other("How?", "Why?", Old, System.Array.Empty<string>(), false)); Assert.False(QuickRule.Other("How?", "", Old, New, false)); Assert.True(QuickRule.Other("How?", "", Old, System.Array.Empty<string>(), true));
+        Assert.True(QuickRule.In(true, true, true, 0.005f, 0.7f)); Assert.False(QuickRule.In(true, true, true, 0, 0.7f)); Assert.False(QuickRule.In(false, true, true, 0.3f, 0.7f));
+        Assert.False(QuickRule.In(true, false, true, 0.1f, 0.7f)); Assert.True(QuickRule.In(true, false, true, 0.16f, 0.7f)); Assert.True(QuickRule.In(true, false, false, 0.06f, 0.7f)); Assert.True(QuickRule.In(false, false, false, 0.7f, 0.7f));
+    }
+
+    [Fact]
+    public void APressAtHisPaceCountsAndOneInTheMomentNewTermsComeDoesNot()
+    {
+        // 0.4 s between two presses, the new window there after 0.13
+        Assert.True(QuickRule.Meant(0.4f - 0.13f)); Assert.False(QuickRule.Meant(0.05f)); Assert.True(QuickRule.Brisk(0.6f)); Assert.False(QuickRule.Brisk(4));
+    }
+
+    [Fact]
+    public void WhatWasKnownOfHimStaysInTheNextWindow()
+    {
+        var was = new MeetFacts { Kind = MeetKind.Agent, Sort = "National Agent", Bond = "Good" }; was.Man.P.Name = "A"; was.Man.Value = "\u00a35M"; was.Man.Age = 22; was.Man.Until = (2029, 6, 30);
+        var now = new MeetFacts { Kind = MeetKind.Agent }; now.Man.P.Name = "A"; now.Man.Value = "\u00a36M"; MeetRule.Known(now, was);
+        Assert.Equal("\u00a36M", now.Man.Value); Assert.Equal(22, now.Man.Age); Assert.Equal(2029, now.Man.Until.Year); Assert.Equal("National Agent", now.Sort); Assert.Empty(now.Wants);
+    }
+}

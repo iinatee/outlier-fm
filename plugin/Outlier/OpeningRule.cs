@@ -3,7 +3,7 @@ namespace Outlier;
 // When a press conference or a talk is let onto the screen (MatchDayOpen.cs). No Unity or FM types: Outlier.Tests checks it
 internal static class OpeningRule
 {
-    public const float Rest = 0.3f;        // what is waited for its pictures and for FM's own movement once all is said
+    public const float Rest = 0.2f;        // what is waited for its pictures and for FM's own movement once all is said
     public const float Cap = 0.9f;         // and never longer than this in all, whatever is missing
     public const float FadeIn = 0.16f;
     public const float Stay = 0.3f;        // how long a window stays for the one FM opens in its place
@@ -17,4 +17,25 @@ internal static class OpeningRule
     public static bool Stays(bool window, bool shown, bool shut, bool done, float asked) => window && shown && !shut && !done && asked < Answer;
     // and may it go now? next: the one in its place is on the screen
     public static bool Goes(bool next, bool coming, float since) => next || since >= (coming ? Cap + 0.1f : Stay);
+}
+
+// Answers given one after the other without a pause (owner 28 Dec 2026, 23:34, on 0.50: "Interactions are better but need to be so much smoother when clicking through quickly, as I
+// commonly do."). His own log of 0.50: a press every 0.4 to 0.6 s; the next question 185 to 200 ms after it, of which FM took 20; then fades of 240 ms.
+internal static class QuickRule
+{
+    public const float Asked = 0.6f;       // FM says an agent asks for nothing, after an answer, for this long: its own window
+    // Is what was read after a press in, so that it can be shown? all: every ask has an answer; other: it is another question with other answers, all of them with their words,
+    // so nothing of what stood before is taken for new; soon: it was read in the very frame in which FM's page changed, which may be too early for some of it
+    public static bool In(bool all, bool other, bool soon, float since, float most) => since >= most || all && (other ? since > 0 : since > (soon ? 0.15f : 0.05f));
+    public static bool Other(string was, string now, System.Collections.Generic.IReadOnlyList<string> had, System.Collections.Generic.IReadOnlyList<string> has, bool done)
+    {
+        if (done) return true; if (now == "" || now == was || has.Count == 0) return false; bool same = had.Count == has.Count;
+        for (int i = 0; i < has.Count; i++) { if (string.IsNullOrEmpty(has[i])) return false; same &= i < had.Count && had[i] == has[i]; } return !same;
+    }
+    // He goes on quickly: what comes on does so in a moment
+    public static bool Brisk(float since) => since < 2.5f;
+    // Just pressed: the answers not taken stay as they are for a moment, or they would flash when the next ones follow at once
+    public static bool Fresh(float since) => since < 0.2f;
+    // An agent's new terms: a press in the moment they come was meant for what stood there before
+    public static bool Meant(float stand) => stand >= 0.15f;
 }

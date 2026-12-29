@@ -10,6 +10,22 @@ The owner, of 0.50: "Back on key highlights, not shown on full match."
 - **Momentum, the passing maps and the dugout's advice** are worked out by FM's elements in that same page. A second set stands beside it (`matchset.py`, `#OlrFullOr`), made only when a panel is open and FM's page hasn't come, and put away when it does.
 - **Figures go on while a panel is open** beside the play. They were asked for as rarely as with nothing open, and heat maps not at all: enough for a highlight, not for a whole match. With both panels shut nothing more is asked than before.
 - Log: "no page between highlights so far: momentum (yes) and passing (yes) are read from the reserve". Needs the new bundle (gameworld) for momentum and passing; all else is the plugin's.
+## 28 Dec 2026: The interviews before and after a match have the frame of the talks (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 23:45: "Interviews need better framing too." The middle of the page (`MatchGridTalk.Asked`) is three panels: the interviewer before a wall in your club's colour with the question in a bubble, you with your last answer in yours; your answers; previous answers. They keep their places from the first question to the last. The facts at the left and your players at the right are as they were, and so is the team talk. FM is asked for your own picture as well (`DayFacts.You`). Quick answers: the entry below. Off: `[Views] MatchDayPages`.
+
+## 28 Dec 2026: Talks keep up with quick clicking (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 23:34: "Interactions are better but need to be so much smoother when clicking through quickly, as I commonly do." Press conferences, interviews, meetings, short talks and an agent's window. From the log of that session: an answer every 0.4 to 0.6 s, the next question 185 to 200 ms after each, of which FM took about 20, and then fades of 240 ms.
+
+- **The next question** is read in the frame in which FM's page changes, and shown as soon as it is another question with all its answers (`QuickRule.In`, `Other`). Until now two waits of 50 ms stood in between. The team talk is read as before.
+- **An agent's window**, which FM opens anew after every answer, goes on in the one on the screen (`MatchDayOpen.Takes`, `Lands`): only what is another is made, nothing is swapped, and it can be pressed as soon as its answers stand. What was known of the player stays until FM says it again (`MeetRule.Known`).
+- **When an agent names no demands after an answer**, FM's own window comes after 0.6 s, not 1.5. That happened once in the session, and stood still for all of that time. That his demands are on the screen before anything can be agreed is as before.
+- A press within 0.15 s of an agent's new answers is not taken: it was meant for what stood there before.
+- **The other answers** no longer flash grey between two questions: they step back only when FM takes longer than 0.2 s. Fades are 180 ms, and 70 for one who answers again within 2.5 s.
+- A first opening waits 0.2 s at most for faces, not 0.3.
+- **"You said"** stays clear of the line with the agent's details, and its text is in the middle of its room.
+- The log says more of a session (`matchday:`, 400 lines, not 60). Tests: `QuickTests`, `OpeningTests`. The code before it: 767bd6b.
 
 ## 28 Dec 2026: small faults left over from 0.49.0 (NOT YET SEEN IN GAME)
 
