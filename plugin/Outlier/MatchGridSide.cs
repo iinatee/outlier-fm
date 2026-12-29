@@ -102,7 +102,7 @@ internal static partial class MatchGrid
             var a = SetRule.All[i]; if (a.In != ball) continue; if (a.Group != group) { group = a.Group; T(t, 12, at + rh / 2 - 9.5f, w - 24, group, 14, Title); at += rh; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); ReportPlan.Fit(t, 12, at + rh / 2 - 9.5f, (w - pw - 26) * 0.96f, a.Name, Body, Ink); float fh = Math.Min(24, rh - 2);
             var b = t.Add(new Bx { X = w - 12 - pw, Y = R(at + (rh - fh) / 2), W = pw, H = fh, Fill = l is { New: true } ? Field : Olr.Bar, Edge = l is { New: true } ? Olr.Accent : Olr.EdgeStrong, Round = 4, Do = l is { Can: true } ? "ins:" + i : null, Lit = l is { Can: true } });
-            var v = ReportPlan.Fit(b, 9, fh / 2 - 10.4f, (pw - 32) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : Told(said, SetRule.Intent(i, said), l.New)); v.W = pw - 32; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
+            int way = SetRule.Load(i, said); float vx = way != 0 ? 23 : 9; if (way != 0) Lean(b, 8, fh / 2 - 1, way); var v = ReportPlan.Fit(b, vx, fh / 2 - 10.4f, (pw - vx - 23) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : Told(said, way, l.New)); v.W = pw - vx - 23; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
         }
     }
     private static readonly int Groups = SetRule.All.Where(a => a.In).Select(a => a.Group).Distinct().Count() + SetRule.All.Count(a => a.In);       // lines of the longer column
@@ -122,7 +122,7 @@ internal static partial class MatchGrid
     private static Bx MenuIn(StageFacts f, bool left, float w, float h)
     {
         var g = f.Grid; bool ours = f.Now.OursHome, home = left ? !ours : ours; if (g.Menu == (home ? "hteam" : "ateam") && (left ? g.Left == "them" : g.Right == "us")) return Lists(w, h, w - 220, 37, 180, Sets.Select(s => s.Name).ToList(), g.Set[home ? 0 : 1], $"set:{(home ? 0 : 1)}:");
-        if (!left || g.Left != "set" || Ins(f) is not { } i || SetRule.All[i].In == g.Out) return null; var (x, y, fw, fh) = Order(i, SegH, w - 2, GroupsRow(!g.Out, h - 2 - SegH - Foots)); return Lists(w, h, x, y + fh + 2, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh);
+        if (!left || g.Left != "set" || Ins(f) is not { } i || SetRule.All[i].In == g.Out) return null; var (x, y, fw, fh) = Order(i, SegH, w - 2, GroupsRow(!g.Out, h - 2 - SegH - Foots)); return Lists(w, h, x, y + fh + 2, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh, SetRule.Loads(i, f.Set[i]));
     }
     internal static int? Ins(StageFacts f) => f.Grid.Menu.StartsWith("ins:", StringComparison.Ordinal) && int.TryParse(f.Grid.Menu[4..], out int i) && i >= 0 && i < f.Set.Count ? i : null;
 }

@@ -126,6 +126,9 @@ internal static class RecruitPages
             }
     }
 
+    // Fade: this page of FM's lies under one of ours, all of it, and ours is drawn
+    internal static bool Fills(VisualElement page) { foreach (var s in Slots_) if (s.Shown && s.On != null && s.On.Pointer == page.Pointer && s.Stage.On && !s.Stage.Away) return true; return false; }
+
     private static void Drop(Slot s)
     {
         s.Stage.Leave(); s.Stage.Home = true;

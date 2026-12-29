@@ -135,6 +135,17 @@ public class StaffOffersTests
         Assert.Equal(new[] { "Accept", "Negotiate", "Reject" }, cells.Take(3).Select(a => a.Text));
     }
 
+    // 0.49.0: "Head of Youth Develo..." twice in the panel of the chosen one, beside his name and in the row of who has the job now
+    [Theory]
+    [InlineData(2061, 889)]
+    [InlineData(StaffOffersPlan.MinW, StaffOffersPlan.MinH)]
+    public void The_longest_job_stands_whole_beside_the_chosen_one(float w, float h)
+    {
+        var words = In(StaffOffersPlan.Build(Hires.LongJob(), null, w, h)).Select(b => b.Text ?? "").ToList();
+        Assert.Contains("Head of Youth Development", words); Assert.DoesNotContain(words, s => s.StartsWith("Head of Youth") && s.EndsWith("\u2026"));
+        Assert.Contains("Compensation", words); Assert.Contains("Obscure", words);
+    }
+
     [Fact]
     public void Nothing_is_said_to_be_none_before_fm_has_answered()
     {

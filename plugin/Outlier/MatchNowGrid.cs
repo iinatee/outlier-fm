@@ -254,12 +254,12 @@ internal static partial class MatchNow
 
     private static void Beside(Page p, Match m, float now)
     {
-        if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && p.Root.areAncestorsAndSelfDisplayed;
+        if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && NowRule.Beside(p.Tiles?.panel != null, p.Tiles is { panel: not null } t && t.areAncestorsAndSelfDisplayed, m.Clock) && p.Root.areAncestorsAndSelfDisplayed;
         if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); Tipped(p, g, now); return; }
         Figures(g, p.Root.panel?.visualTree, now);
         if (g.Alone < 0) { g.Alone = now; g.Left.New = g.Right.New = true; g.Left.At = g.Right.At = 0; } if (now - g.Alone < 0.15f) return;      // between two of FM's screens there is nothing to stand beside
         if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, m.Figures is { Rounds: > 0 } ? f.Waits : null)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
-        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); Tipped(p, g, now); return; }
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = Head(p, all, k), bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); Tipped(p, g, now); return; }
         foreach (bool left in new[] { true, false })
         {
             var l = left ? g.Left : g.Right; Made(p, l, left ? "olr-match-left" : "olr-match-right", what => { if (_p == p && _m is { } q && !Chosen(p, q, what)) { if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Clicked(p, what); } }, p.Foot?.El); l.Host.pickingMode = PickingMode.Ignore;      // under the rail and beside the panel the mouse is FM's
@@ -270,6 +270,19 @@ internal static partial class MatchNow
         }
         Tipped(p, g, now);
         if (!g.Sided) { g.Sided = true; Note($"beside a highlight: {(now - g.Alone) * 1000:0} ms after it began, drawn {k:0.000} times as large"); }
+    }
+
+    // Preferences > Outlier > Display > Dugout pop-ups: with them off nobody sees or presses what FM opens there. What holds it is kept out of sight, so FM's own times for it
+    // go on, and nothing said before comes up late when they are on again. The advice itself is read elsewhere (Dugout) and stays in our panels
+    private static VisualElement _word; private static bool _quiet, _quietTold; private static float _nextWord;
+    private static void Quieted(Page p, float now)
+    {
+        bool off = Display.Dugout.Is("off");
+        if (_word?.panel == null) { _quiet = false; if (!off || now < _nextWord) return; _nextWord = now + 0.1f; 
+            var said = p.Panel.panel.visualTree.Q("SiVisible_HasDugoutEvent", (string)null); if (said == null) return; var over = said.hierarchy.parent; _word = over == null || over.name == "SIVisible_IsNOTInOverview" ? said : over;      // never what else FM has over the play
+        }
+        if (off == _quiet) return; _quiet = off; _word.style.visibility = off ? Visibility.Hidden : StyleKeyword.Null; _word.style.opacity = off ? 0f : StyleKeyword.Null;
+        if (!_quietTold) { _quietTold = true; Note($"the dugout's pop-ups are {(off ? "kept away" : "back")}"); }
     }
 
     // FM's own word from the dugout, which it opens in the upper left corner during a highlight: moved to the right of what stands there, so that it can be read and

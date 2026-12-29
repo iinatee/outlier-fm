@@ -35,7 +35,7 @@ internal static class Beneath
     {
         for (int i = (_root == null ? 0 : _menu?.hierarchy.childCount ?? 0) - 1; i >= 0; i--)
         {
-            if (_menu.hierarchy[i] is not { } e) continue;
+            if (_menu.hierarchy[i] is not { } e || PageKeep.Away(e)) continue;
             bool on = ClubStage.Showing(e);
             if (e.name == name) return on || coming ? e : null;
             if (on || e.TryCast<SI.Bindable.Panel>() != null) return null;

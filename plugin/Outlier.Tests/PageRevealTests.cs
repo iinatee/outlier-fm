@@ -221,6 +221,25 @@ public class PageRevealTests
         for (int k = 0; k < 8; k++) Assert.False(q.Look(F, true, 40, 5, 4, 0), "FM hasn't answered it yet");
     }
 
+    // ---- after 0.51.0: Outlier's own page lies over it ---------------------------------------------------------
+
+    // his log: Transfers 109 ms, Scouting 113, Training 112, with nothing FM was asked for: 60 to 80 of it after ours was drawn
+    [Fact]
+    public void Outliers_own_page_does_not_wait_for_what_lies_under_it()
+    {
+        var p = new PageReveal(40); int k = 0;
+        for (; k < 60; k++) { p.Ours = k >= 2; if (p.Look(k == 0 ? 0.05f : F, true, 60, 3, 0, k < 2 ? 1 : 0)) break; }
+        Assert.Equal("Outlier's own page is there", p.Why); Assert.Equal(4, k);
+        Assert.Equal(-1, p.Without(40));
+    }
+
+    [Fact]
+    public void Nor_is_it_shown_while_a_part_of_it_is_being_made()
+    {
+        var p = new PageReveal(0) { Ours = true };
+        for (int k = 0; k < 10; k++) Assert.False(p.Look(F, false, 0, 0, 0, 1));
+    }
+
     // what a page was shown without says nothing where FM was not done
     [Fact]
     public void Nothing_is_learned_from_a_page_shown_at_the_cap()
@@ -237,5 +256,24 @@ public class PageRevealTests
     {
         var p = new PageReveal(0) { Short = 1 }; Shown(p, k => k < 5 ? (true, 104, 5, 0, 0) : (true, 0, 5, 5, 0));
         Assert.Equal(0, p.Without(0));
+    }
+
+    // after 0.51.0: the rows of FM's lists come a few a frame
+    [Fact]
+    public void A_page_with_rows_to_come_is_not_shown_whatever_its_tables_say()
+    {
+        var p = new PageReveal(0); float at = 0f;
+        for (int k = 0; k < 30; k++) { p.Coming = true; Assert.False(p.Look(0.018f, false, 0, 1, 1, 0), $"after {at * 1000:0} ms"); at += 0.018f; }     // half a second, two of its rows full
+        p.Coming = false; int n = 0;
+        while (!p.Look(0.018f, n == 0, 0, 1, 1, 0)) Assert.True(++n < 6);
+        Assert.Equal("filled, nothing open", p.Why); Assert.InRange(p.Age, 0f, 0.09f);                    // and what its rows took counts towards none of the waits
+    }
+
+    [Fact]
+    public void Rows_that_never_end_do_not_keep_a_page_away()
+    {
+        var p = new PageReveal(0) { Coming = true }; float at = 0f;
+        while (!p.Look(0.03f, true, 40, 1, 0, 0)) { at += 0.03f; Assert.True(at < 1f); }
+        Assert.StartsWith("cap", p.Why); Assert.InRange(at, PageReveal.RowsCap - 0.05f, PageReveal.RowsCap + 0.05f);
     }
 }

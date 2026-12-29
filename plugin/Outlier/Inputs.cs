@@ -4,12 +4,12 @@ using UnityEngine.InputSystem;
 
 namespace Outlier;
 
-// 0.8.1 (WTS idea 23, Mouse 4 / Mouse 5 for Back and Continue): FIRST A LOOK, NO BINDING. FM 27 reads input through
+// 0.8.1 (WTS idea 23, Mouse 4 / Mouse 5 for Back and Continue): a look first. FM 27 reads input through
 // Unity's Input System with its own rebindable actions (FM.Input.GameInputManager: AddRuntimeBinding, interactive
 // rebinding), so the side buttons may already be bindable in FM's own Preferences, or already bound. Which actions are
 // FM's Back and Continue can't be read offline (the action asset sits in a bundle Outlier doesn't patch). So this logs,
 // twice (a minute after start, and once a career is loaded), every enabled action whose name says back, forward,
-// continue, cancel or history, and any action already bound to the mouse's side buttons. Binding comes after that run.
+// continue, cancel or history, and any action already bound to the mouse's side buttons. The binding itself: Keep.
 internal static class Inputs
 {
     private static int _looks;
@@ -41,35 +41,33 @@ internal static class Inputs
             Out.Line($"inputs: {(sideButton ? "SIDE BUTTON " : "")}{text}");
         }
         Out.Line($"inputs: look {_looks}{(_looks == 2 ? " (career loaded)" : "")}: {n} enabled actions, {shown} shown above, {side} on the mouse's side buttons");
-        if (_looks == 2) BindSide(list);
     }
 
     // 0.9.3 (WTS idea 23; the owner 21 Dec 21:09, after trying 0.9.2's back = Continue: "I want the forward button to
-    // continue, and the back button to go back"). The 0.8.1 run's look at FM's actions: Navigation/Continue [pad North,
-    // Space]; Navigation/Forward [right arrow, mouse forward, virtual mouse forward]; Global/Cancel [Escape, left arrow,
-    // pad East] - FM's back (left arrow mirrors Forward's right arrow); nothing on the mouse back button. So, for this
-    // session only (FM's key settings are not written):
-    //   - the mouse forward button joins Continue (FM's own GameInputManager.AddRuntimeBinding), and Forward's mouse
-    //     forward binding gets an empty override path (the Input System's way to turn one binding off), so one press
-    //     can't both continue and go forward a screen; the right arrow still goes forward;
-    //   - the mouse back button joins Cancel, FM's back.
-    // FM may rebuild its bindings (a device change, its own rebinding screen): Keep re-checks every 10 s and puts back
-    // whatever went (one log line each time).
-    private const string FwdPath = "<Mouse>/forwardButton", BackPath = "<Mouse>/backButton";
-    private static InputAction _cont, _fwd, _cancel;
+    // continue, and the back button to go back"), for this session only (FM's key settings are not written): the mouse forward button
+    // joins Continue (FM's own GameInputManager.AddRuntimeBinding), and Forward's mouse forward binding gets an empty override path (the
+    // Input System's way to turn one binding off), so one press can't both continue and go forward a screen; the right arrow still does.
+    //
+    // After 0.50.0 (owner 29 Dec 2026: "My front mouse button doesn't continue anymore either - what happened there?"). Up to then this was
+    // tried once, a minute after the start, with the actions FM had switched on in that moment. FM has Back on the mouse back button, switched
+    // on only where there is a page to go back to: with any page but Home open, the back button "was taken" and both were left as they were;
+    // where Continue was off in that moment (a window, a talk) it wasn't found at all. In the owner's logs of 0.36 to 0.50 it was never bound,
+    // in those where nobody had left Home by then it always was. Now:
+    //   - the actions are looked up in FM's own set of them (InputActionMap), on or off, as soon as a career is there, and again until they are;
+    //   - the back button is FM's: it goes back by itself. Outlier puts nothing on it any more;
+    //   - only something else on the forward button (SideRule) leaves it alone.
+    // FM may build its bindings again (a device change, its own rebinding screen): looked at every 5 s, and put back.
+    private const string FwdPath = "<Mouse>/forwardButton", Forward = "forwardButton";
+    private const float Try = 1f, Again = 5f;
+    private static InputAction _cont;
     private static float _keepAt;
-    private static int _redone;
+    private static int _redone, _whys;
+    private static string _why = "";
 
-    private static bool Has(InputAction a, string control, bool live)
+    private static bool Has(InputAction a, string control)
     {
         var b = a.bindings;
-        for (int i = 0; i < b.Count; i++)
-        {
-            var x = b[i];
-            string path = live ? x.effectivePath : x.path;
-            if (!string.IsNullOrEmpty(path) && path.IndexOf(control, StringComparison.OrdinalIgnoreCase) >= 0
-                && (path.StartsWith("<Mouse>", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Mouse", StringComparison.OrdinalIgnoreCase))) return true;
-        }
+        for (int i = 0; i < b.Count; i++) if (SideRule.On(b[i].effectivePath, control)) return true;
         return false;
     }
 
@@ -80,82 +78,61 @@ internal static class Inputs
         bool found = false;
         for (int i = 0; i < b.Count; i++)
         {
-            string path = b[i].path ?? "";
-            if (path.IndexOf("forwardButton", StringComparison.OrdinalIgnoreCase) < 0) continue;
-            if (!(path.StartsWith("<Mouse>", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Mouse", StringComparison.OrdinalIgnoreCase))) continue;
+            if (!SideRule.On(b[i].path, Forward)) continue;
             found = true;
             if (b[i].effectivePath != "") a.ApplyBindingOverride(i, "");
         }
         return found;
     }
 
-    private static InputAction Find(Il2CppSystem.Collections.Generic.List<InputAction> list, string map, string name)
+    private static void Keep(float now)
     {
-        for (int i = 0; i < list.Count; i++)
-        {
-            var a = list[i];
-            if (a != null && string.Equals(a.name, name, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(a.actionMap?.name, map, StringComparison.OrdinalIgnoreCase)) return a;
-        }
-        return null;
-    }
-
-    private static void BindSide(Il2CppSystem.Collections.Generic.List<InputAction> list)
-    {
+        if (now < _keepAt || League.BeforeCareer) return;
+        _keepAt = now + (_cont == null ? Try : Again);
         if (!Settings.On("MouseSideButtons")) return;
-        _cont = Find(list, "Navigation", "Continue");
-        _fwd = Find(list, "Navigation", "Forward");
-        _cancel = Find(list, "Global", "Cancel");
-        if (_cont == null || _cancel == null)
-        { Out.Line($"inputs: side buttons not bound: {(_cont == null ? "no Navigation/Continue" : "")}{(_cont == null && _cancel == null ? ", " : "")}{(_cancel == null ? "no Global/Cancel" : "")}"); _cont = _cancel = null; return; }
-        // anything else already on the back button (FM or the player): leave both buttons alone
-        for (int i = 0; i < list.Count; i++)
-        {
-            var a = list[i];
-            if (a == null || a.Pointer == _cancel.Pointer) continue;
-            if (Has(a, "backButton", true)) { Out.Line($"inputs: the mouse back button is already bound ({Short(a.ToString() ?? "")}): side buttons left as they are"); _cont = _cancel = null; return; }
-        }
-        Apply("bound");
-        _keepAt = UnityEngine.Time.realtimeSinceStartup + 10f;
+        try { Bind(); }
+        catch (Exception e) { _keepAt = now + 30f; Why("binding it failed: " + Settings.FirstLine(e.Message)); }
     }
 
-    private static void Apply(string what)
+    private static void Bind()
     {
-        try
+        var list = new Il2CppSystem.Collections.Generic.List<InputAction>();
+        InputSystem.ListEnabledActions(list);
+        // FM's own set of actions, by any one that is on now: Continue itself may be off
+        InputActionMap map = null;
+        for (int i = 0; i < list.Count && map == null; i++)
         {
-            var done = new System.Collections.Generic.List<string>();
-            if (!Has(_cont, "forwardButton", true)) { FM.Input.GameInputManager.AddRuntimeBinding(_cont, FwdPath); done.Add("forward = Continue"); }
-            if (_fwd != null && Has(_fwd, "forwardButton", true) && QuietForward(_fwd)) done.Add("Forward's mouse binding off");
-            if (!Has(_cancel, "backButton", true)) { FM.Input.GameInputManager.AddRuntimeBinding(_cancel, BackPath); done.Add("back = Cancel (FM's back)"); }
-            if (done.Count > 0 && _redone++ < 6)
-                Out.Line($"inputs: mouse side buttons {what}: {string.Join(", ", done)}; now {Short(_cont.ToString() ?? "")} | {Short(_cancel.ToString() ?? "")}");
+            var m = list[i]?.actionMap;
+            if (m == null) continue;
+            var n = SideRule.Map.Equals(m.name, StringComparison.OrdinalIgnoreCase) ? m : m.asset?.FindActionMap(SideRule.Map, false);
+            if (n?.FindAction(SideRule.Continue, false) != null) map = n;
         }
-        catch (Exception e) { Out.Line("inputs: binding the mouse side buttons failed: " + Settings.FirstLine(e.Message)); _cont = _cancel = null; }
+        if (map == null) { Why("FM's Continue wasn't found among its actions"); return; }
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] is { } a && SideRule.Other(a.actionMap?.name, a.name) && Has(a, Forward)) { _cont = null; Why($"something else is on it ({Short(a.ToString() ?? "")})"); return; }
+        var cont = map.FindAction(SideRule.Continue, false); var fwd = map.FindAction(SideRule.Forward, false);
+        bool first = _cont == null, put = false, off = false;
+        if (!Has(cont, Forward)) { FM.Input.GameInputManager.AddRuntimeBinding(cont, FwdPath); put = true; }
+        if (fwd != null && Has(fwd, Forward)) off = QuietForward(fwd);
+        _cont = cont; _why = "";
+        if ((put || off || first) && _redone++ < 6)
+            Out.Line($"inputs: the mouse's forward button {(first ? "presses Continue" : "was put back on Continue")}{(off ? ", and no longer goes forward a page" : "")}: {Short(cont.ToString() ?? "")}{(cont.enabled ? "" : " (off in this moment)")}");
     }
+    private static void Why(string s) { if (s != _why && _whys++ < 6) Out.Line("inputs: the mouse's forward button is left as it is: " + s); _why = s; }
 
-    // 0.9.3: The owner's forward side button did nothing in 0.9.2, even with FM's own Navigation/Forward binding on it. So
-    // every side button press Unity sees is logged (8 of each). 0.9.6: the keyboard key names 0.9.3 logged are gone (the
-    // 0.9.4 run answered the question: both buttons reach FM; they recorded what was typed).
+    // 0.9.3: every side button press Unity sees is logged (8 of each). By whether it is down, not by Unity's "pressed in this frame":
+    // Outlier isn't there in every frame
     private static int _fwdSeen, _backSeen;
+    private static bool _fwdDown, _backDown;
     private static void Watch()
     {
         if (_fwdSeen >= 8 && _backSeen >= 8) return;
         var m = Mouse.current;
-        if (m != null)
-        {
-            if (m.forwardButton.wasPressedThisFrame && _fwdSeen++ < 8)
-                Out.Line($"inputs: mouse FORWARD side button pressed (seen by FM's input){(_cont != null ? "; Continue is on it" : "")}");
-            if (m.backButton.wasPressedThisFrame && _backSeen++ < 8)
-                Out.Line($"inputs: mouse BACK side button pressed (seen by FM's input){(_cancel != null ? "; FM's back (Cancel) is on it" : "")}");
-        }
-    }
-
-    // Every 10 s once bound: put back anything FM took away.
-    private static void Keep(float now)
-    {
-        if (_cont == null || now < _keepAt) return;
-        _keepAt = now + 10f;
-        Apply("put back");
+        if (m == null) return;
+        bool f = m.forwardButton.isPressed, b = m.backButton.isPressed;
+        if (f && !_fwdDown && _fwdSeen++ < 8) Out.Line($"inputs: mouse FORWARD side button pressed (seen by FM's input){(_cont == null ? "" : _cont.enabled ? "; Continue is on it" : "; Continue is on it, but FM has it off now")}");
+        if (b && !_backDown && _backSeen++ < 8) Out.Line("inputs: mouse BACK side button pressed (seen by FM's input)");
+        _fwdDown = f; _backDown = b;
     }
 
     private static string Short(string s) => s.Length > 160 ? s.Substring(0, 160) + "..." : s;

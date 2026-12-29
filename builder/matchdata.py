@@ -420,21 +420,23 @@ def _now(p, side):
     _read(p, now)
 
 
-def _read(p, parent):
-    """what the plugin reads off FM's own elements, out of the screen: both passing maps, the momentum, the dugout with its buttons"""
+def _read(p, parent, of='match', dugout=True):
+    """what the plugin reads off FM's own elements, out of the screen: both passing maps, the momentum, the dugout with its buttons.
+    of: what FM calls the match on that page; one that is over has no dugout"""
     t = p.t; read = p.box(parent, 'OlrNowRead', position='absolute', left=NOW_AWAY, top=0.0, width=1200.0, height=760.0, opacity=0.0)
     s = 'TeamPassMap_4x6'
     for i, which in enumerate(('Home', 'Away')):
         # not through FM's own function (as in _passing): that keeps the map it was given at kick-off, an empty one, for the whole match (0.20, 0.21.1).
         # Nothing but the plugin's own ask may hold the map either, or FM doesn't work it out again: so no size of the pitch from it
-        names = p.under(read, f'OlrNow{which}', team=f'match.{which}Team', kittype='match.KitShirtStyle', isHomeTeam=NO if i else YES, tactic='match.Tactic', passmap=f'match.{which}PassMap')
+        names = p.under(read, f'OlrNow{which}', team=f'{of}.{which}Team', kittype=f'{of}.KitShirtStyle', isHomeTeam=NO if i else YES, **({'tactic': 'match.Tactic'} if of == 'match' else {}), passmap=f'{of}.{which}PassMap')
         p.put(names, position='absolute', left=i * 560.0, top=0.0, width=525.0, height=340.0, **_gap())
         shown = p.bare(names, s, p.find(s, 'FMPassMapPanel'), f'OlrNowPass{i}', ['colours-pass-maps-key', 'flex-grow-class'], flex_grow=1, **_gap())
         d = t.sd(t.refs[shown])['data']
         for size, metres in (('PitchLength', 105.0), ('PitchWidth', 68.0)): d.update({size: metres, size + '_UxmlAttributeFlags': 1}); d.update({size + 'Binding_UxmlAttributeFlags': 0}); d[size + 'Binding']['m_path'] = ''
         _set(t, shown, Orientation=1)                 # lying down, as on Last Match
-    s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation='match.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
+    s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation=f'{of}.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
     p.bare(names, s, p.find(s, 'FMMatchMomentumChart'), 'OlrNowMomentum', ['graph_datavis_accent_background'], flex_grow=1)
+    if not dugout: return read
     p.instance(p.box(read, 'OlrNowDugoutRoom', position='absolute', left=560.0, top=380.0, width=470.0, height=330.0), DUGOUT, 'OlrNowDugout', ['flex-grow-class'], flex_grow=1); return read
 
 
@@ -487,3 +489,12 @@ def place_breaks(ctx):
         like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias')); new = _instance(t, at, like, *BREAK, 1794960001 + i, []); _data(t, new)['name'] = 'OlrBreakAt'
         ink.put(new, position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, flex_grow=0, overflow='hidden', **_gap()); ink.save(); t.save()
     return 'both reports'
+
+
+@_on(GLOBAL, "Match report of a finished match: what the plugin's page reads, beside FM's report")
+def past(ctx):
+    """The report of a match that is over, opened from Fixtures and the like (PastMatchTeamReport), is the plugin's (MatchPast.cs). FM calls the match `fixture` there"""
+    p = Page(ctx, 'PastMatchTeamReport', start=1794600000); at = _only([r for r in p.t.refs if _kind(p.t, r) == 'BindingRoot'], "the page's root")
+    read = _read(p, p.box(at, 'OlrPast', position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden'), 'fixture', False); s = 'xGStoryTile_4x4'
+    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='fixture.XgValue', team='fixture.HomeTeam', TeamRequestingReport='fixture.HomeTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1); p.save(); return 'four elements to be read'

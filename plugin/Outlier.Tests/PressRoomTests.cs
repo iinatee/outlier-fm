@@ -125,3 +125,79 @@ public class OpeningTests
         Assert.True(OpeningRule.Goes(true, false, 0)); Assert.False(OpeningRule.Goes(false, false, 0.1f)); Assert.True(OpeningRule.Goes(false, false, 0.31f)); Assert.False(OpeningRule.Goes(false, true, 0.5f)); Assert.True(OpeningRule.Goes(false, true, 1.1f));
     }
 }
+
+// How they leave it (AwayRule.cs)
+public class AwayTests
+{
+    [Fact]
+    public void AWindowLeavesAtOnceAndAnInterviewWaitsForTheNextPage()
+    {
+        Assert.True(AwayRule.Goes(true, true, 1, 0));
+        Assert.False(AwayRule.Goes(false, false, 1, 0)); Assert.True(AwayRule.Goes(false, false, 2, 0.02f));
+        Assert.False(AwayRule.Goes(false, true, 9, 0.3f)); Assert.True(AwayRule.Goes(false, true, 40, AwayRule.Next));
+    }
+
+    [Fact]
+    public void ThePageHeComesBackToIsWholeBeforeAnythingOfItIsSeen()
+    {
+        // Messages, which FM opens anew after a press conference: not Home, which stands there meanwhile
+        Assert.False(AwayRule.Whole(true, false, true, true, true, 0.1f)); Assert.False(AwayRule.Whole(false, true, true, true, true, 0.1f)); Assert.True(AwayRule.Whole(true, true, true, true, true, 0.1f));
+        Assert.True(AwayRule.Whole(true, false, true, true, true, AwayRule.Begins));                 // FM opened nothing
+        Assert.True(AwayRule.Whole(true, false, false, true, true, AwayRule.Settles));               // a meeting: the page under it was there all the time
+        // FM's own part still moving off, or the list not back: waited for, but not for good
+        foreach (var (off, list) in new[] { (false, true), (true, false) }) { Assert.False(AwayRule.Whole(true, true, true, off, list, 0.3f)); Assert.True(AwayRule.Whole(true, true, true, off, list, AwayRule.Gone)); }
+        Assert.False(AwayRule.Whole(false, true, true, true, true, 1));                              // never an empty page
+    }
+
+    [Fact]
+    public void ItFadesInOneGoAndNotAtAllWithoutMotion()
+    {
+        float was = 1.1f; for (float t = 0; t < AwayRule.Fade; t += 0.016f) { float now = AwayRule.Seen(t, 1); Assert.True(now < was); was = now; }
+        Assert.Equal(1, AwayRule.Seen(0, 1)); Assert.Equal(0, AwayRule.Seen(AwayRule.Fade, 1)); Assert.Equal(0, AwayRule.Seen(0, 0)); Assert.True(AwayRule.Seen(0.05, 0.5f) < AwayRule.Seen(0.05, 1));
+    }
+
+    [Fact]
+    public void ThePictureOfAPressConferenceFadesWhereThatOfAPageGoesAtOnce()
+    {
+        foreach (bool parts in new[] { false, true })
+        {
+            var r = new PagePictureRule(); r.Hold(parts); r.Look(0.016f, true, true, false, false, 1); Assert.True(r.Shields); Assert.Equal(1, r.Alpha);
+            for (int i = 0; i < 2; i++) r.Look(0.016f, true, true, false, true, 1);
+            Assert.Equal(parts ? PagePictureRule.Is.Leaves : PagePictureRule.Is.Off, r.At); if (!parts) continue;
+            Assert.False(r.Shields); int n = 0; float was = 1; while (r.At == PagePictureRule.Is.Leaves && n++ < 60) { r.Look(0.016f, true, true, false, true, 1); Assert.True(r.Alpha <= was); was = r.Alpha; }
+            Assert.InRange(n, 9, 12); r.Hold(); Assert.False(r.Parts);
+        }
+        // and where the page never comes, it still doesn't stay for good
+        var s = new PagePictureRule(); s.Hold(true); for (int i = 0; i < 300; i++) s.Look(0.016f, true, true, false, false, 1); Assert.Equal(PagePictureRule.Is.Off, s.At);
+    }
+}
+
+// Answers given one after the other without a pause (QuickRule)
+public class QuickTests
+{
+    private static readonly string[] Old = { "Yes", "No" }, New = { "Never", "Always" };
+
+    [Fact]
+    public void AnotherQuestionIsShownAtOnceAndTheOldOneNeverForIt()
+    {
+        Assert.True(QuickRule.Other("How?", "Why?", Old, New, false)); Assert.False(QuickRule.Other("How?", "How?", Old, New, false)); Assert.False(QuickRule.Other("How?", "Why?", Old, Old, false));
+        Assert.False(QuickRule.Other("How?", "Why?", Old, new[] { "Never", "" }, false)); Assert.False(QuickRule.Other("How?", "Why?", Old, System.Array.Empty<string>(), false)); Assert.False(QuickRule.Other("How?", "", Old, New, false)); Assert.True(QuickRule.Other("How?", "", Old, System.Array.Empty<string>(), true));
+        Assert.True(QuickRule.In(true, true, true, 0.005f, 0.7f)); Assert.False(QuickRule.In(true, true, true, 0, 0.7f)); Assert.False(QuickRule.In(false, true, true, 0.3f, 0.7f));
+        Assert.False(QuickRule.In(true, false, true, 0.1f, 0.7f)); Assert.True(QuickRule.In(true, false, true, 0.16f, 0.7f)); Assert.True(QuickRule.In(true, false, false, 0.06f, 0.7f)); Assert.True(QuickRule.In(false, false, false, 0.7f, 0.7f));
+    }
+
+    [Fact]
+    public void APressAtHisPaceCountsAndOneInTheMomentNewTermsComeDoesNot()
+    {
+        // 0.4 s between two presses, the new window there after 0.13
+        Assert.True(QuickRule.Meant(0.4f - 0.13f)); Assert.False(QuickRule.Meant(0.05f)); Assert.True(QuickRule.Brisk(0.6f)); Assert.False(QuickRule.Brisk(4));
+    }
+
+    [Fact]
+    public void WhatWasKnownOfHimStaysInTheNextWindow()
+    {
+        var was = new MeetFacts { Kind = MeetKind.Agent, Sort = "National Agent", Bond = "Good" }; was.Man.P.Name = "A"; was.Man.Value = "\u00a35M"; was.Man.Age = 22; was.Man.Until = (2029, 6, 30);
+        var now = new MeetFacts { Kind = MeetKind.Agent }; now.Man.P.Name = "A"; now.Man.Value = "\u00a36M"; MeetRule.Known(now, was);
+        Assert.Equal("\u00a36M", now.Man.Value); Assert.Equal(22, now.Man.Age); Assert.Equal(2029, now.Man.Until.Year); Assert.Equal("National Agent", now.Sort); Assert.Empty(now.Wants);
+    }
+}

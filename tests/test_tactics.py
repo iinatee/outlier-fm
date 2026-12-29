@@ -152,3 +152,13 @@ def test_a_button_without_a_ground_stays_light_under_the_mouse():
         seen = [on(s) for s in steps]
         assert seen[-1] - seen[0] > 12 and max(seen) <= seen[-1] + 1, theme
         assert max(abs(a - b) for a, b in zip(c[light['--colours-tactics-base-00']][:3], c['--olr-action-hover'][:3])) > 12, theme
+
+
+def test_the_plugin_finds_what_makes_a_tactic_more_intense():
+    """the four instructions and the place of their count go by names the plugin looks for (IntensityRule.cs, IntensityMarks.cs)"""
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'IntensityRule.cs'), encoding='utf-8').read()
+    marks = open(os.path.join(ROOT, 'plugin', 'Outlier', 'IntensityMarks.cs'), encoding='utf-8').read()
+    page = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read()
+    assert set(re.findall(r'\("(Olr\w+)", "', rule)) == set(tactics.LOADS.values()) and len(tactics.LOADS) == 4
+    for name in ('OlrIntensity', 'OlrSides', 'OlrTeamInstructions', 'OlrInPossession', 'OlrOutOfPossession', 'OlrChoices', 'OlrChoice', 'OlrStepsHead', 'OlrSet'):
+        assert f'"{name}"' in marks and f"'{name}'" in page, name

@@ -313,8 +313,8 @@ internal static partial class MatchGrid
         int rows = Math.Max(11, all.Count); float rh = list == null ? TeamRow(h) : (h - 2 - TeamTop - 3) / rows;
         for (int i = 0; i < all.Count && i < rows; i++)
         {
-            var m = all[i]; bool chosen = f.Grid.Open == "man:" + m.Id, gone = list != null && m.Off > 0 && !s.Men.Contains(m); uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
-            Spot(r, px, mid, spot, m.Pos, Math.Min(20, rh - 4)); if (faces) { float d = Math.Min(FaceIn - 4, rh - 1); Faced(r, rx + (FaceIn - 4 - d) / 2, mid - d / 2, d, m, f.Now, 1, Ring); } if (list != null && i > 0 && m.On > 0 && all[i - 1].On <= 0) r.Add(new Bx { X = 8, W = iw - 16, H = 1, Fill = Olr.Edge }); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "" && !slim) T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); if (gone) marks.Insert(0, Minute(m.Off, Olr.BadText)); while (marks.Count > (gone ? 1 : 0) && (faces ? !Whole(m.Says, room - marks.Sum(k => k.W + 4)) : room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2)))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
+            var m = all[i]; bool chosen = f.Grid.Open == "man:" + m.Id, gone = list != null && m.Off > 0, harm = Bad(m) && !gone; uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : harm ? Olr.Harm : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : harm ? HarmA : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
+            Spot(r, px, mid, spot, m.Pos, Math.Min(20, rh - 4)); if (faces) { float d = Math.Min(FaceIn - 4, rh - 1); Faced(r, rx + (FaceIn - 4 - d) / 2, mid - d / 2, d, m, f.Now, 1, Ring); } if (list != null && i > 0 && (m.On > 0 || m.Came) && all[i - 1] is { On: <= 0, Came: false }) r.Add(new Bx { X = 8, W = iw - 16, H = 1, Fill = Olr.Edge }); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "" && !slim) T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); if (gone) marks.Insert(0, Minute(m.Off, Olr.BadText)); Leave(marks, m, gone ? 1 : 0, had => faces ? Whole(m.Says, room - had) : room - had >= Math.Min(74, Room(m.Says, Body - 2))); float need = marks.Sum(k => k.W + 4);
             float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body, gone ? Soft : Ink); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
             for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); if (lines[j].How == 'a') { Framed(r, ends[j], mid, Value(m, lines[j].At) is > 0 and var avg ? avg : 0, v, $"v{i}-{j}", AvgW(ws[j])); continue; } T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
             Rating(r, right, mid, m.Rating, "mark" + i);
@@ -333,13 +333,32 @@ internal static partial class MatchGrid
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
     internal static List<Bx> Signs(NowMan m)
     {
-        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
+        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); if (m.Hurt) l.Add(Inj(m, true));
         if (m.On > 0) l.Add(Minute(m.On, Good)); return l;
     }
+    // As many of them as leave his name its room: an injury first gives up its word, and is the last to go
+    internal static void Leave(List<Bx> marks, NowMan m, int least, Func<float, bool> fits)
+    {
+        bool Fits() => fits(marks.Sum(k => k.W + 4)); int At() => marks.FindIndex(k => k.Sig == Hurts); if (!Fits() && At() is >= 0 and var i) marks[i] = Inj(m);
+        while (marks.Count > least && !Fits()) { int k = marks.Count - 1; if (k > least && marks[k].Sig == Hurts) k--; marks.RemoveAt(k); }
+    }
     private static Bx Minute(int at, uint ink) { string s = at + "'"; return new Bx { W = Wide(s, 12) + 2, H = 17, Text = s, Size = 12, Ink = ink }; }
-    // Hurt: an orange square with a cross, no wider than a card, so that no name gives way to it (it was "Inj" in letters until 24 Dec 2026)
-    internal const float InjW = 13;
-    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = Olr.Still, Round = 2 }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
+    // Hurt: a cross, in white on red where he has to come off, in orange within a line where he can play on, with the word beside it where there is room (owner 29 Dec 2026:
+    // "It's really unclear when a player is injured"; Fm Skin/screens/matchday-overhaul/v12-injury-intensity, "Build both as drawn")
+    internal const float InjW = 16; private const string Hurts = "hurt";
+    internal const float HarmA = 0.2f;      // the ground of the row of one who has to come off
+    internal static bool Bad(NowMan m) => m.Hurt && m.Harm > 1;
+    internal static uint HarmLine(bool knock) => knock ? Olr.Still : Olr.Harm;
+    internal static uint HarmWord(bool knock) => knock ? Olr.Still : Olr.BadText;
+    // what it means for the match; nothing once he is off, or while FM hasn't said how bad it is
+    internal static string HarmMeans(NowMan m) => m.Off > 0 || m.Harm == 0 ? "" : m.Knock ? "Can play on" : "Has to come off";
+    internal static Bx Inj(NowMan m, bool word = false) => Inj(m.Knock, word, HarmMeans(m));
+    internal static Bx Inj(bool knock, bool word = false, string means = "")
+    {
+        string s = NowRule.Harmed(knock); uint ink = knock ? Olr.Still : White; float w = word ? InjW + 1 + Wide(s, 11.5f) + 6 : InjW;
+        var b = new Bx { W = w, H = InjW, Fill = knock ? Olr.Knock : Olr.Harm, Edge = knock ? Olr.Still : null, Round = 3, Sig = Hurts, TipTitle = s, Tip = means == "" ? new() : new() { ("", means) } };
+        float o = knock ? -1 : 0; b.Add(new Bx { X = 6 + o, Y = 3 + o, W = 4, H = 10, Fill = ink }); b.Add(new Bx { X = 3 + o, Y = 6 + o, W = 10, H = 4, Fill = ink }); if (word) T(b, InjW + 1 + o, InjW / 2 - 8.1f + o, w - InjW - 2, s, 11.5f, ink, true); return b;
+    }
     // The widest that may stand in a column; from a hundred on it is a figure wider, for all eleven alike
     private static string Widest(NowSide s, Line l)
     {
@@ -352,11 +371,11 @@ internal static partial class MatchGrid
         string on = f.Grid.Menu; if (on is not ("hteam" or "ateam")) return null; bool home = on == "hteam"; var (x, y, pw, _) = Place(on, w, h); return Lists(w, h, x + pw - 189, y + 36, 180, Sets.Select(s => s.Name).ToList(), f.Grid.Set[home ? 0 : 1], $"set:{(home ? 0 : 1)}:");
     }
     // A list under the field it belongs to, or over it where there is no room under it; a press beside it closes it. high: the field's
-    internal static Bx Lists(float w, float h, float x, float y, float lw, IReadOnlyList<string> l, int now, string act, float high = 28)
+    internal static Bx Lists(float w, float h, float x, float y, float lw, IReadOnlyList<string> l, int now, string act, float high = 28, int[] ways = null)
     {
         const float rh = 28; float all = l.Count * rh + 10; if (y + all > h - 2) y = Math.Max(2, y - high - 4 - all); x = Math.Clamp(x, 2, Math.Max(2, w - lw - 2));
         var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = all, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "menu:stay" });
-        for (int i = 0; i < l.Count; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 4, Do = act + i, Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); ReportPlan.Fit(r, 9, rh / 2 - 9.5f, lw - 28, l[i], Body, i == now ? White : Ink); }
+        for (int i = 0; i < l.Count; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 4, Do = act + i, Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); int way = ways != null && i < ways.Length ? ways[i] : 0; float lx = ways?.Any(q => q != 0) == true ? 25 : 9; if (way != 0) Lean(r, 9, rh / 2 - 1, way); ReportPlan.Fit(r, lx, rh / 2 - 9.5f, lw - lx - 19, l[i], Body, way > 0 ? Raise : way < 0 ? Lower : i == now ? White : Ink); }
         return page;
     }
 

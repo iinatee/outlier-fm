@@ -66,7 +66,7 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // The owner 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
@@ -76,8 +76,26 @@ public class PrefPlanTests : IDisposable
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint", "view" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
-        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }, on[2]);
+        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }.Prepend("dugout").ToArray(), on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);
+    }
+
+    // The owner 29 Dec 2026 01:10: "Implement a setting to turn off dugout popups"
+    [Fact]
+    public void What_the_dugout_says_over_the_play_can_be_turned_off_and_is_on_until_then()
+    {
+        static List<string> Of(Bx b) => All(b).Where(x => x.Do?.StartsWith("dugout:") == true).Select(x => x.Do).ToList();
+        Assert.Equal("on", Display.Dugout.First); Assert.Contains(Display.Dugout, Display.All); string was = Display.Dugout.Now;
+        try
+        {
+            foreach (var (now, other) in new[] { ("on", "dugout:off"), ("off", "dugout:on") })
+            {
+                Display.Dugout.Choose(now); var s = new PrefPlan.State { Page = PrefPlan.Shown }; var page = PrefPlan.Make(1320, 651, s);
+                Assert.Equal(new[] { other }, Of(page)); Assert.Equal(new[] { other }, Of(PrefPlan.Choices(Display.Dugout, "dugout")));      // on its page, and in the settings during a match
+                var match = page.Kids.Single(k => k.Key == "match"); Assert.True(match.Y + match.H <= page.H - 34);
+            }
+        }
+        finally { Display.Dugout.Choose(was); }
     }
 
     // The owner 28 Dec 2026 15:22, of the list of main pages: "a preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9"

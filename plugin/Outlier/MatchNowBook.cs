@@ -15,7 +15,7 @@ internal sealed class NowSaid
     public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "", Plays = "";
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
     public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
-    public bool? Yellow, Red, Hurt;
+    public bool? Yellow, Red, Hurt; public int Harm;
     public object Row, Who;                                                   // FM's own of it, and of the player
 }
 
@@ -38,11 +38,25 @@ internal sealed class NowBook
         if (rows.Count < 7 || rows.Any(r => r.No <= 0)) return false;
         var s = _f.Of(home); var all = _men[home ? 0 : 1];
         var nos = rows.Select(r => r.No).ToList(); _made.RemoveAll(q => q.Home == home && (nos.Contains(q.On) || !nos.Contains(q.Off) || _f.Minute > q.At + 5)); foreach (var q in _made) if (q.Home == home) nos[nos.IndexOf(q.Off)] = q.On;      // FM's list is behind
-        var on = nos.Select(n => all[n]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
+        var on = nos.Select(n => all[n]).Distinct().OrderBy(NowRule.Stands).ThenBy(m => m.No).ToList();
         s.Men.Clear(); s.Men.AddRange(on.Take(11));
         s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No));
         Swapped(home, s.Men.Select(m => m.No).ToHashSet());
         return true;
+    }
+
+    // A match that is over, all of a side's men at once: who began it and who came on (PastRule.Sort)
+    public void Whole(bool home, IReadOnlyList<NowSaid> rows, HashSet<int> began, HashSet<int> unsaid)
+    {
+        foreach (var r in rows) if (r.No > 0) Take(home, r); var s = _f.Of(home); var all = _men[home ? 0 : 1].Values; foreach (var m in all) m.Came = unsaid.Contains(m.No);
+        s.Men.Clear(); s.Men.AddRange(all.Where(m => began.Contains(m.No)).OrderBy(NowRule.Stands).ThenBy(m => m.No)); s.Rest.Clear(); s.Rest.AddRange(all.Where(m => !began.Contains(m.No)).OrderBy(m => m.No));
+    }
+
+    // Where the tactic has them, by number: with the ball and without. A man who comes on keeps what the one before him had until it is said of him. True: they stand in another order now
+    public bool Lie(bool home, IEnumerable<(int No, int With, int Without)> places)
+    {
+        var all = _men[home ? 0 : 1]; foreach (var (no, with, without) in places) if (no > 0 && all.TryGetValue(no, out var m) && NowRule.Lies(m.Pos, with, without) is { } side) m.Lies = side;
+        var s = _f.Of(home); var l = s.Men.OrderBy(NowRule.Stands).ThenBy(m => m.No).ToList(); if (l.SequenceEqual(s.Men)) return false; s.Men.Clear(); s.Men.AddRange(l); return true;
     }
 
     // A change known to be made before FM's list of those on the pitch has it: he stands in the other's place, and that list doesn't take it back while it still is the old one
@@ -51,7 +65,7 @@ internal sealed class NowBook
     {
         var s = _f.Of(home); var all = _men[home ? 0 : 1]; int at = s.Men.FindIndex(m => m.No == off); if (at < 0 || !all.TryGetValue(on, out var comes) || s.Men.Contains(comes) || comes.Red) return false;
         var goes = s.Men[at]; s.Men[at] = comes; s.Rest.Remove(comes); s.Rest.Add(goes); s.Rest.Sort((a, b) => a.No.CompareTo(b.No));
-        if (goes.Pos != 0) comes.Pos = goes.Pos; if (comes.Role == "") (comes.Role, comes.RoleId) = (goes.Role, goes.RoleId); _made.Add((home, off, on, _f.Minute)); Swapped(home, s.Men.Select(m => m.No).ToHashSet()); return true;
+        if (goes.Pos != 0) comes.Pos = goes.Pos; comes.Lies ??= goes.Lies; if (comes.Role == "") (comes.Role, comes.RoleId) = (goes.Role, goes.RoleId); _made.Add((home, off, on, _f.Minute)); Swapped(home, s.Men.Select(m => m.No).ToHashSet()); return true;
     }
     // The same from FM's own minutes, for a change nobody was seen to wait for, theirs too: who came on and isn't there, for as many who went off or are in FM's bar no more
     private void Changed(bool home, IReadOnlyList<NowSaid> rows)
@@ -100,7 +114,7 @@ internal sealed class NowBook
         if (r.Mood != "") m.Mood = r.Mood;
         if (r.Doing != "") m.Doing = r.Doing;
         if (r.Plays != "") m.Plays = r.Plays;
-        if (r.Hurt == true) m.Hurt = true;
+        if (r.Hurt == true) m.Hurt = true; if (r.Harm > 0) (m.Hurt, m.Harm) = (true, r.Harm);
         if (r.Goals >= 0) { m.Goals = (int)r.Goals; Count(home, m, NowKind.Goal, m.Goals); }
         if (r.Assists >= 0) m.Assists = (int)r.Assists;
         if (r.Yellow is { } y) { m.Yellow = y; Count(home, m, NowKind.Yellow, y ? 1 : 0); }
@@ -142,11 +156,11 @@ internal sealed class NowBook
         foreach (var (no, old) in was)
         {
             if (!all.TryGetValue(no, out var m)) { all[no] = old; continue; }
-            if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
+            if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; m.Lies ??= old.Lies; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
             for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
             if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
             if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On; if (m.Role == "") (m.Role, m.RoleId) = (old.Role, old.RoleId); if (m.Plays == "") m.Plays = old.Plays;
-            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt;
+            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt; if (m.Harm == 0) m.Harm = old.Harm;
         }
         // nobody is on the pitch as far as FM's new lists say yet: those who were, until they do
         var s = _f.Of(i == 0); if (s.Men.Count == 0 && then.Count > 0) s.Men.AddRange(then.Select(m => all[m.No])); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }

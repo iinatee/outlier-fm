@@ -178,6 +178,8 @@ internal static class Fade
     private static void PanelPostfix(VisualElement element)
     {
         Beat.Wake();
+        if (PageKeep.Quiet) return;      // after 0.51.0: it has been there all the time, and whatever is ours on it with it
+        PageKeep.Opened(element);
         OpenWait.Opened(element);        // after 0.41.0: FM has the page
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
@@ -201,12 +203,13 @@ internal static class Fade
         // 0.48.1: the pages known by their name before those a watch waits for (ClubWatch): it holds any page about a club for a moment, and none after it was asked
         // (0.48.0: Staff Offers never came up)
         bool club = false;
-        try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club = !proc && (MatchPast.Holds(element) || MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, Swift ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
+        NewsSite.Opened(element);        // after 0.50: its pictures belong to it
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
@@ -227,6 +230,7 @@ internal static class Fade
         }
         if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == TrainingPages.Tool) { try { TrainingPages.ToolOpened(panel); } catch (Exception e) { Out.Line("training: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
             try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
@@ -241,7 +245,7 @@ internal static class Fade
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
-        if (Closing.Gone || HubKeep.Quiet(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen
+        if (Closing.Gone || HubKeep.Quiet(__instance) || NewsSite.Beside(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen; after 0.50: a story of News
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
@@ -252,6 +256,7 @@ internal static class Fade
         try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
         try { TeamFigures.Turned(__instance); } catch { }   // 0.13: the team's figures beside its instructions
+        try { IntensityMarks.Turned(__instance); } catch { }   // after 0.51: which of them raise the intensity
         try { TacticSetup.Turned(__instance); } catch { }   // Create New Tactic, its three steps
         try { StaffDuties.Turned(__instance); } catch { }   // Staff > Responsibilities
         try { EditSearch.Turned(__instance); } catch { }   // 0.15: Edit Search on one page
@@ -354,6 +359,14 @@ internal static class Fade
         return true;
     }
 
+    // After 0.50.0: something on a page that is on show already comes in where it belongs, at its own pace. It isn't part of what the page is waited for (There)
+    public static bool HoldLater(VisualElement el, Func<bool> ready, float cap, float dur)
+    {
+        if (!Enabled || !Hold(el, ready, cap, dur, true)) return false;
+        Runs[^1].Later = true;
+        return true;
+    }
+
     // 0.10.14: the same for a floating element FM has just shown (a menu). It may have a fade of its own by now, from this
     // showing or the last one: that run becomes the hold.
     public static bool HoldFloat(VisualElement root, Func<bool> ready, float cap, float dur)
@@ -371,6 +384,9 @@ internal static class Fade
     }
 
     public static bool Busy => Runs.Count > 0;
+
+    // A page or a part of one is held out of sight until it is there
+    internal static bool Waits { get { foreach (var r in Runs) if (!r.Later && (r.Ready != null || r.Page != null)) return true; return false; } }
 
     public static bool Holding(VisualElement el)
     {
@@ -479,6 +495,10 @@ internal static class Fade
         return null;
     }
 
+    // After 0.51.0: the page of FM's out of sight this element is in (RowPace)
+    internal static bool HoldsPage => Pages.Count > 0;
+    internal static VisualElement HeldPage(VisualElement el) => Within(el)?.El;
+
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
@@ -508,6 +528,12 @@ internal static class Fade
     // laid out with a size: FM keeps tables it doesn't show
     private static bool On(VisualElement e) { var b = e.worldBound; return b.width > 1f && b.height > 1f; }
 
+    // After 0.51.0: a page of Outlier's own lies over all of this one and is drawn: what FM still does under it is seen by nobody
+    internal static bool Ours(VisualElement page)
+    {
+        try { return page != null && (RecruitPages.Fills(page) || TrainingPages.Fills(page)); } catch { return false; }
+    }
+
     // One frame of a held screen: true while it stays out of sight
     private static bool Held(Run r, float now)
     {
@@ -530,10 +556,12 @@ internal static class Fade
         }
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
+        r.Page.Ours = parts == 0 && Ours(r.El);
+        r.Page.Coming = RowPace.Coming(r.El);
         if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
         if (r.El.name is { } known && r.Page.Without(Flow.Pending) is >= 0 and var none) { if (Shorts.Count > 300) Shorts.Clear(); Shorts[known] = none; }
-        if (r.El.name is { } named && r.Page.Done && bare > 0) { if (Bares.Count > 300) Bares.Clear(); Bares[named] = bare; }
+        if (r.El.name is { } named && r.Page.Done && !r.Page.Ours && bare > 0) { if (Bares.Count > 300) Bares.Clear(); Bares[named] = bare; }
         if (r.Page.Why.StartsWith("cap")) _pageCaps++;
         if (_pageNotes++ < 60)
             Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full{(with == 1 ? least : "")}; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
@@ -548,7 +576,7 @@ internal static class Fade
     {
         Pages.Remove(r);
         bool done = r.Page.Done;
-        foreach (var t in r.Tables)
+        if (!r.Page.Ours) foreach (var t in r.Tables)              // under a page of Outlier's own nobody sees them
         {
             var table = t;
             if (t.Whole && t.Rows > 0 && (t.WithText >= t.Rows || done && t.WithText > 0) || !On(t.T)) continue;

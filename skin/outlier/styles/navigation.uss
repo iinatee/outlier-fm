@@ -404,6 +404,40 @@
     background-color: var(--olr-accent);
 }
 
+/* ---- the mark of the open page as an element of its own that goes from row to row and from tab to tab (Glide.cs, which sets olr-glides on the title bar;
+   owner, 29 Dec 00:08: "Highlights need to follow the screen more fluidly throughout the game."). It lies under the words and looks as FM's lit row and tab
+   do here without it; those have neither fill nor line then. olr-lit: the row it is at or on its way to */
+.olr-glide-row {
+    background-color: var(--olr-hover-lit);
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+.olr-glide-tab {
+    background-color: var(--olr-fill-10);
+    border-bottom-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+.olr-glides .olr-rail .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main,
+.olr-glides .olr-rail .olr-lit.olr-nav-main.olr-nav-main.olr-nav-main {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-glides .olr-rail .navigation-tab-portal-default-active-true .olr-ico {
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+.olr-glides .olr-rail .olr-lit .olr-ico.olr-ico {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.olr-glides #MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub.olr-nav-sub,
+.olr-glides #MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-tab-line {
+    background-color: rgba(0, 0, 0, 0);
+}
+
 /* ---- the last pages, under the list (Rail.cs) */
 .olr-rail-recent.olr-rail-recent {
     margin: 0;

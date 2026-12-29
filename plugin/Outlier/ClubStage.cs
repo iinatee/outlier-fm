@@ -60,10 +60,11 @@ internal sealed class ClubStage
         return ClubPlan.IsClubs(names);
     }
 
+    // Not in one of FM's pages that stand beside the screen for the next visit (PageKeep, after 0.51.0): nothing there is seen, and it isn't what is open
     internal static bool Showing(VisualElement e)
     {
         if (e?.panel == null) return false;
-        for (var a = e; a != null; a = a.hierarchy.parent) if (a.resolvedStyle.display == DisplayStyle.None) return false;
+        for (var a = e; a != null; a = a.hierarchy.parent) if (a.resolvedStyle.display == DisplayStyle.None || PageKeep.Away(a)) return false;
         return true;
     }
 

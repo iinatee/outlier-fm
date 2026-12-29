@@ -56,9 +56,9 @@ internal static partial class MatchGrid
         float x = m.X + 1, y = m.Y + 1, iw = m.W - 2, ih = m.H - 2, fh = FacesH(Math.Max(1, r.Writers.Count), iw), wall = fh > 160 ? 236 : 316; Panel(page, "ground", m.X, m.Y, m.W, m.H);
         Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = r.Boss, Many = true, H = wall, Cut = wall - 112 > 124 ? 204 : 190, Mine = wall > 300 ? 168 : 142, At = 44, Said = 380, Under = f.Paper, Air = r.Mood, Words = f.Question != "" ? f.Question : f.Done ? "No more questions" : "", Yours = r.Yours(r.Past.Count > 0 ? r.Past[^1].Said : null) }, x, y, iw);
         Crowd(page, r.Writers.Select(q => { int tone = DayRule.Tone(q.Mood, q.Level, false); return new Seen { P = q.P, Under = q.Paper, Mood = q.Mood, From = q.From, Tone = tone, Speaks = q.Asks, Tip = q.P.Name, Of = Known(("Media", q.Paper), ("Body language", q.Mood), ("Before your answer", StageRule.Moved(q.From, q.Mood) ? q.From : "")) }; }).ToList(), x, y + wall, iw, fh);
-        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh); Questioned(page, f, ax, ay, aw, ah, true); if (f.More.Count > 0) Action(page, f, x + iw - In, y + ih - 14 - ActH);
+        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh); Questioned(page, f, ax, ay, aw, ah - Left(f), true); Leaves(page, f, "Leave Press Conference", ax, f.Says.Count > 0 ? ay + ah - LeaveH : ay + Alone(ah), aw); if (f.More.Count > 0) Action(page, f, x + iw - In, y + ih - 14 - ActH);
         Told(page, "answers", sx, ay - 4, sw, ah + 4 - (f.More.Count > 0 ? ActH + 10 : 0), "Previous answers", r.Past.Count == 0 ? "" : r.Past.Count == 1 ? "1 question" : $"{r.Past.Count} questions", f.Settled ? "No questions answered yet" : "", r.Past.AsEnumerable().Reverse().Select(p => (p.Asked, p.Said)).ToList());
-        Calmly(page, still); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
+        Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
     }
     private static List<(string, string)> Known(params (string, string)[] l) => l.Where(q => !string.IsNullOrEmpty(q.Item2)).ToList();
     private static uint? Inked(DaySide s) => s.H.One == null ? null : HomePlan.Colours(s.H).Item1;

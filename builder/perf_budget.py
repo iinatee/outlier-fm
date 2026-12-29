@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 340_600,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 341_500,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -44,9 +44,10 @@ BUDGET = {
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
                                       # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more;
                                       # after 0.48.2: 0.1 KB for a contract's length, whole in its field;
-                                      # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own
+                                      # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own;
+                                      # after 0.50: the mark of the open page as an element that moves, 0.8 KB: how it looks, and FM's lit row and tab without theirs
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_699,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_707,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -65,6 +66,7 @@ BUDGET = {
                                       # and one on the two marks of those arrows, lit under the mouse now that they have no boxes;
                                       # after 0.47: one more, on the name of a player on loan, by a class only such a row has;
                                       # after 0.48.2: one more, on the length of a contract, by the id of that row;
+                                      # after 0.50: eight for the mark of the open page, all of them by classes only the bar and the list have;
                                       # for 0.49: 13 more for the in-game editor, five by classes only its pages have, and eight for an
                                       # attribute's number in its edit box, which has a colour of its own that keeps the row's out;
                                       # and 20 for the page list as a strip of icons (1.6 KB, until then 16:9's alone: MORE_169), all by classes

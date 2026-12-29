@@ -27,7 +27,7 @@ internal abstract class MatchTool
     protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
     protected MatchTool(string part, string setting, string panel) { Part = part; Setting = setting; Panel = panel; }
 
-    private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo(), new MatchBreak(false), new MatchBreak(true) };
+    private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo(), new MatchBreak(false), new MatchBreak(true), new MatchPast() };
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
     // On the screen now, not only until its end is noticed
     internal static bool Lies { get { foreach (var t in All) if (!t.Beneath && t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
@@ -58,7 +58,7 @@ internal abstract class MatchTool
     protected sealed class Page
     {
         public VisualElement Panel, First, Cover, Bar, Line, Waits, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
-        public float Y, W, H, K = 1, Less = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, Up = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
+        public float X, Y, W, H, K = 1, Less = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, Up = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -77,6 +77,13 @@ internal abstract class MatchTool
     // On a 16:9 screen, 1,680 units across: a page that is one arrangement at every size is made smaller, its letters less than the rest (PageScale); one with an arrangement
     // of its own for it says what that needs
     protected virtual (float W, float H, float K, bool Smaller) Narrow => (Least.W, Least.H, PageScale.Least, true);
+    protected virtual bool InMatch => true;                                  // false: it opens where no match is being played, and only there
+    protected virtual MatchNow.Match Asked(Page p, float now) => MatchNow.Serve(p.Panel, now);      // the match it is about
+    protected virtual bool Fresh(MatchNow.Match m, string open, float now) => MatchNow.Over(m, open, now);      // true: more is known of the players
+    // where it stands, for one that doesn't have the panel's whole width: in the panel's units; null: FM hasn't laid it out yet
+    protected virtual bool Framed => false; protected virtual Rect? Frame(Page p) => null;
+    protected virtual void Dressed(VisualElement host) { }                   // no ground of FM's is to be seen through it
+    protected virtual VisualElement Veiled(VisualElement panel) => panel.hierarchy.childCount > 0 ? panel.hierarchy[0] : null;      // what isn't shown until ours stands on it
     protected virtual bool Beneath => false;                                 // what FM opens from here lies over it, and not the other way round
     protected virtual float Above(VisualElement panel) => 0;                 // how far over FM's panel ours can begin (MatchLift.Above)
     // on the grid a man's page lies over his own side's columns, and a press anywhere beside it puts it away; null: it has the whole panel
@@ -100,10 +107,10 @@ internal abstract class MatchTool
     private void Open(VisualElement panel)
     {
         if (panel?.name != Panel) return;
-        Leave(); if (!Wanted || !MatchMode.Live) return;
+        Leave(); if (!Wanted || MatchMode.Live != InMatch) return;
         P = new Page { Panel = panel, From = Time.realtimeSinceStartup, Since = Time.realtimeSinceStartup }; _blinks = 0;
         // FM's page as it was laid out isn't shown first and then changed
-        if (panel.hierarchy.childCount > 0) { P.First = panel.hierarchy[0]; P.First.style.opacity = 0; P.Veiled = true; }
+        if (Veiled(panel) is { } first) { P.First = first; P.First.style.opacity = 0; P.Veiled = true; }
     }
 
     private void Leave() { if (P is not { } p) return; P = null; Left(); Take(p); Closed(p.Panel); }
@@ -130,17 +137,17 @@ internal abstract class MatchTool
         {
             // FM says once that it opened this page: a moment out of the tree isn't its end
             if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) { p.OutAt = now; Away(); } if (now - p.OutAt > 1f) Leave(); return; }
-            if (!MatchMode.Live) { Leave(); return; }
+            if (MatchMode.Live != InMatch) { Leave(); return; }
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (p.Given) { if (p.Why != null) { Note(p.Why + ": FM's page is shown"); p.Why = null; Left(); Take(p); } return; }
             if (!Wanted) { Take(p); return; }
             if (!Beneath) (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);
             if (now >= p.NextFind && p.Cover?.panel == null) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); p.Cover = Content(p.Panel); p.Hid = false; }
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
-            if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
+            if (Asked(p, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
             Read(m, now, Idle.ForPage(p.Shown ? 1.5 : 4)); if (P != p || p.Given) return;
             if (m.Stage.Version != p.Heard) { p.Heard = m.Stage.Version; Mark(CardSide != null ? Parts : new[] { "band" }); }
-            if (p.Cover.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { Mark(Parts); p.Card?.Mark(); }
+            if (p.Cover.areAncestorsAndSelfDisplayed && Fresh(m, p.Card?.Open ?? "", now)) { Mark(Parts); p.Card?.Mark(); }
             Stand(p, now); if (P != p || p.Host == null) return;
             Paint(p, m, now);
         }
@@ -206,11 +213,11 @@ internal abstract class MatchTool
         if (p.Bar?.panel == null) p.Bar = within == null ? null : TheBar(p.Panel, within, p.Undo);
         var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != within?.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width;
         if (Beneath) { if (p.Up < 0) { float up = Above(p.Panel); if (float.IsNaN(up) && now - p.From < 0.3f) return; p.Up = float.IsNaN(up) ? 0 : up; } y = -p.Up; foot = all.yMax; }      // it has the panel to itself: how high FM's own page is says nothing
-        float h = foot - all.y - y;
+        float h = foot - all.y - y, x = 0; if (Framed) { if (Frame(p) is { } its) (x, y, w, h) = (its.x, its.y, its.width, its.height); else w = 0; }
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
-        if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
+        if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y) && Set(x, p.X)) return;
         // a line more or less at the foot while FM's page comes to rest: ours needn't be drawn again for it (Penalties was drawn twice, 795 and 794 high)
-        if (p.Host != null && Set(w, p.W) && Set(y, p.Y) && Math.Abs(h - p.H) < 3f) { p.H = h; p.Host.style.height = h; return; }
+        if (p.Host != null && Set(w, p.W) && Set(y, p.Y) && Set(x, p.X) && Math.Abs(h - p.H) < 3f) { p.H = h; p.Host.style.height = h; return; }
         var (lw, lh) = Least; float full = Grown(all.height), wide = w / full, floor = 0.8f; bool less = false; if (wide < MatchGrid.LeastScreen && MatchGrid.Broad(wide, all.height / full)) (lw, lh, floor, less) = Narrow;
         float k = Math.Min(full, Math.Min(w / lw, h / lh)); if (less) floor *= full;
         if (k < floor)
@@ -222,8 +229,8 @@ internal abstract class MatchTool
         p.SmallAt = -1;
         // FM's page is about to go up to the bar: drawn once it is there, not before it and again after it
         if (p.Host == null && !Beneath && (p.Lift is { Rests: false } || p.Bar == null && within != null) && now - p.From < 0.4f) return;
-        p.Y = y; p.W = w; p.H = h; p.K = k; p.Less = less ? k / full : 1; if (p.Host == null) Mount(p);
-        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; if (CardSide is { } side) p.Card.Beside(0, y, w, h, k, side); else p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
+        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; p.Less = less ? k / full : 1; if (p.Host == null) Mount(p);
+        var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; if (CardSide is { } side) p.Card.Beside(x, y, w, h, k, side); else p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
         if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "as wide as the tiles")}");
     }
@@ -240,7 +247,7 @@ internal abstract class MatchTool
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        p.Host = Layer("olr-" + Part); p.Card = new StageCard(Part, _ => { });
+        p.Host = Layer("olr-" + Part); Dressed(p.Host); p.Card = new StageCard(Part, _ => { });
         p.View = new ClubView("olr-" + Part + "-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
         p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
         Drags(p);

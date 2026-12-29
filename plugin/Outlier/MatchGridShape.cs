@@ -19,7 +19,7 @@ internal static partial class MatchGrid
     internal static (float X, float Y, float W, float H)? ShapeAt(ShapeFacts s, string key, float w, float h)
     {
         if (Blocks(w)) return BlocksAt(key, w, h); bool all = false; float cw = all ? R(Math.Min(330, w * 0.195f)) : R(Math.Min(320, w * 0.265f)), mw = all ? R(Math.Min(300, w * 0.18f)) : 0, up = h - BenchH - Gap, a = cw + Gap, m = 2 * a, o = m + (all ? mw + Gap : 0), ow = w - o;
-        float line = RowOf(up - 2 - HeadH - 6), outH = R(2 + HeadH + 6 + 12 * line), workH = R(HeadH + 3 * 23 + 8), dugY = outH + Gap, momH = R(up * 0.215f), stH = R(up * 0.475f), wh = 62, teamH = R(up * 0.5f), py = teamH + 2 * Gap + wh, ph = up - py; int n = ow >= 620 ? 3 : 2; float pw = (ow - (n - 1) * Gap) / n;
+        float line = RowOf(up - 2 - HeadH - 6), outH = R(2 + HeadH + 6 + 12 * line), workH = R(HeadH + 4 * 23 + 8), dugY = outH + Gap, momH = R(up * 0.215f), stH = R(up * 0.475f), wh = 62, teamH = R(up * 0.5f), py = teamH + 2 * Gap + wh, ph = up - py; int n = ow >= 620 ? 3 : 2; float pw = (ow - (n - 1) * Gap) / n;
         return key switch
         {
             "in" => (0, 0, cw, up), "out" => (a, 0, cw, outH), "dugout" => (a, dugY, cw, up - dugY - workH - Gap), "work" => (a, up - workH, cw, workH),
@@ -43,7 +43,7 @@ internal static partial class MatchGrid
             case "seats": Benched(page, s, f, x, y, a, b, picked); return page.Kids[^1];
             case "worth": WorthIt(page, s, x, y, a, b, picked); return page.Kids[^1];
             case "heat": Maps(page, f, side, x, y, a, b); page.Kids[^1].Key = key; return page.Kids[^1];
-            case "dugout": case "work": if (key == "work") Working(page, s, x, y, a, b); else Advice(page, f, x, y, a, b); { var t = page.Kids[^1]; t.Key = key; t.Fill = t.Edge = null; t.Kids.Insert(0, new Bx { X = 8, W = a - 16, H = 1, Fill = Rule }); return t; }
+            case "dugout": case "work": if (key == "work") Working(page, s, f, x, y, a, b); else Advice(page, f, x, y, a, b); { var t = page.Kids[^1]; t.Key = key; t.Fill = t.Edge = null; t.Kids.Insert(0, new Bx { X = 8, W = a - 16, H = 1, Fill = Rule }); return t; }
         }
         switch (key)
         {
@@ -53,7 +53,7 @@ internal static partial class MatchGrid
                 Column(t, f, ball, HeadH + 4, a - 2, RowOf(h - BenchH - Gap - 2 - HeadH - 6)); break;
             }
             case "dugout": Advice(page, f, x, y, a, b); page.Kids[^1].Key = key; break;
-            case "work": Working(page, s, x, y, a, b); break;
+            case "work": Working(page, s, f, x, y, a, b); break;
             case "mom": case "stats": case "events": Draw(page, f, key, x, y, a, b); break;
             case "net": case "shots": case "heat": Draw(page, f, side + key, x, y, a, b); page.Kids[^1].Key = key; break;
             case "own": if (f.Grid.Roles) Roles(page, s, f, x, y, a, b, picked); else Team(page, f, side + "team", s.Home, x, y, a, b, m => Act(s, picked, m), m => Hue(s, picked, m)); page.Kids[^1].Key = key; break;
@@ -85,10 +85,10 @@ internal static partial class MatchGrid
 
     // ---- what your team is told besides ------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Working(Bx page, ShapeFacts s, float x, float y, float w, float h)
+    private static void Working(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h)
     {
-        var t = Panel(page, "work", x, y, w, h, "Active instructions"); if (!s.Known) return; const float at = 94; float iw = w - 2, room = iw - at - 12; int i = 0; var (tweaks, more) = MatchShapePlan.Listed(s.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = s.TweakN > 0 ? $"{s.TweakN} active" : "None";
-        foreach (var (what, v) in new[] { ("Mentality", s.Mentality + (s.Bolder > 0 ? ", more attacking than at kick-off" : s.Bolder < 0 ? ", more defensive than at kick-off" : "")), ("Tweaks", tweaks), ("Last shout", s.Shout == "" ? "None" : s.Shout) }) { float ry = HeadH + 1 + i++ * 23; T(t, 12, ry, 78, what, 13, Soft); ReportPlan.Fit(t, at, ry, room, ShapeRule.Within(v, room, 11), 13, Ink, false, 1); }
+        var t = Panel(page, "work", x, y, w, h, "Active instructions"); if (!s.Known) return; const float at = 98; var (up, down) = SetRule.Leaning(f.Set); float iw = w - 2, room = iw - at - 12; int i = 0; var (tweaks, more) = MatchShapePlan.Listed(s.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = s.TweakN > 0 ? $"{s.TweakN} active" : "None";
+        foreach (var (what, v) in new[] { ("Mentality", s.Mentality + (s.Bolder > 0 ? ", more attacking than at kick-off" : s.Bolder < 0 ? ", more defensive than at kick-off" : "")), ("Tweaks", tweaks), ("Last shout", s.Shout == "" ? "None" : s.Shout), ("Instructions", f.Set.Count == SetRule.All.Length ? $"{up.Count} attacking, {down.Count} defensive" : "-") }) { float ry = HeadH + 1 + i++ * 23; T(t, 12, ry, at - 14, what, 13, Soft); ReportPlan.Fit(t, at, ry, room, ShapeRule.Within(v, room, 11), 13, Ink, false, 1); if (what == "Instructions" && up.Count + down.Count > 0) t.Add(new Bx { X = 6, Y = ry - 1, W = iw - 12, H = 21, Lit = true, TipTitle = "Instructions", Tip = up.Select(q => (q, "Attacking")).Concat(down.Select(q => (q, "Defensive"))).ToList() }); }
     }
 
     // Whom to change, as many as there is room for next to each other
@@ -118,9 +118,9 @@ internal static partial class MatchGrid
         var all = MatchStage.On(f.Now).ToList();
         for (int i = 0; i < side.Men.Count && i < 11; i++)
         {
-            var m = side.Men[i]; var q = s.Of(m.No); uint? hue = Hue(s, picked, m); var r = t.Add(new Bx { Y = TeamTop + i * rh, W = iw, H = rh, Do = Act(s, picked, m), Lit = true, Fill = hue ?? White, FillA = hue != null ? 0.24f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2, fh = Math.Min(24, rh - 2); Spot(r, 8, mid, 48, m.Pos, Math.Min(20, rh - 4)); Portrait(r, 62, mid, Math.Min(FaceD, rh - 1), m.P);
+            var m = side.Men[i]; var q = s.Of(m.No); uint? hue = Hue(s, picked, m); var r = t.Add(new Bx { Y = TeamTop + i * rh, W = iw, H = rh, Do = Act(s, picked, m), Lit = true, Fill = hue ?? (Bad(m) ? Olr.Harm : White), FillA = hue != null ? 0.24f : Bad(m) ? HarmA : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2, fh = Math.Min(24, rh - 2); Spot(r, 8, mid, 48, m.Pos, Math.Min(20, rh - 4)); Portrait(r, 62, mid, Math.Min(FaceD, rh - 1), m.P);
             if (q != null) foreach (bool ball in new[] { true, false }) { string role = ball ? q.With : q.Without; if (role == "") continue; bool can = ball ? s.RolesWith : s.RolesWithout; Pick(r, roleX + (ball ? 0 : rw + rg), mid - fh / 2, rw, fh, role, can ? $"role:{(ball ? 1 : 0)}:{m.No}" : null, 12.5f); }
-            Icon(r, nx, mid, m.P); var marks = Signs(m); if (m.Role != "") T(r, at0 - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); float room = at0 - RoleIn - nx - FaceIcon - 7; while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < 60) marks.RemoveAt(marks.Count - 1); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
+            Icon(r, nx, mid, m.P); var marks = Signs(m); if (m.Role != "") T(r, at0 - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); float room = at0 - RoleIn - nx - FaceIcon - 7; Leave(marks, m, 0, had => room - had >= Math.Min(60, Room(m.Says, Body))); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(r, cx, mid - 9.5f, 38, $"{v:0}%", 13, Ink).Live = "ft" + i; if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar, H = 4, Fill = Olr.Rule, Round = 2 }); if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fb" + i }); }
             if (m.Mood != "") ReportPlan.Fit(r, mx, mid - 9.5f, mw, ShapeRule.Within(Wide(m.Mood, 11.5f) > mw ? MoodBrief(m.Mood) : m.Mood, mw, 11), 13, Mind(m)).Live = "md" + i;
             if (stands) { string st = ShapeRule.Stands(m, all).Text; if (st != "") ReportPlan.Fit(r, wx, mid - 9.5f, sx - wx - 6, ShapeRule.Within(st, sx - wx - 6, 11.5f), 12.5f, Soft); } Rating(r, right, mid, m.Rating, "mark" + i);
@@ -142,7 +142,7 @@ internal static partial class MatchGrid
     {
         var g = f.Grid; string mine = s.Home ? "hteam" : "ateam"; int side = s.Home ? 0 : 1;
         if (g.Menu == "own" || g.Menu == mine) { if (ShapeAt(s, "own", w, h) is not { } o) return null; return Lists(w, h, o.X + o.W - 190, o.Y + 36, 180, Sets.Select(q => q.Name).Append(RolesName).ToList(), g.Roles ? Sets.Length : g.Set[side], $"set:{side}:"); }
-        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, OrderTop, c.W, OrderRow(h)); return Lists(w, h, c.X + bx, c.Y + by + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
-        return Lists(w, h, c.X + 1 + x, c.Y + 1 + y + fh, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh);
+        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, OrderTop, c.W, OrderRow(h)); return Lists(w, h, c.X + bx, c.Y + by + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh, SetRule.Loads(i, f.Set[i])); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
+        return Lists(w, h, c.X + 1 + x, c.Y + 1 + y + fh, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh, SetRule.Loads(i, f.Set[i]));
     }
 }

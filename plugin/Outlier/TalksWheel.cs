@@ -56,7 +56,9 @@ internal static class TalksWheel
         try
         {
             float y = e.delta.y;
-            if (y == 0 || FieldAt(e.target?.TryCast<VisualElement>()) is not { } f) return;
+            if (y == 0) return;
+            var at = e.target?.TryCast<VisualElement>();
+            if (FieldAt(at) is not { } f) { Shut(e, at, y); return; }
             if (_field == null || _field.Pointer != f.Pointer || Time.realtimeSinceStartup - _made > Wait) { _aim = -1; if (_field == null || _field.Pointer != f.Pointer) _notches = 0; }
             string text = Text(f);
             if (!WheelRule.Number(text, out _, out _) && !WheelRule.Takes(text, Choices(f))) return;
@@ -66,6 +68,23 @@ internal static class TalksWheel
             e.StopPropagation();   // the page under the field stays where it is, at the ends of the list too
         }
         catch (Exception x) { _bad = true; Note("off: " + x.Message); }
+    }
+
+    // An offer that can only be read is greyed out whole, the list its terms scroll in too, and what is greyed out doesn't get the
+    // wheel: clauses below the edge couldn't be reached (owner 28 Dec 2026 23:37). So the list is turned here, by the same step.
+    private static void Shut(WheelEvent e, VisualElement at, float y)
+    {
+        for (int i = 0; at != null && i < 80 && !at.ClassListContains(On); at = at.hierarchy.parent, i++)
+        {
+            if (at.TryCast<ScrollView>() is not { } list) continue;
+            if (list.enabledInHierarchy) return;   // FM turns it itself
+            var was = list.scrollOffset;
+            float to = WheelRule.Scrolled(was.y, list.contentContainer.layout.height, list.contentViewport.layout.height, y * list.mouseWheelScrollSize);
+            if (Math.Abs(to - was.y) < 0.5f) continue;   // all of it is seen, or its end is: the list round it, if there is one
+            list.scrollOffset = new Vector2(was.x, to);
+            e.StopPropagation();
+            return;
+        }
     }
 
     // the closed drop-down field the pointer is on: not one of the buttons in the headings, a lock, or the list inside FM's own

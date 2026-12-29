@@ -19,7 +19,7 @@ internal sealed class ClubView
 {
     private sealed class Tile
     {
-        public string Sig = "", Key = "", List = "";    // List: what its list is a list of (Bx.Sig): only the same one keeps its place
+        public float FromEnd; public string Sig = "", Key = "", List = "";    // List: what its list is a list of (Bx.Sig): only the same one keeps its place
         public VisualElement El;
         public readonly List<object> Keep = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
@@ -33,7 +33,7 @@ internal sealed class ClubView
         public float Slow, Late; public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
         public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
-        public int AtLooks;
+        public int AtLooks; public bool Turned;      // Turned: it was sent there (Bx.To), and isn't whole before it stands there
     }
 
     private sealed class Lively
@@ -110,14 +110,22 @@ internal sealed class ClubView
         int at = _making.FindIndex(m => m.Key == b.Key);
         if (at >= 0)
         {
-            if (_making[at].T.Sig == sig) { if (_making[at].T.Live.Count > 0 || _making[at].T.Now != null || b.Any(q => q.Live != null)) _making[at].T.Now = b; return; }
+            if (_making[at].T.Sig == sig) { Turn(_making[at].T, b, false); if (_making[at].T.Live.Count > 0 || _making[at].T.Now != null || b.Any(q => q.Live != null)) _making[at].T.Now = b; return; }
             Drop(_making[at].T);
             _making.RemoveAt(at);
         }
-        if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { if (was.Live.Count > 0) Fresh(was, b); return; }
+        if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { Turn(was, b, true); if (was.Live.Count > 0) Fresh(was, b); return; }
         var t = new Tile { Sig = sig, Key = b.Key, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Ground = b.Fill != null && b.FillA > 0.8f };
         t.Left.Enqueue((null, b));
         _making.Add((b.Key, t));
+    }
+
+    // A list that is to stand somewhere else than it did (Bx.To), once for each turn
+    private int _turn;
+    private void Turn(Tile t, Bx b, bool stands)
+    {
+        if ((b.Scrolls ? b : b.Kids?.Find(k => k.Scrolls)) is not { Turn: not 0 } l || l.Turn == _turn) return;
+        _turn = l.Turn; t.At = l.To; t.AtLooks = 0; t.Turned = true; if (stands && t.Scroll != null && !_scrolling.Contains(t)) _scrolling.Add(t);
     }
 
     // What is live in a tile, put on the elements that are there; only what is another than it was
@@ -163,7 +171,7 @@ internal sealed class ClubView
             // a list takes its old place once FM has laid it out
             var t = _scrolling[i];
             if (++t.AtLooks < 3) continue;
-            t.Scroll.scrollOffset = new Vector2(0, t.At);
+            t.Scroll.scrollOffset = new Vector2(0, t.At); t.Turned = false;
             _scrolling.RemoveAt(i);
         }
         if (_buttons.Count > 0)
@@ -174,7 +182,7 @@ internal sealed class ClubView
             for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
             if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now) || _buttons.Exists(static x => x.B.Chooses) && FmButton.Choosing(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
         }
-        if (_making.Count == 0) { More(); return true; }
+        if (_making.Count == 0) { More(); return !Turning; }
         BlackBox.Made(_part);
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
         while (_making.Count > 0)
@@ -189,11 +197,14 @@ internal sealed class ClubView
             if (t.Left.Count > 0) return false;
             _making.RemoveAt(0);
             _shown.TryGetValue(key, out var old);
+            if (t.FromEnd > 0) { t.At = t.FromEnd; _scrolling.Add(t); }
             if (old != null)
             {
-                if (t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
+                if (t.FromEnd <= 0 && old.Turned && !t.Turned) { t.At = old.At; t.Turned = true; old.Turned = false; }
+                if (t.FromEnd <= 0 && !t.Turned && t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
                 if (!t.Fades) Drop(old);
             }
+            if (t.Turned && t.Scroll != null) { t.AtLooks = 0; _scrolling.Add(t); }
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex; if (_dim.TryGetValue(key, out float dim)) t.El.style.opacity = dim;
             _shown[key] = t; if (t.Fades) Fade(t, old);
@@ -205,8 +216,9 @@ internal sealed class ClubView
         }
         if (_making.Count > 0) return false;
         Clear();
-        return true;
+        return !Turning;
     }
+    private bool Turning => _scrolling.Exists(static t => t.Turned);
 
     private void More()
     {
@@ -264,7 +276,7 @@ internal sealed class ClubView
         // it was still coming on: what it was to replace goes with it
         for (int i = _fading.Count - 1; i >= 0; i--) if (ReferenceEquals(_fading[i].New, t)) { var was = _fading[i].Old; _fading.RemoveAt(i); if (was != null) Drop(was); }
         t.Left.Clear();
-        _scrolling.Remove(t);
+        _scrolling.Remove(t); if (t.Turned) _turn = 0;
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
         foreach (var i in t.Icons) PlayerIcon.Gone(i);
         foreach (var e in t.Tips) Tip.Gone(e);
@@ -396,13 +408,13 @@ internal sealed class ClubView
             home = sv.contentContainer;
             home.style.height = end; home.style.flexShrink = 0;
             e.Add(sv);
-            t.Scroll = sv; t.List = b.Sig ?? "";
+            t.Scroll = sv; t.List = b.Sig ?? ""; if (b.FromEnd) t.FromEnd = Math.Max(0, end - b.H);
             if (b.Row != null)
             {
                 var l = new Later { In = sv, Home = home, List = b };
                 t.Lazy.Add(l);
                 // as far as what the list it stands in for was scrolled to
-                float at = _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
+                Turn(t, b, false); float at = t.Turned ? t.At : _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
                 for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, b.Row(l.Next)));
                 return;
             }

@@ -14,6 +14,7 @@ internal sealed class DayMan
 {
     public Named P = new();
     public string Shirt = "";                  // the name on it
+    public bool Knock;                         // Hurt, but he can play on
     public int No, Pos;                        // Pos: where he plays today (Spots), 0 on the bench
     public string Plays = "";                  // FM's words for it: "D (C)"
     public double Rating = double.NaN;         // his average this season
@@ -66,7 +67,10 @@ internal sealed class DayFacts
     // the talk and the interview
     public readonly List<Say> Says = new(), More = new();                      // More: "Hand over to", "Additional actions"
     public string MoreName = ""; public Say Out;                               // Out: what ends a meeting, on a button of its own (MeetRule.WayOut)
-    public bool Acts => More.Count > 0 || Out != null;
+    public bool Acts => More.Count > 0 || Out != null && !Done;
+    public bool Leave;                         // it is over, and what came of it has been there long enough to be read: the button in the middle that leaves (AwayRule.Reads)
+    public readonly Named You = new();         // in an interview, beside what you said
+    public bool Brisk, Fresh;                  // he answers quickly; he has just answered (QuickRule)
     public string Said = "";                   // what you chose, once you have
     public string[] Groups = Array.Empty<string>(); public int Group; public string GroupKey = DayRule.Everybody; public bool Alone, Done, Turning;       // who is spoken to (Group -1: nobody chosen yet; GroupKey: FM's own name of it); Alone: one by one; Done: nothing can be said any more; Turning: others were just chosen, and what can be said to them is still to come
     public bool[] Closed = Array.Empty<bool>();

@@ -141,7 +141,7 @@ internal static partial class ContinueCard
                 // two frames whole, so the last of them is on the screen while FM works
                 if (_whole < 2 && now - _holdFrom < HoldMost) return;
                 Alpha(1);
-                HubKeep.DayGoes();
+                HubKeep.DayGoes(); NewsSite.DayGoes();
                 Go(At.Called);
                 HandOn();
                 return;

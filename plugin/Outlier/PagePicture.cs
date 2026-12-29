@@ -50,6 +50,7 @@ internal static class PagePicture
     private const string Part = "pagepicture", Home = "PortalScreen", HomeRow = "PortalButton", Messages = "PortalMessagesTool";
     private const uint HomeUid = 989379584;
     private const float LookEvery = 0.1f, Inner = 0.4f;     // Inner: parts of the page that still come on by themselves are waited for this long
+    private const float Named = 0.25f;                      // FM changes the bar 0.02 to 0.05 s after it has such a page (his log): longer than this it isn't waited for
     private const float Straight = 0.25f;                   // what FM is asked for so soon after a press on the list comes of that press
     // what lies over the pages, by FM's names of its layers
     internal static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
@@ -93,6 +94,9 @@ internal static class PagePicture
     // The page that is coming is seen already
     internal static bool Shows => Covers && !Rule.Held;
     internal static bool Moving => _up != null;
+    internal static int Day => _day;                                             // counts how often the game went on
+    // The bar lies under a picture: 0 no, 1 with the tabs of the page that is left, 2 with those of the page that comes (Glide)
+    internal static int BarCovered => _up == null ? 0 : _all ? 1 : _strip == null || _strip.style.display == DisplayStyle.None ? 0 : Rule.Held ? 1 : 2;
     // On its way out, for the log: that is to go evenly
     internal static bool Even => _up != null && Rule.At == PagePictureRule.Is.Leaves;
 
@@ -119,16 +123,21 @@ internal static class PagePicture
         catch (Exception x) { Fail(x); }
     }
 
+    // Rail: FM is told of that press now
+    internal static void Goes(string row) { if (row == _row) _rowAt = Now; }
+
     // HomeTurn, for everything FM is asked to open, just before it does: a row of the list, a tab along the top, a name on a page, a card
     internal static void Asked(OpenPanelEvent e)
     {
         if (_broken) return;
         try
         {
-            if (!On || Resting) return;
+            bool rests = !On || Resting; if (rests && !Glide.On) return;
             uint uid = MarkPages.Uid(e.PanelID?.AssetGUID); if (uid == 0) return;                                  // no full page
             float now = Now; string key = null, why = null;
             try { key = MarkPages.Asks(uid, e.Arguments); } catch (Exception x) { why = Hover.FirstLine(x.Message); }      // that page as FM opens it, the others as ever
+            Glide.Asked(uid, key, Glide.On && Layers() ? Of(Top())?.Key : null, e.RebindMethod == RebindMethod.MaintainPanel);
+            if (rests) return;
             if (key != null && !string.IsNullOrEmpty(e.Anchor)) key += " at " + e.Anchor;
             if (key == HomeUid.ToString()) key = Row(HomeRow);
             if (Asks.Count > 8) Asks.RemoveAt(0);
@@ -154,15 +163,17 @@ internal static class PagePicture
     }
 
     // FM goes to a page of its history: seen in its wait before that (Tick), or as it does it (BackTo's hook)
-    internal static void Returns(PanelHistoryManager history, int at)
+    internal static void Returns(PanelHistoryManager history, int at, bool waits = false)
     {
         if (_broken) return;
         try
         {
-            float now = Now; if (!On || Resting || at == _backTo && now - _backAt < 1f || !Layers()) return;
+            float now = Now; bool rests = !On || Resting; if (rests && !Glide.On || at == _backTo && now - _backAt < 1f || !Layers()) return;
             _backAt = now; _backTo = at;
-            var (uid, number, open) = MarkPages.Entry(history, at);
-            var top = Top(); if (uid == 0 || top == null) return;
+            var (uid, number, open) = MarkPages.Entry(history, at); open |= PageKeep.Has(number);      // after 0.51.0: one that stands by is there at once
+            var top = Top();
+            Glide.Asked(uid, number != 0 && Known.TryGetValue(number, out var known) ? known : null, Of(top)?.Key, waits);
+            if (rests || uid == 0 || top == null) return;
             Leave(top, now);
             string key = !open && number != 0 && Known.TryGetValue(number, out var k) ? k : null; if (key != null && Shows && _up.Key == key) return;
             var pic = key == null || _up == null && Of(top)?.Key == key ? null : Kept(key);
@@ -185,7 +196,7 @@ internal static class PagePicture
     private static Pic Kept(string key)
     {
         if (key == null || Pics.Find(p => p.Key == key) is not { } pic) return null;
-        if (Fits(pic)) return pic;
+        if (Fits(pic) && !NewsSite.Old(pic.Name, pic.Day, _day)) return pic;
         Free(pic); return null;
     }
 
@@ -208,6 +219,7 @@ internal static class PagePicture
         {
             float now = Now;
             if (Shows) return true;                                        // the page's own picture is up
+            if (_up != null && Rule.Parts && !Rule.Shields) Down();        // a press conference was fading away: this is his own next step
             if (_up == null)
             {
                 if (!first || !On || Resting || !Rail.Beside || !Layers() || Covered() || Shot(now) is not { } pic) return false;
@@ -236,6 +248,34 @@ internal static class PagePicture
             return true;
         }
         catch (Exception x) { Fail(x); return false; }
+    }
+
+    // MatchDayAway: a press conference or a meeting, which has the whole screen, is on its way out. True: all that is on the screen stays until the page he comes back to is
+    // there, and then fades away over it. news: FM opens Messages after this one
+    internal static bool Parts(bool news)
+    {
+        if (_broken) return false;
+        try
+        {
+            if (!On || Resting || !Layers() && (_root?.panel == null || _layers.Length == 0 || _layers[0].panel == null)) return false;
+            float now = Now; if (_up != null) Down(); if (Shot(now, true) is not { } pic) return false;
+            Show(pic, now, true, true, true); _news = news; _parted = -1f; _pane.BringToFront();
+            return true;
+        }
+        catch (Exception x) { Fail(x); return false; }
+    }
+    private static bool _news; private static float _parted;
+
+    // The page he comes back to: there, all of it, and none on its way? Messages may have been opened a moment before
+    private static bool Back(float now)
+    {
+        Rail.Turned();
+        var top = Top(); if (top == null) return false;
+        bool there = Fade.There(top) && (_new == IntPtr.Zero || top.Pointer == _new) && (top.name != Home || HomeSite.There || now - _pressed > 0.8f);
+        bool came = _new != IntPtr.Zero || top.name == Messages && Open.TryGetValue(top.Pointer, out var page) && _pressed - page.Since < 2f;
+        bool whole = AwayRule.Whole(there, came, _news, !MatchDay.Leaving, Rail.Beside || top.name == PagePictureRule.Selection, now - _pressed);
+        if (whole && _parted < 0f) { _parted = now; if (_holds++ < 80) Note($"back on #{top.name} {(now - _pressed) * 1000:0} ms after the talk went: {(came ? "FM made it anew" : "it stood there all the time")}"); }
+        return whole;
     }
 
     // Is that page there, all of it, and nothing else still on its way?
@@ -303,7 +343,7 @@ internal static class PagePicture
     }
     private static (int X, int Y, int W, int H) Place(Rect a, RenderTexture screen) => PagePictureRule.Dots(a.x, a.y, a.width, a.height, PageShot.Dots(_root), screen.width, screen.height);
 
-    private static void Show(Pic pic, float now, bool held = false, bool all = false)
+    private static void Show(Pic pic, float now, bool held = false, bool all = false, bool parts = false)
     {
         if (_pane == null || _root.Pointer != _pane.hierarchy.parent?.Pointer)
         {
@@ -315,20 +355,21 @@ internal static class PagePicture
         int over = 0; for (int i = _root.hierarchy.childCount - 1; i >= 0 && over == 0; i--) if (_root.hierarchy[i]?.name is { } n && (n is "MenuBody" or "ReportBody" or "Report" || all && n == "MenuTitle")) over = i + 1;
         Put(_pane, over);
         int at = 0; for (var b = Rail.Bar; b != null && at == 0; b = b.hierarchy.parent) if (b.hierarchy.parent?.Pointer == _root.Pointer) at = _root.hierarchy.IndexOf(b) + 1;
-        bool bar = !all && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
+        bool bar = !all && !Glide.Stays && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
         if (bar) { Put(_strip, at); Lay(_strip, pic.BarAt, pic.Bar); }
         Lay(_pane, pic.At, pic.Of); _pane.style.backgroundColor = KeyFindings.Hex(Olr.Deep);
-        if (held) Rule.Hold(); else Rule.Begin();
+        if (held) Rule.Hold(parts); else Rule.Begin();
         _pane.style.opacity = _strip.style.opacity = 1f;
         _pane.style.display = DisplayStyle.Flex; _strip.style.display = bar ? DisplayStyle.Flex : DisplayStyle.None;
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
         _all = all; _coming = null;
         _up = pic; pic.Used = _pressed = now; _there = _by = _long = _seen = _putAt = _barAt = 0f; _frames = _put = 0; _new = IntPtr.Zero; _tabbed = _left = false; _over = Windows();
-        _title = Rail.PageName;
-        if (!held) pic.Left?.Ahead();
+        _title = Rail.PageName; Lengths.Clear();
+        if (!held) { pic.Left?.Ahead(); Glide.With(); }
         Beat.Wake();
     }
     private static string _title = "";
+    private static readonly List<int> Lengths = new();                  // of its frames, for the log: when FM stops everything, and for how long
 
     private static void Lay(VisualElement e, (int X, int Y, int W, int H) d, RenderTexture of)
     {
@@ -402,12 +443,13 @@ internal static class PagePicture
         {
             float dt = Time.unscaledDeltaTime, now = Now;
             _frames++; if (_frames > 1 && dt > _long) { _long = dt; _by = now; }
+            if (_frames > 1 && Lengths.Count < 40) Lengths.Add((int)(dt * 1000f + 0.5f));
             if (_root?.panel == null || ContinueCard.On || MatchMode.Live) Rule.Go("the game went on");
             else if (!_over && _openedAt < _pressed && _frames % 6 == 0 && Windows()) Rule.Go("FM asks something first");
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
-            var (whole, other) = _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
+            bool parts = Rule.Parts; var (whole, other) = parts ? (Back(now), false) : _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
             if (whole && _there <= 0f) _there = now;
-            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole, Display.Pace);
+            Rule.Look(dt, parts || _new != IntPtr.Zero, parts || _openedAt >= _pressed, other, whole, Display.Pace);
             if (Rule.At == PagePictureRule.Is.Off) { Told(now); Down(); return; }
             _pane.style.opacity = _strip.style.opacity = Rule.Alpha;
             if (!Rule.Shields && _pane.pickingMode != PickingMode.Ignore) { _pane.pickingMode = _strip.pickingMode = PickingMode.Ignore; _pane.style.backgroundColor = new StyleColor(StyleKeyword.Null); }
@@ -431,6 +473,8 @@ internal static class PagePicture
         if (_new == IntPtr.Zero || _openedAt < _pressed || Top() is not { } top) return default;
         if (top.Pointer != _new) return (false, now - _openedAt >= PagePictureRule.Else);
         if (top.name == Home && !HomeSite.There && now - _openedAt < 0.8f) return default;
+        // after 0.51.0: a page of Outlier's own is there before FM has changed the bar for it, and the old name would be seen over it
+        if (now - _openedAt < Named && Fade.Ours(top) && Glide.Named is not 0 and var named && Of(top) is { Uid: not 0 } page && page.Uid != named) return default;
         return (Fade.There(top) && !FixtureOpen.Waits(top, now), false);
     }
 
@@ -466,7 +510,7 @@ internal static class PagePicture
     private static void Told(float now)
     {
         string Ms(float at) => at <= 0f ? "never" : $"{(at - _pressed) * 1000:0} ms";
-        string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}";
+        string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}; frames {string.Join(" ", Lengths)}";
         if (Rule.Held) { if (_holds++ < 80) Note($"{(_all ? "the whole screen" : "what was on the screen")} stayed until #{(Top() is { } t && t.Pointer == _new ? t.name : "?")} was whole after {Ms(_there)}, FM had it after {(_openedAt < _pressed ? "never" : Ms(_openedAt))}; {end}"); return; }
         Note($"{_up.Key}: up at once, #{_up.Name} whole under it after {Ms(_there)}{(_up.Left is { Any: true } l ? $" ({l.Said}: {(_left ? "as it was left" : "not all of it put back")})" : "")}; {end}");
     }
@@ -493,7 +537,7 @@ internal static class PagePicture
         {
             bool goes = ContinueCard.On || MatchMode.Live; if (goes && !_went) _day++; _went = goes;
             // Back and Forward: FM counts the steps and waits 0.2 s for more of them
-            if (Rail.History is { Of: { } h, At: var here } && h.m_movementCount is var steps && steps != _steps) { _steps = steps; if (steps != 0) Returns(h, here + steps); }
+            if (Rail.History is { Of: { } h, At: var here } && h.m_movementCount is var steps && steps != _steps) { _steps = steps; if (steps != 0) Returns(h, here + steps, true); }
             if (_up != null || now < _look) return;
             _look = now + LookEvery;
             if (MatchMode.Live) { if (_memory < PagePictureRule.Ample) Clear("a match"); return; }
@@ -591,7 +635,7 @@ internal static class PagePicture
     }
 
     // The colours, the scale and how figures are shown, as they are now (as PrefPage.Drawn)
-    private static int Looks => unchecked((Theme.Version * 1000 + Scale.Version) * 1000 + Display.Version);
+    internal static int Looks => unchecked((Theme.Version * 1000 + Scale.Version) * 1000 + Display.Version);
     private static bool Fits(Pic p)
     {
         if (!Rail.Beside || p.Of == null || !p.Of.IsCreated() || p.Colours != Looks || PageShot.Screen(_root) is not { } screen || p.ScreenW != screen.width || p.ScreenH != screen.height) return false;
@@ -602,7 +646,7 @@ internal static class PagePicture
     private static void Free(Pic p) { Pics.Remove(p); Loose(p.Of); Loose(p.Bar); p.Of = p.Bar = null; }
     private static void Loose(RenderTexture of) { if (of != null) { of.Release(); UnityEngine.Object.Destroy(of); } }
     // Something was saved in Preferences: it may have changed how every page looks. (Opened and closed again it has not: after 0.41.0 they stay then.)
-    internal static void Saved() { try { Clear("something was saved in Preferences"); } catch (Exception x) { Fail(x); } }
+    internal static void Saved() { PageKeep.Over("something was saved in Preferences"); try { Clear("something was saved in Preferences"); } catch (Exception x) { Fail(x); } }
     internal static void Clear(string why)
     {
         if (_up != null) Down();

@@ -12,12 +12,14 @@ namespace Outlier;
 // One of the 22, or one who has gone off
 internal sealed class NowMan
 {
-    public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public bool Home;    // Rec: FM's number of the player
+    public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public int? Lies; public bool Home;    // Rec: FM's number of the player; Lies: left (-1), middle or right (1) of those in his place, as the tactic has him
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
-    public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
+    public bool Yellow, Red, Hurt, Marked, Came; public int Harm; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Came: he came on, and nobody says when; Who: FM's own of the player
     public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray();               // before this match: from the start, goals, assists, best man, average, as a substitute
+    // Harm: FM's level of an injury, 1 a knock he can play on with, 2 one he has to come off with, 0 while FM has only said that he is hurt
+    public bool Knock => Hurt && Harm == 1; public string Harmed => NowRule.Harmed(Knock);
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -193,6 +195,21 @@ internal static class NowRule
         return o.ToString().Replace("\x01", "").Replace("\x02", "");
     }
 
+    // Whether the play has the screen. FM makes its page between highlights as it is first shown: until then, and on Full Match for the whole match, the running
+    // clock says so (owner 28 Dec 2026, of 0.50: "Back on key highlights, not shown on full match.")
+    internal static bool Beside(bool made, bool seen, string clock) => made ? !seen : (clock ?? "").Any(c => c is >= '1' and <= '9');
+    // Where he stands among the eleven: line by line from the back, each from the left to the right, the wing-backs in one line with the defensive midfielders.
+    // By the shirt's number only where FM tells no difference (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
+    internal static int Stands(NowMan m)
+    {
+        var (row, side) = Spots.Line(m.Pos); if (row < 0) return 999; int within = side != 0 ? 0 : (m.Pos & Spots.LeftOf) != 0 ? -1 : (m.Pos & Spots.RightOf) != 0 ? 1 : m.Lies ?? 0; return (row is 2 or 3 ? 2 : row) * 10 + 5 + side * 3 + within;
+    }
+    // Which side of his place the tactic has him on, with the ball or without: that of the phase in which he is in the line he is shown in, else with it. null: not said
+    internal static int? Lies(int pos, int with, int without)
+    {
+        int at = with != 0 && (without == 0 || Spots.Line(with).Row == Spots.Line(pos).Row || Spots.Line(without).Row != Spots.Line(pos).Row) ? with : without; if (at == 0) return null;
+        int side = Spots.Line(at).Side; return side != 0 ? side : (at & Spots.LeftOf) != 0 ? -1 : (at & Spots.RightOf) != 0 ? 1 : 0;
+    }
     // Whether a match has yet to begin, as FM's own row of the latest scores tells it (LatestScoreRow)
     internal static bool ToCome(bool final, bool ahead) => ahead && !final;
     internal static string Plain(string s)
@@ -227,6 +244,7 @@ internal static class NowRule
     internal static double Mark(double v) => double.IsNaN(v) || v <= 0 ? double.NaN : v > 100 ? v / 100 : v > 10 ? v / 10 : v;
 
     // What FM calls the incidents of a match (its MatchIncidentTypeDataCollection); null: not one to show
+    internal static string Harmed(bool knock) => knock ? "Knock" : "Injured";
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
     // "45+2'", "61", "61:20": the minute

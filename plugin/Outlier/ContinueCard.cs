@@ -28,11 +28,12 @@ internal static partial class ContinueCard
     private const float Cap = 4f, Old = 300f, Every = 0.1f;
     private const int Ahead = 12;                                 // days read: two more than are shown
 
-    private sealed class Ev { public double Type = double.NaN; public string Session = "", Title = "", Team = "", At = "", Time = "", Result = ""; public Named Opp = new(); }
+    private sealed class Ev { public double Type = double.NaN; public int Kind = -1; public string Session = "", Title = "", Team = "", At = "", Time = "", Result = ""; public Named Opp = new(); }
     private sealed class DayRow { public (int Year, int Month, int Day) Date; public bool Asked, Told; public TypedValue Src; public readonly List<Ev> Events = new(); }
     private sealed class Match { public Game G = new() { Result = 2, One = new(), Two = new() }; public uint? One, Two; }
     private sealed class Reading
     {
+        public float Rest = -1f;   // since when all else is in
         public readonly ContinueFacts F = new();
         public readonly ClubAsk A = new(Part);
         public readonly Queue<Action> Groups = new();
@@ -232,6 +233,11 @@ internal static partial class ContinueCard
         if (r.Groups.Count > 0) { r.Groups.Dequeue()(); return; }
         bool boards = Boards(r, now);
         if (!boards || !r.A.Settled(now, false, Cap)) { if (now - r.From < Cap * 2) return; }
+        // the names and kinds of the sessions hold nothing up, and came after the rest at times (logs of 0.45 to 0.48: 2 of 23 there): a little longer for them
+        if (r.Rest < 0f) r.Rest = now;
+        // (a row FM has no name for stays without one: where a day has others that are named, it isn't waited for)
+        float most = r.Training.Any(d => d.Asked && (!d.Told || d.Events.Count > 0 && d.Events.All(e => e.Session == ""))) ? 1.5f : 0.3f;
+        if (now - r.Rest < most && r.Training.Any(d => d.Asked && (!d.Told || d.Events.Any(e => e.Session == "" || e.Kind < 0)))) return;
         Whole(r);
         if (r.F.Today.Year == 0 || r.F.Table.Count + r.Games.Count == 0)
         {
@@ -427,7 +433,7 @@ internal static partial class ContinueCard
     private static void Sessions(Reading r, DayRow d) => r.A.List(d.Src, "Events", rows =>
     {
         d.Told = true; d.Events.Clear();
-        foreach (var row in rows) { var e = new Ev(); d.Events.Add(e); r.A.Text(row, "SessionName", s => e.Session = s, false); }
+        foreach (var row in rows) { var e = new Ev(); d.Events.Add(e); r.A.Text(row, "SessionName", s => e.Session = s, false); r.A.Num(row, "SessionType", n => e.Kind = (int)n, false); }
     }, false, most: 6);
 
     private static void Events(Reading r, DayRow d)
@@ -440,7 +446,7 @@ internal static partial class ContinueCard
             {
                 var e = new Ev();
                 d.Events.Add(e);
-                a.Text(row, "SessionName", s => e.Session = s, false);
+                a.Text(row, "SessionName", s => e.Session = s, false); a.Num(row, "SessionType", n => e.Kind = (int)n, false);
                 a.Num(row, "EventType", n =>
                 {
                     bool first = double.IsNaN(e.Type); e.Type = n;
@@ -531,14 +537,15 @@ internal static partial class ContinueCard
                 d.Games.Add(new ContinueGame { Opp = g.Opp, Comp = g.Comp, Colour = m.One ?? m.Two, At = g.Neutral ? "N" : g.Home ? "H" : "A", Time = g.Time, Result = g.Over ? g.Score : "" });
             }
             var trained = r.Training.Where(x => x.Date == d.Date && x.Told).OrderByDescending(x => x.Events.Count(e => e.Session != "")).FirstOrDefault();
-            d.Open = trained == null;
-            if (trained != null) d.Sessions.AddRange(trained.Events.Where(e => e.Session != "").Select(e => e.Session));
+            d.Open = trained == null; string sum = "";
+            if (trained != null) foreach (var e in trained.Events.Where(e => e.Session != "")) d.Train(e.Session, e.Kind);
             foreach (var e in r.Days.Where(x => x.Date == d.Date).SelectMany(x => x.Events))
             {
-                if (e.Session != "") { if (trained == null) d.Sessions.Add(e.Session); }
+                if (e.Session != "") { if (trained == null) d.Train(e.Session, e.Kind); }
                 else if (e.Type == 1 && e.Opp.Is && e.Team != "") d.Games.Add(new ContinueGame { Opp = e.Opp, Team = ContinuePlan.Side(e.Team, f.Club.Name), At = e.At == "" ? "" : e.At.Substring(0, 1).ToUpperInvariant(), Result = e.Result });
-                else if (e.Type > 4 && e.Title != "") d.Other.Add(e.Title);
+                else if (e.Type > 4 && e.Title != "") { if (e.Type == ContinueDay.Summary) sum = e.Title; else d.Other.Add(e.Title); }
             }
+            if (d.Sessions.Count == 0 && sum != "") d.Other.Add(sum);
         }
         f.Coming();
         if (f.Next != null && r.OppName != "" && f.Next.Opp.Name != r.OppName) f.NextForm = f.Shape = "";

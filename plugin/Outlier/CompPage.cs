@@ -186,7 +186,7 @@ internal static class CompPage
             var all = _grid.Query<VisualElement>(Name, (string)null).ToList();
             for (int i = 0; i < all.Count; i++) if (all[i].TryCast<TextElement>() is { } t) Names.Add(t);
         }
-        int columns = 0, named = 0, lists = 0, full = 0, rows = 0;
+        int columns = 0, named = 0, lists = 0, full = 0, rows = 0, bare = 0;
         foreach (var t in Names)
         {
             if (!On(t)) continue;
@@ -199,19 +199,20 @@ internal static class CompPage
             foreach (var l in Lists)
             {
                 if (!On(l.T)) continue;
+                bool built = l.Count(until);
+                if (!built || l.Whole && l.Rows == 0) { bare++; continue; }          // none, or none yet
                 lists++;
-                if (!l.Count(until)) continue;
                 rows += l.WithText;
                 if (l.Whole && l.Rows > 0 && l.WithText >= l.Rows) full++;
             }
         }
-        bool go = _fill.Look(columns, named, lists, full, rows, now);
+        bool go = _fill.Look(columns, named, lists, full, rows, now, bare);
         if (go || now - _openedAt > HoldCap)
         {
             _shown = true; _shownAt = now;
             _wait?.RemoveFromHierarchy(); _wait = null;
             if (_pages++ < 8)
-                Note($"{(_held ? "shown" : "filled (not held)")} after {(now - _openedAt) * 1000:0} ms{(go ? "" : ", at the cap")}: {named} of {columns} names by {(_fill.NamedAt < 0 ? -1 : (_fill.NamedAt - _openedAt) * 1000):0} ms, {full} of {lists} lists, {rows} rows; objectives ready {Spots.Count(s => s.Of?.Text != null)} of {Spots.Count}");
+                Note($"{(_held ? "shown" : "filled (not held)")} after {(now - _openedAt) * 1000:0} ms{(go ? "" : ", at the cap")}: {named} of {columns} names by {(_fill.NamedAt < 0 ? -1 : (_fill.NamedAt - _openedAt) * 1000):0} ms, {full} of {lists} lists ({bare} without a row), {rows} rows; objectives ready {Spots.Count(s => s.Of?.Text != null)} of {Spots.Count}");
         }
         else if (_held && _wait == null && now - _openedAt > WaitAfter && _heldEl.hierarchy.parent is { } box)
         {

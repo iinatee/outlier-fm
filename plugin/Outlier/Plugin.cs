@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.49.0";
+    public const string Version = "0.52.0";
 
     internal static ManualLogSource L;
 
@@ -113,6 +113,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("closing: could not install, FM's log may show faults as it closes: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
+        if (Settings.On("RowsInTurn")) try { RowPace.Install(h); } catch (Exception e) { Out.Line("rowpace: not installed: " + e.Message); }      // after 0.51.0
+        if (Settings.On("PagesKept")) try { PageKeep.Install(h); } catch (Exception e) { Out.Line("pagekeep: not installed, Squad and Tactics are made anew each time: " + e.Message); }      // after 0.51.0
         try { ScreenTime.Install(h); }
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
         if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }

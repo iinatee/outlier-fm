@@ -21,6 +21,11 @@ internal static class TabRule
     // Another tab than the page's own is lit. A name in the bar may be cut short by FM, or have a count behind it
     internal static bool Other(string lit, string own) => !string.IsNullOrEmpty(own) && (string.IsNullOrEmpty(lit) || !lit.StartsWith(own, StringComparison.Ordinal) && !own.StartsWith(lit, StringComparison.Ordinal));
 
+    // After 0.49.0: Individual Training is a tab of Training and of each player's Development, and FM leaves the bar alone for it. Going back to it from a player's page left that
+    // player's name and tabs there. named: the page FM last named the bar for; player: this page was opened for a player, whose bar is then the right one
+    internal static bool Strayed(string named, bool player) => !player && !string.IsNullOrEmpty(named) && Array.IndexOf(Training, named) < 0;
+    private static readonly string[] Training = { "TrainingScreen", "TeamIndividualTrainingTool", "TrainingDevelopmentReport", "MentoringCard", "TrainingIntensityCard", "TrainingCoachAssignmentsTool" };
+
     private static readonly float[] Wait = { 0.6f, 2f, 5f };
 
     // ready: FM has every answer for the open page's tabs; shown: they are the ones in the bar; waited: seconds since the page's list

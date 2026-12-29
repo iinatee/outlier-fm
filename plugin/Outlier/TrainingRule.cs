@@ -8,6 +8,21 @@ namespace Outlier;
 // change and to take it back, and what is said about a player's focus. The figures are all FM's
 internal static class TrainingRule
 {
+    // ---- the names of schedules -----------------------------------------------------------------------------------------------------------------------------------------
+
+    // FM names a schedule with its group before it ("Tactical Focus - In Possession"): where the group stands beside it, once is enough
+    internal static string Short(string name, string group)
+    {
+        name = (name ?? "").Trim(); group = (group ?? "").Trim(); if (group == "" || name.Length <= group.Length || !name.StartsWith(group, StringComparison.OrdinalIgnoreCase)) return name;
+        string rest = name.Substring(group.Length), cut = rest.TrimStart(' ', '-', '\u2013', '\u2014', ':'); return cut == "" || cut == rest || cut.Length == rest.TrimStart().Length ? name : cut;
+    }
+    // A name on two lines, the first as long as has room; one long word stays whole
+    internal static (string, string) Two(string name, Func<string, bool> fits)
+    {
+        var words = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries); int n = Math.Min(1, words.Length); while (n < words.Length && fits(string.Join(" ", words.Take(n + 1)))) n++;
+        return (string.Join(" ", words.Take(n)), string.Join(" ", words.Skip(n)));
+    }
+
     // ---- the eight areas ------------------------------------------------------------------------------------------------------------------------------------------------
 
     // FM's eight areas of a tactic, by its name for the score, and the session that trains each (FM's session numbers 0 to 7; the names on the page are the sessions' own)
@@ -118,6 +133,9 @@ internal static class TrainingRule
     // Travel and matches come with the fixtures: never the player's to give
     internal static bool Offered(int type) => type is >= 0 and < 400 or 400 or 401;
 
+    // A match FM hasn't said the other side of: no session of training, and not the travel to one
+    internal static bool Awaited(TrainSlot s) => !s.Match && s.No != null && !Offered(s.Type) && s.Type != 402;
+
     internal static List<Change> Back(List<Change> c) => c.Select(x => new Change(x.Day, x.Slot, x.To, x.Was, x.ToName, x.WasName)).ToList();
 
     // What a week's new schedule changed, for taking it back
@@ -162,6 +180,11 @@ internal static class TrainingRule
         "change" => all.OrderByDescending(m => m.Changes.Count(c => c.Up) - m.Changes.Count(c => !c.Up)).ToList(),
         _ => all.ToList(),
     };
+    // How far a list goes down for one of its rows to stand in the middle of what is seen of it
+    internal static float Into(int row, int rows, float rowH, float h) => row < 0 ? 0 : Math.Clamp(row * rowH - (h - rowH) / 2, 0, Math.Max(0, rows * rowH - h));
+    // What is done with the trait in training: one the player has can only be unlearned
+    internal static string Learns(TrainMan m) => m.Trait == "" ? "" : m.Traits.Contains(m.Trait) ? "Unlearning" : "Learning";
+
     internal static readonly (string Key, string Name)[] Lines = { ("", "All players"), ("GK", "Goalkeepers"), ("D", "Defenders"), ("M", "Midfielders"), ("ST", "Forwards") };
     // FM's position: "D (RC), DM". A forward is an ST; an attacking midfielder counts as a midfielder
     internal static bool In(TrainMan m, string line) => line switch { "" => true, "GK" => m.Position.StartsWith("GK"), "D" => m.Position.StartsWith("D ") || m.Position.StartsWith("D/") || m.Position.StartsWith("WB"), "ST" => m.Position.StartsWith("ST"), _ => !In(m, "GK") && !In(m, "D") && !In(m, "ST") };

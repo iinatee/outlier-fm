@@ -73,7 +73,7 @@ internal sealed class FmButton
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (_answers) Once(); else if (act.Own != "") Opens();
+        if (_answers) Once(); else if (act.Own != "" || act.Told != "") Opens();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -208,6 +208,7 @@ internal sealed class FmButton
     // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
     private static bool _listed, _counted; private static string _said = "";
     internal static int Choices; internal static (string Own, string Key, string Words) Chosen;
+    private string Name => _act.Told != "" ? _act.Told : _act.Own;
     private string Says()
     {
         try
@@ -233,14 +234,14 @@ internal sealed class FmButton
             if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null)
             {
                 bool open = m.IsOpen; if (open || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending) _choseAt = now;
-                if (_listed && !open && _choosing.Says() is { Length: > 0 } s && s != _said) { _said = s; _counted = true; Chosen = (_choosing._act.Own, _choosing._act.Key, s); Choices++; }
+                if (_listed && !open && _choosing.Says() is { Length: > 0 } s && s != _said) { _said = s; _counted = true; Chosen = (_choosing.Name, _choosing._act.Key, s); Choices++; }
                 _listed |= open;
             }
         }
         catch { }
         if (now - _choseAt is >= 0 and < 0.6f) return true;
         // its list was open and the words on it are the same: perhaps nothing was chosen, perhaps they come late
-        if (_listed && !_counted) { Chosen = (_choosing._act.Own, _choosing._act.Key, ""); Choices++; }
+        if ((_listed || _choosing._act.Told != "") && !_counted) { Chosen = (_choosing.Name, _choosing._act.Key, ""); Choices++; }
         _choosing = null; return false;
     }
     private bool InLine() { try { return _fm?.TryCast<SIButton>()?.Events?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending; } catch { return false; } }
@@ -251,7 +252,7 @@ internal sealed class FmButton
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
         if (!view.IsValid()) return false;
-        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
+        VisualElement part = _menu ? Menu(_act.Groups) : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
         {
             ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true,
         };
@@ -350,9 +351,10 @@ internal sealed class FmButton
     }
 
     // FM's menu for the player, as its Actions button opens it
-    internal static PluginContextMenuBindings Menu()
+    internal static PluginContextMenuBindings Menu(string groups = "")
     {
         var menu = new PluginContextMenuBindings();
+        if (groups != "") menu.CustomActionGroupings = new AssetReferenceT<ActionGroupings>(groups);
         var paths = new Il2CppSystem.Collections.Generic.List<BindingPath>();
         Fm.AddValue(paths, new BindingPath(Player[0]));
         menu.BindingPaths = paths;
