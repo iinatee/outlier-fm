@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: A button in the middle that leaves (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 01:21, with a picture of a player meeting that was over: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished." Plugin only.
+
+- **"Leave Meeting", "Leave Press Conference", "Leave Interview", "Leave Talk"** stand where the answers were, under what came of it (`MatchGrid.Leaves`): meetings, press conferences, the interview before and after a match, short talks and an agent's window. "End Chat" in the corner goes as soon as it is over; while a talk goes on it is there as before.
+- **It comes 0.7 s after the end** (`AwayRule.Reads`), so a quick press meant for one more answer doesn't leave before the outcome can be read. Its room is kept from the start: nothing moves.
+- **What it presses** (`MatchDay.LeaveBy`): on a whole page FM's own button in the bar ("Leave Meeting", in the tunnel the match's Continue), in a window FM's "End Chat", else its cross. Where FM hasn't gone after 0.8 s, the next of these.
+- After the last question in the tunnel FM may go on by itself (0.48.0, after a match): then there is nothing to leave.
+- **A long promise** in the panel Happiness goes on on a second line ("in at least hal...").
+- Log: "matchday: ... left by". Tests: `MeetingTests`. The code before it: 56d9acb.
+
 ## 29 Dec 2026: Dugout pop-ups can be turned off (NOT YET SEEN IN GAME)
 
 The owner, 01:10: "Implement a setting to turn off dugout popups".

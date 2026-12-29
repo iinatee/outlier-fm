@@ -145,7 +145,7 @@ internal static partial class MatchGrid
         Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = r.Room.Boss, H = wall, Cut = 206, Mine = 142, At = 38, Said = all ? 400 : 340, Under = f.Paper, Air = r.Room.Mood, Words = Asks(f), Yours = Yours(r), Before = Lines(r) }, x, y, iw);
         if (team) Crowd(page, r.In.Select(Face).ToList(), x, y + wall, iw, fh);
         var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh, team ? 0.29f : all ? 0.33f : 0.36f); if (f.Acts) Action(page, f, x + iw - In, y + ih - 14 - ActH);
-        if (sums) Outcome(page, r, ax, ay, aw, ah); else Questioned(page, f, ax, ay, aw, ah, true); float at = ay - 4, low = ay + ah - (f.Acts ? ActH + 10 : 0);
+        float under = ah - LeaveH; if (sums) under = Outcome(page, r, ax, ay, aw, ah - LeaveRoom) + 10; else { Questioned(page, f, ax, ay, aw, ah - Left(f), true); if (f.Says.Count == 0) under = Alone(ah); } Leaves(page, f, "Leave Meeting", ax, ay + under, aw); float at = ay - 4, low = ay + ah - (f.Acts ? ActH + 10 : 0);
         if (team)
         {
             var took = Reactions(r); if (took.Us.Eleven.Count > 0) at += Tally(page, took.Us.Eleven, sx, at, sw);
@@ -227,12 +227,12 @@ internal static partial class MatchGrid
     // What he is pleased with and what not, beside each other
     private static void Feels(Bx page, MeetFacts r, float x, float y, float a, float b)
     {
-        var m = r.Man; var t = Panel(page, "feels", x, y, a, b, "Happiness"); string vow = MeetRule.Promised(m); float w = a - 2, half = w / 2, foot = vow == "" ? 0 : 34, top = HeadH + 28, room = b - 2 - top - foot; if (m.Felt || m.Pleased.Count + m.Worried.Count > 0)
+        var m = r.Man; var t = Panel(page, "feels", x, y, a, b, "Happiness"); string vow = MeetRule.Promised(m); float w = a - 2, half = w / 2; int rows = vow == "" ? 0 : ReportPlan.Lines(vow, Body, (w - 124) * 0.97f); float foot = rows == 0 ? 0 : rows == 1 ? 34 : ReportPlan.High(rows, Body) + 14, top = HeadH + 28, room = b - 2 - top - foot; if (m.Felt || m.Pleased.Count + m.Worried.Count > 0)
         {
             t.Add(new Bx { X = half, Y = HeadH + 8, W = 1, H = b - 2 - HeadH - foot - 14, Fill = Rule }); T(t, 12, HeadH + 6, half - 24, "Pleased with", 12.5f, Grey); T(t, half + 12, HeadH + 6, half - 24, "Concerned about", 12.5f, Grey);
             Reasons(t, "pleased", m.Pleased, 0, top, half, room, Olr.Good); Reasons(t, "worried", m.Worried, half, top, half, room, Olr.Bad);
         }
-        if (vow != "") { Hr(t, 12, b - 2 - foot, w - 24); T(t, 12, b - 2 - foot / 2 - 9.5f, 100, "Promises", Body, Soft); ReportPlan.Fit(t, 112, b - 2 - foot / 2 - 9.5f, w - 124, vow, Body, White, false, 1); }
+        if (vow != "") { Hr(t, 12, b - 2 - foot, w - 24); T(t, 12, rows == 1 ? b - 2 - foot / 2 - 9.5f : b - 2 - foot + 7, 100, "Promises", Body, Soft); if (rows == 1) ReportPlan.Fit(t, 112, b - 2 - foot / 2 - 9.5f, w - 124, vow, Body, White, false, 1); else t.Add(new Bx { X = 112, Y = b - 2 - foot + 7, W = w - 124, H = foot - 14, Text = vow, Size = Body, Wrap = true, Ink = White }); }
     }
     // The same in a narrow window: one under the other
     private delegate Bx OnGround(Bx page, string key, float x, float y, float w, float h, string title, string aside, string act = null);
@@ -261,7 +261,7 @@ internal static partial class MatchGrid
         }
     }
     // After it: what came of it, one part under the other
-    private static void Outcome(Bx page, MeetFacts r, float x, float y, float w, float h)
+    private static float Outcome(Bx page, MeetFacts r, float x, float y, float w, float h)
     {
         const float head = 38, gap = 6; float High(string s, float a) => Math.Max(38, ReportPlan.High(ReportPlan.Lines(s, 14.5f, a), 14.5f) + 16); float Beside(string s) => s == "" ? 28 : Math.Min(260, Room(s, Body)) + 44; float all = r.Ended.Sum(e => head + 10 + e.L.Sum(q => High(q.Said, w - Beside(q.Right)) + gap));
         var t = page.Add(new Bx { Key = "outcome", X = x, Y = y, W = w, H = Math.Min(h, all), Scrolls = all > h, Sig = "outcome" }); float at = 0, iw = all > h ? w - 14 : w;
@@ -270,6 +270,7 @@ internal static partial class MatchGrid
             Hr(t, 0, at, iw); var part = t.Add(new Bx { Y = at, W = iw, H = head }); Head(part, 8, iw + 24, title); part.Kids[0].X = 0; at += head;
             foreach (var (said, right) in l) { float sh = High(said, iw - Beside(right)); var k = t.Add(new Bx { Y = at, W = iw, H = sh, Fill = Laid, FillA = 0.75f, Edge = Rim, Round = 6 }); k.Add(new Bx { X = 14, Y = 8, W = iw - Beside(right), H = sh - 16, Text = said, Size = 14.5f, Ink = Ink, Wrap = true, Mid = true }); if (right != "") ReportPlan.Fit(k, iw - Beside(right) + 24, sh / 2 - 10.5f, Beside(right) - 40, right, Body, Soft, false, 1); at += sh + gap; } at += 10;
         }
+        return t.H;
     }
 
     // ---- the window of an agent, or of a short talk ----------------------------------------------------------------------------------------------------------------------
@@ -295,8 +296,9 @@ internal static partial class MatchGrid
         }
         // what can be said at the left, what he wants or feels at the right; what was said takes the place of the first when the talk is over
         float foot = f.Acts ? FrameFoot : pad - 1, y = top + wall + fh + 2 + gap, ih = 1 + h - foot - y; const float rw = 384; float lw = bw - rw - gap, rx = left + lw + gap;
-        if (f.Says.Count == 0 && r.Past.Count > 1) { var all = r.Past.ToList(); if (f.Question != "" && all[^1].Said != f.Question) all.Add((f.Asker, f.Question, false)); Spoken(Panel(page, "past", left, y, lw, ih, "Conversation so far"), all, r.Room.Boss, lw - 2, ih - 2); }
-        else { Panel(page, "say", left, y, lw, ih, "Your answers"); Questioned(page, f, left + 1 + pad, y + HeadH + 4, lw - 2 - 2 * pad, ih - HeadH - 10, true); }
+        if (f.Says.Count == 0 && r.Past.Count > 1) { var all = r.Past.ToList(); if (f.Question != "" && all[^1].Said != f.Question) all.Add((f.Asker, f.Question, false)); Spoken(Panel(page, "past", left, y, lw, ih, "Conversation so far"), all, r.Room.Boss, lw - 2, ih - 2 - Left(f)); }
+        else { Panel(page, "say", left, y, lw, ih, "Your answers"); Questioned(page, f, left + 1 + pad, y + HeadH + 4, lw - 2 - 2 * pad, ih - HeadH - 10 - Left(f), true); }
+        Leaves(page, f, "Leave Talk", left, f.Says.Count == 0 && r.Past.Count <= 1 ? y + HeadH + Alone(ih - HeadH) : y + ih - 12 - LeaveH, lw);
         if (agent)
         {
             bool report = m.Report != "" && !r.Wants.Any(q => q.Is); float dh = ih; if (report) { dh = ih - 120; var t = Panel(page, "report", rx, y + dh + gap, rw, 120 - gap, "Scouting report"); t.Add(new Bx { X = 12, Y = HeadH + 5, W = rw - 26, H = 66, Text = m.Report, Size = ReportPlan.Lines(m.Report, 13, rw - 26) > 3 ? 11 : 13, Wrap = true, Ink = Ink }); }

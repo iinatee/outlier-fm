@@ -11,6 +11,9 @@ internal static class AwayRule
     public const float Next = 0.7f;        // an interview: for the page the match goes on with
     public const float Late = 1.5f;        // FM hasn't taken its panel off by then: it stays, and is seen again
 
+    public const float Reads = 0.7f;       // over, and the button that leaves comes this much later: he answers every 0.4 to 0.6 s, and the next press isn't to leave unread what came of it
+    public const float Tries = 0.8f;       // FM hasn't gone after a press on it: its next way out
+
     // A window leaves at once, over the page that was under it all the time. An interview stays until the next page is no longer held back
     public static bool Goes(bool window, bool held, int frames, float since) => window || frames > 1 && (!held || since >= Next);
 
