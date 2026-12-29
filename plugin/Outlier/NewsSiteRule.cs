@@ -36,6 +36,10 @@ internal static class NewsSiteRule
         }
     }
 
+    // Whether what FM has said of the lists will do to begin with. All of them have some; or no more is coming: a list can be empty, and FM's first answer can be none and the next the stories
+    public static bool Enough(bool allIn, int leads, int top, int other, int transfers, float waited) =>
+        waited >= 6f || allIn && (leads >= Leads && top > 0 && other > 0 && transfers > 0 || waited >= 2f);
+
     // The order they are made ready in: the large ones first, then what stands highest on the page. As (list, place in it); lists: 0 the three large ones, 1 top stories,
     // 2 other stories, 3 transfers
     public static List<(int List, int At)> Order(int leads, int top, int other, int transfers)

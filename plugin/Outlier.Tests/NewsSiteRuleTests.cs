@@ -82,4 +82,15 @@ public class NewsSiteRuleTests
         p.Took(5, false); p.Took(50, false); Assert.True(p.Off);
         Assert.Equal(5, p.Made); Assert.Equal(60, p.Longest);
     }
+
+    [Fact]
+    public void The_stories_are_made_ready_once_all_lists_have_some()
+    {
+        Assert.False(NewsSiteRule.Enough(false, 3, 10, 5, 5, 1f));       // something is still asked for
+        Assert.True(NewsSiteRule.Enough(true, 3, 10, 5, 5, 0.1f));
+        Assert.False(NewsSiteRule.Enough(true, 0, 0, 0, 5, 0.1f));       // 0.52: FM had answered for the transfers alone, and only those were made
+        Assert.False(NewsSiteRule.Enough(true, 2, 10, 5, 5, 0.1f));      // FM's first answer can be none, and the next the stories
+        Assert.True(NewsSiteRule.Enough(true, 2, 10, 0, 5, 2f));         // a list can be empty: not waited for long
+        Assert.True(NewsSiteRule.Enough(false, 0, 0, 0, 0, 6f));
+    }
 }
