@@ -22,6 +22,15 @@ The same words of the owner's. What of the wait was Outlier's own. `PageReveal.c
 - **Competitions** was shown after 718 and 787 ms, the slowest of the list. 0.35 s of it was waiting for lists to fill: FM keeps 27 in its four columns and 20 never have a row. Those don't count any more once there are three with rows for every two columns, and it is shown about 0.25 s sooner.
 - Log: "fade: ... Outlier's own page is there", "comppage: ... (N without a row)". Tests: `PageRevealTests`, `PageFillTests`.
 
+## 29 Dec 2026: Dugout pop-ups can be turned off (NOT YET SEEN IN GAME)
+
+The owner, 01:10: "Implement a setting to turn off dugout popups".
+
+- **Preferences > Outlier > Display > Match > Dugout pop-ups**, On or Off, on until it is chosen. The same row stands in the settings behind the cog during a match, under Match graphics, and takes effect at once. In outlier.cfg: [Display] DugoutPopUps.
+- **What it turns off.** There is one such pop-up in a match, FM's own (`SiVisible_HasDugoutEvent`), which it opens over the play for seven seconds; Outlier only moves it. Off, it can't be seen or pressed, on every highlight setting and both screen shapes (`MatchNow.Quieted`). FM's times for it go on, so nothing old comes up when it is on again.
+- **The advice stays** in the Dugout panel of the match page and at half-time, on Tactics, and at the foot of the formation beside the play.
+- Log: "the dugout's pop-ups are kept away"; "matchprefs: dugout pop-ups off". Plugin only.
+
 ## 29 Dec 2026: News opens whole (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 28 Dec 23:59: "Loading "News" needs to be smoother and more fluid". Read as News in the page list on the left and its pages, not Breaking News after a match. Plugin only (`NewsSite.cs`, `NewsSiteRule.cs`); no new hook.

@@ -272,6 +272,19 @@ internal static partial class MatchNow
         if (!g.Sided) { g.Sided = true; Note($"beside a highlight: {(now - g.Alone) * 1000:0} ms after it began, drawn {k:0.000} times as large"); }
     }
 
+    // Preferences > Outlier > Display > Dugout pop-ups: with them off nobody sees or presses what FM opens there. What holds it is kept out of sight, so FM's own times for it
+    // go on, and nothing said before comes up late when they are on again. The advice itself is read elsewhere (Dugout) and stays in our panels
+    private static VisualElement _word; private static bool _quiet, _quietTold; private static float _nextWord;
+    private static void Quieted(Page p, float now)
+    {
+        bool off = Display.Dugout.Is("off");
+        if (_word?.panel == null) { _quiet = false; if (!off || now < _nextWord) return; _nextWord = now + 0.1f; 
+            var said = p.Panel.panel.visualTree.Q("SiVisible_HasDugoutEvent", (string)null); if (said == null) return; var over = said.hierarchy.parent; _word = over == null || over.name == "SIVisible_IsNOTInOverview" ? said : over;      // never what else FM has over the play
+        }
+        if (off == _quiet) return; _quiet = off; _word.style.visibility = off ? Visibility.Hidden : StyleKeyword.Null; _word.style.opacity = off ? 0f : StyleKeyword.Null;
+        if (!_quietTold) { _quietTold = true; Note($"the dugout's pop-ups are {(off ? "kept away" : "back")}"); }
+    }
+
     // FM's own word from the dugout, which it opens in the upper left corner during a highlight: moved to the right of what stands there, so that it can be read and
     // pressed whole (0.25.0: under our signs; the owner 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
     private static void Tipped(Page p, GridHost g, float now)

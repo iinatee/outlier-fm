@@ -180,7 +180,7 @@ internal static partial class MatchNow
             if (MatchMode.Live || !MatchMode.Hooked) p.OutAt = -1;
             else if (p.OutAt < 0) p.OutAt = now;
             else if (now - p.OutAt > (gone ? 2f : 30f)) { Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; return; }
-            if (gone) return;
+            if (gone) return; Quieted(p, now);
             if (!Wanted || _old) { Old(p, now); return; }
             if (_m == null) { Begin(p, now); if (_m == null) return; }
             Read(p, _m, now);
