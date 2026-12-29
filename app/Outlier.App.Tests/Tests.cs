@@ -95,6 +95,19 @@ static class Tests
 
     static void Put(string path, byte[] b) { Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllBytes(path, b); }
 
+    /// <summary>The person's settings as they were, and under them the one Outlier starts with.</summary>
+    static bool Mine(string cfg) { return File.ReadAllText(cfg) == "mine\r\n" + Loader.Start; }
+
+    public static void Kept_pages_start_off_and_a_choice_of_ones_own_stays()
+    {
+        var w = new World(); string cfg = w.G("BepInEx/config/outlier.cfg"); w.Install(); Is(File.ReadAllText(cfg) == Loader.Start, "off in a new install");
+        w.Install(); Is(File.ReadAllText(cfg) == Loader.Start, "written once"); w.Uninstall(); Is(!File.Exists(cfg), "nothing of the person's in it, so it goes");
+        string own = "[Views]\n\n# PagesKept = is explained here\nPagesKept = true\n";
+        w.Install(); Put(cfg, B(own)); w.Install(); Is(File.ReadAllText(cfg) == own, "a choice stays"); w.Uninstall(); Is(File.ReadAllText(cfg) == own, "also after an uninstall");
+        Put(cfg, B("[Views]\n\n# PagesKept = is explained here\nSharpFaces = false\n")); w.Install();
+        Is(File.ReadAllText(cfg) == "[Views]\n\n# PagesKept = is explained here\nSharpFaces = false\n\r\n" + Loader.Start, "settings of an older version, and under them the new one");
+    }
+
     public static void New_then_uninstalled_leaves_FM_as_it_was()
     {
         var w = new World(); string before = w.GamePrint();
@@ -108,7 +121,7 @@ static class Tests
     public static void Settings_stay_after_uninstall()
     {
         var w = new World(); w.Install(); Put(w.G("BepInEx/config/outlier.cfg"), B("mine")); w.Uninstall();
-        Is(File.Exists(w.G("BepInEx/config/outlier.cfg")), "settings"); w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine", "still mine");
+        Is(File.Exists(w.G("BepInEx/config/outlier.cfg")), "settings"); w.Install(); Is(Mine(w.G("BepInEx/config/outlier.cfg")), "still mine");
     }
 
     public static void Steams_check_then_repair_or_uninstall()
@@ -123,7 +136,7 @@ static class Tests
         var w = new World(); string before = w.GamePrint(); Is(string.Join(" ", w.App().Shapes) == "21:9 16:9", "both shapes"); Is(w.App().InstalledShape == null, "none yet");
         w.Install("21:9"); string wide = w.Print("state.json"); Put(w.G("BepInEx/config/outlier.cfg"), B("mine"));
         w.Install("16:9"); Is(w.Look() == State.Installed && w.App().InstalledShape == "16:9" && w.App().Shape == "16:9", "16:9 is in"); Is(w.Print("state.json") != wide, "other files");
-        Is(w.Downloads == 1, "one download"); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine", "settings");
+        Is(w.Downloads == 1, "one download"); Is(Mine(w.G("BepInEx/config/outlier.cfg")), "settings");
         w.Steam(); Is(w.Look() == State.Changed, "needs a repair"); w.Install(); Is(w.App().InstalledShape == "16:9" && w.Look() == State.Installed, "repaired as 16:9");
         File.Delete(w.G("BepInEx/config/outlier.cfg")); w.Install("21:9"); Is(w.Print("state.json") == wide && w.App().InstalledShape == "21:9", "21:9 again, nothing of 16:9 left");
         w.Install("16:9"); Is(w.Uninstall() == null, "nothing to say"); Is(w.GamePrint() == before && !Directory.Exists(Path.Combine(w.Skins, "outlier")), "FM as before");
@@ -133,7 +146,7 @@ static class Tests
     {
         var w = new World(); w.ByHand(); Is(w.Look() == State.Older, "older"); w.Install();
         Is(w.Downloads == 0 && !Directory.Exists(w.G("BepInEx")), "its BepInEx is used"); Is(Loader.IsOutlier(w.G("backup/BepInEx/plugins/Outlier/Outlier.dll")) && w.Look() == State.Installed, "updated");
-        Is(File.ReadAllText(w.G("backup/BepInEx/config/outlier.cfg")) == "mine", "settings");
+        Is(Mine(w.G("backup/BepInEx/config/outlier.cfg")), "settings");
     }
 
     public static void A_plugin_put_in_by_hand_is_uninstalled_and_a_new_install_takes_the_settings()
@@ -141,7 +154,7 @@ static class Tests
         var w = new World(); w.ByHand(); w.Uninstall();
         Is(!File.Exists(w.G("winhttp.dll")) && !File.Exists(w.G("backup/BepInEx/plugins/Outlier/Outlier.dll")), "off");
         Is(File.Exists(Path.Combine(w.Skins, "outlier-backup", "bepinex-before", "doorstop_config.ini")), "kept"); Is(w.Look() == State.NotInstalled, "gone");
-        w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine" && File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "settings taken along");
+        w.Install(); Is(Mine(w.G("BepInEx/config/outlier.cfg")) && File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "settings taken along");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/tacticstars.txt")) == "stars", "abilities taken along");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/datahub-graphs.txt")) == "graphs", "the Data Hub's graphs taken along"); Is(!File.Exists(w.G("BepInEx/outlier-probe/probe.log")), "no old log");
         Is(File.Exists(w.G("backup/BepInEx/config/outlier.cfg")), "old folder stays");

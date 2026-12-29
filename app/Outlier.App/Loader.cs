@@ -24,6 +24,18 @@ namespace Outlier.App
         /// <summary>BepInEx's own window stays away; it adds its other settings to this file, and still writes its log.</summary>
         public const string Quiet = "[Logging.Console]\r\n\r\nEnabled = false\r\n";
 
+        /// <summary>Squad and Tactics aren't kept loaded: in 0.52 that costs more than it gives. The plugin adds its other settings.</summary>
+        public const string Start = "[Views]\r\n\r\nPagesKept = false\r\n";
+
+        /// <summary>The plugin's settings with that in them, or null when the person's own already say it, either way.</summary>
+        public static byte[] Started(byte[] settings)
+        {
+            byte[] start = Encoding.ASCII.GetBytes(Start);
+            if (settings == null) return start;
+            if (Regex.IsMatch(Encoding.UTF8.GetString(settings), @"(?m)^\s*PagesKept\s*=")) return null;
+            return settings.Concat(Encoding.ASCII.GetBytes("\r\n")).Concat(start).ToArray();
+        }
+
         /// <summary>The BepInEx folder FM starts, or null.</summary>
         public static string Find(string game)
         {
