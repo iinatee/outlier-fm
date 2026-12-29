@@ -28,10 +28,10 @@ internal sealed class CompZone { public int Id; public string Name = ""; }
 internal sealed class CompLead { public Named Who = new(); public string Value = "", Label = ""; public double Rating = double.NaN; public bool Ours, Team; }
 internal sealed class CompList { public string Title = "", Aside = ""; public bool In; public readonly List<CompLead> Rows = new(); }
 
-internal sealed class CompGame { public Named Home = new(), Away = new(); public string Score = "", Time = "", Day = "", Round = ""; public bool Over; public int No; }
+internal sealed class CompGame { public Named Home = new(), Away = new(); public string Score = "", Time = "", Day = "", Round = ""; public bool Over; public int No; public Named Link = new(); }     // Link: the score as FM links it to its match
 
 // A tie of a cup. Main and Under: what stands in the box between them (the score and what decided it, or the time and the day)
-internal sealed class CompTie { public Named Home = new(), Away = new(); public Named HomeOf = new(), AwayOf = new(); public string Main = "", Under = "", Day = "", Time = ""; public bool Over, Ours, HomeIsOurs; public sbyte Won; }
+internal sealed class CompTie { public Named Home = new(), Away = new(); public Named HomeOf = new(), AwayOf = new(); public string Main = "", Under = "", Day = "", Time = ""; public bool Over, Ours, HomeIsOurs; public sbyte Won; public Named Link = new(); }
 internal sealed class CompRound { public string Name = "", Said = ""; public int Count = -1; public bool In, Over; public readonly List<CompTie> Ties = new(); }
 
 internal sealed class CompDeals { public Named Team = new(); public int In = -1, Out = -1; public double Net = double.NaN; public string NetSaid = ""; public bool Ours; }
@@ -384,7 +384,7 @@ internal static class CompSitePlan
         float mid = row / 2, sw = Math.Max(48, Wide(g.Over ? g.Score : g.Time, 13, true) + 4), side = (w - sw) / 2, nw = side - 28;
         Club(b, 0, mid, nw, g.Home, 12.5f, f.IsUs(g.Home), 1);
         Badge(b, side - 22, mid, 20, g.Home);
-        At(b, side, mid, sw, g.Over ? Or(g.Score) : g.Time, g.Over ? 13 : 12.5f, g.Over ? White : Soft, g.Over, 0);
+        MatchLinkRule.Score(b, side, mid, sw, Math.Min(26, row - 2), g.Over ? Or(g.Score) : g.Time, g.Link, g.Over ? 13 : 12.5f, g.Over ? White : Soft, g.Over);
         Badge(b, side + sw + 2, mid, 20, g.Away);
         Club(b, side + sw + 28, mid, nw, g.Away, 12.5f, f.IsUs(g.Away));
     }
@@ -471,7 +471,8 @@ internal static class CompSitePlan
         float side = (w - bw) / 2 - crest - 2 * gap - pad, z = tight ? 12.5f : 14;
         var m = b.Add(new Bx { X = (w - bw) / 2, Y = mid - bh / 2, W = bw, H = bh, Fill = Bar, Edge = Edge, Round = 6 });
         bool under = q.Under != "" && bh >= 34;
-        At(m, 2, under ? bh / 2 - 9 : bh / 2 - 1, bw - 6, Or(q.Main), 14, White, true, 0);
+        MatchLinkRule.Opens(m, q.Link);
+        At(m, 2, under ? bh / 2 - 9 : bh / 2 - 1, bw - 6, Or(q.Main), 14, White, true, 0).Link = q.Link.Is ? q.Link : null;
         if (under) At(m, 2, bh / 2 + 9, bw - 6, q.Under, 11, Soft, false, 0);
         void Team(Named n, Named of, bool home, bool ours)
         {

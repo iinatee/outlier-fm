@@ -183,7 +183,7 @@ internal static class CompTablePlan
             if (Match(t.F, r.Team, true) is { } was)
             {
                 bool home = was.Home.Name == r.Team.Name;
-                At(b, c.Last, mid, 40, Theirs(was.Score, home), z, White, true);
+                MatchLinkRule.Score(b, c.Last, mid, 40, Math.Min(24, row - 2), Theirs(was.Score, home), was.Link, z, White, true, -1);
                 Side(c.Last + 42, home ? was.Away : was.Home, home, c.Next - 24 - c.Last - 42);
             }
             if (Match(t.F, r.Team, false) is { } next) { bool home = next.Home.Name == r.Team.Name; Side(c.Next, home ? next.Away : next.Home, home, b.W - 14 - c.Next); }
@@ -299,7 +299,7 @@ internal static class CompTablePlan
             if (i > 0) Hair(r, 0, 0, iw - 24, 0.06f);
             Club(r, 0, row / 2, m - 78, g.Home, z, f.IsUs(g.Home), 1);
             Badge(r, m - 68 + (22 - d) / 2, row / 2, d, g.Home);
-            At(r, m - 43, row / 2, 86, over ? Or(g.Score) : ((days ? Weekday(g.Day) + " " : "") + g.Time).Trim(), over ? z : Math.Min(z, 13.5f), White, true, 0);
+            MatchLinkRule.Score(r, m - 43, row / 2, 86, Math.Min(26, row - 2), over ? Or(g.Score) : ((days ? Weekday(g.Day) + " " : "") + g.Time).Trim(), g.Link, over ? z : Math.Min(z, 13.5f), White);
             Badge(r, m + 46 + (22 - d) / 2, row / 2, d, g.Away);
             Club(r, m + 78, row / 2, m - 78, g.Away, z, f.IsUs(g.Away));
         }

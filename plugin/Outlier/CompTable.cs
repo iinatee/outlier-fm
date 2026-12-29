@@ -132,7 +132,7 @@ internal static class CompTable
             if (Watch.Look(now) is { } p) { _ours = true; Notice(p); }
             if (_block == null) return;
             if (_under == null) Mount(now);
-            if (_under != null) Live(now);
+            if (_under != null) { Live(now); MatchLink.Look(now); }
         }
         catch (Exception e)
         {
@@ -588,6 +588,7 @@ internal static class CompTable
 
     private static void Clicked(string what)
     {
+        if (MatchLink.Clicked(what, _under)) return;
         if (what == "go:fixtures") try { if (!Rail.PressTab("Fixtures", 2)) Note("FM's Fixtures tab not found"); } catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
 
