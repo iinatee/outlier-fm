@@ -109,7 +109,7 @@ internal static partial class MatchGrid
         if (season && k.Against != "")
         {
             // whom he is compared with, whole: on a second line where one is too short
-            var said = Lines(k.Against, w - 20, 12); float under = 4 + 17 * (said.Count + 1); T(t, 10, h - under, w - 20, "Per 90 minutes", 12, Grey, false, 0); for (int i = 0; i < said.Count; i++) ReportPlan.Fit(t, 10, h - under + 17 * (i + 1), w - 20, said[i], 12, Grey, false, 0); h -= under + 6;
+            var said = Lines(k.Against, w - 20, 12); float under = 4 + 17 * (said.Count + 1); T(t, 10, h - under, w - 20, MatchStage.Elsewhere(m, k) is { Length: > 0 } best ? "Per 90 minutes. " + best : "Per 90 minutes", 12, Grey, false, 0); for (int i = 0; i < said.Count; i++) ReportPlan.Fit(t, 10, h - under + 17 * (i + 1), w - 20, said[i], 12, Grey, false, 0); h -= under + 6;
         }
         float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d, "man");
         // a slice says what its row in the comparison says. Not on the pages where the match stands still: no such table there

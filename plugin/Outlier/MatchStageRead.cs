@@ -128,7 +128,7 @@ internal sealed class StageRead
 
     private sealed class One
     {
-        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1; public bool Built, Waits;
+        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1; public float GotAt; public bool Built, Waits;
         public double Starts = double.NaN, Subs = double.NaN, Goals = double.NaN, Assists = double.NaN, Best = double.NaN, Mark = double.NaN; public readonly List<(Game G, double Mark)> Last = new();
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -157,17 +157,17 @@ internal sealed class StageRead
             }
         }, most: 5);
         // a match that began right after a save was loaded: the league is read now (Probe), and his season follows it
-        if (!League.Ready) { o.Waits = true; Note($"number {o.M.No}: the league isn't read yet, his season waits for it ({League.State})"); return; }
+        if (!League.Ready) { o.Waits = o.K.Awaits = true; Note($"number {o.M.No}: the league isn't read yet, his season waits for it ({League.State})"); return; }
         Year(o);
     }
     private void Year(One o)
     {
-        var who = (TypedValue)o.M.Who; o.Waits = false; o.From = UnityEngine.Time.realtimeSinceStartup;
+        var who = (TypedValue)o.M.Who; o.Waits = o.K.Awaits = false; o.From = o.GotAt = UnityEngine.Time.realtimeSinceStartup;
         var vals = o.V = new float[League.Fields.Length]; Array.Fill(vals, float.NaN); o.Whose = OtherLeagues.Ask(who, o.Handles);
         League.Asks(vals, (i, what) =>
         {
             o.Asked++;
-            try { o.Handles.Add(Fm.Request(who, what, v => { if (!float.IsNaN(vals[i])) return; o.Got++; vals[i] = (float)(Fm.Num(v) ?? double.NaN); if (float.IsNaN(vals[i])) vals[i] = float.NegativeInfinity; })); } catch { o.Got++; }
+            try { o.Handles.Add(Fm.Request(who, what, v => { if (!float.IsNaN(vals[i])) return; o.Got++; o.GotAt = UnityEngine.Time.realtimeSinceStartup; vals[i] = (float)(Fm.Num(v) ?? double.NaN); if (float.IsNaN(vals[i])) vals[i] = float.NegativeInfinity; })); } catch { o.Got++; }
         });
     }
 
@@ -178,9 +178,11 @@ internal sealed class StageRead
         if (o.V == null && !o.Built && !o.Waits) { if (o.M.Who is TypedValue) { Begin(o); return true; } if (now - o.From > 3) { o.Built = true; o.K.Settled = true; Note($"FM doesn't say who number {o.M.No} is"); return true; } return false; }
         o.A.Pump(until); bool other = false;
         if (o.A.Version != o.Heard) { o.Heard = o.A.Version; Facts(o); other = true; }
-        if (o.Waits) { if (League.Ready) { Year(o); return true; } if (now - o.From < LeagueWait) return other; o.Waits = false; o.Built = true; Note("no league to compare a season in"); _had.Remove(o.M.Id); }
+        if (o.Waits) { if (League.Ready) { Year(o); return true; } if (now - o.From < LeagueWait) return other; o.Waits = o.K.Awaits = false; o.Built = true; Note("no league to compare a season in"); _had.Remove(o.M.Id); }
         if (o.Built) { if (!o.K.Settled) { o.K.Settled = true; other = true; } return other; }
-        if (o.Got < o.Asked && !ScoreRule.Had(o.V) && now - o.From < 1.5f) return other;
+        // some figures FM never answers (6 of 45 for most): where he plays and for how long is known, and nothing more has come for a while. To 0.52 that took 1.5 seconds each time
+        bool rest = o.Got >= o.Asked * 3 / 4 && now - o.GotAt > 0.3f && !float.IsNaN(o.V[^1]) && !float.IsNaN(o.V[^2]);
+        if (o.Got < o.Asked && !ScoreRule.Had(o.V) && !rest && now - o.From < 1.5f) return other;
         var t = Hover.Template(o.V); var pool = OtherLeagues.For(o.Whose, t); if (pool == null && now - o.From < 2.5f) return other;
         o.Built = o.K.Settled = true; Fm.Release(o.Handles); Pizza(o.K, o.V, t, pool ?? League.Home);
         Note($"the season of number {o.M.No}: {o.K.Season.Count} measures, {o.Got} of {o.Asked} answers in {(now - o.From) * 1000:0} ms, {o.K.Facts.Count} figures, {o.K.Last.Count} matches"); return true;
@@ -189,7 +191,7 @@ internal sealed class StageRead
     // as the player's instructions draw it (InstructionData.Build)
     private static void Pizza(StageMan k, float[] raw, League.Template t, PeerPool pool)
     {
-        k.Season.Clear(); k.Among.Clear(); if (t == null) return;
+        k.Season.Clear(); k.Among.Clear(); if (t == null) return; k.Suits = t.Mask; k.Best = Guards.Group(t.Short, 1);
         var v = League.Trusted(raw); var w = League.View(t); int n = League.Measures.Length;
         for (int i = 0; i < n; i++)
         {
