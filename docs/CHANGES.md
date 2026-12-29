@@ -10,6 +10,7 @@ The owner, of 0.50: "Back on key highlights, not shown on full match."
 - **Momentum, the passing maps and the dugout's advice** are worked out by FM's elements in that same page. A second set stands beside it (`matchset.py`, `#OlrFullOr`), made only when a panel is open and FM's page hasn't come, and put away when it does.
 - **Figures go on while a panel is open** beside the play. They were asked for as rarely as with nothing open, and heat maps not at all: enough for a highlight, not for a whole match. With both panels shut nothing more is asked than before.
 - Log: "no page between highlights so far: momentum (yes) and passing (yes) are read from the reserve". Needs the new bundle (gameworld) for momentum and passing; all else is the plugin's.
+
 ## 28 Dec 2026: The interviews before and after a match have the frame of the talks (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 23:45: "Interviews need better framing too." The middle of the page (`MatchGridTalk.Asked`) is three panels: the interviewer before a wall in your club's colour with the question in a bubble, you with your last answer in yours; your answers; previous answers. They keep their places from the first question to the last. The facts at the left and your players at the right are as they were, and so is the team talk. FM is asked for your own picture as well (`DayFacts.You`). Quick answers: the entry below. Off: `[Views] MatchDayPages`.
