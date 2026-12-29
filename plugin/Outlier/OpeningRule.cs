@@ -6,7 +6,7 @@ internal static class OpeningRule
     public const float Rest = 0.2f;        // what is waited for its pictures and for FM's own movement once all is said
     public const float Cap = 0.9f;         // and never longer than this in all, whatever is missing
     public const float FadeIn = 0.16f;
-    public const float Stay = 0.3f;        // how long a window stays for the one FM opens in its place
+    public const float Stay = 0.15f;       // how long a window stays for the one FM opens in its place (within 50 ms in his log of 0.50)
     public const float Answer = 1.5f;      // after a press FM may open its window anew
 
     // gone: it was closed or left to FM meanwhile, whose own page is not to wait. said: all that is said is made; bar: so is the club's name in FM's bar;

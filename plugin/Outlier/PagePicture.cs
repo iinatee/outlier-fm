@@ -208,6 +208,7 @@ internal static class PagePicture
         {
             float now = Now;
             if (Shows) return true;                                        // the page's own picture is up
+            if (_up != null && Rule.Parts && !Rule.Shields) Down();        // a press conference was fading away: this is his own next step
             if (_up == null)
             {
                 if (!first || !On || Resting || !Rail.Beside || !Layers() || Covered() || Shot(now) is not { } pic) return false;
@@ -236,6 +237,34 @@ internal static class PagePicture
             return true;
         }
         catch (Exception x) { Fail(x); return false; }
+    }
+
+    // MatchDayAway: a press conference or a meeting, which has the whole screen, is on its way out. True: all that is on the screen stays until the page he comes back to is
+    // there, and then fades away over it. news: FM opens Messages after this one
+    internal static bool Parts(bool news)
+    {
+        if (_broken) return false;
+        try
+        {
+            if (!On || Resting || !Layers() && (_root?.panel == null || _layers.Length == 0 || _layers[0].panel == null)) return false;
+            float now = Now; if (_up != null) Down(); if (Shot(now, true) is not { } pic) return false;
+            Show(pic, now, true, true, true); _news = news; _parted = -1f; _pane.BringToFront();
+            return true;
+        }
+        catch (Exception x) { Fail(x); return false; }
+    }
+    private static bool _news; private static float _parted;
+
+    // The page he comes back to: there, all of it, and none on its way? Messages may have been opened a moment before
+    private static bool Back(float now)
+    {
+        Rail.Turned();
+        var top = Top(); if (top == null) return false;
+        bool there = Fade.There(top) && (_new == IntPtr.Zero || top.Pointer == _new) && (top.name != Home || HomeSite.There || now - _pressed > 0.8f);
+        bool came = _new != IntPtr.Zero || top.name == Messages && Open.TryGetValue(top.Pointer, out var page) && _pressed - page.Since < 2f;
+        bool whole = AwayRule.Whole(there, came, _news, !MatchDay.Leaving, Rail.Beside || top.name == PagePictureRule.Selection, now - _pressed);
+        if (whole && _parted < 0f) { _parted = now; if (_holds++ < 80) Note($"back on #{top.name} {(now - _pressed) * 1000:0} ms after the talk went: {(came ? "FM made it anew" : "it stood there all the time")}"); }
+        return whole;
     }
 
     // Is that page there, all of it, and nothing else still on its way?
@@ -303,7 +332,7 @@ internal static class PagePicture
     }
     private static (int X, int Y, int W, int H) Place(Rect a, RenderTexture screen) => PagePictureRule.Dots(a.x, a.y, a.width, a.height, PageShot.Dots(_root), screen.width, screen.height);
 
-    private static void Show(Pic pic, float now, bool held = false, bool all = false)
+    private static void Show(Pic pic, float now, bool held = false, bool all = false, bool parts = false)
     {
         if (_pane == null || _root.Pointer != _pane.hierarchy.parent?.Pointer)
         {
@@ -318,7 +347,7 @@ internal static class PagePicture
         bool bar = !all && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
         if (bar) { Put(_strip, at); Lay(_strip, pic.BarAt, pic.Bar); }
         Lay(_pane, pic.At, pic.Of); _pane.style.backgroundColor = KeyFindings.Hex(Olr.Deep);
-        if (held) Rule.Hold(); else Rule.Begin();
+        if (held) Rule.Hold(parts); else Rule.Begin();
         _pane.style.opacity = _strip.style.opacity = 1f;
         _pane.style.display = DisplayStyle.Flex; _strip.style.display = bar ? DisplayStyle.Flex : DisplayStyle.None;
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
@@ -405,9 +434,9 @@ internal static class PagePicture
             if (_root?.panel == null || ContinueCard.On || MatchMode.Live) Rule.Go("the game went on");
             else if (!_over && _openedAt < _pressed && _frames % 6 == 0 && Windows()) Rule.Go("FM asks something first");
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
-            var (whole, other) = _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
+            bool parts = Rule.Parts; var (whole, other) = parts ? (Back(now), false) : _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
             if (whole && _there <= 0f) _there = now;
-            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole, Display.Pace);
+            Rule.Look(dt, parts || _new != IntPtr.Zero, parts || _openedAt >= _pressed, other, whole, Display.Pace);
             if (Rule.At == PagePictureRule.Is.Off) { Told(now); Down(); return; }
             _pane.style.opacity = _strip.style.opacity = Rule.Alpha;
             if (!Rule.Shields && _pane.pickingMode != PickingMode.Ignore) { _pane.pickingMode = _strip.pickingMode = PickingMode.Ignore; _pane.style.backgroundColor = new StyleColor(StyleKeyword.Null); }

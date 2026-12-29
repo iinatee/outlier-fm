@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Back from a talk to the screen you were on (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 00:10: "Transitions when leaving interviews/interactions needs to bring you back to your same screen fluidly." Plugin only (`MatchDayAway.cs`, `AwayRule.cs`). It begins in the moment FM closes its panel (`PageStay`'s two hooks), before FM moves it; no new hook.
+
+- **Short talks and an agent's window** moved off with FM's panel and were gone in one frame, the dimming behind them with it. They fade away now over the page under them (160 ms), which nobody touches: same tab, same place in its lists, same choice. It can be pressed at once. After the last answer a window stayed 0.3 s for the next one; that is 0.15 now, and it fades too.
+- **Press conferences and meetings** have the whole screen. What was on it stays as a picture until the page you come back to is there whole and FM's own part is off the screen, and then fades (`PagePicture.Parts`, `Back`). FM opens Messages anew after a press conference (three of three in the logs of 0.49 and 0.50: whole 64 to 84 ms after FM opened it): that is waited for, so neither Home under it nor Messages half filled is seen. Which message is chosen there is FM's. After a team meeting FM opens nothing: the page under it is as it was left.
+- **Interviews and the team talk** stay until the page the match goes on with is no longer held back, 0.7 s at most, and then fade. Where that is, is FM's: the line-ups before a match, Breaking News after it.
+- FM keeps clicks back until its panel is off; that is lifted at once, as for its pages.
+- With "less" motion the fade is half as long. Whatever fails, or with page pictures off (`[Views] PagePictures`), a press conference goes as before.
+- Log: "matchday: ... leaves", "pagepicture: back on". Tests: `AwayTests`. The code before it: 68bb8c2.
+
 ## 28 Dec 2026: The interviews before and after a match have the frame of the talks (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 23:45: "Interviews need better framing too." The middle of the page (`MatchGridTalk.Asked`) is three panels: the interviewer before a wall in your club's colour with the question in a bubble, you with your last answer in yours; your answers; previous answers. They keep their places from the first question to the last. The facts at the left and your players at the right are as they were, and so is the team talk. FM is asked for your own picture as well (`DayFacts.You`). Quick answers: the entry below. Off: `[Views] MatchDayPages`.

@@ -372,6 +372,9 @@ internal static class Fade
 
     public static bool Busy => Runs.Count > 0;
 
+    // A page or a part of one is held out of sight until it is there
+    internal static bool Waits { get { foreach (var r in Runs) if (!r.Later && (r.Ready != null || r.Page != null)) return true; return false; } }
+
     public static bool Holding(VisualElement el)
     {
         if (el != null) foreach (var r in Runs) if ((r.Ready != null || r.Page != null) && r.El.Pointer == el.Pointer) return true;

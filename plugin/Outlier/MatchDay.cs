@@ -128,7 +128,7 @@ internal static partial class MatchDay
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
-        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt; public bool Took, Loose, Soon;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
+        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
         public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
@@ -159,8 +159,8 @@ internal static partial class MatchDay
         if (Wanted(Gaps)) TeamGaps.Opened(name, Time.realtimeSinceStartup);
         if (_p is { Which: News } && name.Contains("OppositionInstructions")) { _over = panel; return false; }
         if (!Panels.TryGetValue(name, out int which) || !(Meets.TryGetValue(name, out var kind) ? MeetWanted(kind) || kind == MeetKind.Chat && MeetWanted(MeetKind.Agent) : name.StartsWith("PressConference") ? RoomWanted : Wanted(which))) return false;
-        bool meets = Meets.ContainsKey(name), room = meets || name.StartsWith("PressConference"); if (room && _p is { Room: true, Host: { panel: not null } } on && on.Panel.Pointer == panel.Pointer) return true;      // FM only says again that it is there
-        Close();
+        bool meets = Meets.ContainsKey(name), room = meets || name.StartsWith("PressConference"); if (room && _p is { Room: true, Host: { panel: not null }, Away: false } on && on.Panel.Pointer == panel.Pointer) return true;      // FM only says again that it is there
+        Close(); if (_shut is { } gone && gone.Panel.Pointer == panel.Pointer) Shown();
         if (which == News || name == Post || room || _r is { Room: not null }) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
         if (which == News) { MatchBreak.Drop(); _heard = null; }
         _left = null;
@@ -173,7 +173,7 @@ internal static partial class MatchDay
 
     // The match is on: nothing is asked from here on
     private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; _heard = null; Did.Clear(); MatchBreak.Drop(); TeamGaps.Forget(); }
-    public static void NewSave() { Kickoff(); Gone(); _left = null; }
+    public static void NewSave() { Kickoff(); Gone(); Left(); Shown(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
     private static void Hide(Page p)
@@ -214,7 +214,7 @@ internal static partial class MatchDay
 
     public static void Tick(float now)
     {
-        MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now);
+        MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now); Away(now);
         if (_p == null && _r == null) return;
         try
         {
@@ -230,12 +230,13 @@ internal static partial class MatchDay
         }
     }
 
-    internal static bool Moving => _p is { FadeFrom: >= 0 } && Fade.Enabled;
-    internal static void Between() => _p.Host.style.opacity = Mathf.Clamp01((float)((Beat.Clock - _p.FadeFrom) / FadeIn));      // its end is for the next beat
+    internal static bool Moving => _going != null || _p is { FadeFrom: >= 0 } && Fade.Enabled;
+    internal static void Between() { Goes(); if (_p is { FadeFrom: >= 0, Host: not null } && Fade.Enabled) _p.Host.style.opacity = Mathf.Clamp01((float)((Beat.Clock - _p.FadeFrom) / FadeIn)); }      // its end is for the next beat
 
     private static void Live(Page p, float now)
     {
         if (p.Panel.panel == null) { if (now - p.From > 0.6f || p.Shown) Close(); return; }
+        if (p.Away) return;
         if (p.Room && p.Fm.Count == 0) { Hide(p); if (p.Fm.Count == 0) { if (now - p.From > RoomBy) Leave("FM's part of it was not found"); return; } }        // FM makes it a moment after the panel
         if (p.View == null && !Mount(p, now)) return;
         if (p.Room) Named(p, now); if (p.Window) Centred(p);

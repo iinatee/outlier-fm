@@ -66,7 +66,7 @@ internal static partial class MatchDay
     private static void Gives(float now)
     {
         if (_staying is not { } w) return;
-        bool window = _p is { Window: true }; if (OpeningRule.Goes(window && _p.Shown && !Fade.Has(_p.Panel), window, now - w.At)) Gone();
+        bool window = _p is { Window: true }; if (OpeningRule.Goes(window && _p.Shown && !Fade.Has(_p.Panel), window, now - w.At)) { if (window) Gone(); else Alone(); }
     }
     private static void Gone()
     {

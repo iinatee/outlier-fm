@@ -160,15 +160,16 @@ internal static class PageStay
 
     private static bool Shuts(Panel __0, bool __1)
     {
-        if (__0 != null) { PrefPage.Goes(__0.Pointer); TabLists.Shuts(__0); }
+        if (__0 != null) { MatchDay.Shuts(__0); PrefPage.Goes(__0.Pointer); TabLists.Shuts(__0); }
         if (_page == null || __0 == null || __0.Pointer != _at) return true;
         if (!__1) return !Keeps();
         Let();                                         // it is to go at once
         return true;
     }
 
-    private static bool Hides(Panel __instance)
+    private static bool Hides(Panel __instance, Panel.HideTransition __0)
     {
+        if (__instance != null && __0 == Panel.HideTransition.Close) MatchDay.Shuts(__instance);
         if (__instance != null) PrefPage.Goes(__instance.Pointer);
         return _page == null || __instance == null || __instance.Pointer != _at || !Keeps();
     }
