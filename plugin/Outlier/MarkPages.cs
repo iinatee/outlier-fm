@@ -84,6 +84,29 @@ internal static class MarkPages
         return PagePictureRule.Id(uid, row.Needs.Select(n => (n.Name, n.Must)), given);
     }
 
+    // PageKeep, after 0.51.0: each of those by itself. Null in one: it can't be told, or the page needs it and it isn't there
+    internal static List<PageKeepRule.Given> Given(uint uid, Il2CppSystem.Collections.Generic.List<SI.Bindable.Events.IOpenPanelEvent.Argument> args)
+    {
+        if (Where(uid) is not { } row) return null;
+        var o = new List<PageKeepRule.Given>();
+        for (int i = 0; args != null && i < args.Count; i++)
+        {
+            if (args[i] is not { } a) continue;
+            string name = a.name ?? "";
+            if (a.method == BindMethod.Remap) { o.Add(new(name, true, a.path is { Length: > 0 } path ? path : null)); continue; }
+            var key = a.key; string s = key.IsValid() ? Said(Fm.B.Get(ref key)) : "";
+            o.Add(new(name, false, s == "" && row.Needs.Any(n => n.Must && n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? null : s));
+        }
+        foreach (var n in row.Needs) if (n.Must && !o.Exists(g => n.Name.Equals(g.Name, StringComparison.OrdinalIgnoreCase))) o.Add(new(n.Name, false, null));
+        return o;
+    }
+    // and what an open page has under such a name by now
+    internal static string Now(Bindings.Key open, string name)
+    {
+        var span = Fm.Span(name); if (!Fm.B.Exists(ref open, ref span)) return "";
+        var at = Bindings.MakeKey(ref open, ref span); return Said(Fm.B.Get(ref at));
+    }
+
     // An open page has what it was asked for beside it, by the same names: is that this? Of two asked for right after each other the wrong one could be taken for it
     internal static bool Agrees(Bindings.Key open, uint uid, string key)
     {

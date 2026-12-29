@@ -170,7 +170,7 @@ internal static class PagePicture
         {
             float now = Now; bool rests = !On || Resting; if (rests && !Glide.On || at == _backTo && now - _backAt < 1f || !Layers()) return;
             _backAt = now; _backTo = at;
-            var (uid, number, open) = MarkPages.Entry(history, at);
+            var (uid, number, open) = MarkPages.Entry(history, at); open |= PageKeep.Has(number);      // after 0.51.0: one that stands by is there at once
             var top = Top();
             Glide.Asked(uid, number != 0 && Known.TryGetValue(number, out var known) ? known : null, Of(top)?.Key, waits);
             if (rests || uid == 0 || top == null) return;
@@ -635,7 +635,7 @@ internal static class PagePicture
     }
 
     // The colours, the scale and how figures are shown, as they are now (as PrefPage.Drawn)
-    private static int Looks => unchecked((Theme.Version * 1000 + Scale.Version) * 1000 + Display.Version);
+    internal static int Looks => unchecked((Theme.Version * 1000 + Scale.Version) * 1000 + Display.Version);
     private static bool Fits(Pic p)
     {
         if (!Rail.Beside || p.Of == null || !p.Of.IsCreated() || p.Colours != Looks || PageShot.Screen(_root) is not { } screen || p.ScreenW != screen.width || p.ScreenH != screen.height) return false;
@@ -646,7 +646,7 @@ internal static class PagePicture
     private static void Free(Pic p) { Pics.Remove(p); Loose(p.Of); Loose(p.Bar); p.Of = p.Bar = null; }
     private static void Loose(RenderTexture of) { if (of != null) { of.Release(); UnityEngine.Object.Destroy(of); } }
     // Something was saved in Preferences: it may have changed how every page looks. (Opened and closed again it has not: after 0.41.0 they stay then.)
-    internal static void Saved() { try { Clear("something was saved in Preferences"); } catch (Exception x) { Fail(x); } }
+    internal static void Saved() { PageKeep.Over("something was saved in Preferences"); try { Clear("something was saved in Preferences"); } catch (Exception x) { Fail(x); } }
     internal static void Clear(string why)
     {
         if (_up != null) Down();

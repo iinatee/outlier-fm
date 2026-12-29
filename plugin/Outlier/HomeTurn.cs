@@ -76,10 +76,22 @@ internal static class HomeTurn
     // PagePicture: this row's page will be there by itself
     internal static bool Stands(string row)
     {
+        if (PageKeep.Stands(row)) return true;               // after 0.51.0
         try { foreach (var m in Mains) if (m.Row == row) return On && Settings.On("HomeStays") && Why(m) == null; } catch { }
         return false;
     }
     internal static bool Holds => _page != null;
+
+    // PageKeep, after 0.51.0: this page is still to be seen, whatever FM wants of it; it is out of FM's hands now; another page comes over all of this
+    internal static bool Holding(VisualElement page) => _page != null && page != null && page.Pointer == _at && Rule.Keeps;
+    internal static void Gone(VisualElement page) { if (_page != null && page != null && page.Pointer == _at) Done(Time.realtimeSinceStartup); }
+    internal static void Let()
+    {
+        _over = IntPtr.Zero;
+        if (_page is not { } p) return;
+        bool off = !Rule.Keeps; Back();
+        if (off) p.style.opacity = 0f;                       // FM takes it in this frame or the next
+    }
 
     // ---- one of them is asked for ------------------------------------------------------------------------------------------------------------
 
@@ -95,7 +107,7 @@ internal static class HomeTurn
     private static void Asked(OpenPanelEvent __0)
     {
         if (__0 == null) return;
-        if (!_broken) Keeps(__0);
+        if (!_broken && !PageKeep.Took(__0)) Keeps(__0);
         PagePicture.Asked(__0);          // after 0.40: every page FM is asked for comes by here
         RowPace.Asked();                 // after 0.51.0
         if (__0.RebindMethod != RebindMethod.MaintainPanel && !PagePicture.Shows) OpenWait.Begin();
@@ -147,7 +159,7 @@ internal static class HomeTurn
         if (Beneath.Page is not { } top || top.Pointer != page.Pointer) return false;          // the one that is seen
         for (int i = layer.hierarchy.childCount - 1; i >= 0; i--)
         {
-            if (layer.hierarchy[i] is not { } e) continue;
+            if (layer.hierarchy[i] is not { } e || PageKeep.Away(e)) continue;
             if (e.Pointer == page.Pointer) return true;
             if (e.TryCast<Panel>() != null) return false;                                       // the next page of its layer is coming
         }

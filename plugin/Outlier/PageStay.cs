@@ -200,6 +200,9 @@ internal static class PageStay
 
     internal static bool Moving => _page != null;
     internal static bool Has(VisualElement page) => _page != null && page != null && page.Pointer == _at;
+    // PageKeep, after 0.51.0: this page is still to be seen, whatever FM wants of it; it is out of FM's hands now
+    internal static bool Holding(VisualElement page) => Has(page) && Rule.Keeps;
+    internal static void Gone(VisualElement page) { if (Has(page)) { Told(); Back(); } }
     // Beneath: this page is on its way out, and the main screen under it is the one that is coming
     internal static bool Leaves(VisualElement page) => _page != null && _above && page != null && page.Pointer == _at;
 

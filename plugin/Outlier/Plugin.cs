@@ -114,6 +114,7 @@ public class Plugin : BasePlugin
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         if (Settings.On("RowsInTurn")) try { RowPace.Install(h); } catch (Exception e) { Out.Line("rowpace: not installed: " + e.Message); }      // after 0.51.0
+        if (Settings.On("PagesKept")) try { PageKeep.Install(h); } catch (Exception e) { Out.Line("pagekeep: not installed, Squad and Tactics are made anew each time: " + e.Message); }      // after 0.51.0
         try { ScreenTime.Install(h); }
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
         if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }

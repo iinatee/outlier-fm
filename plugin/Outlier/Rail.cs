@@ -180,7 +180,7 @@ internal static class Rail
             _left = _over; Tip.Drop(); Watch("the press");  // after 0.41.0: what it says is over with the press, and isn't to be in the picture of the page that is left
             // after 0.51.0: FM begins on the page once the mark is there, or both would stop half-way (Glide). One that stands open is there at once
             bool stands = HomeTurn.Stands(row.Button);
-            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); Glide.Pressed(row.Button, !stands); PagePicture.Press(row.Button);
+            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); PageKeep.Pressed(row.Button); Glide.Pressed(row.Button, !stands); PagePicture.Press(row.Button);
             if (stands) { Glide.Stop(); row.Of.Submit(); } else { bool card = ContinueCard.On; Glide.Then(() => Submit(row.Of, row.Button, card)); }
             e.StopImmediatePropagation();
             return;

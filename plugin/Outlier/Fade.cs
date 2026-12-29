@@ -178,6 +178,8 @@ internal static class Fade
     private static void PanelPostfix(VisualElement element)
     {
         Beat.Wake();
+        if (PageKeep.Quiet) return;      // after 0.51.0: it has been there all the time, and whatever is ours on it with it
+        PageKeep.Opened(element);
         OpenWait.Opened(element);        // after 0.41.0: FM has the page
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20

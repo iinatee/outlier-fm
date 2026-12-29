@@ -2,6 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
+
+FM takes these pages apart as you leave them and makes them again at every visit: about 257 ms of work for Squad, of which 57 are its structure, 73 its figures and 115 style, layout and drawing. FM does keep its main screens standing under other pages, with their figures up to date. The same is done for these two now.
+
+- **Opened by its own row in the list, a page stays after you leave it** (`PageKeep`): it stands beside the screen, still bound, so FM goes on writing its figures into it. All of FM's parts that follow which page is open (page history, bar, list, navigation, input) are told that it has closed, in FM's own order.
+- **By its row, or by Back to that same visit, it is in its place again in one frame**: FM is told what it is told of any page that opens, and the page before it closes as ever. Nothing is made.
+- **It never shows old information** (`PageKeepRule`). It goes, before it could be shown again, as soon as the game is told anything that isn't known to change nothing (thirteen of FM's messages are: read marks, the tactic's undo place, its own counting), as anything is written back to the game, and with every Continue, match and save, what is saved in Preferences, another size of the screen, and another opening of the same page. FM makes it anew then, as always.
+- **It stays only if it was whole**: not with rows still to come, not about another club than it was opened for, not without the list on the left.
+- **A second look**: 0.3 s after its return it has to be the uppermost page and the one FM's history names. If it isn't after 1.5 s, or at any fault, this is off for the session and FM opens the page.
+- Not Messages: what it shows moves on from visit to visit.
+- [Views] `PagesKept`. Log: "pagekeep:", with what each page was let go for and the frames after each return. Hooks: `PanelHistoryManager.OpenPanel`, `GamePlugin.SendEvent`, `GameInteropSubsystem.UpdateChannelData` (hook-check: ok). Tests: `PageKeepRuleTests`. The code before it: 0d447e3d.
+
 ## 29 Dec 2026: FM's lists come a few rows a frame (NOT YET SEEN IN GAME)
 
 The owner on 0.51: "There must be a way of smoothening those FM freezes." and "It's a noticeable stutter that's only present on fm's own screens and it needs to go." Plugin only.

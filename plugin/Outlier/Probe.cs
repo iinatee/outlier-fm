@@ -31,7 +31,7 @@ internal static class Probe
         PStaff = t => Staff.Tick(t), PProcTime = t => { ProcTime.Tick(t); DayWatch.Tick(t); }, PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
-        PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PNews = NewsSite.Tick, PNewsAhead = NewsSite.TickAhead, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
+        PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PPageKeep = PageKeep.Tick, PNews = NewsSite.Tick, PNewsAhead = NewsSite.TickAhead, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PFrameRate = t => FrameRate.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
@@ -162,6 +162,7 @@ internal static class Probe
         Run("mload", PMload, t);
         Run("fade", PFade, t);
         Run("news", PNews, t);             // after 0.50: right after the fades, what is still to come on a page they have just shown
+        Run("pagekeep", PPageKeep, t);     // after 0.51.0: may the pages beside the screen stay?
         Run("hometurn", PHomeTurn, t);     // after 0.37, right after the fades: is Home in sight yet?
         Moves(t);
         Run("pagepicture", PPicture, t);   // after 0.39.1: taken when nothing moves
@@ -181,7 +182,7 @@ internal static class Probe
     // stood still in every third frame for it.
     private static void Moves(float t)
     {
-        RowPace.Frame(Time.unscaledDeltaTime);
+        RowPace.Frame(Time.unscaledDeltaTime); PageKeep.Frame(Time.unscaledDeltaTime);
         if (RowPace.Moving) { if (RowPace.Off) RowPace.Tick(t); else Run("rowpace", BRows, t, false); }      // after 0.51.0: first, FM lays them out in this same frame; its rows are FM's
         if (PageStay.Moving) Run("pagestay", BStay, t);
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);

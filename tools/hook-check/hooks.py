@@ -16,6 +16,7 @@ APART = {
     'LastMatch.cs': (1, [(t, 'BindToDataInternal') for t in ('FMPassMapPanel', 'FMHeatMap', 'FMActionZonesPanel', 'SITwoTeamMatchChart')] + [('PitchDrawing', 'OnCustomStyleApplied')]),
     'MatchCard.cs': (2, [('PersonReferenceClickedHandler', 'HandleClicked'), ('PersonReferenceClickedHandler', 'OpenPersonPanel')]),
     'MatchMode.cs': (1, [('MatchPlaybackController', n) for n in ('OnDestroy', 'ExitMatchScene', 'LeaveMatch', 'Shutdown')]),
+    'PageKeep.cs': (1, [('GamePlugin', 'SendEvent')]),          # its base class isn't among the libraries
     'PageWheel.cs': (2, [('GridLayoutElementBase', 'Rebuild'), ('GridLayoutElementBase', '<.ctor>b__264_0')]),
     'RowFill.cs': (2, [('GridLayoutElementBase', 'Rebuild'), ('GridLayoutElementBase', '<.ctor>b__264_0')]),
 }
