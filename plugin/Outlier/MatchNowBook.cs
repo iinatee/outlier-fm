@@ -38,11 +38,18 @@ internal sealed class NowBook
         if (rows.Count < 7 || rows.Any(r => r.No <= 0)) return false;
         var s = _f.Of(home); var all = _men[home ? 0 : 1];
         var nos = rows.Select(r => r.No).ToList(); _made.RemoveAll(q => q.Home == home && (nos.Contains(q.On) || !nos.Contains(q.Off) || _f.Minute > q.At + 5)); foreach (var q in _made) if (q.Home == home) nos[nos.IndexOf(q.Off)] = q.On;      // FM's list is behind
-        var on = nos.Select(n => all[n]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
+        var on = nos.Select(n => all[n]).Distinct().OrderBy(NowRule.Stands).ThenBy(m => m.No).ToList();
         s.Men.Clear(); s.Men.AddRange(on.Take(11));
         s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No));
         Swapped(home, s.Men.Select(m => m.No).ToHashSet());
         return true;
+    }
+
+    // Where the tactic has them, by number: with the ball and without. A man who comes on keeps what the one before him had until it is said of him. True: they stand in another order now
+    public bool Lie(bool home, IEnumerable<(int No, int With, int Without)> places)
+    {
+        var all = _men[home ? 0 : 1]; foreach (var (no, with, without) in places) if (no > 0 && all.TryGetValue(no, out var m) && NowRule.Lies(m.Pos, with, without) is { } side) m.Lies = side;
+        var s = _f.Of(home); var l = s.Men.OrderBy(NowRule.Stands).ThenBy(m => m.No).ToList(); if (l.SequenceEqual(s.Men)) return false; s.Men.Clear(); s.Men.AddRange(l); return true;
     }
 
     // A change known to be made before FM's list of those on the pitch has it: he stands in the other's place, and that list doesn't take it back while it still is the old one
@@ -51,7 +58,7 @@ internal sealed class NowBook
     {
         var s = _f.Of(home); var all = _men[home ? 0 : 1]; int at = s.Men.FindIndex(m => m.No == off); if (at < 0 || !all.TryGetValue(on, out var comes) || s.Men.Contains(comes) || comes.Red) return false;
         var goes = s.Men[at]; s.Men[at] = comes; s.Rest.Remove(comes); s.Rest.Add(goes); s.Rest.Sort((a, b) => a.No.CompareTo(b.No));
-        if (goes.Pos != 0) comes.Pos = goes.Pos; if (comes.Role == "") (comes.Role, comes.RoleId) = (goes.Role, goes.RoleId); _made.Add((home, off, on, _f.Minute)); Swapped(home, s.Men.Select(m => m.No).ToHashSet()); return true;
+        if (goes.Pos != 0) comes.Pos = goes.Pos; comes.Lies ??= goes.Lies; if (comes.Role == "") (comes.Role, comes.RoleId) = (goes.Role, goes.RoleId); _made.Add((home, off, on, _f.Minute)); Swapped(home, s.Men.Select(m => m.No).ToHashSet()); return true;
     }
     // The same from FM's own minutes, for a change nobody was seen to wait for, theirs too: who came on and isn't there, for as many who went off or are in FM's bar no more
     private void Changed(bool home, IReadOnlyList<NowSaid> rows)
@@ -142,7 +149,7 @@ internal sealed class NowBook
         foreach (var (no, old) in was)
         {
             if (!all.TryGetValue(no, out var m)) { all[no] = old; continue; }
-            if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
+            if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; m.Lies ??= old.Lies; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
             for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
             if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
             if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On; if (m.Role == "") (m.Role, m.RoleId) = (old.Role, old.RoleId); if (m.Plays == "") m.Plays = old.Plays;

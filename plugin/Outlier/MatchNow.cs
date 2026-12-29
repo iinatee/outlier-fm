@@ -98,7 +98,7 @@ internal static partial class MatchNow
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1, EachAt; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public readonly float[] WideAt = { -9, -9 };      // when each side's large pitch was opened
-        public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
+        public int Lays, LaidBy = -1; public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
         public Pulse When, Figures, Shots, Lists; public bool Watched; public float HeatAt; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score, Subs;        // Watched: a page of ours that shows them is on the screen
@@ -520,21 +520,25 @@ internal static partial class MatchNow
     }
     // One place of your tactic: whose it is and which role he has with the ball, on every page of the match alike (to 0.23.0 roles were read off Tactics alone, so the
     // column was there after that page had been opened, and gone again after the break)
-    internal sealed class RoleOf { public int No = -1; public double Role = double.NaN; }
+    internal sealed class RoleOf { public int No = -1, With, Without; public double Role = double.NaN; }
     private static RoleOf Placed(ClubAsk a, Pulse u, TypedValue row)
     {
-        var q = new RoleOf(); u.Num(row, "MatchPlayer.SquadNumber", n => q.No = (int)n); u.Num(row, "IPRole", n => q.Role = n); return q;
+        var q = new RoleOf(); u.Num(row, "MatchPlayer.SquadNumber", n => q.No = (int)n); u.Num(row, "IPRole", n => q.Role = n);
+        u.Any(row, "IPPosition", v => q.With = Placed(v)); u.Any(row, "OOPPosition", v => q.Without = Placed(v)); return q;
     }
+    private static int Placed(TypedValue v) { double n = ClubAsk.Number(v); return double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n; }
     private static void Roles(Match m, float now, long until, bool seen)
     {
         if (m.Roles is not { } r) return; int was = r.Version; r.Tick(now, until, m, seen); var us = m.F.Of(m.F.OursHome);
+        // the order they stand in: looked at whenever the tactic or the men have changed, as either may come first
+        if (r.Rows.Count >= 7 && us.Men.Count > 0 && (r.Version != was || m.LaidBy != m.Lays)) { m.LaidBy = m.Lays; if (m.Book.Lie(m.F.OursHome, r.Rows.Select(q => (q.No, q.With, q.Without)))) { m.Mark("pitch", "squad", "best"); if (_laid++ < 12) Note("your eleven, from the left in each line: " + string.Join(", ", us.Men.Select(x => $"{x.No} {NowRule.Place(x.Pos)}{(x.Lies is { } side && Spots.Line(x.Pos).Side == 0 ? side < 0 ? " left" : side > 0 ? " right" : "" : "")}"))); } }
         // FM says them once, and before the men are known: whoever has none yet gets his as he comes (0.24.0 handed them out that once, to nobody)
         if (r.Rows.Count < 7 || r.Version == was && !NowRule.Bare(us, r.Rows.Select(q => (q.No, q.Role)))) return; bool other = false;
         foreach (var q in r.Rows) if (q.No > 0 && RoleNames.Short(q.Role) is { } s && (us.Men.Find(x => x.No == q.No) ?? us.Rest.Find(x => x.No == q.No)) is { } man) { man.RoleId = q.Role; if (man.Role != s) { man.Role = s; other = true; } }
         if (!m.RolesTold && r.Rows.All(q => q.No > 0)) { m.RolesTold = true; Note("your roles: " + string.Join(", ", r.Rows.Select(q => $"{q.No} {RoleNames.Short(q.Role) ?? "? " + q.Role}"))); }
         if (other) { m.Mark("pitch"); if (_rolesPut++ < 4) Note($"roles put in for {us.Men.Count(x => x.Role != "")} of {us.Men.Count}"); }
     }
-    private static int _rolesPut;
+    private static int _rolesPut, _laid;
     // One of theirs: FM never says his mark, his condition or his mood in this list (0.23.0 asked 161 questions for them every three seconds, all match, for nothing)
     private static NowSaid Theirs(ClubAsk a, Pulse u, TypedValue row)
     {
@@ -655,7 +659,7 @@ internal static partial class MatchNow
         {
             if (!m.New.Contains("book" + i) || now < m.Due.GetValueOrDefault("book" + i)) continue;
             var s = m.S[i]; bool home = i == 0; m.New.Remove("book" + i); m.Due["book" + i] = now + 0.8f; m.Seen[i] = s.Pitch.Version; m.Seen[2 + i] = s.Squad.Version;
-            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Book.Told(home, s.Told); m.Book.Events(); MatchGoals.Keep(m.F); m.Mark("band", "pitch", "best", "watch");
+            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Lays++; m.Book.Told(home, s.Told); m.Book.Events(); MatchGoals.Keep(m.F); m.Mark("band", "pitch", "best", "watch");
             f.Known |= f.Of(home).Men.Count > 0;
         }
         // the shots one by one, from what the areas and the players have got more

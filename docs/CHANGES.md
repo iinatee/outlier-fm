@@ -31,6 +31,14 @@ The owner on 0.50, 00:09: "My front mouse button doesn't continue anymore either
 - Continue is looked up in FM's own set of actions now, on or off, as soon as a career is open, and only another action on the forward button itself keeps it off. It is looked at again every five seconds and put back if FM has taken it off.
 - The back button is FM's own Back. Nothing of ours is on it any more.
 - Log: "inputs: the mouse's forward button presses Continue". Tests: `SideRuleTests`.
+## 29 Dec 2026: The squad bar in the order they stand in (NOT YET SEEN IN GAME)
+
+The owner, of 0.50, after four substitutions: "These positions seem out of order?"
+
+- **Cause.** Players in the same position (three centre-backs, two defensive midfielders) stood by their shirts' numbers, and the middle of a line before its sides. A substitute with another number took another place among them.
+- **Now** (`NowRule.Stands`, `NowBook.Lie`): line by line from the keeper, each from left to right, wing-backs in one line with the defensive midfielders. Left and right come from the tactic's own places (`IPPosition`, `OOPPosition`), read with the roles. A substitute has the place of the one he came on for. The match page's tables of your team have the same order.
+- Theirs: FM doesn't give their tactic's places, so equals stand by number, but the left stands before the middle and the right.
+- Log: "your eleven, from the left in each line: ...", at each change of the order.
 
 ## 29 Dec 2026: Back from a talk to the screen you were on (NOT YET SEEN IN GAME)
 
