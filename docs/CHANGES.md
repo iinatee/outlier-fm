@@ -2,7 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
+## 29 Dec 2026: Squad and Tactics really stay loaded, and no long frame where a list was scrolled (NOT YET SEEN IN GAME)
+
+The first run of 0.52.0 in the game. The owner on it: "It's so so much smoother, transitioning from continuing is more fluid". The log showed two faults in what was new in it. Plugin only.
+
+- **The pages that were to stay were let go within a second, 29 times out of 30.** Once a second FM writes to the game how long nobody has touched the mouse or the keyboard (`IdleTimeoutModule`: `IdleTime` and `IdleTimeCountdown`), and that was taken for a change like any other: the times in the log lie 1.005 s apart. What is written is known by its name now (`PageKeepRule.Nothing`): that clock changes nothing, and neither does what FM lays beside a question to the game ("which actions are there for these records"). The one page that was asked for again soon enough was there in 12 ms, and the longest frame after it was 22 ms.
+- **What isn't known by name** counts as a change as before, unless it is a page's own as it opens (`PageKeepRule.Ear`): heard in the frames after FM was asked for a page, with nothing pressed since and no more than one press before. A message to the game only counts as a page's own on the way by the list or by Back. Each name is in the log once, with what was made of it.
+- **Letting a page go** took 30 to 59 ms in one frame. It is out of the running at once, as before, and is taken apart in three steps now, each in a quiet moment; at once where the game goes on, a save is loaded or the same page is opened anew.
+- **Squad took 100 to 128 ms in one frame at every visit once its list had been scrolled.** Outlier puts the list back to where it stood (`PageLeft`). A scroll bar that moves means to FM that you have begun to use the list, and it makes the rows it keeps ready out of sight, half a list's height above and below: all of them in that frame, on a page nobody could see yet. Out of sight, FM is made to wait for the mouse again (`RowPace.Waiting`). It was so before 0.52.0 as well.
+- **When the mouse comes to a list that stands further down**, those rows come a few a frame too, as they did at its top. Only where all rows are of one height; elsewhere FM works out first where they go.
+- **One long frame no longer slows down all the rows after it** (`RowRule.Pace`): what else FM did in a row's frame was taken for the cost of the row, and the rest came one a frame, on the next visits as well.
+- With the rows alone, 0.52.0's longest frames were 28 to 50 ms on Squad (not scrolled), 61 to 128 on Tactics, 17 to 61 on Messages and Fixtures, 50 and 111 on News, 67 and 83 on Competitions. What is left on Tactics is the page itself being made, and that is what staying loaded saves.
+- Log: "pagekeep: heard", "rowpace: ... moved out of sight". No new hook. Tests: `PageKeepRuleTests`, `RowRuleTests`. The code before it: ae25b200.
+
+## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (0.52.0: seen once, let go too soon; see above)
 
 The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
 
@@ -17,7 +30,7 @@ FM takes these pages apart as you leave them and makes them again at every visit
 - Not Messages: what it shows moves on from visit to visit.
 - [Views] `PagesKept`. Log: "pagekeep:", with what each page was let go for and the frames after each return. Hooks: `PanelHistoryManager.OpenPanel`, `GamePlugin.SendEvent`, `GameInteropSubsystem.UpdateChannelData` (hook-check: ok). Tests: `PageKeepRuleTests`. The code before it: 0d447e3d.
 
-## 29 Dec 2026: FM's lists come a few rows a frame (NOT YET SEEN IN GAME)
+## 29 Dec 2026: FM's lists come a few rows a frame (0.52.0: seen in game; a scrolled list wasn't covered, see above)
 
 The owner on 0.51: "There must be a way of smoothening those FM freezes." and "It's a noticeable stutter that's only present on fm's own screens and it needs to go." Plugin only.
 
