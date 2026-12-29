@@ -33,7 +33,7 @@ internal static class TargetsPlan
         Money(page, f, w, "FM\u2019s Overview");
         var (n, p, list) = Chosen(f, v);
         page.Pick = $"pos:{n?.At.Key}\nsel:{p?.Id}";
-        float y = Top + StripH + Space, body = h - y - Top, mid = w - Left * 2 - LeftW - RightW - Space * 2, x = Left + LeftW + Space;
+        float y = Top + StripH + Space, body = h - y - Top, mid = MidW(v, w), x = Left + LeftW + Space;
         Needs(page, f, Left, y, LeftW, body);
         if (n == null)
         {
@@ -46,7 +46,8 @@ internal static class TargetsPlan
         float ph = Math.Clamp(body - Space - Needed(f, n, list), PlotH, 420);
         List(page, f, v, n, list, x, y, mid, body - (plot ? ph + Space : 0));
         if (plot) Plot(page, f, v, n, p, x, y + body - ph, mid, ph);
-        Judge(page, f, v, n, p, x + mid + Space, y, RightW, body);
+        if (!v.Cols.Alone(OfTargets)) Judge(page, f, v, n, p, x + mid + Space, y, RightW, body);
+        if (ColumnMenu.Draw(w, h, v.Cols, OfTargets, v.Pick, Room(v, w), GapOf(v), "player details", (px, py) => Where(v, w, body)(px - x, py - y)) is { } menu) page.Add(menu);
         return page;
     }
 
@@ -89,9 +90,52 @@ internal static class TargetsPlan
 
     // ---- everyone found for the position -----------------------------------------------------------------------------------------------
 
-    // Player, Found by, Age, Club, Ability, Score, Scouts, Among yours, Value, Wage, Ends
-    private static (float X, float W)[] Cols(float w) => Columns(w - 8, 8, 222, 92, 30, -1, 88, 40, 46, 142, 108, 56, 41);
-    private static readonly (string Name, sbyte Align)[] Heads = { ("Player", -1), ("Found by", -1), ("Age", 1), ("Club", -1), ("Ability", -1), ("Score", 1), ("Scouts", 0), ("Rank in your squad", -1), ("Value", 1), ("Wage", 1), ("Ends", 1) };
+    // The list's own columns (after 0.53: the player chooses them by a right click), and those there are of any player
+    private static ListCol C(string key, string name, string head, float want, float least, sbyte align, string group, float grows = 0, bool low = false, string tells = "", float most = 0) =>
+        new() { Key = key, Name = name, Head = head, Group = group, Want = want, Least = least, Align = align, Grows = grows, Low = low, Tells = tells, Most = most };
+    internal static readonly ListCol[] Own =
+    {
+        C("name", "Player", "", 222, 196, -1, PlayerCols.Player, 0.0001f, most: 330), C("found", "Found by", "", 92, 90, -1, PlayerCols.Player), C("age", "Age", "", 30, 28, 1, PlayerCols.Player, low: true),
+        C("club", "Club", "", 104, 104, -1, PlayerCols.Player, 1, most: 260), C("position", "Position", "", 120, 92, -1, PlayerCols.Player), C("minutes", "League minutes", "Minutes", 58, 56, 1, PlayerCols.Form),
+        C("ability", "Ability now and in time", "Ability", 88, 84, -1, PlayerCols.Ability, tells: "Current stars, and in outline what they may become"), C("score", "Data score", "Score", 40, 38, 1, PlayerCols.Ability, tells: "Outlier's score out of 100, in the position"),
+        C("scouts", "Scouts' grade", "Scouts", 46, 46, 0, PlayerCols.Ability), C("rank", "Rank in your squad", "", 142, 134, -1, PlayerCols.Ability, low: true), C("report", "Last report", "", 92, 78, -1, PlayerCols.Ability, low: true, tells: "How long ago your scouts last reported"),
+        C("value", "Transfer value", "Value", 108, 96, 1, PlayerCols.Contract), C("wage", "Wage", "", 56, 52, 1, PlayerCols.Contract), C("ends", "Contract ends, year", "Ends", 41, 38, 1, PlayerCols.Contract, low: true),
+    };
+    internal static readonly ColList OfTargets = new("targets", new[] { "name", "found", "age", "club", "ability", "score", "scouts", "rank", "value", "wage", "ends" }, Own.Concat(PlayerCols.Right));
+    // Is FM asked for it? The rest is in the reading the page is made from
+    internal static bool Asked(ListCol c) => c.As is not (ColAs.Page or ColAs.Score or ColAs.Stat or ColAs.Sum);
+
+    private const float Inset = 12;
+    private static float MidW(RecruitView v, float w) => w - Left * 2 - LeftW - Space - (v.Cols.Alone(OfTargets) ? 0 : RightW + Space);
+    private static float GapOf(RecruitView v) => v.Cols.Own(OfTargets) ? 10 : 8;
+    private static float Room(RecruitView v, float w) => MidW(v, w) - 2 - Inset * 2 - 8;
+    private static List<ColAt> Cols(RecruitView v, float room) => ColumnRule.Fit(v.Cols.Shown(OfTargets), room, GapOf(v), !v.Cols.Own(OfTargets) && !v.Cols.Alone(OfTargets));
+    internal static List<ColAt> Placed(RecruitView v, float w) => Cols(v, Room(v, w));
+    // The column under a place in the page
+    internal static string ColumnAt(RecruitView v, float w, float x) => ColumnRule.At(Placed(v, w), x - Left - LeftW - Space - 1 - Inset);
+    // Where a right click in the list is for its columns: the headings, and the rows but for the name, where FM's own menu on a player opens
+    private static Func<float, float, bool> Where(RecruitView v, float w, float body) { float lw = MidW(v, w), name = Placed(v, w)[0].W + Inset + 1; return (x, y) => x > 0 && x < lw && y >= HeadLine && y < body && (y < HeadLine + Labels || x > name); }
+
+    // What stands under a column, as the list is put in order by it (and what it says, where the list doesn't draw it itself)
+    internal static ColVal Of(Recruiting f, RecruitView v, Need n, Prospect p, ListCol c)
+    {
+        static ColVal S(string s) => new() { Text = s }; static ColVal N_(double x, string s = null) => double.IsNaN(x) ? new() : new() { Num = x, Text = s ?? N(x) };
+        switch (c.Key)
+        {
+            case "name": return S(p.P.Name); case "for": return N_(f.Needs.IndexOf(n), n.At.Pill); case "found": return S(p.Ours ? "" : RecruitRule.Source(p.By).Text); case "age": return N_(p.Age); case "club": return S(p.Club.Name); case "position": return S(p.Words);
+            case "minutes": return N_(p.Mins >= 0 ? p.Mins : double.NaN); case "ability": return N_(p.Now.Known ? p.Now.Value * 10 + (p.Could.Known ? p.Could.Value : 0) : double.NaN, p.Now.Key); case "score": return N_(p.Score < 0 ? double.NaN : p.Score);
+            case "scouts": return N_(TransferPlan.GradeAt(p.Grade) is > 0 and var g ? g : double.NaN, p.Grade); case "rank": return RecruitRule.Among(n, p) is { } a ? N_(a.Place + (a.ByStars ? 0.5 : 0), Place(a)) : new();
+            case "report": return p.Days < 0 ? new() : N_(p.Days, p.Days == 0 ? "Today" : p.Days == 1 ? "Yesterday" : $"{p.Days} days ago"); case "value": return N_(p.Value, p.ValueText); case "wage": return N_(p.Wage, Pay(p, f)); case "ends": return p.End.Year > 0 ? N_(p.End.Year * 372 + p.End.Month * 31 + p.End.Day, p.End.Year.ToString(Inv)) : new();
+        }
+        if (c.As is ColAs.Stat or ColAs.Sum)
+        {
+            float At(string key) { int i = ScoreRule.At(key); return p.Vals == null || i < 0 || i >= p.Vals.Length || float.IsInfinity(p.Vals[i]) ? float.NaN : p.Vals[i]; }
+            if (c.As == ColAs.Sum) { float s = At(c.Path) + At(c.Also); return float.IsNaN(s) ? new() : new() { Text = s.ToString("0.00", Inv), Num = s }; }
+            int k = ScoreRule.At(c.Path); return PlayerCols.Stat(c.Path, At(c.Path), k >= 0 && k < p.Pct.Length && p.Pct[k] >= 0 ? p.Pct[k] : null);
+        }
+        return v.Of?.Invoke(p.Id, c.Key);
+    }
+    private static List<Prospect> InOrder(Recruiting f, RecruitView v, Need n, List<Prospect> list) => OfTargets.Of(v.Sort) is { } c && v.Cols.Has(OfTargets, v.Sort) ? ColumnRule.Sorted(list, p => Of(f, v, n, p, c), c.Low) : list;
 
     // how high the list would be with everyone in it
     private static float Needed(Recruiting f, Need n, List<Prospect> list)
@@ -110,18 +154,23 @@ internal static class TargetsPlan
             int k = n.Targets.Count(p => (p.By & by) != 0);
             at = Choice(t, at, 4, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
         }
-        Button(t, w - 2 - 12 - 244, 4, 244, "Find More in Player Database", "go:Players", h: 28);
+        float cw = Wide("Columns", 13) + 24, fw = w - 14 - 244 - 8 - cw >= at + 8 ? 244 : 108;
+        Button(t, w - 14 - fw, 4, fw, fw > 200 ? "Find More in Player Database" : "Find More", "go:Players", h: 28);
+        var cb = Button(t, w - 14 - fw - 8 - cw, 4, cw, "Columns", $"cols:button:{x + w - 14 - fw - 8 - cw:0}:{y + 30:0}", h: 28);
+        cb.TipTitle = "Columns"; cb.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same.") };
 
-        const float px = 12;
+        const float px = Inset;
         float iw = w - 2 - px * 2;
-        var c = Cols(iw);
-        for (int i = 0; i < c.Length; i++) Label(t, px + c[i].X, HeadLine + 3, c[i].W, Heads[i].Name, Heads[i].Align);
+        var c = Cols(v, iw - 8);
+        t.Alt = "cols:open"; float right = c[0].W + px + 1; t.AltAt = (ax, ay) => ay >= HeadLine && (ay < HeadLine + Labels || ax > right);
+        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, HeadLine + 3, q.C.Key, v.Sort, Olr.ColSize);
+        list = InOrder(f, v, n, list);
         float top = HeadLine + Labels;
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
 
         // ours, best first, always in sight
         var here = RecruitRule.Here(n); int own = Math.Min(here.Count, h < 420 ? 3 : MostOwn), rest = here.Count - own, lent = n.Own.Count - here.Count;
-        for (int i = 0; i < own; i++) Ours_(t, f, here[i], px, top + i * OwnH, c, iw);
+        for (int i = 0; i < own; i++) Row_(t, f, v, n, here[i], px, top + i * OwnH, c, iw);
         float under = top + own * OwnH;
         if (own == 0) { T(t, px + 8, top + 6, iw - 16, "None of your players has this as the best position", 13, Mute); under = top + OwnH; }
         else if (rest + lent > 0)
@@ -145,7 +194,7 @@ internal static class TargetsPlan
         bool few = n.Targets.Count < 4 && f.FoundIn && room > list.Count * RowH + 70;
         var into = t; float ry = under, rx = px;
         if (list.Count * RowH > room) { into = t.Add(new Bx { X = px, Y = under, W = iw + 8, H = room, Scrolls = true }); ry = 0; rx = 0; }
-        foreach (var p in list) { Row_(into, f, n, p, rx, ry, c, iw); ry += RowH; }
+        foreach (var p in list) { Row_(into, f, v, n, p, rx, ry, c, iw); ry += RowH; }
         if (!few) return;
         var b = t.Add(new Bx { X = px, Y = under + list.Count * RowH + 12, W = iw, H = 54, Fill = Olr.Bar, Round = 6 });
         T(b, 16, 8, iw - 270, n.Targets.Count == 1 ? "Only one target here" : $"Only {RecruitRule.Count(n.Targets.Count).ToLowerInvariant()} targets here", 14, Txt, true);
@@ -153,46 +202,50 @@ internal static class TargetsPlan
         Fm(b, iw - 14 - 200, 10, 200, Do.Focus, f.TeamRef, "Create a Focus");
     }
 
-    private static void Ours_(Bx t, Recruiting f, Prospect p, float x, float y, (float X, float W)[] c, float w)
-    {
-        var r = t.Add(new Bx { X = x, Y = y, W = w, H = OwnH, Fill = UsMark, FillA = 0.08f });
-        const float m = OwnH / 2;
-        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
-        T(r, c[1].X, m - 9.5f, c[1].W, p.Injured ? "Injured" : p.Leaving ? "Leaving" : p.LoanIn ? "On loan" : p.Listed ? "For sale" : "Yours", 13, p.Injured || p.Leaving ? Ink(Tone.Bad) : p.Listed ? Amber : Mute);
-        T(r, c[2].X, m - 9.5f, c[2].W, double.IsNaN(p.Age) ? "-" : N(p.Age), 13, Txt, false, 1);
-        ClubAt(r, c[3].X, m, c[3].W, p.Club, Soft);
-        Stars(r, c[4].X, m, p.Now, p.Could, "-", c[4].W);
-        Score(r, c[5], m, p.Score);
-        if (p.Suitors > 0) T(r, c[7].X, m - 9.5f, c[7].W, p.Suitors == 1 ? "1 club interested" : $"{p.Suitors} clubs interested", 13, Soft);
-        T(r, c[8].X, m - 9.5f, c[8].W, p.ValueText, 12.5f, Mute, false, 1);
-        T(r, c[9].X, m - 9.5f, c[9].W, Pay(p, f), 13, Txt, false, 1);
-        T(r, c[10].X, m - 9.5f, c[10].W, p.End.Year > 0 ? p.End.Year.ToString(Inv) : "-", 13, Soft, false, 1);
-    }
-
     private static string Pay(Prospect p, Recruiting f) => double.IsNaN(p.Wage) ? "-" : OfferFigures.Short(p.Wage, f.Purse.Sign);
-    private static void Score(Bx r, (float X, float W) c, float m, int score) => T(r, c.X, m - 10, c.W, score < 0 ? "-" : score.ToString(Inv), 14, score < 0 ? Mute : Scale.Band(score), true, 1);
+    private static void Score(Bx r, ColAt c, float m, int score) => T(r, c.X, m - 10, c.W, score < 0 ? "-" : score.ToString(Inv), 14, score < 0 ? Mute : Scale.Band(score), true, 1);
 
-    private static void Row_(Bx t, Recruiting f, Need n, Prospect p, float x, float y, (float X, float W)[] c, float w)
+    // One of ours (always in sight, on our colour) or one of those found
+    private static void Row_(Bx t, Recruiting f, RecruitView v, Need n, Prospect p, float x, float y, List<ColAt> cols, float w)
     {
-        var r = t.Add(new Bx { X = x, Y = y, W = w, H = RowH, Do = "sel:" + p.Id, Pick = "sel:" + p.Id, Lit = true });
-        const float m = RowH / 2;
-        r.Add(new Bx { Y = RowH - 1, W = w, H = 1, Fill = Thin });
-        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
-        var (by, ink) = RecruitRule.Source(p.By);
-        r.Add(new Bx { X = c[1].X, Y = m - 3.5f, W = 7, H = 7, Fill = ink, Round = 4 });
-        T(r, c[1].X + 12, m - 9.5f, c[1].W - 12, by, 13, Soft);
-        T(r, c[2].X, m - 9.5f, c[2].W, double.IsNaN(p.Age) ? "-" : N(p.Age), 13, Txt, false, 1);
-        ClubAt(r, c[3].X, m, c[3].W, p.Club);
-        Stars(r, c[4].X, m, p.Now, p.Could, "Not scouted", c[4].W + 6);
-        Score(r, c[5], m, p.Score);
-        Grade(r, c[6].X + (c[6].W - 27) / 2, m, p.Grade);
-        var a = RecruitRule.Among(n, p);
-        if (a != null) { Strip(r, c[7].X, m, 74, a); T(r, c[7].X + 80, m - 9.5f, c[7].W - 80, Place(a), 12.5f, Txt); }
-        else T(r, c[7].X, m - 9.5f, c[7].W, "Unknown", 13, Mute);
-        bool can = !double.IsNaN(p.Value) && !double.IsNaN(f.Purse.Transfer) && (double.IsNaN(p.Lo) ? p.Hi : p.Lo) <= f.Purse.Transfer;
-        T(r, c[8].X, m - 9.5f, c[8].W, Or(p.ValueText), 12.5f, p.ValueText == "" ? Mute : can ? Ink(Tone.Good) : Txt, false, 1);
-        T(r, c[9].X, m - 9.5f, c[9].W, Pay(p, f), 13, Txt, false, 1);
-        T(r, c[10].X, m - 9.5f, c[10].W, p.End.Year > 0 ? p.End.Year.ToString(Inv) : "-", 13, Soft, false, 1);
+        bool ours = p.Ours; float h = ours ? OwnH : RowH, m = h / 2;
+        var r = t.Add(ours ? new Bx { X = x, Y = y, W = w, H = h, Fill = UsMark, FillA = 0.08f } : new Bx { X = x, Y = y, W = w, H = h, Do = "sel:" + p.Id, Pick = "sel:" + p.Id, Lit = true });
+        if (!ours) r.Add(new Bx { Y = h - 1, W = w, H = 1, Fill = Thin });
+        Cells(r, f, v, n, p, cols, m);
+    }
+    // report: a row of the reports on Scouting
+    internal static void Cells(Bx r, Recruiting f, RecruitView v, Need n, Prospect p, List<ColAt> cols, float m, bool report = false)
+    {
+        bool ours = p.Ours;
+        foreach (var c in cols)
+        {
+            void Say(string s, uint ink, float size = 13) { while (size > 11 && Wide(s, size) > c.W) size -= 0.5f; T(r, c.X, m - 9.5f, c.W, s, size, ink, false, c.C.Align); }
+            switch (c.C.Key)
+            {
+                case "for": Pos(r, c.X, m, n.At); break;
+                case "name": Who(r, c.X + (report ? 0 : 8), m, c.W - (report ? 0 : 8), p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign)); break;
+                case "found":
+                    if (ours) { Say(p.Injured ? "Injured" : p.Leaving ? "Leaving" : p.LoanIn ? "On loan" : p.Listed ? "For sale" : "Yours", p.Injured || p.Leaving ? Ink(Tone.Bad) : p.Listed ? Amber : Mute); break; }
+                    var (by, ink) = RecruitRule.Source(p.By);
+                    r.Add(new Bx { X = c.X, Y = m - 3.5f, W = 7, H = 7, Fill = ink, Round = 4 });
+                    T(r, c.X + 12, m - 9.5f, c.W - 12, by, 13, Soft); break;
+                case "age": Say(double.IsNaN(p.Age) ? "-" : N(p.Age), Txt); break;
+                case "club": if (ours) ClubAt(r, c.X, m, c.W, p.Club, Soft); else ClubAt(r, c.X, m, c.W, p.Club); break;
+                case "ability": Stars(r, c.X, m, p.Now, p.Could, ours || report ? "-" : "Not scouted", c.W + (ours || report ? 0 : 6)); break;
+                case "score": Score(r, c, m, p.Score); break;
+                case "scouts": if (!ours) Grade(r, c.X + (c.W - 27) / 2, m, p.Grade); break;
+                case "rank":
+                    if (ours) { if (p.Suitors > 0) Say(p.Suitors == 1 ? "1 club interested" : $"{p.Suitors} clubs interested", Soft); break; }
+                    if (RecruitRule.Among(n, p) is { } a) { Strip(r, c.X, m, 74, a); T(r, c.X + 80, m - 9.5f, c.W - 80, Place(a), 12.5f, Txt); } else if (!report) Say("Unknown", Mute); break;
+                case "value":
+                    bool can = !double.IsNaN(p.Value) && !double.IsNaN(f.Purse.Transfer) && (double.IsNaN(p.Lo) ? p.Hi : p.Lo) <= f.Purse.Transfer;
+                    if (ours) Say(p.ValueText, Mute, 12.5f); else Say(Or(p.ValueText), p.ValueText == "" ? Mute : can ? Ink(Tone.Good) : Txt, 12.5f); break;
+                case "wage": Say(Pay(p, f), Txt); break;
+                case "report": Say(p.Grade == "" && p.Scouted ? "Current assignment" : Or(RecruitRule.Ago(p.Days)), p.Days is >= 0 and <= 1 ? Txt : Soft); break;
+                case "ends": Say(p.End.Year > 0 ? p.End.Year.ToString(Inv) : "-", Soft); break;
+                default: PlayerCols.Cell(r, c.C, c.X, m, c.W, Of(f, v, n, p, c.C), !Asked(c.C) || v.Known?.Invoke(p.Id, c.C.Key) == true); break;
+            }
+        }
     }
 
     // ---- quality for the price ------------------------------------------------------------------------------------------------------------

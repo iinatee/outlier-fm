@@ -25,6 +25,7 @@ internal sealed class Prospect
     public DealRule.Stars Now, Could;                              // FM's stars: ability now and what it may become
     public int Score = -1, Peers, Days = -1, Suitors = -1;         // Days: since the last report; Suitors: clubs watching
     public int[] Pct = Array.Empty<int>(), W = Array.Empty<int>(); // percentile a measure (-1 none), and the position's weights
+    public float[] Vals;                                           // the measures themselves, as far as they are known (ScoreRule.Raws)
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
     public readonly List<Named> Clubs = new();                     // the clubs after the player, as far as FM names them
     public object Tag;                                             // FM's player, for RecruitRead
@@ -123,6 +124,8 @@ internal sealed class RecruitView
     public By From = By.None;                                      // None: all
     public int Against;                                            // which of ours the pizza is over
     public bool ByStars;                                           // the plot's scale
+    public ColumnBook Cols = new(); public ColPick Pick = new(); public string Sort = "";       public ColPick PickOf = new(); public string SortOf = "";      // PickOf, SortOf: those of the reports on Scouting. the columns of the list on Targets, their menu, and what it goes by (""; as found)
+    public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;           // what stands under a column of any player (ColumnRead)
     public string Offer = "", Show = "";                           // Deals: the offer (Id), and which are listed: all, "need", "in", "out"
 }
 

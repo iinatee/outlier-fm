@@ -35,24 +35,33 @@ internal static class TrainingPeople
     private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.All);
     internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "intensity" }, Training_(Focus(186, 158))),
         OfDevelopment = new("development", new[] { "name", "age", "position", "now", "then", "line", "changes", "focus", "works" }, Training_(Focus(152, 118)));
+    // Training Intensity: how the players are, and the choice for each (Levels: how wide FM's words for it are; Rules: the panel of what each condition gets)
+    private static readonly float LevelsW = TrainingGroups.SegmentsW(new[] { "Automatic", "No Pitch or Gym Work", "Half Intensity", "Normal Intensity", "Double Intensity" }, 12);
+    private static ListCol Goes(ListCol c, int goes) { c.Goes = goes; return c; }
+    internal static readonly ColList OfIntensity = new("intensity", new[] { "name", "position", "condition", "risk", "load", "intensity" }, new[]
+    {
+        C("name", "Player", 248, 230, 1, PlayerCols.Player, sort: "name"), C("position", "Position", 130, 120, 0, PlayerCols.Player), C("condition", "Condition", 76, 64, 0, PlayerCols.Form, sort: "condition"), Goes(C("risk", "Injury risk", 96, 84, 0, PlayerCols.Form, "Injury Risk"), 1),
+        Goes(C("load", "Workload", 88, 72), 2), C("intensity", "Intensity", LevelsW, LevelsW),
+    }.Concat(Training_(Focus(186, 158))));
     internal static ColList List(bool development) => development ? OfDevelopment : OfIndividual;
     // Does the list show something of a player's report on the progress, which FM is asked for player by player?
     internal static bool Reports(TrainLook l, ColList list) => l.Cols.Shown(list).Any(c => c.Key is "line" or "changes" or "works");
 
-    private const float ColGap = 10, ColGapDev = 12, SideW = 646, SideDev = 596;
-    private static float GapOf(ColList list) => list == OfDevelopment ? ColGapDev : ColGap;
-    private static float ListW(TrainLook l, ColList list, float w) => w - 2 * Left - (l.Cols.Alone(list) ? 0 : Gap + (list == OfDevelopment ? SideDev : SideW));
+    internal const float ColGap = 10, ColGapDev = 12, SideW = 646, SideDev = 596;
+    private static float GapOf(ColList list) => list == OfIndividual ? ColGap : ColGapDev;
+    private static float ListW(TrainLook l, ColList list, float w) => w - 2 * Left - (l.Cols.Alone(list) ? 0 : Gap + (list == OfIntensity ? l.Rules : list == OfDevelopment ? SideDev : SideW));
+    private static float TileX(TrainLook l, ColList list) => Left + (list == OfIntensity && !l.Cols.Alone(list) ? l.Rules + Gap : 0);
     private static float Room(TrainLook l, ColList list, float w) => ListW(l, list, w) - 2 - 8 - 14;
-    internal static List<ColAt> Placed(TrainLook l, ColList list, float w) => ColumnRule.Fit(l.Cols.Shown(list), Room(l, list, w), GapOf(list), !l.Cols.Own(list));
+    internal static List<ColAt> Placed(TrainLook l, ColList list, float w) => ColumnRule.Fit(l.Cols.Shown(list).Select(c => list == OfIntensity && c.Key == "intensity" && l.Levels > 0 ? c.As_(l.Levels, l.Levels) : c), Room(l, list, w), GapOf(list), !l.Cols.Own(list));
     // The column under a place in the page
-    internal static string ColumnAt(TrainLook l, ColList list, float w, float x) => ColumnRule.At(Placed(l, list, w), x - Left - 1);
+    internal static string ColumnAt(TrainLook l, ColList list, float w, float x) => ColumnRule.At(Placed(l, list, w), x - TileX(l, list) - 1);
     // Where a right click is for the columns: the headings, and the rows but for the name, where FM's own menu on a player opens
     private static Func<float, float, bool> Where(List<ColAt> c, float w, float h) => (x, y) => x > 0 && x < w && y >= HeadH && y < h && (y < HeadH + HeadsH || x > c[0].X + c[0].W + 1);
 
     // A row's cells, by the column
-    private static void Cells(TrainFacts f, TrainMan m, Bx r, List<ColAt> cols, ColList list)
+    internal static void Cells(TrainFacts f, TrainMan m, Bx r, List<ColAt> cols, ColList list, float RowH = RowH)
     {
-        const float mid = RowH / 2, top = 13; bool dev = list == OfDevelopment; foreach (var (c, x, w) in cols)
+        float mid = RowH / 2, top = (RowH - 30) / 2; bool dev = list == OfDevelopment; foreach (var (c, x, w) in cols)
             switch (c.Key)
             {
                 case "name": Faced(r, m, w, RowH); break;
@@ -76,19 +85,19 @@ internal static class TrainingPeople
     }
     private static void Said_(Bx r, float x, float mid, float w, string s) { float size = SizeFor(s, w); T(r, x, mid - 9.5f, w, s == "" ? "-" : TrainingPlan.Fitted(s, w, size), size, s is "" or "None" ? Soft : Txt); }
     // What the rows say of the columns that are shown, besides what they always say
-    private static string Says(TrainFacts f, TrainMan m, List<ColAt> cols) => Brief(m) + "|" + string.Join("|", cols.Select(c => c.C.Key switch
+    internal static string Says(TrainFacts f, TrainMan m, List<ColAt> cols) => Brief(m) + "|" + string.Join("|", cols.Select(c => c.C.Key switch
     {
         "age" => m.Age.ToString("0", Inv), "now" => m.Now.Key, "then" => m.Then.Key, "line" => m.Line.Count + " " + m.ReportIn, "changes" => string.Join(",", m.Changes.Select(q => q.Name + q.Up + q.Value)) + m.ReportIn, "works" => TrainingRule.Working(m), "oop" => m.Oop, "load" => m.Words, "mentor" => m.Mentor + f.GroupsIn,
         _ when c.C.As != ColAs.Page => (f.Of?.Invoke(m.Id, c.C.Key)?.Key ?? "") + (f.Known?.Invoke(m.Id, c.C.Key) == true ? "." : ""), _ => "",
     }));
 
     // The list's heading bar and columns, with the way to its menu; returns where the bar's free room ends
-    private static float Columns_(Bx t, TrainLook l, ColList list, List<ColAt> cols, float lw, float ph, float right)
+    internal static float Columns_(Bx t, TrainLook l, ColList list, List<ColAt> cols, float lw, float ph, float right)
     {
-        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); float bw = Wide("Columns", 13) + 24; var b = RecruitDraw.Button(t, right - bw, 5, bw, "Columns", $"cols:button:{Left + right - bw:0}:{Top + 30:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same") };
+        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); float bw = Wide("Columns", 13) + 24; var b = RecruitDraw.Button(t, right - bw, 5, bw, "Columns", $"cols:button:{TileX(l, list) + right - bw:0}:{Top + 30:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same") };
         foreach (var c in cols) ColumnMenu.Heading(t, c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort); return right - bw - 8;
     }
-    private static Bx ColMenu(TrainLook l, ColList list, List<ColAt> cols, float w, float h, float lw, float ph) { var at = Where(cols, lw, ph); return ColumnMenu.Draw(w, h, l.Cols, list, l.Pick, Room(l, list, w), GapOf(list), "player details", (x, y) => at(x - Left, y - Top)); }
+    internal static Bx ColMenu(TrainLook l, ColList list, List<ColAt> cols, float w, float h, float lw, float ph) { var at = Where(cols, lw, ph); return ColumnMenu.Draw(w, h, l.Cols, list, l.Pick, Room(l, list, w), GapOf(list), list == OfIntensity ? "intensity rules" : "player details", (x, y) => at(x - TileX(l, list), y - Top)); }
 
     // ---- shared with the other pages ------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -158,8 +167,10 @@ internal static class TrainingPeople
 
     // What the rows of a list say, as one number: only then are they made again
     internal static ulong Said(IEnumerable<string> all) { ulong n = 14695981039346656037; foreach (string s in all) foreach (char c in s + "\n") n = (n ^ c) * 1099511628211; return n; }
-    private static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
+    internal static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
 
+    // In the order of one of the columns it shows, else as FM has them
+    internal static List<TrainMan> InOrder(TrainFacts f, TrainLook l, ColList list) => l.Cols.Shown(list).Find(c => l.Sort != "" && (c.Sort == l.Sort || c.As != ColAs.Page && l.Sort == ColumnRule.By + c.Key)) is not { } by ? f.Men : by.Sort != "" ? TrainingRule.Sorted(f.Men, l.Sort) : f.Of == null ? f.Men : ColumnRule.Sorted(f.Men, m => f.Of(m.Id, by.Key), by.Low);
     // list: by one of its columns only while it shows it
     internal static List<TrainMan> Men(TrainFacts f, TrainLook l, ColList list = null)
     {

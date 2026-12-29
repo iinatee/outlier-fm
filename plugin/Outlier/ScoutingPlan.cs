@@ -12,17 +12,46 @@ internal static class ScoutingPlan
 {
     private const float CoverH = 170, LeftW = 400, RightW = 486;
 
-    internal static Bx Build(Recruiting f, float w, float h)
+    // The reports' columns (after 0.53: chosen by a right click): those of Targets, as wide as they are here, and the position a player was found for
+    internal static readonly ColList OfReports = new("reports", new[] { "scouts", "for", "name", "age", "club", "ability", "rank", "value", "wage", "report" }, new[]
+    {
+        new ListCol { Key = "for", Name = "Found for", Head = "For", Group = PlayerCols.Player, Want = 58, Least = 58, Tells = "The position of yours" },
+    }.Concat(TargetsPlan.Own.Select(c => c.Key switch
+    {
+        "scouts" => Named(c.As_(44, 44), "Grade"), "name" => c.As_(216, 196, 0.0001f), "age" => c.As_(32, 28), "club" => c.As_(170, 150, 1), "rank" => First(c.As_(148, 144)), "value" => c.As_(142, 108), "wage" => c.As_(60, 52), "report" => Named(c.As_(96, 80).At(1), "Report"), _ => c,
+    })).Concat(PlayerCols.Right), "name");
+    private static ListCol Named(ListCol c, string head) { c.Head = head; return c; }
+    private static ListCol First(ListCol c) { c.Goes = 1; return c; }
+
+    private const float Inset = 12, RowsTop = 78, ColGap = 10;
+    private static float MidW(float w) => w - Left * 2 - LeftW - RightW - Space * 2;
+    private static float Room(float w) => MidW(w) - 2 - Inset * 2 - 8;
+    // days: FM says how old the reports are; a list that stands as it comes has no column for it where it doesn't
+    private static List<ColAt> Placed(RecruitView v, float w, bool days) 
+    {
+        bool own = v.Cols.Own(OfReports); var l = v.Cols.Shown(OfReports); if (own) return ColumnRule.Fit(l, Room(w), ColGap, false);
+        if (!days) l.RemoveAll(c => c.Key == "report"); if (l.Sum(c => c.Want + ColGap) - ColGap > Room(w)) l.RemoveAll(c => c.Key == "rank"); return ColumnRule.Fit(l, Room(w), ColGap);      // the place among ours where a club's name keeps its room beside it
+    }
+    private static bool Days(Recruiting f) { var all = All(f); return all.Count == 0 || all.Any(q => q.P.Days >= 0); }
+    internal static List<ColAt> Placed(Recruiting f, RecruitView v, float w) => Placed(v, w, Days(f));
+    internal static string ColumnAt(Recruiting f, RecruitView v, float w, float x) => ColumnRule.At(Placed(f, v, w), x - Left - LeftW - Space - 1 - Inset);
+    private static Func<float, float, bool> Where(List<ColAt> c, float w, float h) { var n = c.Find(q => q.C.Key == "name"); return (x, y) => x > 0 && x < w && y >= 50 && y < h && (y < RowsTop || x < Inset + n.X || x > Inset + n.X + n.W + 1); }
+    // Those whose columns FM is asked for
+    internal static IEnumerable<Prospect> Listed(Recruiting f) => All(f).Concat(Unseen(f).Take(20)).Select(q => q.P);
+
+    internal static Bx Build(Recruiting f, RecruitView v, float w, float h)
     {
         var page = new Bx { W = w, H = h };
         Money(page, f, w, "FM\u2019s Scout Reports");
         float y = Top + StripH + Space;
         Cover(page, f, Left, y, w - Left * 2, CoverH);
         y += CoverH + Space;
-        float body = h - y - Top, mid = w - Left * 2 - LeftW - RightW - Space * 2;
+        float body = h - y - Top, mid = MidW(w);
         Focuses(page, f, Left, y, LeftW, body);
-        Reports(page, f, Left + LeftW + Space, y, mid, body);
+        Reports(page, f, v, w, Left + LeftW + Space, y, mid, body);
         Scouts(page, f, Left + LeftW + mid + Space * 2, y, RightW, body);
+        var at = Where(Placed(f, v, w), mid, body);
+        if (ColumnMenu.Draw(w, h, v.Cols, OfReports, v.PickOf, Room(w), ColGap, "", (px, py) => at(px - Left - LeftW - Space, py - y)) is { } menu) page.Add(menu);
         return page;
     }
 
@@ -104,24 +133,17 @@ internal static class ScoutingPlan
     internal static List<(Need N, Prospect P)> Unseen(Recruiting f) => f.Needs.SelectMany((n, i) => n.Targets.Where(p => p.Grade == "" && !p.Scouted && (p.By & (By.Scouts | By.Focus)) == 0).Select(p => (N: n, P: p, I: i)))
         .OrderBy(q => q.N.State >= 1 ? 0 : 1).ThenByDescending(q => q.P.Score).ThenBy(q => q.I).ThenBy(q => q.P.P.Name, StringComparer.Ordinal).Select(q => (q.N, q.P)).ToList();
 
-    private static void Reports(Bx page, Recruiting f, float x, float y, float w, float h)
+    private static void Reports(Bx page, Recruiting f, RecruitView v, float full, float x, float y, float w, float h)
     {
         var all = All(f); int n = all.Count(q => q.P.Grade != ""), without = all.Count - n;
         string sub = all.Count == 0 ? null : without == 0 ? "click a report to compare with your players" : without == 1 ? "and 1 player found without one yet" : $"and {without} players found without one yet";
         var t = Panel(page, "reports", x, y, w, h, "Reports", sub, f.FoundIn ? n : -1);
         Fm(t, w - 2 - 12 - 180, 4, 180, Do.Range, f.TeamRef, "Edit Scouting Range", false, 28);
-        const float px = 12, top = 78, rh = 38; float iw = w - 2 - px * 2;
-        // how long ago, where FM says it; the place among ours, where a club's name keeps its room beside it
-        bool days = all.Any(q => q.P.Days >= 0) || all.Count == 0;
-        float[] set = { 44, 58, 216, 32, -1, 88, 142, 60 };
-        float free = iw - 8 - 10 * 7 - set.Where(v => v > 0).Sum() - (days ? 106 : 0);
-        bool among = free - 158 >= 170;
-        var c = Columns(iw - 8, 10, set.Take(6).Concat(among ? new[] { 148f } : Array.Empty<float>()).Concat(set.Skip(6)).Concat(days ? new[] { 96f } : Array.Empty<float>()).ToArray());
-        int va = among ? 7 : 6, wa = va + 1, da = va + 2;
-        void Name(int i, string s, sbyte align) => Label(t, px + c[i].X, 55, c[i].W, s, align);
-        Name(0, "Grade", 0); Name(1, "For", -1); Name(2, "Player", -1); Name(3, "Age", 1); Name(4, "Club", -1); Name(5, "Ability", -1); Name(va, "Value", 1); Name(wa, "Wage", 1);
-        if (among) Name(6, "Rank in your squad", -1);
-        if (days) Name(da, "Report", 1);
+        float cw = Wide("Columns", 13) + 24; var cb = Button(t, w - 2 - 12 - 180 - 8 - cw, 4, cw, "Columns", $"cols:button:{x + w - 202 - cw:0}:{y + 30:0}", h: 28); cb.TipTitle = "Columns"; cb.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same.") };
+        const float px = Inset, top = RowsTop, rh = 38; float iw = w - 2 - px * 2;
+        var c = Placed(f, v, full); t.Alt = "cols:open"; t.AltAt = Where(c, w, h);
+        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, 55, q.C.Key, v.SortOf, Olr.ColSize);
+        if (OfReports.Of(v.SortOf) is { } by && v.Cols.Has(OfReports, by.Key)) all = ColumnRule.Sorted(all, q => TargetsPlan.Of(f, v, q.N, q.P, by), by.Low);
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
         var unseen = Unseen(f);
         if (all.Count == 0 && unseen.Count == 0)
@@ -137,17 +159,7 @@ internal static class ScoutingPlan
         {
             var r = into.Add(new Bx { X = ax, Y = at, W = iw, H = rh, Do = "judge:" + p.Id, Lit = true });
             const float m = (rh - 1) / 2;
-            Grade(r, c[0].X + (c[0].W - 27) / 2, m, p.Grade);
-            Pos(r, c[1].X, m, need.At);
-            Who(r, c[2].X, m, c[2].W, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
-            T(r, c[3].X, m - 9.5f, c[3].W, double.IsNaN(p.Age) ? "-" : N(p.Age), 13, Txt, false, 1);
-            ClubAt(r, c[4].X, m, c[4].W, p.Club);
-            Stars(r, c[5].X, m, p.Now, p.Could, "-", c[5].W);
-            if (among && RecruitRule.Among(need, p) is { } a) { Strip(r, c[6].X, m, 74, a); T(r, c[6].X + 80, m - 9.5f, c[6].W - 80, Place(a), 12.5f, Txt); }
-            bool can = !double.IsNaN(p.Value) && !double.IsNaN(f.Purse.Transfer) && (double.IsNaN(p.Lo) ? p.Hi : p.Lo) <= f.Purse.Transfer;
-            T(r, c[va].X, m - 9.5f, c[va].W, Or(p.ValueText), 12.5f, can ? Ink(DealRule.Tone.Good) : Txt, false, 1);
-            T(r, c[wa].X, m - 9.5f, c[wa].W, double.IsNaN(p.Wage) ? "-" : OfferFigures.Short(p.Wage, f.Purse.Sign), 13, Txt, false, 1);
-            if (days) T(r, c[da].X, m - 9.5f, c[da].W, p.Grade == "" && p.Scouted ? "Current assignment" : Or(RecruitRule.Ago(p.Days)), 13, p.Days is >= 0 and <= 1 ? Txt : Soft, false, 1);
+            TargetsPlan.Cells(r, f, v, need, p, c, m, true);
             r.Add(new Bx { Y = rh - 1, W = iw, H = 1, Fill = Thin });
             at += rh;
         }

@@ -110,5 +110,5 @@ internal sealed class TrainLook
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
     public int Month = -1, Undo, Turn, Files = -1;      // Turn: another one, and the list of players goes to the one chosen; Files: schedule files in the folder FM loads them from, -1 not known
     public bool AllAdvice, Sending; public string Sort = "", Filter = "";
-    public ColumnBook Cols = new(); public ColPick Pick = new();      // which columns the lists show; the menu of them
+    public ColumnBook Cols = new(); public ColPick Pick = new(); public float Levels = 0, Rules = 740;      // which columns the lists show; the menu of them
 }

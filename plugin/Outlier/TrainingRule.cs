@@ -177,6 +177,7 @@ internal static class TrainingRule
         "name" => all.OrderBy(m => m.P.Name, StringComparer.CurrentCulture).ToList(),
         "rating" => all.OrderByDescending(m => double.IsNaN(m.Rating) ? -1 : m.Rating).ToList(),
         "age" => all.OrderBy(m => double.IsNaN(m.Age) ? 99 : m.Age).ToList(),
+        "condition" => all.OrderBy(m => double.IsNaN(m.Condition) ? 999 : m.Condition).ToList(),
         "change" => all.OrderByDescending(m => m.Changes.Count(c => c.Up) - m.Changes.Count(c => !c.Up)).ToList(),
         _ => all.ToList(),
     };

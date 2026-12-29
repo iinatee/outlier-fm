@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Your own columns in Targets, Scouting, Training Intensity and Player Database, by a right click (NOT YET SEEN IN GAME)
+
+The rest of the owner's "throughout outlier screens" (29 Dec 19:12; the entry below has the menu itself). Plugin only, no new hook.
+
+- **Targets, the scouting reports, Training > Intensity and Outlier's data list in Player Database** have the same menu, on a right click on a heading or a row and under "Columns". Each list keeps a choice of its own. Until something is chosen each is as it was.
+- **Targets and scouting** sort by a press on any heading, also those of added columns. A player's figures are those of the league reading, with its colours; FM is asked for the rest.
+- **Training > Intensity**: "Hide intensity rules" gives the list the room of the panel beside it.
+- **The data list** starts from the columns of the positions picked at that moment; from the first change on they stay the same for all positions. Every figure Outlier reads can be a column, with its percentile and bar (chances created, clearances, saves and so on were in no column before) and can be sorted by. Columns of FM's facts (height, morale, attributes) are asked for the players on the screen once the list rests, so those can't be sorted by here: the list can hold thousands of players.
+- Hovering a season's total (cards, mistakes, penalties) no longer says "per 90".
+- Not in it: Transfer History, Contracts, the wage table in Finances and the competition tables, which are drawn in other ways. FM's own tables have FM's own view editing.
+- Code: `DataCols`, `RecruitDataCols`, `TargetsPlan.OfTargets`, `ScoutingPlan.OfReports`, `TrainingPeople.OfIntensity`. Log: "columns:". Tests: `ColumnTests`. The code before it: 88e0ef1.
+
 ## 29 Dec 2026: Your own columns in Individual Training and Development, by a right click (NOT YET SEEN IN GAME)
 
 The owner, 19:12, with a picture of Individual Training: "I'd like to be able to right click and add/remove columns at will throughout outlier screens, such as this. You could use columns already available within the game for this, as well as custom columns such as in the player database." Plugin only, no new hook. The first two lists; the parts are made for the others.

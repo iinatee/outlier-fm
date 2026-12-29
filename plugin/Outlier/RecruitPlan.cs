@@ -162,16 +162,16 @@ internal static class RecruitPlan
         return pos.Count == 1 ? Guards.Group(pos[0], n) : string.Join(", ", g.Take(g.Count - 1)) + " and " + g[^1];
     }
 
-    internal enum Col { Player, Club, Age, Mins, Pos, Score, Measure, Best, Weak, Scouts, Value, Wage, Ends }
+    internal enum Col { Player, Club, Age, Mins, Pos, Score, Measure, Best, Weak, Scouts, Value, Wage, Ends, Extra }
 
     internal readonly struct Column
     {
-        public readonly Col Col; public readonly int At; public readonly float X, W;   // At: the measure, or the place among the best
-        public Column(Col c, int at, float x, float w) { Col = c; At = at; X = x; W = w; }
+        public readonly Col Col; public readonly int At; public readonly float X, W; public readonly ListCol Of;   // At: the measure, or the place among the best
+        public Column(Col c, int at, float x, float w, ListCol of = null) { Col = c; At = at; X = x; W = w; Of = of; }      // Of: a column of any player's (Col.Extra, DataCols)
     }
 
     internal static bool Right(Col c) => c is Col.Age or Col.Mins or Col.Pos or Col.Score or Col.Value or Col.Wage or Col.Ends;
-    internal static bool Sorts(Col c) => c is not (Col.Best or Col.Weak);
+    internal static bool Sorts(Col c) => c is not (Col.Best or Col.Weak or Col.Extra);
     internal static bool DownFirst(Col c) => c is not (Col.Player or Col.Club or Col.Age or Col.Pos or Col.Ends);
 
     // "100 xG prevented": the gap before it, the percentile, and the longest of the measures' names at 15 (101)

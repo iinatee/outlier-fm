@@ -17,10 +17,13 @@ internal sealed class ListCol
     public string Key = "", Name = "", Head = "", Group = "";      // Head: over the column; Name: in the menu, and under the mouse where the heading is a shorter one
     public float Want, Least, Grows;                               // how wide it is where there is room, and at the least; Grows: its share of what is left over
     public ColAs As = ColAs.Page; public string Path = "", Also = "", Sort = "";      // Path: FM's; Also: a second one of FM's it needs; Sort: the list's own way of sorting by it
+    public sbyte Align = -1; public float Most;                    // Most: no wider than this once the player has chosen the columns (0: ColumnRule.Plenty)
     public bool Low;                                               // the lowest is the best: it comes first in a list sorted by it
     public string Tells = "";                                      // a line about it, under the mouse
     public string Heading => Head == "" ? Name : Head;
-    public ListCol As_(float want, float least, float grows = 0) => new() { Key = Key, Name = Name, Head = Head, Group = Group, Want = want, Least = least, Grows = grows, As = As, Path = Path, Also = Also, Sort = Sort, Low = Low, Tells = Tells };
+    public bool Stays; public int Goes;                            // Stays: never put away (ColList); Goes: waits before the others where there isn't room for all, the highest first
+    public ListCol As_(float want, float least, float grows = 0) { var c = (ListCol)MemberwiseClone(); c.Want = want; c.Least = least; c.Grows = grows; return c; }
+    public ListCol At(sbyte align) { var c = (ListCol)MemberwiseClone(); c.Align = align; return c; }
 }
 
 // What stands in a row under a column. Num: what the list is sorted by, where it is a figure
@@ -35,10 +38,11 @@ internal sealed class ColVal
 internal sealed class ColList
 {
     public readonly string Id, First; public readonly ListCol[] All; public readonly string[] Standard; private readonly Dictionary<string, ListCol> _of;
-    public ColList(string id, string[] standard, IEnumerable<ListCol> all)
+    // first: the one that stays, where the list doesn't begin with it; it stands where it stood then, and the others may go before it
+    public readonly bool Leads; public ColList(string id, string[] standard, IEnumerable<ListCol> all, string first = null)
     {
-        Id = id; Standard = standard; First = standard[0]; var seen = new HashSet<string>(); All = all.Where(c => seen.Add(c.Key)).ToArray(); _of = All.ToDictionary(c => c.Key);      // a list's own column goes before one of the same name for any player
-        foreach (string s in standard) if (!_of.ContainsKey(s)) throw new ArgumentException($"{id} has no column {s}");
+        Id = id; Standard = standard; First = first ?? standard[0]; Leads = First == standard[0]; var seen = new HashSet<string>(); All = all.Where(c => seen.Add(c.Key)).ToArray(); _of = All.ToDictionary(c => c.Key);      // a list's own column goes before one of the same name for any player
+        foreach (string s in standard) if (!_of.ContainsKey(s)) throw new ArgumentException($"{id} has no column {s}"); _of[First].Stays = true;
     }
     public ListCol Of(string key) => key != null && _of.TryGetValue(key, out var c) ? c : null;
     public IEnumerable<string> Groups => All.Where(c => c.Key != First).Select(c => c.Group).Distinct();
@@ -57,13 +61,17 @@ internal static class ColumnRule
     internal static bool Fits(IEnumerable<ListCol> cols, float width, float gap) => Least(cols, gap) <= width + 0.01f;
     internal static List<ColAt> Fit(IEnumerable<ListCol> all, float width, float gap, bool standard = true)
     {
-        var cols = all.ToList(); while (cols.Count > 1 && !Fits(cols, width, gap)) cols.RemoveAt(cols.Count - 1); if (cols.Count == 0) return new();
+        var cols = all.ToList(); while (cols.Count > 1 && !Fits(cols, width, gap)) { int most = cols.Max(c => c.Goes), i = most > 0 ? cols.FindIndex(c => c.Goes == most) : cols.FindLastIndex(c => !c.Stays); cols.RemoveAt(i < 0 ? cols.Count - 1 : i); } if (cols.Count == 0) return new();
         float gaps = gap * (cols.Count - 1), want = cols.Sum(c => c.Want), least = cols.Sum(c => c.Least), room = Math.Max(0, width - gaps); var w = new float[cols.Count];
         if (want > room) { float k = want - least < 0.01f ? 0 : Math.Clamp((room - least) / (want - least), 0, 1); for (int i = 0; i < w.Length; i++) w[i] = (float)Math.Floor(cols[i].Least + (cols[i].Want - cols[i].Least) * k); if (cols.Count == 1) w[0] = Math.Min(w[0], width); }
         else
         {
             float more = room - want, grow = cols.Sum(c => c.Grows); for (int i = 0; i < w.Length; i++) w[i] = cols[i].Want + (grow > 0 ? (float)Math.Floor(more * cols[i].Grows / grow) : 0);
-            if (!standard && cols.Count > 1 && w[0] > Plenty && cols[0].Grows > 0) { float by = Math.Min(Between, (float)Math.Floor((w[0] - Plenty) / (cols.Count - 1))); w[0] = Plenty; gap += by; }
+            if (!standard && cols.Count > 1)
+            {
+                float over = 0; for (int i = 0; i < w.Length; i++) { float most = Math.Max(cols[i].Want, cols[i].Most > 0 ? cols[i].Most : Plenty); if (cols[i].Grows > 0 && w[i] > most) { over += w[i] - most; w[i] = most; } }
+                gap += Math.Min(Between, (float)Math.Floor(over / (cols.Count - 1)));
+            }
         }
         var o = new List<ColAt>(); float x = 0; for (int i = 0; i < w.Length; i++) { o.Add(new(cols[i], x, w[i])); x += w[i] + gap; } return o;
     }
@@ -94,27 +102,31 @@ internal sealed class ColumnBook
     private sealed class Choice { public List<string> Keys; public bool Alone; }
     private readonly Dictionary<string, Choice> _all = new(); private readonly List<string> _else = new();      // _else: lines of lists this version doesn't know
     public int Version;
+    private readonly Dictionary<string, List<string>> _comes = new();
+    // What a list shows until something is chosen, where that isn't always the same (DataCols)
+    public void Comes(ColList l, List<string> keys) => _comes[l.Id] = keys;
+    private IEnumerable<string> Standard(ColList l) => _comes.TryGetValue(l.Id, out var k) ? k : l.Standard;
 
     public bool Own(ColList l) => _all.TryGetValue(l.Id, out var c) && c.Keys != null;
     public bool Alone(ColList l) => _all.TryGetValue(l.Id, out var c) && c.Alone;                             // the panel beside the list is put away, and the list has its room
     // Never without the name, and never empty: what isn't known any more is passed over
     public List<ListCol> Shown(ColList l)
     {
-        var o = new List<ListCol> { l.Of(l.First) }; foreach (string k in _all.TryGetValue(l.Id, out var c) && c.Keys != null ? c.Keys : (IEnumerable<string>)l.Standard) if (l.Of(k) is { } col && !o.Contains(col)) o.Add(col); return o;
+        var o = new List<ListCol>(); if (l.Leads) o.Add(l.Of(l.First)); foreach (string k in _all.TryGetValue(l.Id, out var c) && c.Keys != null ? c.Keys : Standard(l)) if (l.Of(k) is { } col && !o.Contains(col)) o.Add(col); if (!o.Contains(l.Of(l.First))) o.Insert(0, l.Of(l.First)); return o;
     }
     public bool Has(ColList l, string key) => Shown(l).Exists(c => c.Key == key);
 
     private List<string> Keys(ColList l) => Shown(l).Select(c => c.Key).ToList();
     private void Set(ColList l, List<string> keys)
     {
-        if (!_all.TryGetValue(l.Id, out var c)) _all[l.Id] = c = new(); c.Keys = keys.SequenceEqual(l.Standard) ? null : keys; if (c.Keys == null && !c.Alone) _all.Remove(l.Id); Version++;
+        if (!_all.TryGetValue(l.Id, out var c)) _all[l.Id] = c = new(); c.Keys = keys.SequenceEqual(Standard(l)) ? null : keys; if (c.Keys == null && !c.Alone) _all.Remove(l.Id); Version++;
     }
     // A column put in after another one ("": as the last), or taken away. The first one stays
     public bool Turn(ColList l, string key, string beside = "")
     {
         if (l.Of(key) == null || key == l.First) return false; var k = Keys(l); if (!k.Remove(key)) { int at = k.IndexOf(beside ?? ""); k.Insert(at < 0 ? k.Count : at + 1, key); } Set(l, k); return true;
     }
-    public bool Can(ColList l, string key, int by) { var k = Keys(l); int i = k.IndexOf(key); return i > 0 && i + by > 0 && i + by < k.Count; }
+    public bool Can(ColList l, string key, int by) { var k = Keys(l); int i = k.IndexOf(key), from = l.Leads ? 1 : 0; return i >= from && i + by >= from && i + by < k.Count; }
     public bool Move(ColList l, string key, int by) { if (!Can(l, key, by)) return false; var k = Keys(l); int i = k.IndexOf(key); k.RemoveAt(i); k.Insert(i + by, key); Set(l, k); return true; }
     public void Reset(ColList l) { if (_all.Remove(l.Id)) Version++; }
     public void Side(ColList l) { if (!_all.TryGetValue(l.Id, out var c)) _all[l.Id] = c = new(); c.Alone = !c.Alone; if (c.Keys == null && !c.Alone) _all.Remove(l.Id); Version++; }

@@ -86,16 +86,16 @@ internal static class ColumnMenu
         if (book.Own(list)) Foot("Standard columns", "cols:reset"); if (side != "") Foot((book.Alone(list) ? "Show " : "Hide ") + side, "cols:side");
         if (full)
         {
-            float tx = 14 + Wide((own ? col.Name : "Columns").ToUpperInvariant(), 16, true) * 0.86f + 18, tw = iw - 14 - tx; string s = side != "" && !book.Alone(list) ? "No room for more: hide the details, or remove one" : "No room for more: remove one first"; if (Wide(s, 12.5f) > tw) s = "No room for more";
+            float tx = 14 + Wide((own ? col.Name : "Columns").ToUpperInvariant(), 16, true) * 0.86f + 18, tw = iw - 14 - tx; string s = side != "" && !book.Alone(list) ? $"No room for more: hide the {side.Substring(side.LastIndexOf(' ') + 1)}, or remove one" : "No room for more: remove one first"; if (Wide(s, 12.5f) > tw) s = "No room for more";
             T(b, tx, 13, tw, s, 12.5f, Olr.Amber, false, 1);
         }
         return page;
     }
 
     // Over a column: its heading, sorted by with a press; the whole name under the mouse where the heading is a short one
-    internal static void Heading(Bx t, ColAt c, float x, float y, string sort, string sorted)
+    internal static void Heading(Bx t, ColAt c, float x, float y, string sort, string sorted, float size = 12)
     {
-        bool on = sort != null && sorted == sort; var b = t.Add(new Bx { X = x, Y = y, W = c.W, H = 18, Text = c.C.Heading, Size = 12, Ink = on ? White : Mute, Bold = on, Do = sort == null ? null : "sort:" + (on ? "" : sort), Lit = sort != null });
+        bool on = sort != null && sorted == sort; var b = t.Add(new Bx { X = x, Y = y, W = c.W, H = 18, Text = c.C.Heading, Size = size, Align = c.C.Align, Ink = on ? White : Mute, Bold = on, Do = sort == null ? null : "sort:" + (on ? "" : sort), Lit = sort != null });
         if (c.C.Heading != c.C.Name || c.C.Tells != "") { b.TipTitle = c.C.Name; b.Tip = new() { ("", c.C.Tells != "" ? c.C.Tells : c.C.Group) }; }
     }
 }

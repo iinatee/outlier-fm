@@ -39,9 +39,9 @@ internal static class RecruitPages
         public int Built = -1, Spent;
     }
 
-    private static readonly RecruitView V = new();
+    private static readonly RecruitView V = new() { Cols = ColumnStore.Book };
     private static readonly Slot Targets = New("targets", "RecruitmentScreen", "Back to Targets", (f, w, h) => TargetsPlan.Build(f, V, w, h), true),
-        Scouting = New("scouting", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", ScoutingPlan.Build),
+        Scouting = New("scouting", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", (f, w, h) => ScoutingPlan.Build(f, V, w, h)),
         Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Transfer Activity", (f, w, h) => DealsPlan.Build(f, V, w, h));
     private static readonly Slot[] Slots_ = { Targets, Scouting, Deals };
 
@@ -155,14 +155,14 @@ internal static class RecruitPages
         catch { }
         Out.Line($"recruit: {(_broken ? "off for this session" : "a fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
     }
-    private static void Off() { foreach (var s in Slots_) Drop(s); EndReads(); }
+    private static void Off() { Cols.End(); foreach (var s in Slots_) Drop(s); EndReads(); }
 
     internal static void NewSave()
     {
         try { Off(); } catch { }
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
-        V.Pos = V.Sel = V.Offer = V.Show = ""; V.From = By.None; V.Against = 0; V.ByStars = false;
+        V.Pos = V.Sel = V.Offer = V.Show = ""; V.From = By.None; V.Against = 0; V.ByStars = false; V.Sort = V.SortOf = ""; V.Pick.Open = V.PickOf.Open = false; Cols.NewSave();
         RecruitOffers.NewSave(); When.Clear(); _nobody = new Recruiting();
     }
     internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; Figs.Clear(); RecruitOffers.Stale(); }
@@ -181,6 +181,7 @@ internal static class RecruitPages
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
             Chosen(now);
+            Columns(now);
         }
         catch (Exception e) { Fail(at, e); }
     }
@@ -214,7 +215,7 @@ internal static class RecruitPages
                 if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; }           // back
                 if (_own != null && RecruitWhen.Aged(now, _readAt) && _wantAt < 0) _wantAt = now + 0.6f;
             }
-            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); }
+            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (V.Pick.Open || V.PickOf.Open) { V.Pick.Open = V.PickOf.Open = false; _change++; } }
             s.Seen = seen;
             if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
             if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
@@ -225,7 +226,7 @@ internal static class RecruitPages
         }
         if (s.Stage.Away || s == Deals && FmButton.Going(now)) return;
         var r = _own ?? _next;
-        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version);
+        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version, s != Deals ? Cols.Version : 0);
         if (!s.Seen && now >= _rushUntil && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
         if (!s.Shown && Awaits(s, r, now - s.At)) return;
         if (s.Built != stamp && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || r == _own || now - s.DrawnAt > 0.25f))
@@ -374,6 +375,32 @@ internal static class RecruitPages
         w.Pump(long.MaxValue);
     }
 
+    // ---- the columns of the lists on Targets and Scouting that FM has to be asked for (ColumnRead)
+
+    private static readonly ColumnRead Cols = new();
+    private static ClubAsk.Place _colsAt;
+    private static object _colsOf;
+    private static string _colsPos = "";
+    private static List<(string, string, TypedValue)> _colsRows = new();
+    private static void Columns(float now)
+    {
+        var f = _own?.F;
+        V.Of = Cols.Of; V.Known = Cols.Known;
+        var s = Targets.Seen && !Targets.Stage.Away ? Targets : Scouting.Seen && !Scouting.Stage.Away ? Scouting : null;
+        var cols = f == null || s == null ? null : V.Cols.Shown(s == Targets ? TargetsPlan.OfTargets : ScoutingPlan.OfReports).Where(TargetsPlan.Asked).ToList();
+        if (cols == null || cols.Count == 0) { if (Cols.Busy) Cols.End(); return; }
+        var n = f.Of(V.Pos) ?? f.Needs.FirstOrDefault();
+        if (n == null) return;
+        string pos = s == Targets ? n.At.Key : "";
+        if (!ReferenceEquals(_colsOf, f) || _colsPos != pos)
+        {
+            if (!ReferenceEquals(_colsOf, f)) _colsAt = null;
+            _colsOf = f; _colsPos = pos;
+            _colsRows = (s == Targets ? n.Targets.Concat(n.Own) : ScoutingPlan.Listed(f)).Where(p => p.Id != "").Select(p => (p.Id, p.P.Name, p.P.Ref is Il2CppSystem.Object o ? Fm.AsTyped(o) : null)).ToList();
+        }
+        Cols.Want(_colsRows, f, cols, _colsAt ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true), now, Idle.ForPage(3));
+    }
+
     // ---- the player chosen on Targets ----------------------------------------------------------------------------------------------------
 
     private static ClubAsk _sel;
@@ -388,8 +415,8 @@ internal static class RecruitPages
     // The figures of a player of a league that isn't in the data list: read once he or she is chosen, kept until the next Continue
     private sealed class Fig
     {
-        public int Score, Peers; public int[] Pct, W; public string League = "", Group = ""; public double Mins;
-        public void To(Prospect p) { p.Score = Score; p.Peers = Peers; p.Pct = Pct; p.W = W; p.League = League; p.Group = Group; p.Mins = Mins; p.NoData = ""; }
+        public int Score, Peers; public int[] Pct, W; public float[] Vals; public string League = "", Group = ""; public double Mins;
+        public void To(Prospect p) { p.Score = Score; p.Peers = Peers; p.Pct = Pct; p.W = W; p.Vals = Vals; p.League = League; p.Group = Group; p.Mins = Mins; p.NoData = ""; }
     }
 
     private static void Chosen(float now)
@@ -436,7 +463,7 @@ internal static class RecruitPages
         if (League.Score(t, v, null, pool) is not { } s) { None("No match figures"); return; }
         var g = Figs[p.Id] = new Fig
         {
-            Score = s.score, Peers = pool.Count(t.Short), W = t.W, League = pool.League, Group = t.Short, Mins = mins,
+            Score = s.score, Peers = pool.Count(t.Short), W = t.W, Vals = v, League = pool.League, Group = t.Short, Mins = mins,
             Pct = Enumerable.Range(0, nm).Select(i => League.Pct(t, i, v[i], pool) ?? -1).ToArray(),
         };
         g.To(p);
@@ -470,6 +497,14 @@ internal static class RecruitPages
                     var who = f?.Found.Find(p => p.Id == of);
                     if (who == null) return;
                     Position(f.NeedOf(who)?.At.Key ?? ""); V.Sel = of;
+                    break;
+                case "sort": if (s == Scouting) V.SortOf = of; else V.Sort = of; break;
+                case "cols":
+                    if (s == Deals || s == Scouting && f == null) return;
+                    var list = s == Scouting ? ScoutingPlan.OfReports : TargetsPlan.OfTargets;
+                    int was = V.Cols.Version;
+                    if (!ColumnMenu.Press(of, V.Cols, list, s == Scouting ? V.PickOf : V.Pick, x => s == Scouting ? ScoutingPlan.ColumnAt(f, V, s.Stage.W, x) : TargetsPlan.ColumnAt(V, s.Stage.W, x))) return;
+                    if (V.Cols.Version != was) ColumnStore.Save(list);
                     break;
                 case "from": V.From = int.TryParse(of, out int by) ? (By)by : By.None; break;
                 case "next": V.Against++; break;
