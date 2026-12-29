@@ -192,6 +192,7 @@ internal static class Fade
         try { Loader.Opened(element); } catch { }   // 0.10.18
         try { ScreenTime.Opened(element, "screen"); } catch { }   // 0.7.64: background reads pause, the fill is timed
         PressPage.Came();       // something opened: a press on Breaking News was answered
+        MatchLink.Came();       // or one on a result of a competition's page
         // A1214-L16: the Continue/Processing card is shown at once (a fade from 0 there only delays the first look,
         // and FM may stall frames while it processes, holding the card faint).
         bool proc = false;
