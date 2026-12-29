@@ -26,6 +26,9 @@ internal static class MatchGrids
         { var g = Roled(Late()); Bench(g); g.Coming.Add((g.Now.Away.Men[2], g.Now.Away.Rest[1])); var d = Whole(g, g.Now.Away.Men[2]); d.Fill = null; yield return ("draw-man-waits", d); }
         { var g = Roled(Late()); Bench(g); var d = Whole(g, g.Now.Away.Rest[1], true, "on"); d.Fill = null; yield return ("draw-man-on", d); }
         { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
+        // one who has to come off, one with a knock (owner 29 Dec 2026), and the list of an instruction with what each choice does to the intensity
+        { var g = Hurt(Told(Roled(Late()))); g.Grid.Menu = "ins:1"; var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac-hurt", d); }
+        { var g = Roled(Late()); Bench(g); Hurt(g); var d = Whole(g, g.Now.Away.Men[9]); d.Fill = null; yield return ("draw-man-hurt", d); }
         { var g = Roled(Late()); foreach (var o in new[] { g.Now.Home, g.Now.Away }) for (int i = 0; i < 11; i++) { double[] y = { 14 - i % 4, i * 2 % 13, i % 7, i % 3, 6.55 + i * 0.13, i % 2 == 0 ? i : 0 }; Array.Copy(y, o.Men[i].Year, 6); } g.Grid.Set[0] = g.Grid.Set[1] = MatchGrid.Sets.Length - 1; var d = Whole(g, null); d.Fill = null; yield return ("draw-season", d); }
         { var g = Told(Roled(Late())); var s = Tactic(g); var q = s.Men.Find(m => m.M.Says == "Breant") ?? s.Men.Find(m => m.Sub); g.Grid.Open = "man:" + q.M.Id; var d = new Bx { W = W, H = 945 }; void Put(Bx t, float px, float py) { t.X += 524 + px; t.Y += 172 + py; d.Add(t); } foreach (var t in MatchGrid.ShapePage(s, g, 1704, 670).Kids) Put(t, 0, 0); var (x, y, w, h) = MatchGrid.ShapeCard(1704, 670, false); Put(MatchGrid.Substitute(s, g, q, MatchStages.Paul(), w, h).Kids[0], x, y); yield return ("draw-tac-sub", d); }
         foreach (bool over in new[] { false, true })
@@ -37,6 +40,10 @@ internal static class MatchGrids
         }
         foreach (var q in MatchMenusDraw.Pages(() => Told(Roled(Late())))) yield return q;
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
+    }
+    internal static StageFacts Hurt(StageFacts f)
+    {
+        var s = f.Now.Away; foreach (var (m, harm) in new[] { (s.Men[9], 2), (s.Men[5], 1), (s.Men[2], 2), (s.Rest[0], 1), (s.Rest[^1], 2) }) (m.Hurt, m.Harm) = (true, harm); s.Men[2].Yellow = true; return f;
     }
     // a side's pitch opened large, the whole team and one player on each, as at the end of a match with two changes; wide-tall: as high as the reports have it
     internal static StageFacts Over()

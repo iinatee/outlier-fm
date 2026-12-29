@@ -14,6 +14,7 @@ internal sealed class DayMan
 {
     public Named P = new();
     public string Shirt = "";                  // the name on it
+    public bool Knock;                         // Hurt, but he can play on
     public int No, Pos;                        // Pos: where he plays today (Spots), 0 on the bench
     public string Plays = "";                  // FM's words for it: "D (C)"
     public double Rating = double.NaN;         // his average this season

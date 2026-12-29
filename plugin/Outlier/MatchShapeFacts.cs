@@ -179,7 +179,7 @@ internal static class ShapeRule
     internal static double Need(ShapeMan m)
     {
         double n = 0; var q = m.M;
-        if (q.Hurt) n += 60; if (q.Fit < 70) n += (70 - q.Fit) * 1.6; if (q.Rating < 6.6) n += (6.6 - q.Rating) * 28;
+        if (q.Hurt) n += q.Knock ? 30 : 60; if (q.Fit < 70) n += (70 - q.Fit) * 1.6; if (q.Rating < 6.6) n += (6.6 - q.Rating) * 28;
         double fouls = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul]; if (q.Yellow) n += 9 + Math.Min(4, fouls) * 4;
         if (q.V[NowRule.AirOf] >= 5 && q.V[NowRule.Air] < q.V[NowRule.AirOf] * 0.4) n += 9;
         if (m.Came) n -= 15; if (Spots.Line(q.Pos).Row == 0 && !q.Hurt) n -= 30;
@@ -207,7 +207,7 @@ internal static class ShapeRule
     internal static string Why(ShapeMan m)
     {
         var q = m.M; var l = new List<string>(); double foul = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul];
-        if (q.Hurt) l.Add("Injured"); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
+        if (q.Hurt) l.Add(q.Harmed); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
         if (!double.IsNaN(q.Fit) && (q.Fit < 70 || l.Count == 0)) l.Add($"{q.Fit:0}%"); if (q.Rating > 0 && l.Sum(x => x.Length) < 9) l.Add($"rated {q.Rating.ToString("0.0", Sheet.Inv)}");
         return string.Join(", ", l.Take(2));
     }
@@ -220,7 +220,7 @@ internal static class ShapeRule
     // Whom a substitute could come on for, the one who asks for it most first
     internal static (string Text, bool Bad) For(ShapeFacts f, ShapeMan sub)
     {
-        if (sub.Out) return ("Unavailable", true); if (sub.M.Hurt) return ("Injured", true);
+        if (sub.Out) return ("Unavailable", true); if (sub.M.Hurt) return (sub.M.Harmed, true);
         bool keeper = (Places(sub.Plays) & Spots.Mask("GK")) != 0;
         return (string.Join(", ", f.Men.Where(m => m.On && Fits(sub, m) && (!keeper || m.M.Hurt)).OrderByDescending(Need).Take(3).Select(m => m.M.Says)), false);
     }

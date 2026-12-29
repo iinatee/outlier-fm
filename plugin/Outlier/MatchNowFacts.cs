@@ -15,9 +15,11 @@ internal sealed class NowMan
     public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public int? Lies; public bool Home;    // Rec: FM's number of the player; Lies: left (-1), middle or right (1) of those in his place, as the tactic has him
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
-    public bool Yellow, Red, Hurt, Marked, Came; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Came: he came on, and nobody says when; Who: FM's own of the player
+    public bool Yellow, Red, Hurt, Marked, Came; public int Harm; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Came: he came on, and nobody says when; Who: FM's own of the player
     public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray();               // before this match: from the start, goals, assists, best man, average, as a substitute
+    // Harm: FM's level of an injury, 1 a knock he can play on with, 2 one he has to come off with, 0 while FM has only said that he is hurt
+    public bool Knock => Hurt && Harm == 1; public string Harmed => NowRule.Harmed(Knock);
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -242,6 +244,7 @@ internal static class NowRule
     internal static double Mark(double v) => double.IsNaN(v) || v <= 0 ? double.NaN : v > 100 ? v / 100 : v > 10 ? v / 10 : v;
 
     // What FM calls the incidents of a match (its MatchIncidentTypeDataCollection); null: not one to show
+    internal static string Harmed(bool knock) => knock ? "Knock" : "Injured";
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
     // "45+2'", "61", "61:20": the minute

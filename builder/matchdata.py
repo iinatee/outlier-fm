@@ -428,7 +428,7 @@ def _read(p, parent, of='match', dugout=True):
     for i, which in enumerate(('Home', 'Away')):
         # not through FM's own function (as in _passing): that keeps the map it was given at kick-off, an empty one, for the whole match (0.20, 0.21.1).
         # Nothing but the plugin's own ask may hold the map either, or FM doesn't work it out again: so no size of the pitch from it
-        names = p.under(read, f'OlrNow{which}', team=f'{of}.{which}Team', kittype=f'{of}.KitShirtStyle', isHomeTeam=NO if i else YES, passmap=f'{of}.{which}PassMap', **({'tactic': 'match.Tactic'} if of == 'match' else {}))
+        names = p.under(read, f'OlrNow{which}', team=f'{of}.{which}Team', kittype=f'{of}.KitShirtStyle', isHomeTeam=NO if i else YES, **({'tactic': 'match.Tactic'} if of == 'match' else {}), passmap=f'{of}.{which}PassMap')
         p.put(names, position='absolute', left=i * 560.0, top=0.0, width=525.0, height=340.0, **_gap())
         shown = p.bare(names, s, p.find(s, 'FMPassMapPanel'), f'OlrNowPass{i}', ['colours-pass-maps-key', 'flex-grow-class'], flex_grow=1, **_gap())
         d = t.sd(t.refs[shown])['data']

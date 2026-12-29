@@ -35,6 +35,7 @@ internal static partial class MatchGrid
         if (m.Mood != "") { float mw = Math.Clamp(Math.Max(Room("Body language", 13), Room(m.Mood, 15)), 60, 132); T(t, right - mw, 9, mw, "Body language", 13, Grey, false, 1); ReportPlan.Fit(t, right - mw, 32, mw, m.Mood, 15, m.Mood is "Normal" ? Ink : Mind(m), false, 1).Live = "mood"; right -= mw + 14; Between(right + 7); }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
         if (m.Pos != 0) Spot(t, 106, 48, 56, m.Pos);
+        if (m.Hurt) { var j = Inj(m, true); j.X = m.Pos != 0 ? 170 : 106; j.Y = 40; if (j.X + j.W < right) t.Add(j); }
         // under it what he plays, and at its end his number and his time: they have the whole width there
         string under = k.Roles != "" ? k.Roles : m.Plays, time = $"Number {m.No}, {(played ? MatchNowCard.Time(n, m) : "on the bench")}"; float tw = Math.Min(Room(time, 13), 220); ReportPlan.Fit(t, iw - 12 - tw, 61, tw, time, 13, Soft, false, 1).Live = "time"; if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118 - tw - 16, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
 
@@ -88,7 +89,7 @@ internal static partial class MatchGrid
             {
                 bool now = men == null && k.Roles.Split(", ") is var plays && key == "role" && l[i].Name == plays[Math.Min(c, plays.Length - 1)]; var r = into.Add(new Bx { X = 4, Y = i * rh, W = cw - (into.Scrolls ? 20 : 10), H = rh - 1, Round = 4, Do = now ? "stay" : l[i].Do, Lit = !now, Hot = Olr.Picked, Fill = now ? Olr.Picked : null });
                 if (men == null) { ReportPlan.Fit(r, 9, 4.5f, r.W - 18, l[i].Name, 14, now ? White : Ink); continue; }
-                var q = men[i]; bool spot = men.Any(z => z.Pos != 0); if (q.Pos != 0) Spot(r, 6, 14, 50, q.Pos); float nx = spot ? 64 : 9; ReportPlan.Fit(r, nx, 4.5f, r.W - nx - 92, q.Says, 14, q.Hurt ? Olr.Amber : Ink); if (!spot && q.Plays != "") { float px = 9 + men.Max(z => Wide(z.Says, 14)) + 14; ReportPlan.Fit(r, px, 5, r.W - px - 52, q.Plays, 13, Grey); } if (q.Fit > 0) T(r, r.W - (spot ? 90 : 46), 4.5f, 40, $"{Math.Min(100, q.Fit):0}%", 13, Condition(q.Fit), false, 1); if (q.Rating > 0) T(r, r.W - 44, 4.5f, 36, q.Rating.ToString("0.0", Inv), 13, MarkInk(q.Rating), false, 1);
+                var q = men[i]; bool spot = men.Any(z => z.Pos != 0); if (q.Pos != 0) Spot(r, 6, 14, 50, q.Pos); float nx = spot ? 64 : 9; ReportPlan.Fit(r, nx, 4.5f, r.W - nx - 92, q.Says, 14, q.Hurt ? HarmWord(q.Knock) : Ink); if (!spot && q.Plays != "") { float px = 9 + men.Max(z => Wide(z.Says, 14)) + 14; ReportPlan.Fit(r, px, 5, r.W - px - 52, q.Plays, 13, Grey); } if (q.Fit > 0) T(r, r.W - (spot ? 90 : 46), 4.5f, 40, $"{Math.Min(100, q.Fit):0}%", 13, Condition(q.Fit), false, 1); if (q.Rating > 0) T(r, r.W - 44, 4.5f, 36, q.Rating.ToString("0.0", Inv), 13, MarkInk(q.Rating), false, 1);
             }
             cx += cw;
         }

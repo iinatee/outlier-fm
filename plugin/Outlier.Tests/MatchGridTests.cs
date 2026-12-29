@@ -532,6 +532,29 @@ public class MatchGridTests
         { int i = At(name); Assert.True(i >= 0, name); Assert.True(SetRule.Intent(i, said) == way, $"{name}, {said}: {SetRule.Intent(i, said)}"); }
     }
 
+    // Owner 29 Dec 2026: "Impact on intensity needs to be clearer"
+    [Theory]
+    [InlineData("Tempo", "Much Higher", 2)] [InlineData("Tempo", "Lower", -1)] [InlineData("Tempo", "Standard", 0)] [InlineData("Trigger Press", "More Often", 1)] [InlineData("Trigger Press", "Much Less Often", -2)]
+    [InlineData("Defensive Transition", "Counter-Press", 1)] [InlineData("Defensive Transition", "Regroup", -1)] [InlineData("Tackling", "Get Stuck In", 1)] [InlineData("Tackling", "Stay on Feet", -1)]
+    [InlineData("Passing Directness", "Shorter", 0)] [InlineData("Defensive Line", "Much Higher", 0)] [InlineData("Time Wasting", "More Often", 0)] [InlineData("Attacking Transition", "Counter-Attack", 0)]
+    public void AnInstructionsArrowSaysWhatItDoesToTheIntensity(string name, string said, int way) => Assert.Equal(way, SetRule.Load(name, said));
+
+    [Fact]
+    public void EveryChoiceOfAnOpenListSaysWhatItDoesToTheIntensity()
+    {
+        var f = Late(); int i = Array.FindIndex(SetRule.All, a => a.Name == "Tempo"); Assert.Equal(new[] { -2, -1, 0, 1, 2 }, SetRule.Loads(i, f.Set[i]));
+        var l = MatchGrid.Lists(400, 400, 0, 0, 180, SetRule.Choices(i, f.Set[i]), 1, "choose:1:", 28, SetRule.Loads(i, f.Set[i])); Assert.Equal(4, All(l).Count(b => b.Sig?.StartsWith("lean") == true)); Assert.Single(All(l).Where(b => b.Text != null).Select(b => b.X).Distinct());
+    }
+
+    // Owner 29 Dec 2026: "It's really unclear when a player is injured"
+    [Fact]
+    public void AKnockAndAnInjuryAreToldApartAndNeverOnlyByColour()
+    {
+        var m = new NowMan { Hurt = true }; Assert.Equal("Injured", m.Harmed); m.Harm = 1; Assert.Equal("Knock", m.Harmed); m.Harm = 2; Assert.Equal("Injured", m.Harmed);
+        Assert.Contains(All(MatchGrid.Inj(true, true)), b => b.Text == "Knock"); Assert.Contains(All(MatchGrid.Inj(false, true)), b => b.Text == "Injured"); Assert.NotNull(MatchGrid.Inj(true).Edge); Assert.Null(MatchGrid.Inj(false).Edge);
+        m.On = 60; var marks = MatchGrid.Signs(m); MatchGrid.Leave(marks, m, 0, w => w <= 60); Assert.Contains(marks, b => b.TipTitle == "Injured"); MatchGrid.Leave(marks, m, 0, w => w <= 24); Assert.Equal("Injured", Assert.Single(marks).TipTitle);
+    }
+
     [Fact]
     public void ASubstitutesPageLiesOnTheInstructionsAndBringsThemOn()
     {
