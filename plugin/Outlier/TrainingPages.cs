@@ -88,7 +88,7 @@ internal static class TrainingPages
 
     internal static void NewSave()
     {
-        try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); TrainingRead.Sel = -1;
+        try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; _import = -1f; _tool = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); TrainingRead.Sel = -1;
         L.Menu = L.Week = L.Copied = L.Man = L.Said = L.Kinds = ""; L.Month = -1; L.AllAdvice = false; _for = null; _change++;
     }
     internal static void Stale() { TrainingRead.Stale(); TrainingWrite.DayWent(); if (L.Month >= 0) { L.Month = -1; TrainingRead.Sel = -1; } L.Menu = ""; _change++; }
@@ -105,7 +105,7 @@ internal static class TrainingPages
             if (open) { Wants(now); TrainingRead.Step(now, Idle.ForPage(All.Any(s => Up(s) && !s.Shown) ? 8 : 4)); TrainingWrite.Ready(now); } else Ahead(now);
             FmButton.Choosing(now); if (FmButton.Choices != _choices) { _choices = FmButton.Choices; var c = FmButton.Chosen; TrainingRead.Picked(c.Own, c.Key ?? "", c.Words, now); }
             if (open) { VisualElement page = null; foreach (var s in All) if (Up(s)) page = s.Page ?? s.On; if (page != null && page.Pointer != _litPage) { _litPage = page.Pointer; _lit = page.TryCast<SI.Bindable.Panel>(); } if (Up(Individual) && Individual.On != null) TabLists.Back(_lit, _menu, Individual.Player, now); TabLists.Lit(_lit, now); } else if (_lit != null) { _lit = null; _litPage = IntPtr.Zero; TabLists.Lit(null, now); }
-            TrainingRead.Later(now); TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now);
+            TrainingRead.Later(now); TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now); Import(now);
             foreach (var s in All) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); } at = null;
         }
         catch (Exception e) { Fail(at, e); }
@@ -228,10 +228,17 @@ internal static class TrainingPages
                 case "filter": if (c < 0) L.Menu = menu == "filter" ? "" : "filter"; else { L.Menu = ""; if (int.TryParse(of, out int fi) && fi >= 0 && fi < TrainingRule.Lines.Length) L.Filter = TrainingRule.Lines[fi].Key; } break;
                 case "month": if (c < 0) L.Menu = menu == "month" ? "" : "month"; else Month(of); break;
                 case "week": L.Week = of; L.Menu = ""; break;
-                case "plan": L.Menu = menu == what ? "" : what; L.Week = of; L.Kinds = ""; break;
+                case "plan":
+                    L.Menu = menu == what ? "" : what; L.Week = of; L.Kinds = ""; if (L.Menu == "") break; L.Files = TrainingFiles.Count();
+                    // FM is asked anew each time: a schedule may have been imported or made since. What was there stays until the answer is in
+                    { string k0 = "plans:" + of; if (TrainingRead.PlansOf == of && TrainingRead.In(k0) && !TrainingRead.Reading(k0) && _pressed - TrainingRead.When(k0) > 3) TrainingRead.Again(k0); }
+                    break;
                 case "kinds": L.Kinds = of; break;
                 case "use": L.Menu = ""; int p = of.IndexOf(':'); if (Own(s)) break; if (p > 0 && int.TryParse(of.Substring(p + 1), out int k) && TrainingWrite.Use(of.Substring(0, p), Index(f, of.Substring(0, p), k))) { } break;
-                case "own": L.Menu = ""; if (TrainingWrite.Own()) MarkPages.Show(CustomUid, "01b00aefea438a944a31b5fb69bbc94c", ("team", ClubOurs.Team)); _away = s; break;
+                case "own": case "import":
+                    L.Menu = ""; _away = s; if (!TrainingWrite.Own()) { Note("FM gave no schedule of one's own to work on: its page instead"); s.Stage.ToFm(s.Back); break; }
+                    _import = verb == "import" ? _pressed : -1f; _tool = null; MarkPages.Show(CustomUid, "01b00aefea438a944a31b5fb69bbc94c", ("team", ClubOurs.Team)); break;
+                case "folder": Note(TrainingFiles.Open()); return;
                 case "copy": L.Copied = of; TrainingWrite.Copy(of); break;
                 case "paste": if (L.Copied != "" && !Own(s)) TrainingWrite.Paste(L.Copied, of); break;
                 case "undo": TrainingWrite.Undo(); break;
@@ -263,6 +270,20 @@ internal static class TrainingPages
     private static bool Own(Slot s) { if (TrainingWrite.CanSet) return false; TrainingWrite.Failed = 0; _away = s; s.Stage.ToFm(s.Back); return true; }
 
     private const uint CustomUid = 1744980224;
+
+    // Import Schedule (owner 29 Dec 2026, 01:30: "You also can't easily import downloaded/installed schedules."). FM loads a schedule's file into its page for one's own schedule only, from
+    // its drop-down of schedules there. The same window of files is opened over that page as soon as it stands, with what that entry gives it; what is loaded shows on the page
+    // and is kept with FM's own Save Schedule
+    internal const string Tool = "CreateTrainingScheduleTool"; private const string Files = "9257d99702212e74d94996d98d379173";
+    private static float _import = -1f, _toolAt; private static VisualElement _tool;
+    internal static void ToolOpened(VisualElement e) { if (_import < 0) return; _tool = e; _toolAt = Time.realtimeSinceStartup; }
+    private static void Import(float now)
+    {
+        if (_import < 0) return; if (now - _import > 6f) { _import = -1f; _tool = null; Note("FM's page for a schedule of one's own didn't open: no files shown"); return; }
+        if (_tool == null || now - _toolAt < 0.3f || TrainingWrite.Sending) return; bool there = _tool.panel != null; _import = -1f; _tool = null; if (!there) return;
+        MarkPages.Show(0, Files, ("type", TypedValue.Create(0)), ("team", ClubOurs.Team), ("addontype", TypedValue.Create("SCHEDULE_TYPE_HANDLER")), ("FileToAppend", TypedValue.Create("")), ("index", TypedValue.Create(0)), ("tacticinfo", TypedValue.Create(0)));
+        Note($"FM's window of schedule files opened ({TrainingFiles.Count()} in the folder)");
+    }
     private static void Go(string button, string tab) { if (Rail.PressTab(tab, -1)) return; if (!Rail.Press(button)) { Note($"no way to {tab} in the page list"); return; } _tab = tab; _tabUntil = Time.realtimeSinceStartup + 2f; }
 
     private static void Month(string of)
