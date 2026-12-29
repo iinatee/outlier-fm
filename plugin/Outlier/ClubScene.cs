@@ -40,6 +40,9 @@ internal sealed class Bx
     public Action<IPen> Draw;
     public string Sig;                         // what the drawing depends on and no other field of the tile says (ClubView makes only changed tiles again)
     public string Do;                          // what a click does (the page's Clicked)
+    // What the right mouse button does: Do's words with the place in the page after them ("cols:open:812:64"). AltAt: only where it says so, in the tile's own units; elsewhere the press goes on
+    // to what lies there, so that FM's own menu on a player's name stays. Only on a tile
+    public string Alt; public Func<float, float, bool> AltAt;
     public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;

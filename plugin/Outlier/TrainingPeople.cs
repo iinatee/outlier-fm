@@ -21,6 +21,75 @@ internal static class TrainingPeople
     internal static class Tells { internal const string Trait = "a trait", Foot = "the weaker foot", Actions = "Actions"; }
     private const string Actions_ = "545340c490dfbbd4bbfad3331e116039";
 
+    // ---- the columns ------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // What only a list of players in training has. The two lists come with their own, and each can have those of the other, and all there are of any player (PlayerCols)
+    private static ListCol C(string key, string name, float want, float least, float grows = 0, string group = PlayerCols.Training, string head = "", string sort = "", string tells = "") =>
+        new() { Key = key, Name = name, Head = head, Group = group, Want = want, Least = least, Grows = grows, Sort = sort, Tells = tells };
+    private static readonly ListCol Player_ = C("name", "Player", 248, 240, 1, PlayerCols.Player, sort: "name"), Position = C("position", "Position", 138, 120, 0, PlayerCols.Player), Age = C("age", "Age", 34, 30, 0, PlayerCols.Player, sort: "age"),
+        RatingOf = C("rating", "Training rating", 58, 54, 0, head: "Rating", sort: "rating"), Recent = C("recent", "Recent change", 132, 98, head: "Recent Change"), Praise = C("praise", "Praise and criticise", 76, 72, head: "Praise"),
+        Role = C("role", "In possession role", 214, 168, head: "IP Role"), Oop = C("oop", "Out of possession role", 168, 132, head: "OOP Role"), Intensity = C("intensity", "Intensity", 148, 122),
+        Now = C("now", "Current ability", 80, 76, 0, PlayerCols.Ability, "Current"), Then = C("then", "Potential ability", 80, 76, 0, PlayerCols.Ability, "Potential"), Line__ = C("line", "Ability over time", 150, 96, 0, head: "Ability"),
+        Moves = C("changes", "Attribute changes", 232, 120, 0.95f, head: "Attribute Changes", sort: "change"), Works = C("works", "Focus attributes", 108, 104, head: "Focus Attributes"), Load = C("load", "Workload", 92, 72), Mentor = C("mentor", "Mentoring group", 150, 116, head: "Mentoring");
+    private static ListCol Focus(float want, float least) => C("focus", "Individual focus", want, least, head: "Individual Focus");
+    private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.All);
+    internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "intensity" }, Training_(Focus(186, 158))),
+        OfDevelopment = new("development", new[] { "name", "age", "position", "now", "then", "line", "changes", "focus", "works" }, Training_(Focus(152, 118)));
+    internal static ColList List(bool development) => development ? OfDevelopment : OfIndividual;
+    // Does the list show something of a player's report on the progress, which FM is asked for player by player?
+    internal static bool Reports(TrainLook l, ColList list) => l.Cols.Shown(list).Any(c => c.Key is "line" or "changes" or "works");
+
+    private const float ColGap = 10, ColGapDev = 12, SideW = 646, SideDev = 596;
+    private static float GapOf(ColList list) => list == OfDevelopment ? ColGapDev : ColGap;
+    private static float ListW(TrainLook l, ColList list, float w) => w - 2 * Left - (l.Cols.Alone(list) ? 0 : Gap + (list == OfDevelopment ? SideDev : SideW));
+    private static float Room(TrainLook l, ColList list, float w) => ListW(l, list, w) - 2 - 8 - 14;
+    internal static List<ColAt> Placed(TrainLook l, ColList list, float w) => ColumnRule.Fit(l.Cols.Shown(list), Room(l, list, w), GapOf(list), !l.Cols.Own(list));
+    // The column under a place in the page
+    internal static string ColumnAt(TrainLook l, ColList list, float w, float x) => ColumnRule.At(Placed(l, list, w), x - Left - 1);
+    // Where a right click is for the columns: the headings, and the rows but for the name, where FM's own menu on a player opens
+    private static Func<float, float, bool> Where(List<ColAt> c, float w, float h) => (x, y) => x > 0 && x < w && y >= HeadH && y < h && (y < HeadH + HeadsH || x > c[0].X + c[0].W + 1);
+
+    // A row's cells, by the column
+    private static void Cells(TrainFacts f, TrainMan m, Bx r, List<ColAt> cols, ColList list)
+    {
+        const float mid = RowH / 2, top = 13; bool dev = list == OfDevelopment; foreach (var (c, x, w) in cols)
+            switch (c.Key)
+            {
+                case "name": Faced(r, m, w, RowH); break;
+                case "position": Place(r, x, mid, w, m.Position); break;
+                case "age": T(r, x, mid - 9.5f, w, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); break;
+                case "rating": Rating(r, x, mid, m.Rating); break;
+                case "recent": Changes(r, x, mid, w, m.Recent, m.RecentIn); break;
+                case "praise": Judge(r, x, top, m, true); Judge(r, x + 38, top, m, false); break;
+                case "focus": if (dev) Said_(r, x, mid, w, m.Focus); else Choose(r, x, top, w, m, Drop.Focus, m.Focus, f); break;
+                case "role": Choose(r, x, top, w, m, Drop.Role, m.Role, f); break;
+                case "oop": Choose(r, x, top, w, m, Drop.Oop, m.Oop, f); break;
+                case "intensity": Choose(r, x, top, w, m, Drop.Intensity, m.Intensity, f); break;
+                case "load": Said_(r, x, mid, w, m.Words); break;
+                case "mentor": Said_(r, x, mid, w, m.Mentor == "" && f.GroupsIn ? "None" : m.Mentor); break;
+                case "now": case "then": { var s = c.Key == "now" ? m.Now : m.Then; if (s.Known) r.Add(new Bx { X = x, Y = mid - 8, W = 72, H = 16, Stars = s }); else T(r, x, mid - 9.5f, 40, "-", 13, Mute); break; }
+                case "line": Line(r, x, 7, w, RowH - 14, m, false); break;
+                case "changes": Changes(r, x, mid, w, m.Changes, m.ReportIn); break;
+                case "works": { string work = TrainingRule.Working(m); T(r, x, mid - 9.5f, w, work == "" ? "-" : work, 13, TrainingRule.WorkInk(work)); break; }
+                default: PlayerCols.Cell(r, c, x, mid, w, f.Of?.Invoke(m.Id, c.Key), f.Known?.Invoke(m.Id, c.Key) == true); break;
+            }
+    }
+    private static void Said_(Bx r, float x, float mid, float w, string s) { float size = SizeFor(s, w); T(r, x, mid - 9.5f, w, s == "" ? "-" : TrainingPlan.Fitted(s, w, size), size, s is "" or "None" ? Soft : Txt); }
+    // What the rows say of the columns that are shown, besides what they always say
+    private static string Says(TrainFacts f, TrainMan m, List<ColAt> cols) => Brief(m) + "|" + string.Join("|", cols.Select(c => c.C.Key switch
+    {
+        "age" => m.Age.ToString("0", Inv), "now" => m.Now.Key, "then" => m.Then.Key, "line" => m.Line.Count + " " + m.ReportIn, "changes" => string.Join(",", m.Changes.Select(q => q.Name + q.Up + q.Value)) + m.ReportIn, "works" => TrainingRule.Working(m), "oop" => m.Oop, "load" => m.Words, "mentor" => m.Mentor + f.GroupsIn,
+        _ when c.C.As != ColAs.Page => (f.Of?.Invoke(m.Id, c.C.Key)?.Key ?? "") + (f.Known?.Invoke(m.Id, c.C.Key) == true ? "." : ""), _ => "",
+    }));
+
+    // The list's heading bar and columns, with the way to its menu; returns where the bar's free room ends
+    private static float Columns_(Bx t, TrainLook l, ColList list, List<ColAt> cols, float lw, float ph, float right)
+    {
+        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); float bw = Wide("Columns", 13) + 24; var b = RecruitDraw.Button(t, right - bw, 5, bw, "Columns", $"cols:button:{Left + right - bw:0}:{Top + 30:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same") };
+        foreach (var c in cols) ColumnMenu.Heading(t, c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort); return right - bw - 8;
+    }
+    private static Bx ColMenu(TrainLook l, ColList list, List<ColAt> cols, float w, float h, float lw, float ph) { var at = Where(cols, lw, ph); return ColumnMenu.Draw(w, h, l.Cols, list, l.Pick, Room(l, list, w), GapOf(list), "player details", (x, y) => at(x - Left, y - Top)); }
+
     // ---- shared with the other pages ------------------------------------------------------------------------------------------------------------------------------------------
 
     internal static void Rating(Bx p, float x, float mid, double r)
@@ -45,7 +114,7 @@ internal static class TrainingPeople
     internal static void Choose(Bx p, float x, float y, float w, TrainMan m, string drop, string s, TrainFacts f, float h = 30)
     {
         string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym";
-        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : 12); if (m.Src == null) return;
+        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : Wide(s, 12) <= w - 32 ? 12 : 11); if (m.Src == null) return;
         b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = said, Key = $"{m.Id} {said}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
     // One of FM's actions with choices of its own, under a field that says how it stands
@@ -91,7 +160,12 @@ internal static class TrainingPeople
     internal static ulong Said(IEnumerable<string> all) { ulong n = 14695981039346656037; foreach (string s in all) foreach (char c in s + "\n") n = (n ^ c) * 1099511628211; return n; }
     private static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), Ratings.TrainingInk((float)m.Rating), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
 
-    internal static List<TrainMan> Men(TrainFacts f, TrainLook l) => TrainingRule.Sorted(f.Men.Where(m => TrainingRule.In(m, l.Filter)), l.Sort);
+    // list: by one of its columns only while it shows it
+    internal static List<TrainMan> Men(TrainFacts f, TrainLook l, ColList list = null)
+    {
+        var men = f.Men.Where(m => TrainingRule.In(m, l.Filter)); if (!l.Sort.StartsWith(ColumnRule.By, StringComparison.Ordinal)) return TrainingRule.Sorted(men, l.Sort);
+        string key = l.Sort.Substring(ColumnRule.By.Length); return (list ?? OfIndividual).Of(key) is { } c && f.Of != null && (list == null || l.Cols.Has(list, key)) ? ColumnRule.Sorted(men, m => f.Of(m.Id, key), c.Low) : men.ToList();
+    }
     internal static TrainMan Chosen(List<TrainMan> men, string id) => men.Find(m => m.Id == id) ?? men.FirstOrDefault();
 
     // What the rows of Individual Training say of it: a player's details come with the press on his row, and his row hasn't changed for that
@@ -106,11 +180,6 @@ internal static class TrainingPeople
         });
     }
 
-    // A column's name; a press sorts by it
-    private static void Name(Bx t, float x, float y, float w, string s, string sort, TrainLook l)
-    {
-        bool on = sort != null && l.Sort == sort; t.Add(new Bx { X = x, Y = y, W = w, H = 18, Text = s, Size = 12, Ink = on ? White : Mute, Bold = on, Do = sort == null ? null : "sort:" + (on ? "" : sort), Lit = sort != null });
-    }
     private static float Filters(Bx t, float right, TrainFacts f, TrainLook l)
     {
         string s = TrainingRule.Lines.First(z => z.Key == l.Filter).Name; TrainingPlan.Field(t, right - 140, 5, 140, 27, s, "filter", l.Menu == "filter"); return right - 148;
@@ -122,20 +191,13 @@ internal static class TrainingPeople
 
     internal static Bx Individual(TrainFacts f, TrainLook l, float w, float h)
     {
-        const float side = 646; float lw = w - 2 * Left - Gap - side, ph = h - 2 * Top; var page = new Bx { W = w, H = h }; var men = Men(f, l); var on = Chosen(men, l.Man); page.Pick = on == null ? "" : "man:" + on.Id;
-        var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training");
-        float right = Filters(t, lw - 2 - 12, f, l); if (l.Said != "") T(t, 230, 9, right - 470, TrainingPlan.Fitted(l.Said, right - 474), 13, Olr.Amber); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27);
-        // name, position, rating, recent change, praise, focus, role, intensity ("Normal Intensity" was cut at 116)
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 10, -1, 138, 58, 132, 76, 186, 214, 148); float hy = HeadH + 5;
-        foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Position", (string)null), (2, "Rating", "rating"), (3, "Recent Change", null), (4, "Praise", null), (5, "Individual Focus", null), (6, "IP Role", null), (7, "Intensity", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
+        var list = OfIndividual; const float side = SideW; bool alone = l.Cols.Alone(list); float lw = ListW(l, list, w), ph = h - 2 * Top; var page = new Bx { W = w, H = h }; var men = Men(f, l, list); var on = Chosen(men, l.Man); page.Pick = on == null ? "" : "man:" + on.Id;
+        var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training"); var c = Placed(l, list, w);
+        float right = Columns_(t, l, list, c, lw, ph, Filters(t, lw - 2 - 12, f, l)); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27); if (l.Said != "") T(t, 230, 9, right - 206 - 242, TrainingPlan.Fitted(l.Said, right - 206 - 246), 13, Olr.Amber);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
-        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
-        {
-            Faced(r, m, c[0].W, RowH); Place(r, c[1].X, RowH / 2, c[1].W, m.Position); Rating(r, c[2].X, RowH / 2, m.Rating); Changes(r, c[3].X, RowH / 2, c[3].W, m.Recent, m.RecentIn);
-            Judge(r, c[4].X, 13, m, true); Judge(r, c[4].X + 38, 13, m, false); Choose(r, c[5].X, 13, c[5].W, m, Drop.Focus, m.Focus, f); Choose(r, c[6].X, 13, c[6].W, m, Drop.Role, m.Role, f); Choose(r, c[7].X, 13, c[7].W, m, Drop.Intensity, m.Intensity, f); return true;
-        }, true, Brief, l.Turn, on);
-        if (on != null) Detail(page, f, l, on, w - Left - side, side, ph);
-        if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
+        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c), l.Turn, on);
+        if (on != null && !alone) Detail(page, f, l, on, w - Left - side, side, ph);
+        if (ColMenu(l, list, c, w, h, lw, ph) is { } cols) page.Add(cols); else if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }
     private static float SizeFor(string s, float w) => Wide(s, 13) <= w ? 13 : Wide(s, 12) <= w ? 12 : Wide(s, 11) <= w ? 11 : 10;
 
@@ -224,28 +286,19 @@ internal static class TrainingPeople
 
     internal static Bx Development(TrainFacts f, TrainLook l, float w, float h)
     {
-        const float side = 596; float lw = w - 2 * Left - Gap - side, ph = h - 2 * Top; var page = new Bx { W = w, H = h }; var men = Men(f, l); var on = Chosen(men, l.Man); page.Pick = on == null ? "" : "man:" + on.Id;
-        var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Development"); float right = Filters(t, lw - 2 - 12, f, l) - 14;
+        var list = OfDevelopment; const float side = SideDev; bool alone = l.Cols.Alone(list); float lw = ListW(l, list, w), ph = h - 2 * Top; var page = new Bx { W = w, H = h }; var men = Men(f, l, list); var on = Chosen(men, l.Man); page.Pick = on == null ? "" : "man:" + on.Id;
+        var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Development"); var c = Placed(l, list, w); float right = Columns_(t, l, list, c, lw, ph, Filters(t, lw - 2 - 12, f, l)) - 6;
         if (men.Count > 0 && men.All(m => m.ReportIn))
         {
             int up = men.Count(m => TrainingRule.Way(m) > 0), down = men.Count(m => TrainingRule.Way(m) < 0);
             foreach (var (n, s, way) in new[] { (down, "declined", -1), (men.Count - up - down, "no change", 0), (up, "improved", 1) }) { string q = $"{n} {s}"; float qw = Wide(q, 13) + 4; T(t, right - qw, 9, qw, q, 13, Txt); right -= qw; if (way != 0) { Move(t, right - 13, 19, way > 0); right -= 13; } right -= 18; }
         }
-        // name, age, position, stars, stars, line, changes, focus, whether it works
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 12, -1, 34, 138, 80, 80, 150, -0.95f, 152, 108); float hy = HeadH + 5;
-        foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Age", "age"), (2, "Position", (string)null), (3, "Current", null), (4, "Potential", null), (5, "Ability", null), (6, "Attribute Changes", "change"), (7, "Individual Focus", null), (8, "Focus Attributes", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         // our reading and not a verdict of FM's: said where it is pointed at
-        t.Add(new Bx { X = c[8].X, Y = HeadH, W = c[8].W, H = HeadsH, TipTitle = "Focus Attributes", Tip = new() { ("Outlier's reading", "Not FM's"), ("Improving", "One the focus trains has gone up"), ("Declining", "One the focus trains has gone down"), ("No change yet", "None of them has changed") } });
+        if (c.Find(q => q.C.Key == "works") is { C: not null } wk) t.Add(new Bx { X = wk.X, Y = HeadH, W = wk.W, H = HeadsH, TipTitle = "Focus Attributes", Tip = new() { ("Outlier's reading", "Not FM's"), ("Improving", "One the focus trains has gone up"), ("Declining", "One the focus trains has gone down"), ("No change yet", "None of them has changed") } });
         if (men.Count == 0) T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute);
-        else Rows(t, "development " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
-        {
-            const float mid = RowH / 2; Faced(r, m, c[0].W, RowH); T(r, c[1].X, mid - 9.5f, c[1].W, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); Place(r, c[2].X, mid, c[2].W, m.Position);
-            foreach (var (i, s) in new[] { (3, m.Now), (4, m.Then) }) if (s.Known) r.Add(new Bx { X = c[i].X, Y = mid - 8, W = 72, H = 16, Stars = s }); else T(r, c[i].X, mid - 9.5f, 40, "-", 13, Mute);
-            Line(r, c[5].X, 7, c[5].W, RowH - 14, m, false); Changes(r, c[6].X, mid, c[6].W, m.Changes, m.ReportIn); T(r, c[7].X, mid - 9.5f, c[7].W, m.Focus == "" ? "-" : m.Focus, SizeFor(m.Focus, c[7].W), m.Focus is "" or "None" ? Soft : Txt);
-            string work = TrainingRule.Working(m); T(r, c[8].X, mid - 9.5f, c[8].W, work == "" ? "-" : work, 13, TrainingRule.WorkInk(work)); return true;
-        }, true);
-        if (on != null) Progress(page, f, l, on, w - Left - side, side, ph);
-        if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
+        else Rows(t, "development " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c));
+        if (on != null && !alone) Progress(page, f, l, on, w - Left - side, side, ph);
+        if (ColMenu(l, list, c, w, h, lw, ph) is { } cols) page.Add(cols); else if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }
 
     private static void Progress(Bx page, TrainFacts f, TrainLook l, TrainMan m, float x, float side, float ph)
