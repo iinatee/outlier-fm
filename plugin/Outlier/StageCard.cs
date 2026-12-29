@@ -45,13 +45,15 @@ internal sealed class StageCard
 
     // A press beside the card. It may be on another player, whose card then takes the place of this one: to 0.52 the first was closed at once and the page was bare until the
     // second had been made (owner 29 Dec 2026: "Can there not be a flash when clicking between player cards"). Closed when the button is up and nobody else was opened
-    private int _left = -1; private float _leftAt; private Vector2 _leftOn;
-    internal void Leave() { if (Open == "" || _left >= 0) return; _left = Beat.Count; _leftAt = Time.realtimeSinceStartup; _leftOn = Mouse.current is { } m ? m.position.ReadValue() : default; }
+    private int _left = -1, _held; private float _leftAt; private Vector2 _leftOn;
+    internal void Leave() { if (Open == "" || _left >= 0) return; _left = _held = Beat.Count; _leftAt = Time.realtimeSinceStartup; _leftOn = Mouse.current is { } m ? m.position.ReadValue() : default; }
     internal bool Stays => Open != "" && _left < 0;
     private bool Gone(float now)
     {
-        if (_left < 0 || Beat.Count <= _left + 1) return false; if (Mouse.current is not { } m || !m.leftButton.isPressed || now > _leftAt + 0.4f) return Beat.Count > _left + 3;
-        return (m.position.ReadValue() - _leftOn).sqrMagnitude > 36;          // somebody is being dragged
+        if (_left < 0) return false;
+        // the mouse is known to be up before the page is told of it, or after: whom it was on opens in the frames right after the last one with it down
+        if (Mouse.current is not { } m || !m.leftButton.isPressed || now > _leftAt + 2f) return Beat.Count > _held + 3;
+        _held = Beat.Count; return (m.position.ReadValue() - _leftOn).sqrMagnitude > 36;          // somebody is being dragged
     }
 
     // True: it was for the card

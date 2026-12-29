@@ -99,6 +99,8 @@ internal sealed class ClubView
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
     public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
     public bool Has(string key) => _shown.ContainsKey(key);
+    // Where a tile stands on the screen; null: it isn't there, or FM hasn't laid it out yet
+    public Rect? Where(string key) => _shown.TryGetValue(key, out var t) && t.El.worldBound is { width: > 1 } r ? r : null;
 
     // How much of a tile can be seen; it stays so when the tile is made again
     private readonly Dictionary<string, float> _dim = new();

@@ -1507,6 +1507,7 @@ import loading  # noqa: E402,F401  (the other loading screens and the passing mo
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
 import overview  # noqa: E402,F401  (the player's overview: the profile's header and the top of the pop-up)
+import staffflags  # noqa: E402,F401  (staff's badges: all of them in full, Bid to the staff offers)
 import staffpopup  # noqa: E402,F401  (the staff pop-up)
 import playerpage  # noqa: E402,F401  (the player's Overview page under that header)
 import loans  # noqa: E402,F401  (players on loan in lists)

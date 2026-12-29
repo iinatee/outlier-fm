@@ -85,12 +85,51 @@ public class RowRuleTests
     }
 
     [Theory]
-    [InlineData(0, 24, 36, 0, 25, 11)]
-    [InlineData(20, 44, 56, 8, 45, 0)]     // not at its top
-    [InlineData(0, 24, 36, 0, 20, 0)]      // one in sight is missing: at once
-    [InlineData(0, 24, 27, 0, 25, 0)]      // two: not worth it
-    [InlineData(0, 24, 24, 0, 24, 0)]      // the whole list is in sight
-    public void Rows_out_of_sight_are_spread(int start, int end, int last, int from, int to, int want) => Assert.Equal(want, RowRule.Ahead(start, end, last, from, to));
+    [InlineData(0, 24, 0, 36, 0, 25, 11)]
+    [InlineData(20, 44, 8, 56, 19, 45, 22)]    // further down: above and below
+    [InlineData(20, 44, 8, 56, 8, 45, 11)]     // those above are there
+    [InlineData(30, 54, 18, 55, 29, 55, 11)]   // the list ends in sight
+    [InlineData(2, 26, 0, 26, 1, 26, 0)]       // one row above: at once
+    [InlineData(0, 24, 0, 36, 0, 20, 0)]       // one in sight is missing: at once
+    [InlineData(20, 44, 8, 56, 24, 45, 0)]
+    [InlineData(0, 24, 0, 27, 0, 25, 0)]       // two: not worth it
+    [InlineData(0, 24, 0, 24, 0, 24, 0)]       // the whole list is in sight
+    public void Rows_out_of_sight_are_spread(int start, int end, int first, int last, int from, int to, int want) => Assert.Equal(want, RowRule.Ahead(start, end, first, last, from, to));
+
+    [Theory]
+    [InlineData(0, 24, 0, 36, 3)]
+    [InlineData(20, 44, 8, 56, 3)]
+    [InlineData(20, 44, 8, 56, 12)]
+    [InlineData(3, 27, 0, 39, 2)]              // near the top: less above
+    [InlineData(30, 54, 18, 55, 1)]            // near the end
+    public void They_come_a_few_a_frame_and_all_of_them(int start, int end, int first, int last, int rows)
+    {
+        var (share, step) = RowRule.Spread(start, end, first, last, rows);
+        int half = Math.Max(start - first, last - end), from = Math.Max(first, start - 1), to = Math.Min(last, end + 1), frames = 0;
+        for (; share < 1f; share += step)
+        {
+            int a = Math.Max(first, start - (int)MathF.Ceiling(half * share)), b = Math.Min(last, end + (int)MathF.Ceiling(half * share));      // as FM finds them, by the length either way
+            Assert.InRange((from - a) + (b - to), 0, Math.Max(rows, 2) + 2);
+            Assert.True(a <= from && b >= to); from = a; to = b; Assert.InRange(++frames, 1, 40);
+        }
+        Assert.InRange((from - first) + (last - to), 0, Math.Max(rows, 2) + 2);
+    }
+
+    // A list that is put back to where it stood while it is still being made: only what will be in sight is made, and never many at once
+    [Theory]
+    [InlineData(2, 26, 26, 5)]                 // Squad, scrolled by two rows
+    [InlineData(40, 64, 200, 5)]               // the Player Database, far down: none of the first rows is of use
+    public void A_list_that_is_put_back_to_its_place_comes_in_pieces_too(int start, int end, int count, int stood)
+    {
+        int from = 0, to = stood, made = 0;
+        for (int f = 0; f < 60; f++)
+        {
+            var cut = RowRule.Of(start, end, from, to, 2, true); var (a, b, n) = Fm(start, cut.End, count, from, to);
+            Assert.InRange(n, 0, 3); from = a; to = b; made += n;
+            if (cut.All) { Assert.Equal((start - 1, Math.Min(count, end + 1)), (from, to)); Assert.InRange(made, 1, end - start + 2); return; }
+        }
+        throw new Exception("never whole");
+    }
 
     // a list whose rows cost so much, on a screen drawn so often: how long its frames are and how many
     private static (float Longest, int Frames, float All) Page(int rows, float cost, float usual)
@@ -122,5 +161,17 @@ public class RowRuleTests
         var p = new RowRule.Pace(); int was = p.Rows;
         p.Frame(0.150f, 2, false); Assert.Equal(was, p.Rows);
         p.Frame(0.150f, 0, false); Assert.InRange(p.Usual, 0, 0.017f);
+    }
+
+    // On 0.52: a page's own work fell into the frame of one of its rows, and all the rows after it came one by one, on the next visit as well
+    [Fact]
+    public void One_long_frame_does_not_leave_a_row_a_frame()
+    {
+        var p = new RowRule.Pace(); for (int i = 0; i < 60; i++) p.Frame(1f / 180, 0, true);
+        for (int i = 0; i < 6; i++) p.Frame(0.003f + p.Rows * 0.005f, p.Rows, true);
+        int was = p.Rows; Assert.InRange(was, 3, 5);
+        p.Frame(0.122f, 1, true); Assert.InRange(p.Rows, 2, was);
+        for (int i = 0; i < 2; i++) p.Frame(0.003f + p.Rows * 0.005f, p.Rows, true);
+        Assert.InRange(p.Rows, 3, 5);
     }
 }

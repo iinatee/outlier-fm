@@ -128,7 +128,7 @@ internal sealed class StageRead
 
     private sealed class One
     {
-        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1; public float GotAt; public bool Built, Waits;
+        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1, GotIn; public float GotAt; public bool Built, Waits;
         public double Starts = double.NaN, Subs = double.NaN, Goals = double.NaN, Assists = double.NaN, Best = double.NaN, Mark = double.NaN; public readonly List<(Game G, double Mark)> Last = new();
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -167,7 +167,7 @@ internal sealed class StageRead
         League.Asks(vals, (i, what) =>
         {
             o.Asked++;
-            try { o.Handles.Add(Fm.Request(who, what, v => { if (!float.IsNaN(vals[i])) return; o.Got++; o.GotAt = UnityEngine.Time.realtimeSinceStartup; vals[i] = (float)(Fm.Num(v) ?? double.NaN); if (float.IsNaN(vals[i])) vals[i] = float.NegativeInfinity; })); } catch { o.Got++; }
+            try { o.Handles.Add(Fm.Request(who, what, v => { if (!float.IsNaN(vals[i])) return; o.Got++; o.GotAt = UnityEngine.Time.realtimeSinceStartup; o.GotIn = Beat.Count; vals[i] = (float)(Fm.Num(v) ?? double.NaN); if (float.IsNaN(vals[i])) vals[i] = float.NegativeInfinity; })); } catch { o.Got++; }
         });
     }
 
@@ -180,8 +180,8 @@ internal sealed class StageRead
         if (o.A.Version != o.Heard) { o.Heard = o.A.Version; Facts(o); other = true; }
         if (o.Waits) { if (League.Ready) { Year(o); return true; } if (now - o.From < LeagueWait) return other; o.Waits = o.K.Awaits = false; o.Built = true; Note("no league to compare a season in"); _had.Remove(o.M.Id); }
         if (o.Built) { if (!o.K.Settled) { o.K.Settled = true; other = true; } return other; }
-        // some figures FM never answers (6 of 45 for most): where he plays and for how long is known, and nothing more has come for a while. To 0.52 that took 1.5 seconds each time
-        bool rest = o.Got >= o.Asked * 3 / 4 && now - o.GotAt > 0.3f && !float.IsNaN(o.V[^1]) && !float.IsNaN(o.V[^2]);
+        // some figures FM never answers (6 of 45 for most): where he plays and for how long is known, and nothing more has come for a while (nor for some frames: one long one is no silence). To 0.52 that took 1.5 seconds each time
+        bool rest = o.Got >= o.Asked * 3 / 4 && now - o.GotAt > 0.3f && Beat.Count > o.GotIn + 10 && !float.IsNaN(o.V[^1]) && !float.IsNaN(o.V[^2]);
         if (o.Got < o.Asked && !ScoreRule.Had(o.V) && !rest && now - o.From < 1.5f) return other;
         var t = Hover.Template(o.V); var pool = OtherLeagues.For(o.Whose, t); if (pool == null && now - o.From < 2.5f) return other;
         o.Built = o.K.Settled = true; Fm.Release(o.Handles); Pizza(o.K, o.V, t, pool ?? League.Home);

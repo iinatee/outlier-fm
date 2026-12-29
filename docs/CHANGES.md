@@ -2,6 +2,47 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Staff's badges in full, and "Bid" leads to the staff offers (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 29 Dec: "Clicking a staff's 'Bid' icon brings you to the player transfers screen"; of the strip beside it, "That's another icon - could do with being expanded on all screens if possible."; then "Don't expand them for players - we've already tried that and I'm happy with where they are now. Staff will rarely have even more than one so that's fine."
+
+FM's list of what each badge opens has one page for a bid that has to do with your club (badge 175): the players' transfers, whoever it is about.
+
+- **"Bid" beside a member of staff opens the staff offers**, on that person's offer if there is one, else as the page always opens. On their own page, on the hover card, in Staff Search and in FM's table of staff offers the badge goes there at once (`builder/staffflags.py`). Where staff stand in a template of the players', FM opens its page, is asked whether that is a player, and the staff offers open over it only if it says no (`StaffBid.cs`). A player's badge is never held up. "Bid" for an offer between other clubs (badge 13) and all other badges open what they did.
+- **All of a member of staff's badges in full**: three have room, more come by the wheel. Before: one, and a strip 4 wide for the next. Their page at its three sizes, FM's older header, the hover card, the tables of staff. The column is 112 wide for 70; the others give about 3% each.
+- **Players' badges are as they were on every screen**: none of their templates or tables is changed.
+- Two of FM's unused templates are written over: `NonPlayerContractExpiryCell` (a badge), `NonPlayerAttributeNameWithIconCell` (the table's cell).
+- No new hook. Log: "staffbid:". Tests: `tests/test_staffflags.py`.
+
+## 29 Dec 2026: News: all its stories are made ready, not the transfers alone (NOT YET SEEN IN GAME)
+
+From the log of the owner's own play on 0.52.0 (28 Dec 2026, on 0.50: "Loading "News" needs to be smoother and more fluid"). Plugin only.
+
+- **The cause was ours**: since 0.51 the stories in sight on News > Home are made beside the screen before the page is opened, 23 of them. Every line of the logs says 5, those of the transfers. FM answers for the large stories, the top stories and the others only where it finds a team, a number and a search by name beside the question; the plugin gave none, so no answer ever came, and it waited six seconds for them each time. Now it gives those of FM's own page (`NewsSite.Lists`), and begins once every list has some (`NewsSiteRule.Enough`).
+- **A fault, once in that session**, "made ready, a fault: Object reference not set": the side list was off the screen (Team Selection) as the stories were to be made, and what holds them with it. They wait until it is back.
+- One story in every fourth frame, not in every second: there are more of them now.
+- Not mended by this: News > Competition Hub took 639 ms. FM makes 117 rows for its nine competitions there, all of them in sight.
+- Log: "news: ... stories made ready beside the screen (3 large ones, 10 top, 5 other, 5 transfers), asked for ... s". Tests: `NewsSiteRuleTests`, `tests/test_news_ahead.py`. The code before it: 86cee710.
+
+## 29 Dec 2026: Into a press conference or a meeting in one change (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:19, with a picture of the list of messages alone on an empty screen: "Messages are held on the left when going into press conferences - this has been the case for a few updates this isn't new." Plugin only.
+
+- **The cause was ours**: FM takes the list on the left and the bar off as it begins on a page that has the whole screen, and closes Messages over Home. `HomeTurn` keeps a page until Home is there whole; under a press conference Home never is, so it kept what was left of Messages for its longest time, 0.6 s ("kept 600 ms until it was whole ... it was not there in time", in every log since 0.48).
+- **All that was on the screen stays as it was**, side list, bar and message with it, as a picture (`PagePicture.Enters`, begun before FM changes anything: `PageStay.Begins`), until the press conference is there whole; then the picture fades away over it. The same for player and team meetings, from whatever page they are opened. No longer than before: the talk itself doesn't fade in besides.
+- If FM never opens it the picture goes after 1 s (`OpeningRule.Clear`), and after 2.2 s in any case.
+- Where there is no picture (as the game continues, `PagePictures` off, or a meeting left to FM), Messages is no longer waited for (`HomeTurn.Talks`).
+- The way back is as it was (`PagePicture.Parts`). Windows for short talks and agents lie over the page and are as they were.
+- Log: "pagepicture: the whole screen stayed until #PressConferenceCard was there after ... ms". Tests: `PressRoomTests`. The code before it: 87cede4.
+
+## 29 Dec 2026: The button that leaves is there at once (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
+
+- **No wait of ours any more**: the button came 0.7 s after the end; now it is drawn with what came of it, in the same moment and without a fade, for every meeting, press conference, interview, short talk and agent (`DayFacts.Leave` and `AwayRule.Reads` are gone). By earlier logs FM's end is read about 65 ms after its page changes.
+- **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
+- Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
+
 ## 29 Dec 2026: The player card in a match (NOT YET SEEN IN GAME)
 
 The owner on 0.52.0: "If season is selected, it should hold until Match is selected. Match should just be the default." and "Can there not be a flash when clicking between player cards, too." Plugin only.
@@ -30,7 +71,27 @@ The test of 0.52.0: the report of Crystal Palace 1-3 Liverpool had no third goal
 - **On and off again:** the minute FM has is when he went, not when he came on. When he came on is worked out from the other changes.
 - FM's longer list (`EventInfosLong`) is asked as well, and the fullest is taken. Log: "matchreport: home: ... short [...], long [...], goals 3 of 3". Tests: `MatchPastTests`.
 
-## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
+## 29 Dec 2026: Team Instructions, a caption and the count of what raises the Intensity (NOT YET SEEN IN GAME)
+
+Both seen in the run of 0.52.0. Plugin only.
+
+- **"Passes conceded in your defensive third" ran into its number** under Tactic Performance: it is "Their passes in your third" now. A test measures every name there beside its number.
+- **No "Intensity" count** where the page opened straight on Out of Possession after a load: its place over the pitch was looked for once, when FM turned the switch, and wasn't found yet. It is looked for until it is there, and again when FM makes that bar anew.
+
+## 29 Dec 2026: Squad and Tactics really stay loaded, and no long frame where a list was scrolled (NOT YET SEEN IN GAME)
+
+The first run of 0.52.0 in the game. The owner on it: "It's so so much smoother, transitioning from continuing is more fluid". The log showed two faults in what was new in it. Plugin only.
+
+- **The pages that were to stay were let go within a second, 29 times out of 30.** Once a second FM writes to the game how long nobody has touched the mouse or the keyboard (`IdleTimeoutModule`: `IdleTime` and `IdleTimeCountdown`), and that was taken for a change like any other: the times in the log lie 1.005 s apart. What is written is known by its name now (`PageKeepRule.Nothing`): that clock changes nothing, and neither does what FM lays beside a question to the game ("which actions are there for these records"). The one page that was asked for again soon enough was there in 12 ms, and the longest frame after it was 22 ms.
+- **What isn't known by name** counts as a change as before, unless it is a page's own as it opens (`PageKeepRule.Ear`): heard in the frames after FM was asked for a page, with nothing pressed since and no more than one press before. A message to the game only counts as a page's own on the way by the list or by Back. Each name is in the log once, with what was made of it.
+- **Letting a page go** took 30 to 59 ms in one frame. It is out of the running at once, as before, and is taken apart in three steps now, each in a quiet moment; at once where the game goes on, a save is loaded or the same page is opened anew.
+- **Squad took 100 to 128 ms in one frame at every visit once its list had been scrolled.** Outlier puts the list back to where it stood (`PageLeft`). A scroll bar that moves means to FM that you have begun to use the list, and it makes the rows it keeps ready out of sight, half a list's height above and below: all of them in that frame, on a page nobody could see yet. Out of sight, FM is made to wait for the mouse again (`RowPace.Waiting`). It was so before 0.52.0 as well.
+- **When the mouse comes to a list that stands further down**, those rows come a few a frame too, as they did at its top. Only where all rows are of one height; elsewhere FM works out first where they go.
+- **One long frame no longer slows down all the rows after it** (`RowRule.Pace`): what else FM did in a row's frame was taken for the cost of the row, and the rest came one a frame, on the next visits as well.
+- With the rows alone, 0.52.0's longest frames were 28 to 50 ms on Squad (not scrolled), 61 to 128 on Tactics, 17 to 61 on Messages and Fixtures, 50 and 111 on News, 67 and 83 on Competitions. What is left on Tactics is the page itself being made, and that is what staying loaded saves.
+- Log: "pagekeep: heard", "rowpace: ... moved out of sight". No new hook. Tests: `PageKeepRuleTests`, `RowRuleTests`. The code before it: ae25b200.
+
+## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (0.52.0: seen once, let go too soon; see above)
 
 The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
 
@@ -45,7 +106,7 @@ FM takes these pages apart as you leave them and makes them again at every visit
 - Not Messages: what it shows moves on from visit to visit.
 - [Views] `PagesKept`. Log: "pagekeep:", with what each page was let go for and the frames after each return. Hooks: `PanelHistoryManager.OpenPanel`, `GamePlugin.SendEvent`, `GameInteropSubsystem.UpdateChannelData` (hook-check: ok). Tests: `PageKeepRuleTests`. The code before it: 0d447e3d.
 
-## 29 Dec 2026: FM's lists come a few rows a frame (NOT YET SEEN IN GAME)
+## 29 Dec 2026: FM's lists come a few rows a frame (0.52.0: seen in game; a scrolled list wasn't covered, see above)
 
 The owner on 0.51: "There must be a way of smoothening those FM freezes." and "It's a noticeable stutter that's only present on fm's own screens and it needs to go." Plugin only.
 
