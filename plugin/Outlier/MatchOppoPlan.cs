@@ -18,7 +18,7 @@ internal static class MatchOppoPlan
     internal static Bx Part(OppoFacts f, string key, float w, float h) => key switch { "band" => Band(f, w), "pitch" => Pitch(f, h), "now" => Now(f, w, h), "bench" => Bench(f, w, h), _ => Tips(f, w, h) };
     private static Bx Tile(string key, float x, float y, float w, float h, string title) => TileAt(new Bx { Kids = new() }, key, x, y, w, h, title);
     private static float MidW(float w) => w - Side - SideW - Gap - MidX;
-    private static List<OppoMan> Eleven(OppoFacts f) => f.On.OrderBy(m => Spots.Line(OppoRule.Pos(m)).Row).ToList();
+    private static List<OppoMan> Eleven(OppoFacts f) => f.On.OrderBy(m => NowRule.Stands(OppoRule.Pos(m), m.M?.Lies)).ToList();
 
     // How high a row of either list is; the bench stands in two columns
     private static (float Now, float Bench, int Down) Rows(OppoFacts f, float h)

@@ -91,20 +91,20 @@ public class MatchNowTests
 
     // Three centre-backs, wing-backs and two forwards behind the striker: the squad bar of 28 Dec 2026, before and after the one on the left is changed for another
     [Fact]
-    public void TheElevenStandFromLeftToRightInEachLine()
+    public void TheElevenStandFromRightToLeftInEachLine()
     {
         const int left = Spots.LeftOf, right = Spots.RightOf; int dc = Spots.Mask("DC"), dm = Spots.Mask("DM"), amc = Spots.Mask("AMC");
         NowSaid R(int no, int pos) => new() { No = no, Pos = pos }; var f = new NowFacts { Minute = 70 }; var b = new NowBook(f);
         var rows = new List<NowSaid> { R(1, Spots.Mask("GK")), R(2, dc), R(6, dc), R(5, dc), R(17, Spots.Mask("WBR")), R(3, Spots.Mask("WBL")), R(8, dm), R(4, dm), R(10, amc), R(7, amc), R(9, Spots.Mask("ST")) };
         var tactic = new List<(int, int, int)> { (1, 1, 1), (2, dc, dc), (6, dc | left, dc | left), (5, dc | right, dc | right), (17, 32, 32), (3, 64, 64), (8, dm | left, dm | left), (4, dm | right, dm | right), (10, amc | left, amc | left), (7, amc | right, amc | right), (9, 16384, 16384) };
         string Now() => string.Join(" ", f.Home.Men.Select(m => m.No));
-        Assert.True(b.Pitch(true, rows)); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 6 2 5 3 8 4 17 10 7 9", Now()); Assert.False(b.Lie(true, tactic));
-        b.Pitch(true, rows); Assert.Equal("1 6 2 5 3 8 4 17 10 7 9", Now());                                        // FM's list again: the same
+        Assert.True(b.Pitch(true, rows)); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 5 2 6 17 4 8 3 7 10 9", Now()); Assert.False(b.Lie(true, tactic));
+        b.Pitch(true, rows); Assert.Equal("1 5 2 6 17 4 8 3 7 10 9", Now());                                        // FM's list again: the same
         // on for the left one, before the tactic has said it and after
-        b.Squad(true, new[] { R(21, 0) }); Assert.True(b.Made(true, 6, 21)); b.Pitch(true, rows); Assert.Equal("1 21 2 5 3 8 4 17 10 7 9", Now());
-        rows[2] = R(21, dc); b.Pitch(true, rows); Assert.Equal("1 21 2 5 3 8 4 17 10 7 9", Now());
+        b.Squad(true, new[] { R(21, 0) }); Assert.True(b.Made(true, 6, 21)); b.Pitch(true, rows); Assert.Equal("1 5 2 21 17 4 8 3 7 10 9", Now());
+        rows[2] = R(21, dc); b.Pitch(true, rows); Assert.Equal("1 5 2 21 17 4 8 3 7 10 9", Now());
         // two midfielders change sides
-        tactic[2] = (21, dc | left, dc | left); tactic[6] = (4, dm | left, dm | left); tactic[7] = (8, dm | right, dm | right); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 21 2 5 3 4 8 17 10 7 9", Now());
+        tactic[2] = (21, dc | left, dc | left); tactic[6] = (4, dm | left, dm | left); tactic[7] = (8, dm | right, dm | right); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 5 2 21 17 8 4 3 7 10 9", Now());
     }
     [Fact]
     public void HisSideIsThatOfThePhaseHeIsShownIn()

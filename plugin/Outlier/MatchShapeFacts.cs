@@ -39,11 +39,10 @@ internal static class ShapeRule
     // The same place but for a last small step of FM's page
     internal static bool Nearly((float X, float Y, float W, float H) a, (float X, float Y, float W, float H) b) => Math.Abs(a.X - b.X) < 5 && Math.Abs(a.Y - b.Y) < 5 && Math.Abs(a.W - b.W) < 5 && Math.Abs(a.H - b.H) < 5;
 
-    // On the pitch, from the back; where FM has them side by side, from the right as its own table has it
-    internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => Order(m.M.Pos)).ThenBy(m => Seat(m)).ToList();
+    // On the pitch, in the squad bar's order: from the back, each line from the right as FM's own table has it
+    internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => NowRule.Stands(m.M)).ThenBy(Seat).ToList();
     internal static List<ShapeMan> Bench(ShapeFacts f) => f.Men.Where(m => !m.On && !m.Went && !m.M.Red).OrderBy(Seat).ThenBy(m => m.No).ToList();
     private static int Seat(ShapeMan m) => m.Held >= 0 ? m.Held : m.Slot >= 0 ? m.Slot : 99;
-    private static int Order(int pos) { var (r, s) = Spots.Line(pos); return r < 0 ? 99 : (r is 2 or 3 ? 2 : r) * 10 + (s > 0 ? 0 : s == 0 ? 4 : 8); }
 
     // How happy he is with his playing time, as FM steps it (its PlayingTimeHappinessDataCollection: a step holds up to this number); 0: nothing to say, 4: content
     internal static readonly int[] HappyTo = { -101, -40, -30, -20, 20, 49, 74, 100 }, HappyWords = { 25565, 31040, 31041, 31042, 31043, 26950, 26949, 26948 };

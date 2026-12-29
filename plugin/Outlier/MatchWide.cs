@@ -25,7 +25,7 @@ internal static class MatchWide
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
         Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
         Tabs(bar, on, side, ih - Bar, iw); float end = ih - Bar;
-        var went = s.Rest.Where(m => m.Off > 0 || m.On > 0 || m.Came).OrderBy(m => Spots.Order(m.Pos)).ToList(); var all = s.Men.Concat(went).ToList(); var man = all.Find(m => m.No == who); uint ink = MatchNowPlan.Mark(f.Now, home);
+        var went = s.Rest.Where(m => m.Off > 0 || m.On > 0 || m.Came).OrderBy(NowRule.Stands).ToList(); var all = s.Men.Concat(went).ToList(); var man = all.Find(m => m.No == who); uint ink = MatchNowPlan.Mark(f.Now, home);
         // figures under it: one row, or two where the panel is higher than the pitch can be
         const float cell = 50; float top = Head + 10, room = end - top - CapH - Low; float gh = room, gw = gh * 68 / 105, most = iw - 2 * Pad - ListGap - ListW; int rows = 0; if (gw > most) { gw = most; gh = gw * 105 / 68; rows = Math.Min(2, (int)((room - gh - 6) / cell)); }
         gw = R(gw); gh = R(on == "shots" ? Math.Min(gh, gw / 68 * Deep(shots.Count, gw / 68, gh)) : gh); float lx = Pad + gw + ListGap, lw = iw - Pad - lx, full = R(room - (rows > 0 ? rows * cell + 6 : 0));
