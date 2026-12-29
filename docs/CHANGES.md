@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Team Instructions, a caption and the count of what raises the Intensity (NOT YET SEEN IN GAME)
+
+Both seen in the run of 0.52.0. Plugin only.
+
+- **"Passes conceded in your defensive third" ran into its number** under Tactic Performance: it is "Their passes in your third" now. A test measures every name there beside its number.
+- **No "Intensity" count** where the page opened straight on Out of Possession after a load: its place over the pitch was looked for once, when FM turned the switch, and wasn't found yet. It is looked for until it is there, and again when FM makes that bar anew.
+
 ## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
