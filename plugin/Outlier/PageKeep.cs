@@ -17,16 +17,18 @@ using Panel = SI.Bindable.Panel;
 namespace Outlier;
 
 // After 0.51.0 (owner 29 Dec 2026, on 0.51: "It's a noticeable stutter that's only present on fm's own screens and it needs to go.", "Is it really necessary to build them entirely every
-// time they're loaded?", "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?"): Squad and Tactics stay standing once they are left.
+// time they're loaded?", "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?"): Squad and Tactics stay standing once they are left,
+// and after 0.53.0 News and Player Database too (PageKeepRule.Pages).
 //
 // Measured in his game: of the 257 ms FM works on each visit to Squad, 57 are its structure, 73 its figures, 115 style, layout and drawing, and 12 taking the old page apart. A page that
-// stays costs none of it. FM does the same with its own main screens under other pages; for these two it can't, as they are closed.
+// stays costs none of it. FM does the same with its own main screens under other pages; for these it can't, as they are closed.
 //  * FM closes a page in PanelManager.PanelClosed or, where nothing is left in its layer, from Panel.Hide. For one of these, opened by its own row, everything FM does there is done here but for
 //    taking it apart: the panel manager, the history, the bar and the navigation are told in FM's order, it is out of FM's lists, and stands beside the screen, bound as before.
 //  * Its row, or Back to that very visit, puts it in its place again: FM is told what it is told of a page that opens, and the page before it closes as ever.
 //  * It is only ever shown again as good as new (PageKeepRule): FM goes on writing its figures into it, and it goes as soon as the game is told anything that could change one, with each
-//    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always. Taking it apart was one frame of 30 to 59 ms (0.52.0's first run), in the middle of
-//    whatever you had just done: now it is a step at a time, each in a quiet moment.
+//    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always. Taking it apart is one frame of 30 to 59 ms, nearly all of
+//    it in one call of FM's, and to 0.53.0 that came right after whatever you had just pressed. Now it waits beside the screen for a moment in which nothing moves and nobody touches the mouse
+//    (PageKeepRule.MayGo), and with a Continue until Outlier's panel is up and FM is about to work for half a second itself (DayGoes).
 //  * One second after it came back it is looked at whether it is there, in FM's words too. If not, this is off for the session, and FM opens the page.
 // FM's own things are written to in one place only: the three lists a page is in while it is open.
 // [Views] PagesKept. Log: "pagekeep:".
@@ -77,7 +79,7 @@ internal static class PageKeep
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.PanelClosed), new[] { typeof(Panel), typeof(bool) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Shuts)) { priority = Priority.Last });
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Hides)) { priority = Priority.Last });
         _on = true;
-        Out.Line($"{Part}: {string.Join(" and ", PageKeepRule.Pages.Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something");
+        Out.Line($"{Part}: {string.Join(", ", PageKeepRule.Pages.Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something");
     }
 
     // ---- for the other parts -----------------------------------------------------------------------------------------------------------------------
@@ -105,6 +107,14 @@ internal static class PageKeep
         foreach (var k in Kept) if (k.At == at) return true;
         foreach (var l in Going) if (l.K.At == at) return true;
         foreach (var g in Gone) if (g.Pointer == at) return true;
+        return false;
+    }
+
+    // A part of one of those: whoever works on a page rests meanwhile (after 0.53.0: RecruitData)
+    internal static bool Beside(VisualElement e)
+    {
+        if (Kept.Count + Gone.Count + Going.Count == 0) return false;
+        int up = 0; for (var a = e; a != null && up < 60; a = a.hierarchy.parent, up++) if (Away(a)) return true;
         return false;
     }
 
@@ -175,10 +185,17 @@ internal static class PageKeep
         if (counts) Over(name);
     }
 
+    private static float _touched; private static Vector2 _mouse;         // when the mouse or a key was last touched
+
     // In every frame: was something pressed? What a press leads to is known by the page FM is asked for after it
     private static void Presses()
     {
         var m = UnityEngine.InputSystem.Mouse.current; var k = UnityEngine.InputSystem.Keyboard.current; var g = UnityEngine.InputSystem.Gamepad.current;
+        if (Going.Count > 0)
+        {
+            var at = m?.position.ReadValue() ?? _mouse;
+            if ((at - _mouse).sqrMagnitude > 1f || m != null && (m.leftButton.isPressed || m.rightButton.isPressed || m.scroll.ReadValue().y != 0f) || k != null && k.anyKey.isPressed) { _mouse = at; _touched = Now; }
+        }
         if (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame || m.middleButton.wasPressedThisFrame || m.backButton.wasPressedThisFrame || m.forwardButton.wasPressedThisFrame)
             || k != null && k.anyKey.wasPressedThisFrame
             || g != null && (g.buttonSouth.wasPressedThisFrame || g.buttonEast.wasPressedThisFrame || g.buttonWest.wasPressedThisFrame || g.buttonNorth.wasPressedThisFrame)) Ear.Press();
@@ -226,7 +243,7 @@ internal static class PageKeep
             began = closing.Remove(p); if (!began) return false;
             int closes = pm.m_numClosingPanels - 1; pm.m_numClosingPanels = closes; if (closes == 0) ticks.Unregister(ticked);
             pm.m_registry.m_panelInfos.Remove(info);           // FM asks this one whether a page is open
-            Kept.Add(one);
+            Kept.Add(one); Gone.RemoveAll(g => g.Pointer == one.At);      // it may have given way to another of these, that came back
             pm.m_onPanelClosed?.Invoke(id, p.Identifier);
             PanelManager.UnblockAllInput(p);
             focus?.ReleaseUnityFocusWithin(p);
@@ -366,7 +383,7 @@ internal static class PageKeep
         var history = Rail.History.Of ?? throw new InvalidOperationException("FM's history isn't there");
         var names = about != null ? Names(about) : default;
         PageStay.Let(); HomeTurn.Let();                          // one may be giving way to a page that isn't there yet
-        Kept.Remove(k);
+        Kept.Remove(k); Gone.RemoveAll(g => g.Pointer == k.At);
         try
         {
             // The history notes a visit with everything it finds under the page's name. FM has nothing there yet but what the page is about; here all of the page is by now. So it
@@ -400,13 +417,13 @@ internal static class PageKeep
 
     // ---- it goes ---------------------------------------------------------------------------------------------------------------------------------------
 
-    // FM was told that it is closed as it was put aside: the rest of PanelManager.PanelClosed, and nobody hears of it. Each step by itself, so that none is left out. slowly: a step at a time, in
-    // quiet moments; it is out of the running from now on either way
+    // FM was told that it is closed as it was put aside: the rest of PanelManager.PanelClosed, and nobody hears of it. Each step by itself, so that none is left out. slowly: a step at a time,
+    // while nobody would see it (MayGo); it is out of the running from now on either way
     private static void LetGo(One k, string why, bool slowly = false)
     {
         Kept.Remove(k);
         var l = new Leaving { K = k, Why = why, At = Now }; Going.Add(l);
-        if (slowly) Step(l); else Finish(l);
+        if (slowly) { _touched = Now; Step(l); } else Finish(l);
     }
 
     private static void Finish(Leaving l) { while (Step(l)) { } }
@@ -441,8 +458,15 @@ internal static class PageKeep
         return false;
     }
 
-    // Nothing is on its way on the screen, and nothing is held
-    private static bool Calm => !Fade.HoldsPage && !PagePicture.Moving && !RowPace.Moving && Ear.Since(Now) > 0.8f && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true;
+    // Nothing is on its way on the screen
+    private static bool Calm => !Fade.HoldsPage && !Fade.Busy && !PagePicture.Moving && !RowPace.Moving && !Glide.Moving && Ear.Since(Now) > 0.8f;
+
+    // Continue was pressed: Outlier's panel is up and stands still, and FM gets the press in this very frame. It works everything that is still bound out again as the day moves, so nothing stays
+    internal static void DayGoes()
+    {
+        try { while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on"); while (Going.Count > 0) Finish(Going[^1]); }
+        catch (Exception x) { Fail(x); }
+    }
 
     // ---- each beat -------------------------------------------------------------------------------------------------------------------------------------
 
@@ -452,15 +476,16 @@ internal static class PageKeep
         Unname(null);
         if (Going.Count > 0)
         {
-            if (PageKeepRule.Ends(State()) != null) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
-            else if (Calm || now - Going[0].At > 4f) Step(Going[0]);
+            if (ContinueCard.Comes) { }                                                              // DayGoes, in a moment
+            else if (PageKeepRule.Ends(State()) != null) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
+            else if (Going[0] is { } l && (PageKeepRule.MayGo(Calm, now - _touched, now - l.At) || l.Step == 1 && Twice(l.K.P))) Step(l);
         }
         if (Kept.Count == 0 && _back == null) return;
         try
         {
             if (Kept.Count > 0)
             {
-                string why = !On ? "it is off" : PageKeepRule.Ends(State()); bool slowly = why == null;
+                string why = !On ? "it is off" : PageKeepRule.Ends(State()); bool slowly = why == null || ContinueCard.Comes;
                 if (why != null) Over(why);
                 Mark();
                 bool looks = now >= _lookAt; if (looks) _lookAt = now + 0.25f;

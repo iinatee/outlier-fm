@@ -26,8 +26,28 @@ public class PageKeepRuleTests
         Assert.Null(PageKeepRule.Of(0));
     }
 
+    // To 0.53.0 no two were in one layer. One that comes back then takes the place of another that is to stay: that one must not go on being taken for one on its way out
     [Fact]
-    public void No_two_in_one_layer() => Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Layer).Distinct().Count());
+    public void Several_in_one_layer_and_each_row_and_number_once()
+    {
+        Assert.Contains(PageKeepRule.Pages.GroupBy(p => p.Layer), g => g.Count() > 1);
+        Assert.All(PageKeepRule.Pages, p => Assert.Contains(p.Layer, new[] { "MenuBody", "ReportBody" }));
+        Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Row).Distinct().Count());
+        Assert.Equal(PageKeepRule.Pages.Length, PageKeepRule.Pages.Select(p => p.Uid).Distinct().Count());
+        string source = Source("PageKeep.cs");
+        foreach (string method in new[] { "private static bool Stays(Panel p)", "private static void Comes(One k" })
+        {
+            int at = source.IndexOf(method, StringComparison.Ordinal), to = source.IndexOf("\n    }\n", at, StringComparison.Ordinal);
+            Assert.True(at > 0 && source[at..to].Contains("Gone.RemoveAll("), method);
+        }
+    }
+
+    [Theory]
+    [InlineData("SquadButton")]
+    [InlineData("ClubTacticsButton")]
+    [InlineData("OlrNewsButton")]            // after 0.53.0: the next slowest of the list, once the first two were seen to be kept and right
+    [InlineData("OlrPlayersButton")]
+    public void These_are_kept(string row) => Assert.Contains(PageKeepRule.Pages, p => p.Row == row);
 
     // ---- what it is about ----
 
@@ -84,6 +104,14 @@ public class PageKeepRuleTests
         foreach (uint id in new uint[] { 0x6B3E1644, 0x4B, 0x8A, 0x62644C73 }) Assert.False(PageKeepRule.Changes(id), $"{id:X8}");
     }
 
+    // On 0.53: the first visit to Premier League let Squad go. FM notes that a page it wanted seen has been seen
+    [Theory]
+    [InlineData(0x526D434Fu)]        // RemoveCompetitionOverviewForcedScreen
+    [InlineData(0x55634969u)]        // RemoveNewsAggregatorForcedScreen
+    [InlineData(0x526D5472u)]        // RemoveTrainingForcedScreen
+    [InlineData(0x4D366264u)]        // RemoveFixturesForcedScreen
+    public void That_a_page_was_seen_changes_nothing(uint id) => Assert.False(PageKeepRule.Changes(id));
+
     // On 0.52: FM's own clock of how long nobody has touched anything, written once a second, was taken for a change, and each page was let go within that second
     [Theory]
     [InlineData("continue.IdleTime", true)]
@@ -93,6 +121,8 @@ public class PageKeepRuleTests
     [InlineData("game.records", true)]
     [InlineData("a.b.Action", true)]
     [InlineData("records", true)]
+    [InlineData("report.ReportSelectedPosition", true)]        // on 0.53: which position of a player is looked at in the coach's report, as the player's page opens
+    [InlineData("report.SelectedPosition", false)]
     [InlineData("person.transferstatus", false)]
     [InlineData("records.name", false)]
     [InlineData("game.myrecords", false)]
@@ -200,4 +230,15 @@ public class PageKeepRuleTests
         Assert.Equal(Is.Wrong, PageKeepRule.Look(PageKeepRule.Longest, false));
         Assert.Equal(Is.Right, PageKeepRule.Look(PageKeepRule.Longest, true));      // after a stop of FM's of two seconds
     }
+
+    // ---- when it is taken apart ----
+
+    // On 0.53: 30 to 48 ms in one frame, 0.1 to 0.2 s after whatever had just been pressed
+    [Theory]
+    [InlineData(true, 0.4f, 1f, true)]
+    [InlineData(true, 0.1f, 1f, false)]           // the mouse is on its way: it would be seen to stop
+    [InlineData(true, 0f, 19f, false)]
+    [InlineData(false, 5f, 1f, false)]            // something moves on the screen
+    [InlineData(false, 0f, 21f, true)]            // but not for ever
+    public void One_goes_while_nothing_moves_and_nobody_does(bool calm, float still, float since, bool goes) => Assert.Equal(goes, PageKeepRule.MayGo(calm, still, since));
 }
