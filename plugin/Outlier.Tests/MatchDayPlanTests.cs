@@ -31,8 +31,9 @@ public class MatchDayPlanTests
             var keys = page.Kids.Select(k => k.Key).ToList();
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
             if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say" or "before";       // what others lie on
+            static bool Clear(Bx page) { var past = page.Kids.Single(k => k.Key == "past"); var leave = page.Kids.Single(k => k.Key == "leave"); return past.Kids.Where(k => k.Sig == "spoken").All(k => past.Y + k.Y + k.H <= leave.Y) && leave.Y + leave.H <= past.Y + past.H; }      // the way out stands in the talk's own panel, under what was said
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key)) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
         Said();
         void Inside(string at, Bx b, float iw, float ih)
