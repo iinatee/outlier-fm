@@ -33,7 +33,7 @@ internal sealed class ContinueDay
     public readonly List<ContinueGame> Games = new();
     public bool Open;                           // FM has not said what training there is that day: nothing is said of it
 }
-internal sealed class ContinueNote { public string Title = "", From = "", Time = ""; }
+internal sealed class ContinueNote { public string Title = "", From = "", Time = "", Age = ""; }
 internal sealed class ContinueOut { public Named Who = new(); public string Back = "", Brief = ""; }   // how long they are out, in full and short
 
 // One of the league's lists: who is first in what, ours among them
@@ -74,6 +74,30 @@ internal sealed class ContinueFacts
         if (Today.Year == 0) return Days.Take(n).ToList();
         var on = new DateTime(Today.Year, Today.Month, Today.Day);
         return Enumerable.Range(0, n).Select(i => on.AddDays(i)).Select(d => (d.Year, d.Month, d.Day)).Select(d => Days.FirstOrDefault(q => q.Date == d) ?? new ContinueDay { Date = d, Open = true }).ToList();
+    }
+
+    // "4h ago", "9d ago", "2w ago": how many hours. NaN: not in words known here
+    internal static double Hours(string age)
+    {
+        string s = (age ?? "").Trim().ToLowerInvariant();
+        if (s is "now" or "just now" or "today") return 0;
+        if (s == "yesterday") return 24;
+        var m = System.Text.RegularExpressions.Regex.Match(s, @"^(\d+)\s*([a-z]+)");
+        if (!m.Success || !double.TryParse(m.Groups[1].Value, out double n)) return double.NaN;
+        string u = m.Groups[2].Value;
+        return u[0] switch { 'h' => n, 's' => 0, 'd' => n * 24, 'w' => n * 168, 'y' => n * 8760, 'm' => u.StartsWith("mo") ? n * 730 : n / 60, _ => double.NaN };
+    }
+
+    // FM keeps its top story for weeks. What is less than two days old goes first, as FM has it; then the rest, the newest first
+    internal static List<CompStory> Fresh(IEnumerable<CompStory> all) =>
+        all.Where(s => s.Title != "").GroupBy(s => s.Title).Select(g => g.First()).OrderBy(s => Hours(s.Age) is var h && double.IsNaN(h) ? 1e9 : h < 48 ? 0 : h).ToList();
+
+    // Both ends of FM's list of messages: the two newest, whichever end they stand at
+    internal static List<ContinueNote> Newest(IReadOnlyList<ContinueNote> ends)
+    {
+        var l = ends.Where(n => n.Title != "").ToList();
+        if (l.Count > 1 && Hours(l[^1].Age) < Hours(l[0].Age)) l.Reverse();
+        return l.Take(2).ToList();
     }
 
     // A reading made while the panel is up. The day, the time and what has come in since the press are heard on their own, and stay

@@ -39,7 +39,7 @@ internal static partial class ContinueCard
         public readonly Queue<Action> Groups = new();
         public readonly List<DayRow> Days = new();
         public readonly List<Match> Games = new(), Theirs = new();
-        public readonly List<CompStory> Top = new(), Own = new();
+        public readonly List<CompStory> Top = new(), Own = new(), Came = new(); public int CameN;
         public string OppName = "", Now = "";
         public readonly List<DayRow> Training = new();
         public TypedValue Opp, Date;
@@ -82,7 +82,7 @@ internal static partial class ContinueCard
     {
         if (!_up) return;
         _up = false;
-        _live?.End(); _live = null; _notesAsk?.End(); _notesAsk = null; _scoresAsk?.End(); _scoresAsk = null;
+        _live?.End(); _live = null; _notesAsk?.End(); _notesAsk = null; _rowsAsk?.End(); _rowsAsk = null; _coming = null; _since = null; _newDay = false; _scoresAsk?.End(); _scoresAsk = null;
         Fm.Release(Times); _place = null; _gen++;
         _nextAt = Time.realtimeSinceStartup + 0.3f;
     }
@@ -201,7 +201,8 @@ internal static partial class ContinueCard
     private static void Live(float now)
     {
         if (_own == null || !_up) return;
-        _live?.Pump(Idle.ForPage(1)); _notesAsk?.Pump(Idle.ForPage(1)); _scoresAsk?.Pump(Idle.ForPage(1));
+        if (_newDay && _live != null) { _newDay = false; Today(); Messages(); }
+        _live?.Pump(Idle.ForPage(1)); _rowsAsk?.Pump(Idle.ForPage(1)); Come(now); _notesAsk?.Pump(Idle.ForPage(1)); _scoresAsk?.Pump(Idle.ForPage(1));
         if (now >= _closeAt) { _closeAt = now + 0.25f; if (CanClose() != _own.F.CanClose) _gen++; }
         int v = _gen * 100000 + (_live?.Version ?? 0) + (_notesAsk?.Version ?? 0) * 7 + (_scoresAsk?.Version ?? 0) * 13;
         if (v != _painted && now >= _paintAt && !_view.Busy) { _painted = v; _paintAt = now + Every; Sort(); Paint(); }
@@ -217,14 +218,14 @@ internal static partial class ContinueCard
         if (_next == null)
         {
             if (_at is not (At.Called or At.Card) || now < _againAt || Moved() < Gone || MatchMode.Live || ClubOurs.Team == null || ClubOurs.Human == null) return;
-            _next = Start(now); _next.Up = true;
+            _next = Start(now, true);
             return;
         }
         var r = _next;
         if (!r.Up || !Filled(r, now, Idle.ForPage(1), false)) return;
         Whole(r); r.A.End(); _next = null;
         bool good = r.F.Today.Year > 0 && r.Games.Count > 0;
-        if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches; not answered: {r.A.Missing}");
+        if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches, {r.CameN} news came in, the first now {(r.F.News.Count > 0 ? r.F.News[0].Age : "none")}, {_own.F.NotesN} messages; not answered: {r.A.Missing}");
         if (!good) { _againAt = now + 8f; return; }
         _againAt = now + 1f;
         _own.F.Take(r.F); _own.Of = r.F.Today; _gen++;
@@ -309,21 +310,27 @@ internal static partial class ContinueCard
     private static void Listen()
     {
         Fm.Release(Times); _live?.End();
-        _live = new ClubAsk(Part) { Stays = true };
         _place = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null);
-        _live.At = _place;
-        _stop = "";
-        Scored.Clear();
+        _stop = ""; _since = null; _newDay = false;
         var f = _own.F;
         void Hear(string path, Action<TypedValue> sink) => Times.Add(Fm.Within(_place.Key, path, v => { if (_up && v != null) sink(v); }));
         Hear("game.CurrentGameDate", v =>
         {
             string s = v.AsString() ?? "";
             var d = ContractPlan.GameDate(s); int m = ContinuePlan.TimeIn(s);
-            if (d.Year > 0 && d != f.Today) { f.Today = d; _gen++; }
+            if (d.Year > 0 && d != f.Today) { f.Today = d; _gen++; _newDay = true; }
             if (m >= 0 && m != f.Minutes) { f.Minutes = m; _gen++; }
         });
-        Hear("game.LastStopDate", v => { string s = v.AsString() ?? ""; if (s == _stop || v.Get() == null) return; _stop = s; Messages(Fm.Rewrap(v), s); });
+        Hear("game.LastStopDate", v => { string s = v.AsString() ?? ""; if (s == _stop || v.Get() == null) return; _stop = s; _since = Fm.Rewrap(v); Messages(); });
+        Today();
+    }
+
+    // Asked for again as each day begins (Live): on a holiday FM's first answers to these two stood for weeks (0.53)
+    private static bool _newDay;
+    private static void Today()
+    {
+        _live?.End(); _live = new ClubAsk(Part) { Stays = true, At = _place };
+        Scored.Clear();
         _live.List(ClubOurs.Human, "HumanTodayFixtures", rows =>
         {
             _scoresAsk?.End(); _scoresAsk = new ClubAsk(Part) { Stays = true, At = _place };      // Stays: Continue may be pressed again while the panel still fades out
@@ -340,31 +347,41 @@ internal static partial class ContinueCard
         }, false, most: 8);
     }
 
-    private static void Messages(TypedValue since, string said)
+    private static TypedValue _since;                              // when the game last stood still: FM's own tile counts from there
+    private static ClubAsk _rowsAsk;
+    private static List<ContinueNote> _coming; private static int _comingN; private static float _comingAt;
+    private static void Messages()
     {
-        if (since == null) return;
-        var at = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, ("date", since));
+        if (_since == null) return;
+        var at = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, ("date", _since)); string said = _stop;
         _notesAsk?.End();
         var a = _notesAsk = new ClubAsk(Part) { Stays = true, At = at };
-        ClubAsk rows_ = null;
-        var f = _own.F;
         a.List(ClubOurs.Human, "HumanIncomingMessages", rows =>
         {
             if (_stops++ < 3) Note($"{rows.Count} messages since \"{said}\"");
-            rows_?.End();
-            f.Notes.Clear(); f.NotesN = rows.Count; _gen++;
-            rows_ = new ClubAsk(Part) { Stays = true, At = at };
-            foreach (var row in rows.Take(2))
+            _rowsAsk?.End(); var r = _rowsAsk = new ClubAsk(Part) { Stays = true, At = at };
+            var l = _coming = new List<ContinueNote>(); _comingN = rows.Count; _comingAt = Time.realtimeSinceStartup;
+            foreach (int i in new[] { 0, 1, rows.Count - 2, rows.Count - 1 }.Where(i => i >= 0 && i < rows.Count).Distinct().OrderBy(i => i))
             {
-                var n = new ContinueNote();
-                f.Notes.Add(n);
-                rows_.Words(row, "NewsTitleString", s => { n.Title = s; _gen++; }, false);
-                rows_.Text(row, "NewsPersonSender.Name", s => { n.From = s; _gen++; }, false);
-                rows_.Text(row, "NewsItemTimeSent", s => { n.Time = s; _gen++; }, false);
+                var row = rows[i]; var n = new ContinueNote();
+                l.Add(n);
+                r.Words(row, "NewsTitleString", s => { n.Title = s; _gen++; }, false);
+                r.Text(row, "NewsItemAgeRoundedString", s => n.Age = s, false);
+                r.Text(row, "NewsPersonSender.Name", s => { n.From = s; _gen++; }, false);
+                r.Text(row, "NewsItemTimeSent", s => { n.Time = s; _gen++; }, false);
             }
-            rows_.Pump(Idle.ForPage(1));
-        }, false, most: 60);
+            r.Pump(Idle.ForPage(1));
+        }, false, most: 200);
         a.Pump(Idle.ForPage(1));
+    }
+
+    // The new ones take the old ones' place whole: the line doesn't stand empty in between
+    private static void Come(float now)
+    {
+        if (_coming == null || now - _comingAt < 0.6f && _coming.Any(n => n.Title == "" || n.Age == "" || n.Time == "")) return;
+        var f = _own.F;
+        f.NotesN = _comingN; f.Notes.Clear(); f.Notes.AddRange(ContinueFacts.Newest(_coming));
+        _coming = null; _gen++;
     }
 
     // Today's matches that have a score by now
@@ -378,10 +395,10 @@ internal static partial class ContinueCard
 
     // ---- read ahead ----------------------------------------------------------------------------------------------------------------------------------------
 
-    private static Reading Start(float now)
+    private static Reading Start(float now, bool up = false)
     {
         TypedValue club = ClubOurs.Club, team = ClubOurs.Team, human = ClubOurs.Human, comp = ClubOurs.Comp;
-        var r = new Reading { From = now };
+        var r = new Reading { From = now, Up = up };
         var f = r.F; var a = r.A;
         a.At = ClubAsk.PlaceOf(club, team, null, null, null, ("previousamount", TypedValue.Create(5)), ("futureamount", TypedValue.Create(8)), ("debugsearchid", TypedValue.Create(0)), ("number", TypedValue.Create(6)), ("comp", comp), ("competition", comp));
         void In(Action asks) => r.Groups.Enqueue(asks);
@@ -449,6 +466,12 @@ internal static partial class ContinueCard
         }
         In(() => CompSite.Stories(a, human, "HumanTopStories", r.Top, 5));
         In(() => CompSite.Stories(a, human, "HumanCompetitionStories", r.Own, 5));
+        // on a holiday also what has come in since: FM's own card has these. Both ends of the list, as its order isn't known
+        if (up) In(() => a.List(human, "HumanIncomingNews", rows =>
+        {
+            r.Came.Clear(); r.CameN = rows.Count;
+            foreach (int i in new[] { 0, 1, 2, rows.Count - 3, rows.Count - 2, rows.Count - 1 }.Where(i => i >= 0 && i < rows.Count).Distinct().OrderBy(i => i)) { var s = new CompStory(); r.Came.Add(s); CompSite.Story(a, rows[i], s); }
+        }, false));
         return r;
     }
 
@@ -553,7 +576,7 @@ internal static partial class ContinueCard
         foreach (var q in f.Table) q.Ours = Us(q.Team.Name);
         f.Table.RemoveAll(q => !q.Team.Is); f.Table.Sort((x, y) => x.Pos.CompareTo(y.Pos));
         f.Out.RemoveAll(o => !o.Who.Is);
-        f.News.Clear(); f.News.AddRange(r.Top.Concat(r.Own).Where(s => s.Title != "").GroupBy(s => s.Title).Select(g => g.First()).Take(6));
+        f.News.Clear(); f.News.AddRange(ContinueFacts.Fresh(r.Top.Concat(r.Came).Concat(r.Own)).Take(6));
         f.OurForm = Form(r.Games, Us);
         string opp = League.TeamKey(r.OppName);
         f.NextForm = r.OppName == "" ? "" : Form(r.Theirs, n => n == r.OppName || opp != "" && League.TeamKey(n) == opp);
