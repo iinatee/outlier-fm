@@ -280,7 +280,7 @@ internal static partial class MatchGrid
             if (f.Alone) b.Add(new Bx { X = pad, Y = mid - 8, W = 16, H = 16, Fill = m.Picked ? Blue : Olr.Tile, Edge = m.Picked ? BlueRim : pick ? Olr.Dim : Olr.Rule, Round = 4, Live = "x" + id, Sig = m.Picked ? "on" : "", Draw = m.Picked ? p => p.Path(new[] { 3f, 7.2f, 6f, 10.2f, 11f, 4f }, White, 1, 1.7f) : _ => { } });
             string plays = m.Plays != "" ? Plays(m.Plays) : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; if (plays != "") { var s = b.Add(new Bx { X = xp, Y = mid - Math.Min(20, rh - 4) / 2, W = spot, H = Math.Min(20, rh - 4), Fill = eleven && m.Pos != 0 ? Tone(m.Pos) : Olr.Rule, Round = 4 }); float z = 12.5f; while (z > 9 && Room(plays, z) > spot - 4) z -= 0.5f; if (Room(plays, z) > spot - 1) plays = plays.Replace(" (", " ").Replace(")", ""); T(s, 0, s.H / 2 - z * 0.7f, spot, plays, z, eleven && m.Pos != 0 ? White : Olr.Second, false, 0); }
             HomePlan.Ringed(b, fx + (30 - face) / 2, mid - face / 2, face, m.P, Ring, 1); bool two = eleven && m.Weight > 0 && m.Standing != "" && rh >= 33; float up = two ? mid - 7.5f : mid, hurt = m.Hurt ? InjW + 5 : 0, wide = nw - FaceIcon - 5 - hurt; Icon(b, xn, up, m.P); string says = m.Shirt != "" ? m.Shirt : OfferFigures.Surname(m.P.Name); float need = Math.Min(wide, Room(says, Body)); Called(b, xn + FaceIcon + 5, up, need, says, Body, White);
-            if (m.Hurt) { var j = Inj(); j.X = xn + FaceIcon + 5 + need + 4; j.Y = up - InjW / 2; j.TipTitle = "Injured"; j.Tip = m.Injury != "" ? new() { ("", m.Injury) } : new(); b.Add(j); } if (two) ReportPlan.Fit(b, xn, mid + 0.5f, nw, Stood(m.Standing), 12, Grey);
+            if (m.Hurt) { var j = Inj(m.Knock); j.X = xn + FaceIcon + 5 + need + 4; j.Y = up - InjW / 2; if (m.Injury != "") j.Tip = new() { ("", m.Injury) }; b.Add(j); } if (two) ReportPlan.Fit(b, xn, mid + 0.5f, nw, Stood(m.Standing), 12, Grey);
             if (form) Lately(b, xf, mid, m.Last); if (m.Rating > 0) Rating(b, xm + 42, mid, m.Rating, null); else T(b, xm, mid - 9.5f, 42, "-", 13, Nought, false, 0);
             if (happy && DayRule.Mood(m.Mood) is { Length: > 0 } feels) { b.Add(new Bx { X = xh, Y = mid - 3.5f, W = 7, H = 7, Fill = DayRule.MoodInk(m.Mood), Round = 4 }); ReportPlan.Fit(b, xh + 14, mid - 9.3f, hw - 14, feels, 13, Ink); } if (took) Mooded(b, "m" + id, xt, mid, m.Took, tone, true, tw, 12, rh);
         }
@@ -293,7 +293,7 @@ internal static partial class MatchGrid
     // Your people as the match left them, where they weren't spoken to just before
     internal static void Played(DayFacts f, BreakFacts k)
     {
-        static DayMan Of(NowMan m) => new() { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Off > 0 ? 0 : m.Pos, Plays = m.Plays, Rating = m.Rating, Live = true, Hurt = m.Hurt };
+        static DayMan Of(NowMan m) => new() { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Off > 0 ? 0 : m.Pos, Plays = m.Plays, Rating = m.Rating, Live = true, Hurt = m.Hurt, Knock = m.Knock };
         var side = k.Now.Of(k.Now.OursHome); f.Us.Eleven.AddRange(side.Men.Select(Of)); f.Us.Bench.AddRange(side.Rest.Select(Of));
     }
     // "Highly Influential Player" as FM has it: "Highly influential"

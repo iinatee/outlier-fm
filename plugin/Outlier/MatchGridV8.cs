@@ -55,7 +55,7 @@ internal static partial class MatchGrid
     private static float OrderRow(float h) => Math.Clamp((h - 2 - OrderTop - Many(true, true) * (GroupH + GroupPad + GroupGap)) / Many(true, false), 19, 30);
     private static (float X, float Y, float W, float H)? BlocksAt(string key, float w, float h)
     {
-        float a = BenchW + Aisle, o = a + OrdersW + Aisle, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 3 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
+        float a = BenchW + Aisle, o = a + OrdersW + Aisle, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 4 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
         return key switch
         {
             "seats" => (0, 0, BenchW, h - WorthH - Gap), "worth" => (0, h - WorthH, BenchW, WorthH), "orders" => (a, 0, OrdersW, h), "in" => (a, 0, half, h), "out" => (a + half, 0, half, out_), "dugout" => (a + half, out_, half, h - out_ - workH), "work" => (a + half, h - workH, half, workH),
@@ -67,20 +67,20 @@ internal static partial class MatchGrid
     {
         var t = page.Add(new Bx { Key = ball ? "in" : "out", X = x, Y = y, W = w, H = h }); t.Add(new Bx { X = 8, Y = 8, W = w - 16, H = 28, Fill = ball ? InFill : OutFill, Round = 4 }); T(t, 14, 12.6f, 143, ball ? "In Possession" : "Out of Possession", 13.5f, White, true); Leaning(t, f, ball, w - 14, 22); Grouped(t, f, ball, OrderTop, w, OrderRow(all));
     }
-    // Towards their goal or towards ours, in a colour and in a mark: one point for a little, two for much
-    internal const uint Attack = 0xF08A6C, Defend = 0x6FB4F2;
-    private static uint Told(string said, int way, bool fresh) => said == "" ? Nought : way > 0 ? Attack : way < 0 ? Defend : fresh ? White : SetRule.Plain(said) ? Grey : Ink;
+    // What raises the intensity and what lowers it, in a colour and in a mark: one point for a little, two for much
+    internal const uint Raise = 0xF08A6C, Lower = 0x6FD08C;
+    private static uint Told(string said, int way, bool fresh) => said == "" ? Nought : way > 0 ? Raise : way < 0 ? Lower : fresh ? White : SetRule.Plain(said) ? Grey : Ink;
     internal static void Lean(Bx b, float x, float mid, int way, uint? ink = null)
     {
-        int n = Math.Abs(way); bool up = way > 0; uint c = ink ?? (up ? Attack : Defend); float h = n == 2 ? 13 : 7;
+        int n = Math.Abs(way); bool up = way > 0; uint c = ink ?? (up ? Raise : Lower); float h = n == 2 ? 13 : 7;
         b.Add(new Bx { X = x, Y = R(mid - h / 2), W = 10, H = h, Sig = "lean" + way + c, Draw = p => { for (int i = 0; i < n; i++) { float o = i * 6; if (up) p.Area(new[] { 0.5f, o + 6, 5, o + 0.5f, 9.5f, o + 6 }, c, 1); else p.Area(new[] { 0.5f, o + 1, 9.5f, o + 1, 5, o + 6.5f }, c, 1); } } });
     }
-    // How many of them lean which way, which says too what the marks mean
+    // How many of them raise it and how many lower it, which says too what the marks mean
     private static void Leaning(Bx t, StageFacts f, bool ball, float right, float mid)
     {
         if (f.Set.Count != SetRule.All.Length) return; int up = 0, down = 0;
-        for (int i = 0; i < f.Set.Count; i++) if (SetRule.All[i].In == ball) { int way = SetRule.Intent(i, SetRule.Said(i, f.Set[i])); if (way > 0) up++; else if (way < 0) down++; }
-        float x = right; foreach (var (n, what, way) in new[] { (down, "defend", -1), (up, "attack", 1) }) { string s = $"{n} {what}"; float sw = Room(s, 11.5f); x -= sw; T(t, x, mid - 8.6f, sw, s, 11.5f, White).Live = (ball ? "in" : "out") + way; x -= 13; Lean(t, x, mid, way, White); x -= 7; }
+        for (int i = 0; i < f.Set.Count; i++) if (SetRule.All[i].In == ball) { int way = SetRule.Load(i, SetRule.Said(i, f.Set[i])); if (way > 0) up++; else if (way < 0) down++; }
+        float x = right; foreach (var (n, way) in new[] { (down, -1), (up, 1) }) { string s = n.ToString(Inv); float sw = Room(s, 11.5f); x -= sw; T(t, x, mid - 8.6f, sw, s, 11.5f, White).Live = (ball ? "in" : "out") + way; x -= 13; Lean(t, x, mid, way, White); x -= 9; } float iw = Room("Intensity", 11.5f); T(t, x - iw, mid - 8.6f, iw, "Intensity", 11.5f, White);
     }
     private static float OrderW(float w) => w > 380 ? 196 : 148;
     internal static void Grouped(Bx t, StageFacts f, bool ball, float y, float w, float rh)
@@ -91,7 +91,7 @@ internal static partial class MatchGrid
             var a = SetRule.All[i]; if (a.In != ball) continue;
             if (a.Group != group) { group = a.Group; float gh = GroupH + SetRule.All.Count(q => q.In == ball && q.Group == group) * rh + GroupPad; b = t.Add(new Bx { X = 8, Y = at, W = w - 16, H = gh, Fill = Olr.Bar, FillA = 0.75f, Round = 4 }); T(b, 10, 3, w - 40, group, 14, Title, true); at += gh + GroupGap; n = 0; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); var (fx, _, fw, fh) = Order(i, y, w, rh); float mid = GroupH + n++ * rh + rh / 2; bool can = l is { Can: true }, fresh = l is { New: true }; ReportPlan.Fit(b, 10, mid - 9.2f, (fx - 8 - 14) * 0.97f, a.Name, 12.5f, Ink);
-            var v = b.Add(new Bx { X = fx - 8, Y = R(mid - fh / 2), W = fw, H = fh, Fill = fresh ? Field : Olr.Lifted, Edge = fresh ? Olr.Accent : Olr.Action, Round = 4, Do = can ? "ins:" + i : null, Lit = can }); int way = SetRule.Intent(i, said); if (way != 0) Lean(v, 7, fh / 2 - 1, way); float vx = way != 0 ? 21 : 8; var word = ReportPlan.Fit(v, vx, fh / 2 - 9.9f, (fw - vx - 21) * (said.Contains('-') ? 0.88f : 0.95f), said == "" ? "-" : said, 12.5f, Told(said, way, fresh)); word.W = fw - vx - 20; word.Live = "ins" + i; Chevron(v, fw - 19, fh / 2 - 4, can ? Ink : Nought);
+            var v = b.Add(new Bx { X = fx - 8, Y = R(mid - fh / 2), W = fw, H = fh, Fill = fresh ? Field : Olr.Lifted, Edge = fresh ? Olr.Accent : Olr.Action, Round = 4, Do = can ? "ins:" + i : null, Lit = can }); int way = SetRule.Load(i, said); if (way != 0) Lean(v, 7, fh / 2 - 1, way); float vx = way != 0 ? 21 : 8; var word = ReportPlan.Fit(v, vx, fh / 2 - 9.9f, (fw - vx - 21) * (said.Contains('-') ? 0.88f : 0.95f), said == "" ? "-" : said, 12.5f, Told(said, way, fresh)); word.W = fw - vx - 20; word.Live = "ins" + i; Chevron(v, fw - 19, fh / 2 - 4, can ? Ink : Nought);
         }
     }
     // Where the field of an instruction stands in its column: FM's list is opened under it
@@ -113,10 +113,10 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var m = q.M; bool good = swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked), open = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, Lit = true, Fill = good ? Olr.Good : open ? Field : Back, FillA = good ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Hr(r, 10, 0, iw - 20);
-            r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", mood = m.Hurt ? "Injured" : "", plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; 
+            r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; 
             T(r, iw - 10 - vw, two ? mid - 18.5f : mid - 9, vw, v, 13, m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
-            if (!two) { Icon(r, nx - 2, mid, m.P); NameOf(r, nx + 17, mid + 0.5f, 87, m, 15); float at = nx + 110; ReportPlan.Fit(r, at, mid - 9, iw - 10 - vw - 8 - at, m.Hurt ? "Injured" : plays, 12, m.Hurt ? Olr.Amber : Soft); continue; }
-            Icon(r, nx - 2, mid - 9, m.P); NameOf(r, nx + 17, mid - 9, iw - nx - 33 - vw, m, 16); float mw = mood == "" ? 0 : Room(mood, 12.5f); if (mood != "") T(r, iw - 10 - mw, mid, mw, mood, 12.5f, Olr.Amber, false, 1).Live = "mood" + i; float room = iw - nx - 18 - mw, z = 12.5f; string all = plays; while (z > 10.5f && Room(plays, z) > room) z -= 0.5f;
+            if (!two) { Icon(r, nx - 2, mid, m.P); NameOf(r, nx + 17, mid + 0.5f, 87, m, 15); float at = nx + 110; ReportPlan.Fit(r, at, mid - 9, iw - 10 - vw - 8 - at, m.Hurt ? m.Harmed : plays, 12, m.Hurt ? HarmWord(m.Knock) : Soft); continue; }
+            Icon(r, nx - 2, mid - 9, m.P); NameOf(r, nx + 17, mid - 9, iw - nx - 33 - vw, m, 16); float mw = 0; if (m.Hurt) { var j = Inj(m, true); mw = j.W; j.X = iw - 10 - mw; j.Y = R(mid + 1); r.Add(j); } float room = iw - nx - 18 - mw, z = 12.5f; string all = plays; while (z > 10.5f && Room(plays, z) > room) z -= 0.5f;
             while (Room(plays, z) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, z) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side]; if (Room(plays, z) <= room) T(r, nx, mid + 9 - z * 0.7f, room, plays, z, Soft); r.TipTitle = m.Says; r.Tip = new() { ("Plays", all) }; if (m.Mood != "") r.Tip.Add(("Body language", m.Mood));
         }
     }

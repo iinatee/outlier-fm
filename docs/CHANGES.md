@@ -11,6 +11,16 @@ The owner, 01:56, of 0.51: each team instruction should show plainly whether it 
 - **What counts** is FM's own text on Intensity (press, tempo, tackling style, mentality). FM has no figure for one instruction. That Defensive Transition is part of the press is our reading. The rule is `SetRule.Load`, one for both pages.
 - `tactics.py` names the four instructions (`LOADS`) and leaves a place for the count; `IntensityMarks.cs` finds FM's lists by those names and puts the arrows in, again when FM fills a list anew. Read only, no hook of its own. Off: `[Views] IntensityMarks`. Where the choices can't be read (FM in another language) nothing is counted. At 16:9 the page is FM's own and has no arrows.
 
+## 29 Dec 2026: The injured stand out in a match, and instructions show what they do to the intensity (NOT YET SEEN IN GAME)
+
+The owner, 01:55 and 01:56, of 0.51: "It's really unclear when a player is injured - Inacio in this situation" and "Impact on intensity needs to be clearer - like it is for Trigger Press: More Often and Defensive Transition: Counter-Press". Drawn as v12-injury-intensity, 02:09 "Build both as drawn". Plugin only.
+
+- **Injured (has to come off) and Knock (can play on) are told apart**: FM's `MatchInjuryType` is 1 for a knock and 2 for an injury; until now we kept only yes or no (`NowMan.Harm`). Injured is a white cross on red with the word, his row and his tile on a red ground; a knock is an orange cross within a line. In the player table, the squad bar, the bench, his card, the box of a dragged substitute (`MatchGrid.Inj`).
+- **On the pitch of Tactics** nothing showed: FM's own flag lies to the right of the face, where our mark out of ten stands on top of it. Ours is to the left of the face, with a ring round it, and the name of one who has to come off stands on red (`MatchShapeHurt.cs`). A yellow card keeps its place beside it.
+- A knock counts half as much as an injury when changes are suggested (`ShapeRule.Need`).
+- **The arrows on the team's instructions mean intensity**, orange up and green down, on what is set and on every choice of an open list (`SetRule.Load`). FM gives only the total; the hover of its Intensity names the press, the tempo, the tackling and the mentality, so Tempo, Trigger Press, Defensive Transition and Tackling have them and no others. Defensive Transition as part of the press is our reading.
+- What attacks and what defends is counted in words under Active instructions, by name in its hover.
+
 ## 29 Dec 2026: The box of a dragged substitute is smaller (NOT YET SEEN IN GAME)
 
 The owner, 01:55, of 0.51: "The drag box could also do with being slightly smaller". A sixth less in height, width, face and letters (`MatchGrid.Ghost`); names and condition are whole as before. Plugin only.
