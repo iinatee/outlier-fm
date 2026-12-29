@@ -2,18 +2,24 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 29 Dec 2026: News and Player Database stay loaded too, and a kept page goes unseen (NOT YET SEEN IN GAME)
+## 29 Dec 2026: On trial, off unless switched on: News and Player Database stay loaded too, and a kept page goes unseen (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" The run of 0.53.0 showed that Squad and Tactics do: there at once 15 times, no frame after it over 28 ms, nothing old on them. Plugin only, no new hook.
 
-- **News and Player Database stay loaded as well**, by the same rules (`PageKeepRule.Pages`). They were the next slowest of the list: 50 to 103 ms in one frame at every visit. The three pages Squad, News and Player Database share one layer of FM's: one that comes back takes the place of another that is to stay, and that one was still held for a page on its way out (`PageKeep.Gone`).
+**All of the next four points only with `[Views] MorePagesKept = true`. It starts off (the first switch that does: `Settings.View.Starts`), and then Squad and Tactics are kept, and let go, as in 0.53.0.** Once it has been seen to work it goes, and `PagesKept` is for all four pages: a file written meanwhile says `false` for this one, so its default can't simply be changed.
+
+- **News and Player Database stay loaded as well**, by the same rules (`PageKeepRule.Pages`). They were the next slowest of the list: 50 to 103 ms in one frame at every visit. The three pages Squad, News and Player Database share one layer of FM's.
 - **Player Database could not have been kept**: FM opens it with a number of its own (const.One) of a size `MarkPages` couldn't read, so what it was about "can't be told". Numbers of any size count now, for this only (`MarkPages.Told`). A value that still can't be read is in the log with its type: "marks: page ... is asked for with a ... that can't be told".
 - **Letting a page go was 30 to 48 ms in one frame, right after whatever had just been pressed.** Nearly all of it is one call of FM's. It waits now until nothing on the screen moves and the mouse and the keys have been still for a third of a second, for 20 s at most (`PageKeepRule.MayGo`). At a Continue it waits until Outlier's panel is up and FM is about to work for half a second itself (`PageKeep.DayGoes`).
 - **Opening a player from Home, and the first visit to Premier League, let all of them go** though nothing had changed. FM writes which position of the player is looked at in the coach's report (ReportSelectedPosition), and notes that a page it wanted seen was seen (Remove...ForcedScreen, eleven of them). Both are known by name now.
 - Outlier's part on Player Database rests while the page stands beside the screen (`RecruitData`).
+
+With the switch off as well:
+
+- A kept page that had given way to the other one, Squad to Tactics, was still held for a page on its way out once it was back (`PageKeep.Gone`).
 - **Gone: the stories of News made ready beside the screen after each Continue**, and `[Views] NewsAhead` with it. With all 23 of them ready the page came after 317, 330 and 406 ms, with none after 312 and 334: it is FM's making of the page that takes that long.
-- As before: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
-- Off: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
+- As before, with the switch on or off: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
+- Off, all of it: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
 
 ## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
 

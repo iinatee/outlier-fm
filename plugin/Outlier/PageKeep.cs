@@ -18,7 +18,7 @@ namespace Outlier;
 
 // After 0.51.0 (owner 29 Dec 2026, on 0.51: "It's a noticeable stutter that's only present on fm's own screens and it needs to go.", "Is it really necessary to build them entirely every
 // time they're loaded?", "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?"): Squad and Tactics stay standing once they are left,
-// and after 0.53.0 News and Player Database too (PageKeepRule.Pages).
+// and after 0.53.0, with [Views] MorePagesKept, which starts off, News and Player Database too (PageKeepRule.Pages).
 //
 // Measured in his game: of the 257 ms FM works on each visit to Squad, 57 are its structure, 73 its figures, 115 style, layout and drawing, and 12 taking the old page apart. A page that
 // stays costs none of it. FM does the same with its own main screens under other pages; for these it can't, as they are closed.
@@ -27,11 +27,11 @@ namespace Outlier;
 //  * Its row, or Back to that very visit, puts it in its place again: FM is told what it is told of a page that opens, and the page before it closes as ever.
 //  * It is only ever shown again as good as new (PageKeepRule): FM goes on writing its figures into it, and it goes as soon as the game is told anything that could change one, with each
 //    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always. Taking it apart is one frame of 30 to 59 ms, nearly all of
-//    it in one call of FM's, and to 0.53.0 that came right after whatever you had just pressed. Now it waits beside the screen for a moment in which nothing moves and nobody touches the mouse
+//    it in one call of FM's, and that comes right after whatever you had just pressed. With MorePagesKept it waits beside the screen for a moment in which nothing moves and nobody touches the mouse
 //    (PageKeepRule.MayGo), and with a Continue until Outlier's panel is up and FM is about to work for half a second itself (DayGoes).
 //  * One second after it came back it is looked at whether it is there, in FM's words too. If not, this is off for the session, and FM opens the page.
 // FM's own things are written to in one place only: the three lists a page is in while it is open.
-// [Views] PagesKept. Log: "pagekeep:".
+// [Views] PagesKept, MorePagesKept: off, all of this is as it was seen to work in 0.53.0. Log: "pagekeep:".
 internal static class PageKeep
 {
     private const string Part = "pagekeep";
@@ -61,12 +61,14 @@ internal static class PageKeep
     private static double _ms;
 
     internal static bool On => _on && !_broken && Settings.On("PagesKept") && !Settings.PartOff(Part);
+    private static bool _more;                      // News and Player Database too, and all else that came with them
     private static float Now => Time.realtimeSinceStartup;
     private static void Note(string s) { if (_notes++ < 250) Out.Line($"{Part}: {s}"); }
     private static PanelManager Fms => ManualSingleton<PanelManager>.Instance;
 
     public static void Install(Harmony h)
     {
+        _more = Settings.On("MorePagesKept");
         // What the game is told has to be heard, or nothing may stay: these two first
         var plugin = typeof(GameInteropSubsystem).Assembly.GetType("FM.GamePlugin.GamePlugin") ?? throw new TypeLoadException("FM's way to the game wasn't found");
         h.Patch(AccessTools.Method(plugin, "SendEvent"), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Tells)));
@@ -79,7 +81,7 @@ internal static class PageKeep
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.PanelClosed), new[] { typeof(Panel), typeof(bool) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Shuts)) { priority = Priority.Last });
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Hides)) { priority = Priority.Last });
         _on = true;
-        Out.Line($"{Part}: {string.Join(", ", PageKeepRule.Pages.Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something");
+        Out.Line($"{Part}: {string.Join(", ", PageKeepRule.Kept(_more).Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something" + (_more ? "; taken apart while nobody touches the mouse" : ""));
     }
 
     // ---- for the other parts -----------------------------------------------------------------------------------------------------------------------
@@ -160,7 +162,7 @@ internal static class PageKeep
 
     private static void Tells(uint __0)
     {
-        if (!PageKeepRule.Changes(__0)) return;
+        if (!PageKeepRule.Changes(__0, _more)) return;
         if (Environment.CurrentManagedThreadId != _main) { Over("the game was told something from the side"); return; }
         if (Hears) Hear(__0.ToString("X8"), true, __0);
     }
@@ -171,7 +173,7 @@ internal static class PageKeep
         if (Environment.CurrentManagedThreadId != _main) { Over("something was changed from the side"); return; }
         if (!Hears) return;
         string path; try { path = Fm.B.GetPathDebug(ref __0) ?? ""; } catch { path = ""; }
-        if (!PageKeepRule.Nothing(path)) Hear(path, false, 0);
+        if (!PageKeepRule.Nothing(path, _more)) Hear(path, false, 0);
         else if (Heard.Count < 80 && Heard.Add("?" + PageKeepRule.Short(path))) Note($"heard, and no change: {PageKeepRule.Short(path)}");
     }
 
@@ -191,7 +193,7 @@ internal static class PageKeep
     private static void Presses()
     {
         var m = UnityEngine.InputSystem.Mouse.current; var k = UnityEngine.InputSystem.Keyboard.current; var g = UnityEngine.InputSystem.Gamepad.current;
-        if (Going.Count > 0)
+        if (_more && Going.Count > 0)
         {
             var at = m?.position.ReadValue() ?? _mouse;
             if ((at - _mouse).sqrMagnitude > 1f || m != null && (m.leftButton.isPressed || m.rightButton.isPressed || m.scroll.ReadValue().y != 0f) || k != null && k.anyKey.isPressed) { _mouse = at; _touched = Now; }
@@ -278,7 +280,7 @@ internal static class PageKeep
             Ear.Asked(Beat.Count, Now, Now - _rowAt < PageKeepRule.Press);
             uint uid = MarkPages.Uid(__0.PanelID?.AssetGUID); if (uid == 0) return;
             _asks++; Mark();
-            if (PageKeepRule.Of(uid) is not { } page) return;
+            if (PageKeepRule.Of(uid, _more) is not { } page) return;
             for (int i = Going.Count - 1; i >= 0; i--) if (Going[i].K.Of.Page == page) Finish(Going[i]);      // two of one page at a time would be one too many for whoever looks for it by name
             bool row = _row == page.Row && Now - _rowAt < PageKeepRule.Press, plain = __0.RebindMethod == RebindMethod.None && string.IsNullOrEmpty(__0.Anchor);
             if (row) _row = "";
@@ -418,7 +420,7 @@ internal static class PageKeep
     // ---- it goes ---------------------------------------------------------------------------------------------------------------------------------------
 
     // FM was told that it is closed as it was put aside: the rest of PanelManager.PanelClosed, and nobody hears of it. Each step by itself, so that none is left out. slowly: a step at a time,
-    // while nobody would see it (MayGo); it is out of the running from now on either way
+    // when it may (MayGo); it is out of the running from now on either way
     private static void LetGo(One k, string why, bool slowly = false)
     {
         Kept.Remove(k);
@@ -458,12 +460,14 @@ internal static class PageKeep
         return false;
     }
 
-    // Nothing is on its way on the screen
-    private static bool Calm => !Fade.HoldsPage && !Fade.Busy && !PagePicture.Moving && !RowPace.Moving && !Glide.Moving && Ear.Since(Now) > 0.8f;
+    // Nothing is on its way on the screen. Without MorePagesKept: nothing is held, either
+    private static bool Calm => !Fade.HoldsPage && !PagePicture.Moving && !RowPace.Moving && Ear.Since(Now) > 0.8f
+        && (_more ? !Fade.Busy && !Glide.Moving : UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true);
 
-    // Continue was pressed: Outlier's panel is up and stands still, and FM gets the press in this very frame. It works everything that is still bound out again as the day moves, so nothing stays
+    // With MorePagesKept. Continue was pressed: Outlier's panel is up and stands still, and FM gets the press in this very frame. It works everything that is still bound out again as the day moves, so nothing stays
     internal static void DayGoes()
     {
+        if (!_more) return;
         try { while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on"); while (Going.Count > 0) Finish(Going[^1]); }
         catch (Exception x) { Fail(x); }
     }
@@ -476,16 +480,16 @@ internal static class PageKeep
         Unname(null);
         if (Going.Count > 0)
         {
-            if (ContinueCard.Comes) { }                                                              // DayGoes, in a moment
+            if (_more && ContinueCard.Comes) { }                                                              // DayGoes, in a moment
             else if (PageKeepRule.Ends(State()) != null) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
-            else if (Going[0] is { } l && (PageKeepRule.MayGo(Calm, now - _touched, now - l.At) || l.Step == 1 && Twice(l.K.P))) Step(l);
+            else if (Going[0] is { } l && (PageKeepRule.MayGo(_more, Calm, now - _touched, now - l.At) || _more && l.Step == 1 && Twice(l.K.P))) Step(l);
         }
         if (Kept.Count == 0 && _back == null) return;
         try
         {
             if (Kept.Count > 0)
             {
-                string why = !On ? "it is off" : PageKeepRule.Ends(State()); bool slowly = why == null || ContinueCard.Comes;
+                string why = !On ? "it is off" : PageKeepRule.Ends(State()); bool slowly = why == null || _more && ContinueCard.Comes;
                 if (why != null) Over(why);
                 Mark();
                 bool looks = now >= _lookAt; if (looks) _lookAt = now + 0.25f;

@@ -34,6 +34,7 @@ internal static class Settings
         public readonly string[] Parts;
         public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
         public bool On = true, Was = true;      // Was: what the file said when FM started
+        public bool Starts = true;              // what a file without a line for it gets. False: on trial, for whoever switches it on
         public Func<bool> Reads, Saved; public Action<bool> Writes;      // what the file says, which is for the next start of FM; Reads: or will say with Confirm (PrefHold)
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
@@ -140,7 +141,8 @@ internal static class Settings
         new("NewsWhole", "A page of News is shown once the pictures of its stories are there, for a third of a second at most; one that comes later fades in where it belongs. After a Continue the stories of the day before are not shown first. Off: its words come first, and then its pictures one by one.", "news"),   // after 0.50.0
         new("MenuGlide", "The mark of the open page, in the page list on the left, on the tabs along the top and among the bookmarks, goes to the next one as that page is asked for, however you get there, in a sixth of a second at most. FM begins on a page pressed in the list once the mark is there, about a tenth of a second at most. Off: FM's way, which lights it once the page is ready.", "glide"),   // after 0.50.0
         new("RowsInTurn", "The rows of FM's lists are made a few in each frame while a page is still out of sight, and so are the ones FM keeps ready below what is in sight as the mouse is first on a list. Off: all of them in one frame, which stands still for up to a fifth of a second.", "rowpace"),   // after 0.51.0
-        new("PagesKept", "Squad, Tactics, News and Player Database stay loaded once you leave them, and are there at once when you go back by the list on the left or by Back, with FM's figures in them up to date. They go when the game moves on, when you change anything, and when a match or a save is loaded; FM makes them anew then. Off: they are made anew at every visit.", "pagekeep"),   // after 0.51.0
+        new("PagesKept", "Squad and Tactics stay loaded once you leave them, and are there at once when you go back by the list on the left or by Back, with FM's figures in them up to date. They go when the game moves on, when you change anything, and when a match or a save is loaded; FM makes them anew then. Off: they are made anew at every visit.", "pagekeep"),   // after 0.51.0
+        new("MorePagesKept", "On trial, off unless you set it to true: News and Player Database stay loaded as Squad and Tactics do, and a page that is no longer up to date is cleared away while the mouse rests. Needs PagesKept.") { Starts = false },   // after 0.53.0
         new("ListPress", "A page opens as the mouse goes down on its row in the page list on the left, not as it comes up again. Off: FM's way.", "listpress"),   // after 0.38.1
         new("FullHeight", "Pages of tiles fill the screen down to its foot: each row of tiles is a little higher than FM's. Off: FM's rows, with the same empty strip above and below them. On screens as wide as 21:9 only."),   // 0.12
         new("GraphOrder", "Team and Player Analytics keep the graphs you select in one order: overview pizzas, general, goalkeeping, defence, possession, creating, scoring; together they fill the page, however many are selected, and Deselect all leaves none. Off: FM's order and size, and FM's own Choose Visuals button."),   // 0.16
@@ -170,7 +172,7 @@ internal static class Settings
         var held = new List<string>();
         foreach (var v in Views)
         {
-            var entry = cfg.Bind("Views", v.Key, true, v.Desc);
+            var entry = cfg.Bind("Views", v.Key, v.Starts, v.Desc);
             v.On = v.Was = entry.Value; v.Reads = () => PrefHold.Switch(v.Key) ?? entry.Value; v.Saved = () => entry.Value; v.Writes = on => PrefHold.Write(v.Key, on, () => { if (entry.Value != on) entry.Value = on; });
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
             else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
@@ -236,11 +238,12 @@ internal static class Settings
             Out.Line("recruitdata: FM closed the last time the data list was opened, before it had stood for a moment: the page opens on FM's own list");
         }
         Loaded = true;
-        var off = new List<string>();
-        foreach (var v in Views) if (!v.On && !held.Contains(v.Key)) off.Add(v.Key);
+        var off = new List<string>(); var trial = new List<string>(); int all = Views.Length - held.Count;
+        foreach (var v in Views) if (!v.Starts) { all--; if (v.On) trial.Add(v.Key); } else if (!v.On && !held.Contains(v.Key)) off.Add(v.Key);
         Out.Line((off.Count == 0
-            ? $"settings: all {Views.Length - held.Count} views on (outlier.cfg)"
-            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count - held.Count} other views on")
+            ? $"settings: all {all} views on (outlier.cfg)"
+            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {all - off.Count} other views on")
+            + (trial.Count > 0 ? "; switched on for a trial: " + string.Join(", ", trial) : "")
             + (held.Count > 0 ? "; held back in this version, FM's own shows there: " + string.Join(", ", held) : "")
             + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
     }

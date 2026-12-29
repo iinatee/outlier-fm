@@ -17,7 +17,7 @@ namespace Outlier;
 //    in the meantime, as with every other.
 //  * What hasn't come by then fades in where it belongs.
 //  * A picture of News from before the game went on isn't shown.
-//  * After 0.53.0 News > Home stays standing once it was open (PageKeep). To then its stories were also made beside the screen after each Continue, so that FM had their pictures: with all 23 of
+//  * With [Views] MorePagesKept News > Home stays standing once it was open (PageKeep). To 0.53.0 its stories were also made beside the screen after each Continue, so that FM had their pictures: with all 23 of
 //    them ready the page came after 317, 330 and 406 ms, with none after 312 and 334 (0.53.0's run). It is FM's making of the page that takes that long, so that is gone.
 internal static class NewsSite
 {

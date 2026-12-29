@@ -12,17 +12,20 @@ namespace Outlier;
 // as it opens (Ear), and with every step of the game.
 internal static class PageKeepRule
 {
-    // The row of the list that opens it, FM's name for it, FM's number and the layer it stands in. News and Player Database since after 0.53.0, whose run showed the first two kept, and nothing
-    // old on them: of all that is left these two took FM longest (50 to 103 ms in one frame)
-    internal sealed record Page(string Row, string Name, uint Uid, string Layer);
+    // more, everywhere here: [Views] MorePagesKept is on. Off, everything is as it was in 0.53.0, whose run showed Squad and Tactics kept, and nothing old on them. On, with what came after that
+    // run and has not been seen in FM: two more pages, fewer things that let one go, and another moment for taking it apart (MayGo).
+
+    // The row of the list that opens it, FM's name for it, FM's number and the layer it stands in. New: only with more. Of all that is left those two took FM longest (50 to 103 ms in one frame)
+    internal sealed record Page(string Row, string Name, uint Uid, string Layer, bool New = false);
     internal static readonly Page[] Pages =
     {
         new("SquadButton", "TeamSquadReport", 1381513472, "ReportBody"),
         new("ClubTacticsButton", "TacticalPlannerTool", 195478016, "MenuBody"),
-        new("OlrNewsButton", "NewsHomeSite", 3720559105, "ReportBody"),
-        new("OlrPlayersButton", "PlayerSearchReport", 3173313024, "ReportBody"),
+        new("OlrNewsButton", "NewsHomeSite", 3720559105, "ReportBody", true),
+        new("OlrPlayersButton", "PlayerSearchReport", 3173313024, "ReportBody", true),
     };
-    internal static Page Of(uint uid) { foreach (var p in Pages) if (p.Uid == uid) return p; return null; }
+    internal static IEnumerable<Page> Kept(bool more) => Pages.Where(p => more || !p.New);
+    internal static Page Of(uint uid, bool more) { foreach (var p in Pages) if (p.Uid == uid) return more || !p.New ? p : null; return null; }
 
     internal const float Press = 1f;              // a page FM is asked for so soon after its row was pressed is that row's
     internal const float Opens = 6f;              // and it is there by then, or it is another one
@@ -60,18 +63,25 @@ internal static class PageKeepRule
         0x34756B4E, 0x57515839, 0x73577849,   // SetRichPresence, SetRichPresenceVariable, ClearRichPresence: what friends see
         0x0000004B, 0x0000008A, 0x00000063, 0x34496134,               // a message, or all, marked as read or not
         0x00000019,   // ReadMediaNews: a story of News was opened. Nothing on News tells one that was read from one that wasn't
-        // Remove...ForcedScreen, one for each page FM wants seen once: it was. Sent by the page itself as it opens (after 0.53.0: the first visit to Premier League let Squad go)
+    };
+    // Remove...ForcedScreen, one for each page FM wants seen once: it was. Sent by the page itself as it opens (on 0.53.0: the first visit to Premier League let Squad go)
+    private static readonly HashSet<uint> HarmlessToo = new()
+    {
         0x4D366264, 0x526D4157, 0x526D4348, 0x526D434F, 0x526D4448, 0x526D4D56, 0x526D4E46, 0x526D5448, 0x526D5472, 0x526D5953, 0x55634969,
     };
-    internal static bool Changes(uint id) => !Harmless.Contains(id);
+    internal static bool Changes(uint id, bool more) => !Harmless.Contains(id) && !(more && HarmlessToo.Contains(id));
 
     // The other way is writing to a value of one of the game's own things. After 0.52.0 (its first run: both pages were let go within a second, 29 times out of 30): once a second FM writes
     // how long nobody has touched the mouse or the keyboard, and how long until a game with others goes on without them (IdleTimeoutModule, a clock of FM's own that never stops). And some of it
     // is part of a question: FM lays what it asks about beside it, which actions there are for these "records", may this "action" be taken for them (the top bar's question about the club,
-    // player or competition on show, its tabs', the right-click menus'). Read in the code that writes them (27.2.1). And, after 0.53.0, which position of a player is looked at in the coach's
+    // player or competition on show, its tabs', the right-click menus'). Read in the code that writes them (27.2.1). And, with more, which position of a player is looked at in the coach's
     // report, written as a player's page opens: none of the pages here has such a report. path: FM's whole name for the value
-    private static readonly HashSet<string> Nothings = new(StringComparer.OrdinalIgnoreCase) { "IdleTime", "IdleTimeCountdown", "records", "action", "ReportSelectedPosition" };
-    internal static bool Nothing(string path) => !string.IsNullOrEmpty(path) && Nothings.Contains(path[(path.LastIndexOf('.') + 1)..]);
+    private static readonly HashSet<string> Nothings = new(StringComparer.OrdinalIgnoreCase) { "IdleTime", "IdleTimeCountdown", "records", "action" }, NothingsToo = new(StringComparer.OrdinalIgnoreCase) { "ReportSelectedPosition" };
+    internal static bool Nothing(string path, bool more)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string end = path[(path.LastIndexOf('.') + 1)..]; return Nothings.Contains(end) || more && NothingsToo.Contains(end);
+    }
 
     // The end of FM's name for a value: whose it is, and what
     internal static string Short(string path) { if (string.IsNullOrEmpty(path)) return ""; int at = path.LastIndexOf('.'); at = at > 0 ? path.LastIndexOf('.', at - 1) : -1; return path[(at + 1)..]; }
@@ -126,8 +136,9 @@ internal static class PageKeepRule
 
     // One frame of 30 to 50 ms, FM's own work, and nearly all of it in one call. Whoever moves the mouse sees that, whoever reads doesn't: so it waits for a moment in which nothing on the
     // screen moves (calm) and neither the mouse nor a key has been touched (still, in seconds). It stands beside the screen and costs nothing there. since: when it was to go
-    internal const float Rests = 0.35f, Lingers = 20f;
-    internal static bool MayGo(bool calm, float still, float since) => calm && still >= Rests || since >= Lingers;
+    // Without more as in 0.53.0: as soon as nothing moves, 4 s at most
+    internal const float Rests = 0.35f, Lingers = 20f, Waits = 4f;
+    internal static bool MayGo(bool more, bool calm, float still, float since) => more ? calm && still >= Rests || since >= Lingers : calm || since > Waits;
 
     // ---- is it there after all -------------------------------------------------------------------------------------------------------------------
 
