@@ -821,7 +821,7 @@ internal static partial class MatchDay
             d.Scorer = s.Scorer != "" && s.Goals != "" ? $"{s.Scorer}, {s.Goals}" : ""; d.Best = s.Best != "" && s.Mark != "" ? $"{s.Best}, {s.Mark}" : "";
             d.H.Out = s.Notes.Select(n => ReportPlan.Read(n.Text, n.Hint)).Where(x => x != null).ToList();
             if (d.H.Out.Count == 0) d.H.Out = s.Hurt.Where(x => x.P.Is).Select(x => new Absent { Name = x.P.Name, Why = x.Short == "" ? "Injured" : $"Out {x.Short}", State = 1 }).ToList();
-            d.Eleven.Clear(); d.Eleven.AddRange(s.Eleven.Where(m => m.P.Is));
+            d.Eleven.Clear(); d.Eleven.AddRange(s.Eleven.Where(m => m.P.Is).OrderBy(m => Spots.Order(m.Pos)));
             d.Bench.Clear(); d.Bench.AddRange(s.Bench.Where(m => m.P.Is && !d.Eleven.Any(e => e.P.Name == m.P.Name)));
             d.Captain = d.Eleven.FirstOrDefault(m => m.Captain)?.P.Name ?? "";
         }

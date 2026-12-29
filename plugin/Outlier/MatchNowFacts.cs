@@ -198,14 +198,10 @@ internal static class NowRule
     // Whether the play has the screen. FM makes its page between highlights as it is first shown: until then, and on Full Match for the whole match, the running
     // clock says so (owner 28 Dec 2026, of 0.50: "Back on key highlights, not shown on full match.")
     internal static bool Beside(bool made, bool seen, string clock) => made ? !seen : (clock ?? "").Any(c => c is >= '1' and <= '9');
-    // Where he stands among the eleven: line by line from the back, each from the right to the left, the wing-backs in one line with the defensive midfielders
-    // (owner 29 Dec 2026, of 0.52: "These would typically be listed from right to left, defensive to offensive").
-    // By the shirt's number only where FM tells no difference (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
+    // Where he stands among the eleven (Spots.Order), by the shirt's number only where FM tells no difference
+    // (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
     internal static int Stands(NowMan m) => Stands(m.Pos, m.Lies);
-    internal static int Stands(int pos, int? lies)
-    {
-        var (row, side) = Spots.Line(pos); if (row < 0) return 999; int within = side != 0 ? 0 : (pos & Spots.LeftOf) != 0 ? -1 : (pos & Spots.RightOf) != 0 ? 1 : lies ?? 0; return (row is 2 or 3 ? 2 : row) * 10 + 5 - side * 3 - within;
-    }
+    internal static int Stands(int pos, int? lies) => Spots.Order(pos, lies);
     // Which side of his place the tactic has him on, with the ball or without: that of the phase in which he is in the line he is shown in, else with it. null: not said
     internal static int? Lies(int pos, int with, int without)
     {
