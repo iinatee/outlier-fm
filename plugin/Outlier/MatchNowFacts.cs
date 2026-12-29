@@ -12,7 +12,7 @@ namespace Outlier;
 // One of the 22, or one who has gone off
 internal sealed class NowMan
 {
-    public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public bool Home;    // Rec: FM's number of the player
+    public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public int? Lies; public bool Home;    // Rec: FM's number of the player; Lies: left (-1), middle or right (1) of those in his place, as the tactic has him
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
@@ -196,6 +196,18 @@ internal static class NowRule
     // Whether the play has the screen. FM makes its page between highlights as it is first shown: until then, and on Full Match for the whole match, the running
     // clock says so (owner 28 Dec 2026, of 0.50: "Back on key highlights, not shown on full match.")
     internal static bool Beside(bool made, bool seen, string clock) => made ? !seen : (clock ?? "").Any(c => c is >= '1' and <= '9');
+    // Where he stands among the eleven: line by line from the back, each from the left to the right, the wing-backs in one line with the defensive midfielders.
+    // By the shirt's number only where FM tells no difference (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
+    internal static int Stands(NowMan m)
+    {
+        var (row, side) = Spots.Line(m.Pos); if (row < 0) return 999; int within = side != 0 ? 0 : (m.Pos & Spots.LeftOf) != 0 ? -1 : (m.Pos & Spots.RightOf) != 0 ? 1 : m.Lies ?? 0; return (row is 2 or 3 ? 2 : row) * 10 + 5 + side * 3 + within;
+    }
+    // Which side of his place the tactic has him on, with the ball or without: that of the phase in which he is in the line he is shown in, else with it. null: not said
+    internal static int? Lies(int pos, int with, int without)
+    {
+        int at = with != 0 && (without == 0 || Spots.Line(with).Row == Spots.Line(pos).Row || Spots.Line(without).Row != Spots.Line(pos).Row) ? with : without; if (at == 0) return null;
+        int side = Spots.Line(at).Side; return side != 0 ? side : (at & Spots.LeftOf) != 0 ? -1 : (at & Spots.RightOf) != 0 ? 1 : 0;
+    }
     // Whether a match has yet to begin, as FM's own row of the latest scores tells it (LatestScoreRow)
     internal static bool ToCome(bool final, bool ahead) => ahead && !final;
     internal static string Plain(string s)
