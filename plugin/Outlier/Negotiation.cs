@@ -294,6 +294,7 @@ internal static class Negotiation
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
         _takes = _present = _funds = _fees = _left = _later = _keeps = ""; _wages = _spend = new();
         _loan = _buying = false; _dept = null; _deptOf = null; _rowsOf = _dealOf = _keysOf = null;
+        _keysKey = _figured = _against = ""; _lines = 0; Figures.Clear();   // nobody else's figures on the next page
     }
 
     public static void Tick(float now)
@@ -1400,7 +1401,9 @@ internal static class Negotiation
     {
         float now = Time.realtimeSinceStartup;
         if (!_answered) return null;
-        if (_who.T == null || !(_who.Minutes > 0)) return "";
+        // Someone who hasn't played has none. It is kept, too: what is drawn goes by it, and for an attacking midfielder without a
+        // minute that was the last page's goalkeeper, laid over the first clause (owner 28 Dec 2026 23:37).
+        if (_who.T == null || !(_who.Minutes > 0)) return _keysKey = "";
         // the terms are still being made, or changed
         if (float.IsNaN(_room) || Mathf.Abs(_room - _roomWas) > 0.5f) return now - _openedAt < 2.5f ? null : _keysKey;
         Compare(2 * TalksRule.KeysEach);

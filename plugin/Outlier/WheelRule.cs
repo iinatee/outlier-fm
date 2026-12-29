@@ -40,6 +40,15 @@ internal static class WheelRule
         return numbers >= 2 && numbers * 2 > read;
     }
 
+    // Where a list that is scrolled to `at` stands after a turn of the wheel (above 0: down): no further than its ends, and still
+    // where all of it is seen or it hasn't been laid out yet.
+    public static float Scrolled(float at, float content, float seen, float turn)
+    {
+        float most = content - seen;
+        if (!(most > 1f) || !(seen > 1f) || float.IsNaN(at + turn)) return at;
+        return Math.Clamp(at + turn, 0f, most);
+    }
+
     // Which way along the list the numbers grow: 1 or -1; 0 when that can't be told
     public static int Grows(IReadOnlyList<string> choices)
     {
