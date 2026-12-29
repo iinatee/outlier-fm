@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The box of a dragged substitute is smaller (NOT YET SEEN IN GAME)
+
+The owner, 01:55, of 0.51: "The drag box could also do with being slightly smaller". A sixth less in height, width, face and letters (`MatchGrid.Ghost`); names and condition are whole as before. Plugin only.
+
 ## 29 Dec 2026: A button in the middle that leaves (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 01:21, with a picture of a player meeting that was over: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished." Plugin only.
