@@ -25,7 +25,8 @@ namespace Outlier;
 //    taking it apart: the panel manager, the history, the bar and the navigation are told in FM's order, it is out of FM's lists, and stands beside the screen, bound as before.
 //  * Its row, or Back to that very visit, puts it in its place again: FM is told what it is told of a page that opens, and the page before it closes as ever.
 //  * It is only ever shown again as good as new (PageKeepRule): FM goes on writing its figures into it, and it goes as soon as the game is told anything that could change one, with each
-//    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always.
+//    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always. Taking it apart was one frame of 30 to 59 ms (0.52.0's first run), in the middle of
+//    whatever you had just done: now it is a step at a time, each in a quiet moment.
 //  * One second after it came back it is looked at whether it is there, in FM's words too. If not, this is off for the session, and FM opens the page.
 // FM's own things are written to in one place only: the three lists a page is in while it is open.
 // [Views] PagesKept. Log: "pagekeep:".
@@ -41,6 +42,9 @@ internal static class PageKeep
     private sealed class One { public Panel P; public IntPtr At; public uint Number; public Own Of; public Info Info; public string Over; public float Since, None; public (int, int, int, bool) Room; }
 
     private static readonly List<One> Kept = new();
+    // One that is being taken apart, a step at a time
+    private sealed class Leaving { public One K; public string Why; public int Step, Faults; public float At; public double Ms, Most; public PanelManager Pm; public VisualElement Root; }
+    private static readonly List<Leaving> Going = new();
     private static readonly List<VisualElement> Gone = new();            // what a page took the place of as it came back: out of sight until FM has taken it off
     private static readonly Dictionary<uint, Own> Owns = new();          // by FM's number for one opening of a page, which it keeps for Back
     private static Own _asked;                                           // by its row, and not there yet
@@ -96,9 +100,10 @@ internal static class PageKeep
     // Beside the screen, or on its way out and put there: not one of the pages that are open
     internal static bool Away(VisualElement e)
     {
-        if (Kept.Count + Gone.Count == 0 || e == null) return false;
+        if (Kept.Count + Gone.Count + Going.Count == 0 || e == null) return false;
         var at = e.Pointer;
         foreach (var k in Kept) if (k.At == at) return true;
+        foreach (var l in Going) if (l.K.At == at) return true;
         foreach (var g in Gone) if (g.Pointer == at) return true;
         return false;
     }
@@ -137,9 +142,47 @@ internal static class PageKeep
 
     // ---- what the game is told ----------------------------------------------------------------------------------------------------------------------
 
-    private static void Tells(uint __0) { if (Kept.Count > 0 && _over == null && PageKeepRule.Changes(__0)) Over("the game was told " + Word(__0)); }
+    private static readonly PageKeepRule.Ear Ear = new();
+    private static readonly HashSet<string> Heard = new();               // each once, for the log
+    private static int _main;                                            // the thread the screen is drawn in
+    // With no page kept it is only listened to for the log, and to know what pages say by themselves as they open
+    private static bool Hears => Kept.Count > 0 ? _over == null : Heard.Count < 80 && !MatchMode.Live && Ear.Since(Now) < PageKeepRule.Ear.Settles;
+
+    private static void Tells(uint __0)
+    {
+        if (!PageKeepRule.Changes(__0)) return;
+        if (Environment.CurrentManagedThreadId != _main) { Over("the game was told something from the side"); return; }
+        if (Hears) Hear(__0.ToString("X8"), true, __0);
+    }
     private static string Word(uint id) { try { return ((InteropEventIDs)unchecked((int)id)).ToString().Replace("EventFmx", ""); } catch { return id.ToString("X8"); } }
-    private static void Writes() => Over("something was changed");
+
+    private static void Writes(Bindings.Key __0)
+    {
+        if (Environment.CurrentManagedThreadId != _main) { Over("something was changed from the side"); return; }
+        if (!Hears) return;
+        string path; try { path = Fm.B.GetPathDebug(ref __0) ?? ""; } catch { path = ""; }
+        if (!PageKeepRule.Nothing(path)) Hear(path, false, 0);
+        else if (Heard.Count < 80 && Heard.Add("?" + PageKeepRule.Short(path))) Note($"heard, and no change: {PageKeepRule.Short(path)}");
+    }
+
+    private static void Hear(string what, bool told, uint id)
+    {
+        if (!told) what = PageKeepRule.Short(what);
+        bool counts = Ear.Counts(what, told, Beat.Count, Now), fresh = Heard.Count < 80 && Heard.Add((counts ? "+" : "-") + what);
+        if (!counts && !fresh) return;
+        string name = told ? "the game was told " + Word(id) : what == "" ? "something without a name was changed" : what + " was changed";
+        if (fresh) Note($"heard: {name}; {(counts ? "it counts" : "the page's own as it opens")} ({Ear.Said})");
+        if (counts) Over(name);
+    }
+
+    // In every frame: was something pressed? What a press leads to is known by the page FM is asked for after it
+    private static void Presses()
+    {
+        var m = UnityEngine.InputSystem.Mouse.current; var k = UnityEngine.InputSystem.Keyboard.current; var g = UnityEngine.InputSystem.Gamepad.current;
+        if (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame || m.middleButton.wasPressedThisFrame || m.backButton.wasPressedThisFrame || m.forwardButton.wasPressedThisFrame)
+            || k != null && k.anyKey.wasPressedThisFrame
+            || g != null && (g.buttonSouth.wasPressedThisFrame || g.buttonEast.wasPressedThisFrame || g.buttonWest.wasPressedThisFrame || g.buttonNorth.wasPressedThisFrame)) Ear.Press();
+    }
 
     private static PageKeepRule.State State() => new(Closing.Gone, MatchMode.Live, !League.BeforeCareer, ContinueCard.On || ProcTime.Up, SaveLoad.Loading, Rail.Beside);
 
@@ -215,9 +258,11 @@ internal static class PageKeep
         if (__0 == null || !On) return;
         try
         {
+            Ear.Asked(Beat.Count, Now, Now - _rowAt < PageKeepRule.Press);
             uint uid = MarkPages.Uid(__0.PanelID?.AssetGUID); if (uid == 0) return;
             _asks++; Mark();
             if (PageKeepRule.Of(uid) is not { } page) return;
+            for (int i = Going.Count - 1; i >= 0; i--) if (Going[i].K.Of.Page == page) Finish(Going[i]);      // two of one page at a time would be one too many for whoever looks for it by name
             bool row = _row == page.Row && Now - _rowAt < PageKeepRule.Press, plain = __0.RebindMethod == RebindMethod.None && string.IsNullOrEmpty(__0.Anchor);
             if (row) _row = "";
             _asked = null;
@@ -255,14 +300,15 @@ internal static class PageKeep
     // FM goes to a page of its history, and it isn't open. False: it is there
     private static bool Returns(PanelHistoryManager __instance, int __0, Panel.TransitionCompleteCallback __1)
     {
-        _asks++;
-        if (Kept.Count == 0 || __instance == null) return true;
+        _asks++; if (On) Ear.Asked(Beat.Count, Now, true);
+        if (Kept.Count + Going.Count == 0 || __instance == null) return true;
         One k = null; bool came = false;
         try
         {
             Mark();
             var list = __instance.m_history; if (list == null || __0 < 0 || __0 >= list.Count) return true;
             var node = list[__0]; uint uid = node.PanelID;
+            for (int i = Going.Count - 1; i >= 0; i--) if (Going[i].K.Of.Page.Uid == uid) Finish(Going[i]);      // as in Asked: never two of one page
             k = Kept.Find(x => x.Of.Page.Uid == uid); if (k == null) return true;
             string why = k.Over ?? (On ? null : "it is off") ?? PageKeepRule.Ends(State()) ?? PageKeepRule.Not(Asks(k, true, true, node.Identifier == k.Number) with { Open = false });
             if (why != null) { LetGo(k, why); return true; }
@@ -354,24 +400,49 @@ internal static class PageKeep
 
     // ---- it goes ---------------------------------------------------------------------------------------------------------------------------------------
 
-    // FM was told that it is closed as it was put aside: the rest of PanelManager.PanelClosed, and nobody hears of it. Each step by itself, so that none is left out
-    private static void LetGo(One k, string why)
+    // FM was told that it is closed as it was put aside: the rest of PanelManager.PanelClosed, and nobody hears of it. Each step by itself, so that none is left out. slowly: a step at a time, in
+    // quiet moments; it is out of the running from now on either way
+    private static void LetGo(One k, string why, bool slowly = false)
     {
         Kept.Remove(k);
-        var p = k.P; float from = Now; int faults = 0;
-        void Do(Action a) { try { a(); } catch (Exception x) { if (faults++ == 0) Out.Line($"{Part}: letting #{k.Of.Page.Name} go: {Hover.FirstLine(x.Message)}"); } }
-        PanelManager pm = null; VisualElement root = null;
-        Do(() => { pm = Fms; root = p.hierarchy.parent; });
-        Do(() => { if (Of(Layers(pm, p), p)?.Open is { } open) open.Remove(p); });       // only after a fault as it came back
-        Do(() => Fade.Cancel(p));
-        Do(() => GameSubsystems.Get<FocusSubsystem>()?.ReleaseUnityFocusWithin(p));
-        Do(p.Unbind);
-        Do(p.RemoveFromHierarchy);
-        Do(() => { if (root != null && Array.IndexOf(Pages, root.name) >= 0 && root.childCount == 0) root.style.display = DisplayStyle.None; });
-        Do(p.Release);
-        Do(() => pm.m_registry.Unregister(k.Info));
-        Note($"#{k.Of.Page.Name} is let go after {from - k.Since:0} s: {why} ({(Now - from) * 1000:0.0} ms)");
+        var l = new Leaving { K = k, Why = why, At = Now }; Going.Add(l);
+        if (slowly) Step(l); else Finish(l);
     }
+
+    private static void Finish(Leaving l) { while (Step(l)) { } }
+
+    // False: that was the last one
+    private static bool Step(Leaving l)
+    {
+        var k = l.K; var p = k.P; long at = System.Diagnostics.Stopwatch.GetTimestamp();
+        void Do(Action a) { try { a(); } catch (Exception x) { if (l.Faults++ == 0) Out.Line($"{Part}: letting #{k.Of.Page.Name} go: {Hover.FirstLine(x.Message)}"); } }
+        switch (l.Step++)
+        {
+            case 0:
+                Do(() => { l.Pm = Fms; l.Root = p.hierarchy.parent; });
+                Do(() => { if (Of(Layers(l.Pm, p), p)?.Open is { } open) open.Remove(p); });       // only after a fault as it came back
+                Do(() => Fade.Cancel(p));
+                Do(() => GameSubsystems.Get<FocusSubsystem>()?.ReleaseUnityFocusWithin(p));
+                break;
+            case 1: Do(p.Unbind); break;
+            case 2:
+                Do(p.RemoveFromHierarchy);
+                Do(() => { if (l.Root != null && Array.IndexOf(Pages, l.Root.name) >= 0 && l.Root.childCount == 0) l.Root.style.display = DisplayStyle.None; });
+                break;
+            default:
+                Do(p.Release);
+                Do(() => l.Pm.m_registry.Unregister(k.Info));
+                break;
+        }
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; l.Ms += ms; l.Most = Math.Max(l.Most, ms);
+        if (l.Step < 4) return true;
+        Going.Remove(l);
+        Note($"#{k.Of.Page.Name} is let go after {l.At - k.Since:0} s: {l.Why} ({l.Ms:0.0} ms, {l.Most:0.0} at most in one go, over {Now - l.At:0.0} s)");
+        return false;
+    }
+
+    // Nothing is on its way on the screen, and nothing is held
+    private static bool Calm => !Fade.HoldsPage && !PagePicture.Moving && !RowPace.Moving && Ear.Since(Now) > 0.8f && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true;
 
     // ---- each beat -------------------------------------------------------------------------------------------------------------------------------------
 
@@ -379,26 +450,31 @@ internal static class PageKeep
     {
         for (int i = Gone.Count - 1; i >= 0; i--) if (Gone[i].panel == null) Gone.RemoveAt(i);
         Unname(null);
+        if (Going.Count > 0)
+        {
+            if (PageKeepRule.Ends(State()) != null) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
+            else if (Calm || now - Going[0].At > 4f) Step(Going[0]);
+        }
         if (Kept.Count == 0 && _back == null) return;
         try
         {
             if (Kept.Count > 0)
             {
-                string why = !On ? "it is off" : PageKeepRule.Ends(State());
+                string why = !On ? "it is off" : PageKeepRule.Ends(State()); bool slowly = why == null;
                 if (why != null) Over(why);
                 Mark();
                 bool looks = now >= _lookAt; if (looks) _lookAt = now + 0.25f;
                 for (int i = Kept.Count - 1; i >= 0; i--)
                 {
                     var k = Kept[i];
-                    if (k.P.panel == null) k.Over ??= "FM's screen is gone";
+                    if (k.P.panel == null) { k.Over ??= "FM's screen is gone"; slowly = false; }
                     else if (k.Room != Room) k.Over ??= PageKeepRule.Ends(State() with { Room = false });
                     else if (looks && k.Over == null)
                     {
                         if (Open(Layers(Fms, k.P), k.P)) k.None = 0f; else if (k.None <= 0f) k.None = now; else if (now - k.None > 0.5f) k.Over = "no page is open";      // between two there may be none for a moment
                         if (Twice(k.P)) k.Over ??= "FM has made it anew";
                     }
-                    if (k.Over != null) LetGo(k, k.Over);
+                    if (k.Over != null) LetGo(k, k.Over, slowly);
                 }
             }
             if (_back != null) Look(now);
@@ -407,7 +483,7 @@ internal static class PageKeep
     }
 
     // In every frame: how long those after a return are
-    internal static void Frame(float dt) { if (_back != null && Lengths.Count < 40) Lengths.Add((int)(dt * 1000f + 0.5f)); }
+    internal static void Frame(float dt) { _main = Environment.CurrentManagedThreadId; if (_on && !_broken) try { Presses(); } catch (Exception x) { Fail(x); } if (_back != null && Lengths.Count < 40) Lengths.Add((int)(dt * 1000f + 0.5f)); }
 
     private static void Look(float now)
     {
@@ -499,7 +575,7 @@ internal static class PageKeep
     // Without the list on the left (Team Selection) the pages are wider, and what comes and goes then is a picture of the whole screen
     private static (int, int, int, bool) Room => (Screen.width, Screen.height, PagePicture.Looks, Rail.Beside);
 
-    public static void NewSave() { _asked = null; _back = null; _took = IntPtr.Zero; _takes = null; _over = null; _rowAt = -100f; _row = ""; while (Kept.Count > 0) LetGo(Kept[^1], "another save"); Owns.Clear(); }
+    public static void NewSave() { _asked = null; _back = null; _took = IntPtr.Zero; _takes = null; _over = null; _rowAt = -100f; _row = ""; while (Kept.Count > 0) LetGo(Kept[^1], "another save"); while (Going.Count > 0) Finish(Going[^1]); Owns.Clear(); }
 
     // Whatever failed, FM makes its pages as without this. The first fault is enough
     private static void Fail(Exception x, bool said = false)

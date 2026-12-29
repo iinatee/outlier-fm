@@ -81,6 +81,9 @@ internal static class HomeTurn
         return false;
     }
     internal static bool Holds => _page != null;
+    // PageStay: FM has begun on a press conference or a meeting
+    internal static void Talks() => _talk = Time.realtimeSinceStartup;
+    private static float _talk = -100f;
 
     // PageKeep, after 0.51.0: this page is still to be seen, whatever FM wants of it; it is out of FM's hands now; another page comes over all of this
     internal static bool Holding(VisualElement page) => _page != null && page != null && page.Pointer == _at && Rule.Keeps;
@@ -108,6 +111,7 @@ internal static class HomeTurn
     {
         if (__0 == null) return;
         if (!_broken && !PageKeep.Took(__0)) Keeps(__0);
+        StaffBid.Asked(__0);             // after 0.52
         PagePicture.Asked(__0);          // after 0.40: every page FM is asked for comes by here
         RowPace.Asked();                 // after 0.51.0
         if (__0.RebindMethod != RebindMethod.MaintainPanel && !PagePicture.Shows) OpenWait.Begin();
@@ -197,6 +201,7 @@ internal static class HomeTurn
             float seen = o.keyword == StyleKeyword.Null ? 1f : o.keyword == StyleKeyword.Undefined && Fade.Has(__instance) ? o.value : 0f;
             bool tells = now - _asked > 1f && ClubStage.Showing(main) && (name != Home || HomeSite.There);
             if (PagePicture.Main(main)) { Beneath.Bare(); if (tells) Told(main); return true; }      // a picture of what was on the screen lies over it
+            if (now - _talk < 1f) { _talk = -100f; return true; }        // a talk has the whole screen now: Home isn't to be seen, and would be waited for in vain
             if (seen < 0.05f) return true;                       // it was never seen, or something else looks after it
             Fade.Cancel(__instance);
             _page = __instance; _at = __instance.Pointer; _since = _last = now; _asks = 0;

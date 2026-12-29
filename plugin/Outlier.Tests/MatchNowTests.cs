@@ -91,20 +91,26 @@ public class MatchNowTests
 
     // Three centre-backs, wing-backs and two forwards behind the striker: the squad bar of 28 Dec 2026, before and after the one on the left is changed for another
     [Fact]
-    public void TheElevenStandFromLeftToRightInEachLine()
+    public void TheElevenStandFromRightToLeftInEachLine()
     {
         const int left = Spots.LeftOf, right = Spots.RightOf; int dc = Spots.Mask("DC"), dm = Spots.Mask("DM"), amc = Spots.Mask("AMC");
         NowSaid R(int no, int pos) => new() { No = no, Pos = pos }; var f = new NowFacts { Minute = 70 }; var b = new NowBook(f);
         var rows = new List<NowSaid> { R(1, Spots.Mask("GK")), R(2, dc), R(6, dc), R(5, dc), R(17, Spots.Mask("WBR")), R(3, Spots.Mask("WBL")), R(8, dm), R(4, dm), R(10, amc), R(7, amc), R(9, Spots.Mask("ST")) };
         var tactic = new List<(int, int, int)> { (1, 1, 1), (2, dc, dc), (6, dc | left, dc | left), (5, dc | right, dc | right), (17, 32, 32), (3, 64, 64), (8, dm | left, dm | left), (4, dm | right, dm | right), (10, amc | left, amc | left), (7, amc | right, amc | right), (9, 16384, 16384) };
         string Now() => string.Join(" ", f.Home.Men.Select(m => m.No));
-        Assert.True(b.Pitch(true, rows)); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 6 2 5 3 8 4 17 10 7 9", Now()); Assert.False(b.Lie(true, tactic));
-        b.Pitch(true, rows); Assert.Equal("1 6 2 5 3 8 4 17 10 7 9", Now());                                        // FM's list again: the same
+        Assert.True(b.Pitch(true, rows)); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 5 2 6 17 4 8 3 7 10 9", Now()); Assert.False(b.Lie(true, tactic));
+        b.Pitch(true, rows); Assert.Equal("1 5 2 6 17 4 8 3 7 10 9", Now());                                        // FM's list again: the same
         // on for the left one, before the tactic has said it and after
-        b.Squad(true, new[] { R(21, 0) }); Assert.True(b.Made(true, 6, 21)); b.Pitch(true, rows); Assert.Equal("1 21 2 5 3 8 4 17 10 7 9", Now());
-        rows[2] = R(21, dc); b.Pitch(true, rows); Assert.Equal("1 21 2 5 3 8 4 17 10 7 9", Now());
+        b.Squad(true, new[] { R(21, 0) }); Assert.True(b.Made(true, 6, 21)); b.Pitch(true, rows); Assert.Equal("1 5 2 21 17 4 8 3 7 10 9", Now());
+        rows[2] = R(21, dc); b.Pitch(true, rows); Assert.Equal("1 5 2 21 17 4 8 3 7 10 9", Now());
         // two midfielders change sides
-        tactic[2] = (21, dc | left, dc | left); tactic[6] = (4, dm | left, dm | left); tactic[7] = (8, dm | right, dm | right); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 21 2 5 3 4 8 17 10 7 9", Now());
+        tactic[2] = (21, dc | left, dc | left); tactic[6] = (4, dm | left, dm | left); tactic[7] = (8, dm | right, dm | right); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 5 2 21 17 8 4 3 7 10 9", Now());
+    }
+    [Fact]
+    public void AnElevenIsListedFromRightToLeftOutsideAMatchToo()
+    {
+        var masks = new[] { "ST", "AML", "AMC", "AMR", "DM", "WBL", "WBR", "DC", "DL", "DR", "GK" }.Select(Spots.Mask).Append(Spots.Mask("DC") | Spots.LeftOf).Append(Spots.Mask("DC") | Spots.RightOf).Append(0);
+        Assert.Equal("GK DR DC+ DC DC- DL WBR DM WBL AMR AMC AML ST ", string.Join(" ", masks.OrderBy(Spots.Order).Select(m => Spots.Name(m) + ((m & Spots.LeftOf) != 0 ? "-" : (m & Spots.RightOf) != 0 ? "+" : ""))));
     }
     [Fact]
     public void HisSideIsThatOfThePhaseHeIsShownIn()
@@ -114,12 +120,28 @@ public class MatchNowTests
     }
 
     [Fact]
+    public void AnotherPlayersCardWaitsUntilItIsWhole()
+    {
+        var n = MatchStages.Late().Now; var s = n.Of(n.OursHome); var m = s.Men[4]; var k = new StageMan(); s.Heat.Grids.Remove(m.No); s.Heat.Pics.Remove(m.No);
+        Assert.False(MatchStage.Ready(n, m, k, false)); Assert.False(MatchStage.Ready(n, m, k, true)); k.Settled = true; Assert.True(MatchStage.Ready(n, m, k, false)); Assert.True(MatchStage.Ready(n, m, k, true));      // no map of him: his season is in its place
+        s.Heat.Grids[m.No] = null; Assert.False(MatchStage.Ready(n, m, k, false)); s.Heat.Pics[m.No] = new Dots { Key = "his" }; Assert.True(MatchStage.Ready(n, m, k, false));                                         // his map is being drawn
+        k.Settled = false; Assert.True(MatchStage.Ready(n, m, k, false)); Assert.False(MatchStage.Ready(n, m, k, true)); k.Awaits = true; Assert.True(MatchStage.Ready(n, m, k, true));                                    // the league isn't read: that can take long
+    }
+    [Fact]
+    public void ACardSaysWhenHeIsComparedWithAnotherPosition()
+    {
+        var k = new StageMan { Suits = 256 | 512 | 2048 | 4096, Best = "winger" }; NowMan M(string p) => new() { Pos = Spots.Mask(p) };
+        Assert.Equal("Best position: winger", MatchStage.Elsewhere(M("ST"), k)); Assert.Equal("", MatchStage.Elsewhere(M("AMR"), k)); Assert.Equal("", MatchStage.Elsewhere(M(""), k)); Assert.Equal("", MatchStage.Elsewhere(M("ST"), new StageMan()));
+        Assert.Equal("", MatchStage.Elsewhere(new NowMan { Pos = 32768 }, new StageMan { Suits = 16384, Best = "striker" }));
+    }
+
+    [Fact]
     public void APlayersCardOpensOnThisMatchFromKickOff()
     {
         var n = MatchStages.Late().Now; var s = n.Of(n.OursHome); var on = s.Men[4]; n.Minute = 0; on.On = 0; Array.Clear(on.V, 0, on.V.Length);
-        Assert.False(MatchStage.OnSeason(n, on, null)); Assert.True(MatchStage.OnSeason(n, on, true)); Assert.False(MatchStage.OnSeason(n, on, false));
-        var sub = new NowMan { Home = n.OursHome, No = 30 }; s.Rest.Add(sub); Assert.True(MatchStage.OnSeason(n, sub, null)); Assert.True(MatchStage.OnSeason(n, sub, false));       // hasn't played: only his season
-        Assert.False(MatchStage.OnSeason(n, on, null)); sub.On = 1; Assert.False(MatchStage.OnSeason(n, sub, null));        // and nobody after him; once he is on, the match
+        Assert.False(MatchStage.OnSeason(n, on, false)); Assert.True(MatchStage.OnSeason(n, on, true)); Assert.False(MatchStage.OnSeason(n, on, false));
+        var sub = new NowMan { Home = n.OursHome, No = 30 }; s.Rest.Add(sub); Assert.True(MatchStage.OnSeason(n, sub, false)); Assert.True(MatchStage.OnSeason(n, sub, false));       // hasn't played: only his season
+        Assert.False(MatchStage.OnSeason(n, on, false)); sub.On = 1; Assert.False(MatchStage.OnSeason(n, sub, false));        // and nobody after him; once he is on, the match
     }
 
     [Fact]
@@ -151,7 +173,7 @@ public class MatchNowTests
         var early = MatchStages.Early(); Assert.Contains("OPPOSITION KEY PLAYERS", Heads(early)); early.Now.Home.Heat.Pic = null; early.Now.Home.Net = null;
         Assert.DoesNotContain(All(MatchStage.Part(early, "pitch", 2257, 750)), b => b.Do is "view:heat" or "view:passes"); Assert.Contains("PLAYER WARNINGS", Heads(MatchStages.Late()));
         Assert.Equal(3, All(MatchStage.Part(MatchStages.Late(), "pitch", 2257, 750)).Count(b => b.Do?.StartsWith("view:") == true));
-        var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.False(MatchStage.OnSeason(early.Now, m, null)); Assert.False(MatchStage.OnSeason(late, late.Man("1:10"), null));
+        var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.False(MatchStage.OnSeason(early.Now, m, false)); Assert.False(MatchStage.OnSeason(late, late.Man("1:10"), false));
     }
 
     [Fact]

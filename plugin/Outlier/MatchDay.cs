@@ -128,7 +128,7 @@ internal static partial class MatchDay
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
-        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt, DoneAt = -1, LeaveAt = -1; public int LeaveStep; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
+        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt, StoodAt = -1, LeaveAt = -1; public int LeaveStep; public bool Under; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
         public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
@@ -821,7 +821,7 @@ internal static partial class MatchDay
             d.Scorer = s.Scorer != "" && s.Goals != "" ? $"{s.Scorer}, {s.Goals}" : ""; d.Best = s.Best != "" && s.Mark != "" ? $"{s.Best}, {s.Mark}" : "";
             d.H.Out = s.Notes.Select(n => ReportPlan.Read(n.Text, n.Hint)).Where(x => x != null).ToList();
             if (d.H.Out.Count == 0) d.H.Out = s.Hurt.Where(x => x.P.Is).Select(x => new Absent { Name = x.P.Name, Why = x.Short == "" ? "Injured" : $"Out {x.Short}", State = 1 }).ToList();
-            d.Eleven.Clear(); d.Eleven.AddRange(s.Eleven.Where(m => m.P.Is));
+            d.Eleven.Clear(); d.Eleven.AddRange(s.Eleven.Where(m => m.P.Is).OrderBy(m => Spots.Order(m.Pos)));
             d.Bench.Clear(); d.Bench.AddRange(s.Bench.Where(m => m.P.Is && !d.Eleven.Any(e => e.P.Name == m.P.Name)));
             d.Captain = d.Eleven.FirstOrDefault(m => m.Captain)?.P.Name ?? "";
         }
@@ -948,7 +948,7 @@ internal static partial class MatchDay
                 case "do": case "sort": Advice(p, r, arg, head == "do"); return;
                 case "go": if (Way(p) is { } way) way.SimulateButtonClick(false); else { Note("FM's way to the opposition instructions was not found"); } return;
                 case "close": p.Shutting = true; Shut(p); return;
-                case "leave": if (f.Leave && p.Do == null && p.LeaveAt < 0) { p.Shutting = true; LeaveBy(p, r); } return;
+                case "leave": if (f.Done && p.Do == null && p.LeaveAt < 0 && Meant(p)) { p.Shutting = true; LeaveBy(p, r); } return;
                 case "menu": f.Open = arg; p.Light = true; return;
                 case "grp":
                     if (!int.TryParse(arg, out int g) || g < 0 || g >= GroupButtons.Count) return;

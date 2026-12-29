@@ -84,6 +84,79 @@ public class PageKeepRuleTests
         foreach (uint id in new uint[] { 0x6B3E1644, 0x4B, 0x8A, 0x62644C73 }) Assert.False(PageKeepRule.Changes(id), $"{id:X8}");
     }
 
+    // On 0.52: FM's own clock of how long nobody has touched anything, written once a second, was taken for a change, and each page was let go within that second
+    [Theory]
+    [InlineData("continue.IdleTime", true)]
+    [InlineData("continue.IdleTimeCountdown", true)]
+    [InlineData("continue.idletimetimeout", false)]
+    [InlineData("gameworldsubtabsandbookmarks.request12.game.records", true)]
+    [InlineData("game.records", true)]
+    [InlineData("a.b.Action", true)]
+    [InlineData("records", true)]
+    [InlineData("person.transferstatus", false)]
+    [InlineData("records.name", false)]
+    [InlineData("game.myrecords", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_clock_and_what_belongs_to_a_question_are_no_change(string path, bool nothing) => Assert.Equal(nothing, PageKeepRule.Nothing(path));
+
+    [Theory]
+    [InlineData("a.b.game.records", "game.records")]
+    [InlineData("game.records", "game.records")]
+    [InlineData("records", "records")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void A_value_is_named_by_whose_it_is_and_what(string path, string want) => Assert.Equal(want, PageKeepRule.Short(path));
+
+    // presses: how many before FM is asked for the page, and after it; beats and seconds from there to what is heard
+    private static bool Counts(int before, int after, int beats = 5, float since = 0.2f, bool told = false, bool way = true, string what = "report.reportselectedposition")
+    {
+        var e = new PageKeepRule.Ear();
+        for (int i = 0; i < before; i++) e.Press();
+        e.Asked(100, 50f, way);
+        for (int i = 0; i < after; i++) e.Press();
+        return e.Counts(what, told, 100 + beats, 50f + since);
+    }
+
+    [Fact]
+    public void What_a_page_says_by_itself_as_it_opens_is_no_change()
+    {
+        Assert.False(Counts(1, 0)); Assert.False(Counts(0, 0)); Assert.False(Counts(1, 0, way: false));
+        Assert.False(Counts(1, 0, told: true));
+        Assert.False(Counts(1, 0, what: ""));
+    }
+
+    [Fact]
+    public void What_follows_a_press_that_led_to_no_page_is_one()
+    {
+        Assert.True(Counts(1, 1));                         // pressed on the page that came
+        Assert.True(Counts(2, 0));                         // something was pressed on the page before, too: it may be told only now
+        Assert.True(Counts(1, 0, beats: 0));               // in the moment of the ask: whatever asks for the page may have told it
+        Assert.True(Counts(1, 0, since: 3.5f));            // the page has long been open
+        Assert.True(Counts(1, 0, told: true, way: false)); // a button that sends something and opens a page
+        Assert.True(new PageKeepRule.Ear().Counts("a.b", false, 5, 1f));      // no page has ever been asked for
+    }
+
+    [Fact]
+    public void What_a_page_has_said_by_itself_once_is_known_for_its_own()
+    {
+        var e = new PageKeepRule.Ear();
+        e.Press(); e.Asked(10, 1f, true); Assert.False(e.Counts("a.b", false, 12, 1.1f)); Assert.False(e.Counts("", false, 12, 1.1f));
+        e.Press(); e.Press(); e.Press(); e.Asked(200, 20f, true);
+        Assert.False(e.Counts("a.b", false, 205, 20.1f)); Assert.True(e.Counts("a.c", false, 205, 20.1f)); Assert.True(e.Counts("", false, 205, 20.1f));
+        e.Press(); Assert.True(e.Counts("a.b", false, 206, 20.2f));           // but not when it follows a press
+    }
+
+    [Fact]
+    public void Asking_again_does_not_forget_what_was_pressed()
+    {
+        var e = new PageKeepRule.Ear();
+        e.Press(); e.Press(); e.Asked(10, 1f, true); e.Asked(11, 1.01f, true); e.Asked(12, 1.02f, true);
+        Assert.True(e.Counts("a.b", false, 15, 1.1f));
+        e.Press(); e.Asked(20, 2f, true); e.Asked(21, 2.01f, true);
+        Assert.False(e.Counts("a.b", false, 25, 2.1f));
+    }
+
     [Fact]
     public void Everything_that_ends_it_by_itself_does()
     {

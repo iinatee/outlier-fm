@@ -114,7 +114,8 @@ internal static class CompTiesPlan
         bool under = q.Over && q.Under != "";
         bool inside = under && !big && bh >= 31;
         if (under && !big && !inside) { m.TipTitle = $"{q.Home.Name} v {q.Away.Name}"; m.Tip = new() { ("Decided", q.Under) }; }
-        At(m, 2, inside ? bh / 2 - 7 : bh / 2 - 1, bw - 6, q.Over ? Or(q.Main) : q.Time != "" ? q.Time : "v", inside ? 13 : big ? 18 : Math.Min(14.5f, z), White, true, 0);
+        MatchLinkRule.Opens(m, q.Link);
+        At(m, 2, inside ? bh / 2 - 7 : bh / 2 - 1, bw - 6, q.Over ? Or(q.Main) : q.Time != "" ? q.Time : "v", inside ? 13 : big ? 18 : Math.Min(14.5f, z), White, true, 0).Link = q.Link.Is ? q.Link : null;
         if (inside) At(m, 1, bh / 2 + 7, bw - 4, q.Under, 10, Soft, false, 0);
         else if (under && big) At(b, w / 2 - 130, mid + bh / 2 + 14, 260, q.Under, 12.5f, Soft, false, 0);
         void Team(Named n, Named of, bool home, bool ours)
@@ -170,7 +171,7 @@ internal static class CompTiesPlan
                 if (i > 0) Hair(r, 0, 0, iw - 24, 0.06f);
                 Club(r, 0, row / 2, m - 78, g.Home, z, f.IsUs(g.Home), 1);
                 Badge(r, m - 68 + (22 - d) / 2, row / 2, d, g.Home);
-                At(r, m - 43, row / 2, 86, Or(g.Score), z, White, true, 0);
+                MatchLinkRule.Score(r, m - 43, row / 2, 86, Math.Min(26, row - 2), Or(g.Score), g.Link, z, White);
                 Badge(r, m + 46 + (22 - d) / 2, row / 2, d, g.Away);
                 Club(r, m + 78, row / 2, m - 78, g.Away, z, f.IsUs(g.Away));
             }

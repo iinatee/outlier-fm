@@ -24,7 +24,7 @@ internal static partial class MatchNow
         private sealed class One
         {
             public List<PastMan> Men = new(); public List<PastPlace> Places = new(); public Pulse Rest; public ClubAsk Rows, Eleven; public readonly double[] Figures = Enumerable.Repeat(double.NaN, PastRule.Figures.Length).ToArray();
-            public readonly List<List<NowEvent>> Told = new() { new(), new(), new() }; public int Seen = -1, Areas, Looks; public double Pens = double.NaN; public string Boss = "";
+            public readonly List<List<NowEvent>> Told = new() { new(), new() }; public List<PastRow> Short = new(), Long = new(); public int Seen = -1, Areas, Looks; public double Pens = double.NaN; public string Boss = "";
         }
         internal readonly Match M; internal readonly PastFacts F = new(); internal readonly TypedValue V; internal bool Known, Settled;
         private readonly One[] _s = { new(), new() }; private readonly Page _p; private readonly VisualElement _fm; private readonly float _from; private FMActionZonesPanel _zones;
@@ -65,7 +65,7 @@ internal static partial class MatchNow
                 a.List(V, "PastMatchPlayerTacticData", l => Eleven(one, s, l), true, ClubAsk.PlaceOf(null, s.Team, null, true, null, ("ishometeam", Side(home)), ("fixture", V)), 30);
                 // what happened to the side: FM has it in several lists, and which of them it keeps for how long nobody has seen
                 var kinds = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("ishometeam", Side(home)), ("oppoteam", other), ("fixture", V), ("showalleventtypes", Side(true)));
-                a.List(V, $"Incidents{which}Team", l => Told(one.Told[0], l, home), false, kinds, 80); a.List(V, "TeamIncidents", l => Told(one.Told[1], l, home), false, at, 80); a.List(V, which + "EventInfos", l => Brief(one.Told[2], l, home), false, at, 40);
+                a.List(V, $"Incidents{which}Team", l => Told(one.Told[0], l, home), false, kinds, 80); a.List(V, "TeamIncidents", l => Told(one.Told[1], l, home), false, at, 80); a.List(V, which + "EventInfos", l => { if (l.Count > 0 || one.Short.Count == 0) one.Short = Brief(l); }, false, at, 40); a.List(V, which + "EventInfosLong", l => { if (l.Count > 0 || one.Long.Count == 0) one.Long = Brief(l); }, false, at, 60);
                 a.List(V, $"HeatMap{which}TeamPlayerList", l => { if (l.Count > 0) Listed(M, s, l); }, false, at, 40);
                 for (int n = 0; n < PastRule.Figures.Length; n++) { int k = n; a.Num(V, "Stats." + PastRule.Figures[k].Path, x => { one.Figures[k] = x; int j = Array.FindIndex(NowRule.Stats, q => q.Path == PastRule.Figures[k].Path); if (j >= 0) d.S[j] = x; Other("stats"); }, true, at); }
                 for (int n = 0; n < LastMatchPlan.Cells.Length; n++)
@@ -115,13 +115,14 @@ internal static partial class MatchNow
                 M.A.Text(row, "TimeString", x => e.Minute = NowRule.Minute(x), false); M.A.Text(row, "Player.ShirtName", x => e.Who = x, false); M.A.Text(row, "Player2.ShirtName", x => e.Second = x, false);
             }
         }
-        private void Brief(List<NowEvent> into, List<TypedValue> rows, bool home)
+        private List<PastRow> Brief(List<TypedValue> rows)
         {
-            into.Clear(); foreach (var row in rows)
+            var l = new List<PastRow>(); foreach (var row in rows)
             {
-                var e = new NowEvent { Home = home, Minute = -1 }; M.A.Num(row, "EventType", n => { if (PastRule.Brief((int)n) is { } k) { e.Kind = k; if (!into.Contains(e)) into.Add(e); } }, false);
-                M.A.Text(row, "TimeString", x => e.Minute = NowRule.Minute(x), false); M.A.Text(row, "Player.ShirtName", x => e.Who = x, false); M.A.Text(row, "Player2.ShirtName", x => e.Second = x, false);
+                var e = new PastRow(); l.Add(e); M.A.Num(row, "EventType", n => e.Kind = (int)n, false); M.A.Text(row, "TimeString", x => e.When = x, false);
+                M.A.Text(row, "Player.ShirtName", x => e.Who = x, false); M.A.Text(row, "Player2.ShirtName", x => e.Second = x, false);
             }
+            return l;
         }
 
         // ---- every frame ------------------------------------------------------------------------------------------------------------------------------------------
@@ -152,16 +153,21 @@ internal static partial class MatchNow
             var n = M.F; var names = new HashSet<string>[2];
             for (int i = 0; i < 2; i++)
             {
-                var one = _s[i]; bool home = i == 0; names[i] = one.Men.Select(m => m.S.Shirt != "" ? m.S.Shirt : OfferFigures.Surname(m.S.P.Name)).Where(x => x != "").ToHashSet(); if (one.Men.Count == 0 || one.Men.Any(m => m.S.No <= 0) && !enough) continue;
+                var one = _s[i]; bool home = i == 0; names[i] = one.Men.Select(m => PastRule.Says(m.S)).Where(x => x != "").ToHashSet(); if (one.Men.Count == 0 || one.Men.Any(m => m.S.No <= 0) && !enough) continue;
                 var (began, unsaid) = PastRule.Sort(one.Men, one.Places); M.Book.Whole(home, one.Men.Select(m => m.S).ToList(), began, unsaid); var d = n.Of(home); n.Known |= d.Men.Count > 0;
                 foreach (var p in one.Places) if (RoleNames.Short(p.Role) is { } role && d.Men.Find(m => m.No == p.No) is { } man) (man.Role, man.RoleId) = (role, p.Role);
             }
-            for (int i = 0; i < 2; i++) M.Book.Told(i == 0, PastRule.Fullest(_s[i].Told.Append(PastRule.Of(i == 0, _both, names[i], names[1 - i]))));
+            for (int i = 0; i < 2; i++)
+            {
+                bool home = i == 0; var one = _s[i]; var its = _s[1 - i]; var all = new List<List<NowEvent>>(one.Told) { PastRule.Of(home, _both, names[i], names[1 - i]), PastRule.Each(home, one.Short, its.Short, names[i], names[1 - i]), PastRule.Each(home, one.Long, its.Long, names[i], names[1 - i]) };
+                var told = PastRule.Fullest(all); told.AddRange(PastRule.Marked(home, one.Men, told)); M.Book.Told(home, told);
+            }
             M.Book.Events(); n.Extra = PastRule.Length(n.Events, n.MomentumAt.Length > 0 && n.Momentum.Count > 0 ? n.MomentumAt[^1] : 0) > 90; n.Minute = n.Extra ? 120 : 90;
             PastRule.Put(F, _s[0].Figures, _s[1].Figures); F.Sum = PastRule.Sum(_sumH, _sumA, _second);
             // FM's score; without one the goals that are known, and only once FM has had its time
             string score = BreakRule.Score(_homeN, _awayN); if (score == "" && enough) score = _result.Contains('-') && _result.Length < 12 ? _result : BreakRule.Score(_homeN, _awayN, n); if (score != "") F.Report.Score = score;
             if (_s[0].Pens >= 0 && _s[1].Pens >= 0) F.Report.Pens = ((int)_s[0].Pens, (int)_s[1].Pens); if (F.Report.Pens == null && _spot.Count > 0 && names[0] != null && names[1] != null) F.Report.Pens = (_spot.Count(x => names[0].Contains(x)), _spot.Count(x => !names[0].Contains(x) && names[1].Contains(x)));
+            if (F.Report.Pens == null && _s.Any(o => o.Short.Exists(r => r.Kind == 4))) F.Report.Pens = (_s[0].Short.Count(r => r.Kind == 4), _s[1].Short.Count(r => r.Kind == 4));
             var men = n.Home.Men.Concat(n.Home.Rest).Concat(n.Away.Men).Concat(n.Away.Rest).ToList(); var star = ClubAsk.Record(_star); F.Report.Star = (_best != "" ? men.Find(x => x.P.Name == _best) : null) ?? (star.Kind >= 0 ? men.Find(x => x.Who is TypedValue who && ClubAsk.Record(who) == star) : null);
             Other("score", "hteam", "ateam", "hshape", "ashape", "events", "best", "star", "stats", "mom");
         }
@@ -216,10 +222,12 @@ internal static partial class MatchNow
             foreach (bool home in new[] { true, false })
             {
                 var one = _s[home ? 0 : 1]; var d = n.Of(home);
-                Note($"{(home ? "home" : "away")}: {one.Men.Count} players, {one.Places.Count} in FM's line-up ({string.Join(" ", one.Places.Select(p => $"{p.No}:{NowRule.Place(p.Pos)}:{RoleNames.Short(p.Role) ?? No(p.Role)}"))}), {d.Men.Count} began, {MatchGrid.Took(n, home).Count} played; incidents {string.Join(" ", one.Men.Where(m => m.What > 0).Select(m => $"{m.S.No}={No(m.What)}@{No(m.At)}"))}; lists {string.Join("/", one.Told.Select(l => l.Count))}; passing {d.Net?.Men.Count ?? 0}, heat map {(d.Heat.Pic != null ? "yes" : d.Heat.None ? "none" : "no")}, shots in {one.Areas} places, {d.Shots.Sum(q => q.N)}");
+                Note($"{(home ? "home" : "away")}: {one.Men.Count} players, {one.Places.Count} in FM's line-up ({string.Join(" ", one.Places.Select(p => $"{p.No}:{NowRule.Place(p.Pos)}:{RoleNames.Short(p.Role) ?? No(p.Role)}"))}), {d.Men.Count} began, {MatchGrid.Took(n, home).Count} played; incidents {string.Join(" ", one.Men.Where(m => m.What > 0).Select(m => $"{m.S.No}={No(m.What)}@{No(m.At)}"))}; lists {string.Join("/", one.Told.Select(l => l.Count))}, short [{Rows(one.Short)}], long [{Rows(one.Long)}], goals {n.Events.Count(e => e.Home == home && NowTable.Scores(e))} of {No(home ? _homeN : _awayN)}; passing {d.Net?.Men.Count ?? 0}, heat map {(d.Heat.Pic != null ? "yes" : d.Heat.None ? "none" : "no")}, shots in {one.Areas} places, {d.Shots.Sum(q => q.N)}");
             }
             Note($"both: {_both.Count} incidents, {n.Events.Count} on the page"); if (M.A.Missing is { Length: > 0 } gone && gone != "none") Note("without an answer: " + gone);
         }
+
+        private static string Rows(List<PastRow> l) => string.Join(" ", l.Select(r => $"{r.Kind}@{r.When.Replace(" ", "")}{(r.Second != "" ? "+" : "")}"));
 
         internal void End() { M.End(); foreach (var one in _s) { one.Rows?.End(); one.Eleven?.End(); one.Rest?.End(); } }
     }

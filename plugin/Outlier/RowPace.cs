@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
+using SI.Bindable;
 using SI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,7 +17,9 @@ namespace Outlier;
 //  * While a page is out of sight (Fade), FM is told of the first two rows of each list, and of a few more in each frame after. The page before it stands meanwhile, everything on the
 //    screen keeps moving, and the page is shown once its last row is there (PageReveal.Coming).
 //  * As the mouse is first on a list, FM makes the rows it keeps ready below and above, half the list's height each way, in that same frame: another stop, as you begin to use the page. They
-//    are out of sight, so they come a few a frame too, as long as the list stands at its top.
+//    are out of sight, so they come a few a frame too.
+//  * After 0.52.0 (its first run: 100 to 128 ms in one frame at every visit to Squad once its list had been scrolled): a scroll bar that moves means the same to FM as the mouse, and a list that is
+//    put back to where it stood (PageLeft) moved it. So all those rows out of sight were made at once, on a page nobody could see. On such a page FM is made to wait for the mouse again.
 //
 // Every row is FM's own, made by FM's own loop and in FM's order; only how far it goes in one call is less. What FM thinks is in sight (VisibleView) is told once, when all of it is there: it hangs its
 // empty text, page numbers and the like on it. A list that is short, cut to fit (Truncate), in pages, or in a row of another is left alone. Whatever goes wrong, FM's next call goes through as it is.
@@ -34,17 +37,18 @@ internal static class RowPace
         public int Made, Idle;
     }
     private static readonly List<Wait> Waits = new();
+    private static readonly List<StreamedListView> Again = new();            // these are to wait for the mouse again, once they are whole
     private static readonly RowRule.Pace Speed = new();
     private static int _left = RowRule.First, _made, _faults, _notes;
     private static bool _own, _others, _off;                  // whose call it is; FM made rows by itself in this frame
     private static float _asked = -10f;
 
     // of the page being made, for the log
-    private static int _rows, _lists, _frames, _aheadNotes;
+    private static int _rows, _lists, _frames, _aheadNotes, _quietNotes;
     private static float _from, _long, _first; private static double _ms;
     private static string _page = "";
 
-    internal static bool Moving => Waits.Count > 0;
+    internal static bool Moving => Waits.Count + Again.Count > 0;
     internal static bool Off => _off || Settings.PartOff(Part);              // what is under way is finished in one go then
 
     public static void Install(Harmony h)
@@ -102,7 +106,9 @@ internal static class RowPace
             var has = list._ActiveView_k__BackingField;
             int from = has._Start_k__BackingField, to = has._End_k__BackingField;
             bool spare = list._OverprovisionEnabled_k__BackingField;         // the rows out of sight, too: not before the mouse was on the list
-            if (w is { Ahead: false } || w == null && opening && !spare && end - start > RowRule.Few && Takes(__instance, list))
+            bool under = w is { Ahead: false }, takes = under || w == null && opening && end - start > RowRule.Few && Takes(__instance, list);
+            if (takes && spare && Waiting(list)) spare = false;
+            if (under || takes && !spare)
             {
                 var cut = RowRule.Of(start, end, from, to, _own ? _left : Math.Min(_left, RowRule.First), w != null);      // with FM at its own work there is less room
                 if (cut.New > 0)
@@ -124,16 +130,20 @@ internal static class RowPace
                 return;
             }
             if (end <= start || !spare) return;
+            // Where rows differ in height FM works out first where the uppermost one goes, and only then asks for it: with fewer of them all would stand in the wrong place. Where they are all of
+            // one height it goes by what stands (FixedSizeVirtualisationController.SetView)
+            bool anywhere = start <= 0 || __instance.TryCast<FixedSizeVirtualisationController>() != null;
             if (w == null)
             {
-                int last = start > 0 ? end : __instance.OverprovisionEnd(end), missing = RowRule.Ahead(start, end, last, from, to);
+                if (!anywhere) return;
+                int first = start > 0 ? Math.Max(0, __instance.OverprovisionStart(start)) : 0, last = __instance.OverprovisionEnd(end), missing = RowRule.Ahead(start, end, first, last, from, to);
                 if (missing == 0 || !Alone(list)) return;
-                w = new Wait { List = list, Ahead = true, At = Time.realtimeSinceStartup, Percent = list._OverprovisionPercent_k__BackingField, Step = Math.Clamp((float)Speed.Rows / (last - end), 0.05f, 1f) };
-                w.Share = 1f - (float)missing / (last - end) + w.Step;
+                var (share, step) = RowRule.Spread(start, end, first, last, Speed.Rows);
+                w = new Wait { List = list, Ahead = true, At = Time.realtimeSinceStartup, Percent = list._OverprovisionPercent_k__BackingField, Share = share, Step = step };
                 Waits.Add(w);
-                if (_aheadNotes++ < 12) Out.Line($"rowpace: #{Name(list)}: {missing} rows out of sight, {Speed.Rows} a frame");
+                if (_aheadNotes++ < 12) Out.Line($"rowpace: #{Name(list)}: {missing} rows out of sight{(start > 0 ? $", from row {start}" : "")}, {Speed.Rows} a frame");
             }
-            if (w.Share >= 1f || start > 0) { Waits.Remove(w); return; }         // all of FM's; and where the list is scrolled meanwhile, FM's way
+            if (w.Share >= 1f || !anywhere) { Waits.Remove(w); return; }         // all of FM's
             __state.List = list; __state.Percent = w.Percent; _made++; _others = true;      // how many exactly is FM's to say: nothing to learn a pace from
             list._OverprovisionPercent_k__BackingField = w.Percent * w.Share;
         }
@@ -164,6 +174,18 @@ internal static class RowPace
         if (list._Truncate_k__BackingField || by.m_tableFocusScrollType == TableFocusScrollType.Pagination) return false;
         if (Fade.HeldPage(list) == null && list.resolvedStyle.visibility != Visibility.Hidden) return false;
         return Alone(list);
+    }
+
+    // FM's list around it is to wait for the mouse, the keyboard or a scroll bar, as it did before its own moved (StreamedListView.StopDeferringOverprovision, WaitForInteraction).
+    // False: it has none, or FM always wants those rows
+    private static bool Waiting(VirtualisedList list)
+    {
+        StreamedListView of = null; int up = 0;
+        for (var a = list.hierarchy.parent; a != null && up < 12; a = a.hierarchy.parent, up++) if (a.TryCast<StreamedListView>() is { } v) { of = v; break; }
+        if (of == null || of.ListElement is not { } its || its.Pointer != list.Pointer) return false;
+        list._OverprovisionEnabled_k__BackingField = false;
+        if (!Again.Exists(v => v.Pointer == of.Pointer)) { Again.Add(of); if (_quietNotes++ < 12) Out.Line($"rowpace: #{Name(list)}: moved out of sight, the rows beyond wait for the mouse"); }
+        return true;
     }
 
     private static bool Alone(VirtualisedList list)
@@ -199,6 +221,16 @@ internal static class RowPace
                 else if (!w.Ahead && w.Made == made) w.Idle++; else w.Idle = 0;
             }
             catch (Exception x) { Waits.Remove(w); i--; Fail(x); }
+        }
+        for (int i = Again.Count - 1; i >= 0; i--)
+        {
+            var v = Again[i];
+            try
+            {
+                if (v.panel != null && v.ListElement is { } list) { if (Of(list) != null) continue; v.WaitForInteraction(); }      // one that was let go of waits as FM fills it again
+                Again.RemoveAt(i);
+            }
+            catch (Exception x) { Again.RemoveAt(i); Fail(x); }
         }
     }
 

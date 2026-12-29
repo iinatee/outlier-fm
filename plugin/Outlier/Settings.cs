@@ -215,6 +215,9 @@ internal static class Settings
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
         Contracts.Timeline = !string.Equals(opens.Value?.Trim(), "table", StringComparison.OrdinalIgnoreCase);
         Contracts.Store = t => opens.Value = t ? "timeline" : "table";
+        // after 0.52: this match or the season, as last chosen on a player's card in a match
+        var card = cfg.Bind("Match", "PlayerCard", "match", "What a player's card shows in a match: match (this match) or season. Changed in the game with the switch on the card.");
+        StageCard.OnSeason = string.Equals(card.Value?.Trim(), "season", StringComparison.OrdinalIgnoreCase); StageCard.Store = s => card.Value = s ? "season" : "match";
         // 0.49: what a player's Overview shows with that switch, and for which version of FM what is read was found right
         var part = cfg.Bind("PlayerPage", "Shows", "start", "What a player's Overview shows where the switch to the hidden attributes is: start (pros and cons; at 16:9 the profile chart), pros or hidden. Changed in the game with the switch.");
         HiddenView.Chosen = HiddenRule.Read(part.Value); HiddenView.Store = p => part.Value = HiddenRule.Word(p);

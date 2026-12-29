@@ -485,6 +485,7 @@ internal static partial class MatchNow
             m.Scores = new("the other grounds", 10f, () => m.At, (q, u, row) => { var o = new NowScore(); q.Named(row, "HomeTeam", o.Home, 0, true, null); q.Named(row, "AwayTeam", o.Away, 0, true, null); q.Text(row, "HomeTeam.ShortName", x => o.Home.Brief = x, false); q.Text(row, "AwayTeam.ShortName", x => o.Away.Brief = x, false); q.Text(row, "KickoffTime", x => o.Time = NowRule.Plain(x), false); u.Text(row, "Result", x => o.Result = NowRule.Plain(x)); u.Yes(row, "HasFinalResult", x => o.Final = x); u.Yes(row, "IsFutureMatch", x => o.Ahead = x); return o; });
             m.Lists.List(v, "MatchLatestScores", l => m.Scores.Come(l), m.At, 30);
             m.Figures.Num(v, "Tactic.SubsRemaining", n => { if (f.Subs != (int)n) { f.Subs = (int)n; m.Mark("squad"); } }); m.Figures.Num(v, "Tactic.StoppagesRemaining", n => { if (f.Stops != (int)n) { f.Stops = (int)n; m.Mark("squad"); } });
+            m.Figures.Num(v, "Tactic.TotalSubsAllowed", n => { if (f.SubsOf != (int)n) { f.SubsOf = (int)n; m.Mark("squad"); } }); m.Figures.Num(v, "Tactic.TotalStoppagesAllowed", n => { if (f.StopsOf != (int)n) { f.StopsOf = (int)n; m.Mark("squad"); } });
             m.Figures.Yes(v, "Tactic.CanRevert", on => { if (m.Stage.F.Waits == on) return; m.Stage.F.Waits = on; m.Mark("set"); });
         }
         m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("advice"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("advice"); });
@@ -513,7 +514,7 @@ internal static partial class MatchNow
     {
         var q = new NowSaid { Row = row };
         a.Num(row, "SquadNumber", n => q.No = (int)n); u.Num(row, "MatchRating", n => q.Rating = n); u.Num(row, "CameOnMinute", n => q.On = n); u.Num(row, "CameOffMinute", n => q.Off = n);
-        u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "MatchInjuryType", n => { if (n > 0) (q.Hurt, q.Harm) = (true, (int)n); });
+        u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "Sharpness", n => q.Sharp = MatchGrid.SharpOf(n)); u.Num(row, "MatchInjuryType", n => { if (n > 0) (q.Hurt, q.Harm) = (true, (int)n); });
         a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
         if (GridOn) { a.Text(row, "Person.PositionCombinedString", x => q.Plays = NowRule.Plain(x)); u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => q.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", n => q.MoodLevel = n); }
         return q;
@@ -531,7 +532,7 @@ internal static partial class MatchNow
     {
         if (m.Roles is not { } r) return; int was = r.Version; r.Tick(now, until, m, seen); var us = m.F.Of(m.F.OursHome);
         // the order they stand in: looked at whenever the tactic or the men have changed, as either may come first
-        if (r.Rows.Count >= 7 && us.Men.Count > 0 && (r.Version != was || m.LaidBy != m.Lays)) { m.LaidBy = m.Lays; if (m.Book.Lie(m.F.OursHome, r.Rows.Select(q => (q.No, q.With, q.Without)))) { m.Mark("pitch", "squad", "best"); if (_laid++ < 12) Note("your eleven, from the left in each line: " + string.Join(", ", us.Men.Select(x => $"{x.No} {NowRule.Place(x.Pos)}{(x.Lies is { } side && Spots.Line(x.Pos).Side == 0 ? side < 0 ? " left" : side > 0 ? " right" : "" : "")}"))); } }
+        if (r.Rows.Count >= 7 && us.Men.Count > 0 && (r.Version != was || m.LaidBy != m.Lays)) { m.LaidBy = m.Lays; if (m.Book.Lie(m.F.OursHome, r.Rows.Select(q => (q.No, q.With, q.Without)))) { m.Mark("pitch", "squad", "best"); if (_laid++ < 12) Note("your eleven, from the right in each line: " + string.Join(", ", us.Men.Select(x => $"{x.No} {NowRule.Place(x.Pos)}{(x.Lies is { } side && Spots.Line(x.Pos).Side == 0 ? side < 0 ? " left" : side > 0 ? " right" : "" : "")}"))); } }
         // FM says them once, and before the men are known: whoever has none yet gets his as he comes (0.24.0 handed them out that once, to nobody)
         if (r.Rows.Count < 7 || r.Version == was && !NowRule.Bare(us, r.Rows.Select(q => (q.No, q.Role)))) return; bool other = false;
         foreach (var q in r.Rows) if (q.No > 0 && RoleNames.Short(q.Role) is { } s && (us.Men.Find(x => x.No == q.No) ?? us.Rest.Find(x => x.No == q.No)) is { } man) { man.RoleId = q.Role; if (man.Role != s) { man.Role = s; other = true; } }

@@ -11,7 +11,11 @@ internal static class AwayRule
     public const float Next = 0.7f;        // an interview: for the page the match goes on with
     public const float Late = 1.5f;        // FM hasn't taken its panel off by then: it stays, and is seen again
 
-    public const float Reads = 0.7f;       // over, and the button that leaves comes this much later: he answers every 0.4 to 0.6 s, and the next press isn't to leave unread what came of it
+    // The button that leaves is there in the moment it is over (owner 29 Dec 2026, 04:08, on 0.52: ""Leave talk" needs to pop up instantly"). He answers every 0.4 to 0.6 s, so one
+    // more press may be on its way that was meant for an answer. under: the mouse stood where the button came, and hasn't left it since; stood: how long the button has been there;
+    // asked: since his last answer. A mouse that goes to the button means it: only what is quicker than anybody sees and presses is dropped
+    public static bool Meant(bool under, float stood, float asked) => stood >= Sees && (!under || asked >= Again);
+    public const float Sees = 0.2f, Again = 0.7f;
     public const float Tries = 0.8f;       // FM hasn't gone after a press on it: its next way out
 
     // A window leaves at once, over the page that was under it all the time. An interview stays until the next page is no longer held back

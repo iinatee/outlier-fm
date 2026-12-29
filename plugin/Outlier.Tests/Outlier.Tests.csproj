@@ -126,6 +126,7 @@
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
     <Compile Include="../Outlier/CompTiesPlan.cs" Link="Plugin/CompTiesPlan.cs" />
+    <Compile Include="../Outlier/MatchLinkRule.cs" Link="Plugin/MatchLinkRule.cs" />
     <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
     <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
     <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
@@ -191,6 +192,8 @@
     <Compile Include="../Outlier/MatchGrid.cs" Link="Plugin/MatchGrid.cs" />
     <Compile Include="../Outlier/MatchGridMid.cs" Link="Plugin/MatchGridMid.cs" />
     <Compile Include="../Outlier/MatchGridStrip.cs" Link="Plugin/MatchGridStrip.cs" />
+    <Compile Include="../Outlier/MatchDeeds.cs" Link="Plugin/MatchDeeds.cs" />
+    <Compile Include="../Outlier/MatchSharp.cs" Link="Plugin/MatchSharp.cs" />
     <Compile Include="../Outlier/MatchGridV8.cs" Link="Plugin/MatchGridV8.cs" />
     <Compile Include="../Outlier/MatchWide.cs" Link="Plugin/MatchWide.cs" />
     <Compile Include="../Outlier/MatchShots.cs" Link="Plugin/MatchShots.cs" />

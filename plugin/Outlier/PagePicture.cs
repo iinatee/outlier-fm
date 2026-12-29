@@ -266,6 +266,27 @@ internal static class PagePicture
     }
     private static bool _news; private static float _parted;
 
+    // PageStay: FM has just begun on a press conference or a meeting of ours, which has the whole screen (owner 29 Dec 2026, 04:19, on 0.52: "Messages are held on the left when
+    // going into press conferences"). FM takes the list and the bar off at once, and Messages gives way to a Home that isn't to be seen: HomeTurn waited 0.6 s for that, with only
+    // the list of messages left of the page. True: all that is on the screen stays until the talk is there whole, and then fades away over it
+    internal static bool Enters(VisualElement talk)
+    {
+        if (_broken || talk == null) return false;
+        if (_up != null && Entering(talk)) return true;
+        try
+        {
+            if (!On || Resting || !Layers() && (_root?.panel == null || _layers.Length == 0 || _layers[0].panel == null)) return false;
+            float now = Now; if (_up != null) { if (Rule.At == PagePictureRule.Is.Leaves) Down(); else if (_all) return false; }
+            if (Shot(now, true) is not { } pic) return false;
+            Show(pic, now, true, true, true); _over = true; _into = talk; _met = false; _pane.BringToFront();
+            return true;
+        }
+        catch (Exception x) { Fail(x); return false; }
+    }
+    private static VisualElement _into; private static bool _met;              // the talk that is coming; MatchDay has it
+    internal static bool Entering(VisualElement talk) => _up != null && _into != null && talk != null && Rule.Shields && _into.Pointer == talk.Pointer;
+    private static bool Into() { var (has, there) = MatchDay.Stands(_into); bool whole = OpeningRule.Clear(has, there, _met, Now - _pressed); _met |= has; return whole; }
+
     // The page he comes back to: there, all of it, and none on its way? Messages may have been opened a moment before
     private static bool Back(float now)
     {
@@ -304,6 +325,7 @@ internal static class PagePicture
     // Another page is asked for while a picture is up, and there is none of that one: what is seen now is what is left
     private static void Stay(float now)
     {
+        if (_into != null && Rule.Shields) return;      // a talk is coming
         if (Rule.At == PagePictureRule.Is.Leaves) { Rule.End(); Down(); return; }      // the page itself is there: Takes holds it as FM begins on the next
         Keep(now); _new = IntPtr.Zero; _openedAt = -200f;
     }
@@ -362,7 +384,7 @@ internal static class PagePicture
         _pane.style.opacity = _strip.style.opacity = 1f;
         _pane.style.display = DisplayStyle.Flex; _strip.style.display = bar ? DisplayStyle.Flex : DisplayStyle.None;
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
-        _all = all; _coming = null;
+        _all = all; _coming = _into = null;
         _up = pic; pic.Used = _pressed = now; _there = _by = _long = _seen = _putAt = _barAt = 0f; _frames = _put = 0; _new = IntPtr.Zero; _tabbed = _left = false; _over = Windows();
         _title = Rail.PageName; Lengths.Clear();
         if (!held) { pic.Left?.Ahead(); Glide.With(); }
@@ -447,7 +469,7 @@ internal static class PagePicture
             if (_root?.panel == null || ContinueCard.On || MatchMode.Live) Rule.Go("the game went on");
             else if (!_over && _openedAt < _pressed && _frames % 6 == 0 && Windows()) Rule.Go("FM asks something first");
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
-            bool parts = Rule.Parts; var (whole, other) = parts ? (Back(now), false) : _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
+            bool parts = Rule.Parts; var (whole, other) = parts ? (_into != null ? Into() : Back(now), false) : _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
             if (whole && _there <= 0f) _there = now;
             Rule.Look(dt, parts || _new != IntPtr.Zero, parts || _openedAt >= _pressed, other, whole, Display.Pace);
             if (Rule.At == PagePictureRule.Is.Off) { Told(now); Down(); return; }
@@ -510,6 +532,7 @@ internal static class PagePicture
     private static void Told(float now)
     {
         string Ms(float at) => at <= 0f ? "never" : $"{(at - _pressed) * 1000:0} ms";
+        if (_into != null) { if (_holds++ < 80) Note($"the whole screen stayed until #{_into.name} was there after {Ms(_there)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms{(Rule.Why == "" ? "" : $" ({Rule.Why})")}"); return; }
         string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}; frames {string.Join(" ", Lengths)}";
         if (Rule.Held) { if (_holds++ < 80) Note($"{(_all ? "the whole screen" : "what was on the screen")} stayed until #{(Top() is { } t && t.Pointer == _new ? t.name : "?")} was whole after {Ms(_there)}, FM had it after {(_openedAt < _pressed ? "never" : Ms(_openedAt))}; {end}"); return; }
         Note($"{_up.Key}: up at once, #{_up.Name} whole under it after {Ms(_there)}{(_up.Left is { Any: true } l ? $" ({l.Said}: {(_left ? "as it was left" : "not all of it put back")})" : "")}; {end}");
@@ -519,7 +542,7 @@ internal static class PagePicture
 
     private static void Down()
     {
-        _up = null; Rule.End(); _still = Now; _all = false; _coming = null; _leaving.Clear();
+        _up = null; Rule.End(); _still = Now; _all = false; _coming = _into = null; _leaving.Clear();
         foreach (var e in new[] { _pane, _strip })
         {
             if (e == null) continue;

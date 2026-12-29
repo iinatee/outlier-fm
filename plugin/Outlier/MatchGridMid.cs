@@ -189,7 +189,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; if (faces) { float d = Math.Min(25, rh - 3); Faced(r, 12, mid - d / 2, d, m, n); } else Crest(r, 12, mid, 17, n.Of(m.Home).Team); Icon(r, fx, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, fx + 21, mid, nw, m.Says, Body, White);
-            float room = iw - fx - 21 - nw - 24, z = 13; while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, fx + 21 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
+            float room = iw - fx - 21 - nw - 24, z = 13; var did = Deeds(m, 18, Math.Min(room, iw * 0.4f)); if (did.Count > 0) { float dw = Long(did); foreach (var q in did) { q.X += iw - 12 - dw; q.Y += R(mid - 9); r.Add(q); } why = Rest(why); room -= dw + 7; if (why == "" || ShapeRule.Within(why, room, 11) is var kept && Wide(kept, 11) > room) continue; } while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, fx + 21 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
         }
     }
 

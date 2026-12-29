@@ -17,6 +17,9 @@ internal sealed class PastFacts
 
 // One of the players of a finished match as FM has him: What: its PlayerStatsIncidentTypeDataCollection, At: the minute beside it
 internal sealed class PastMan { public NowSaid S = new(); public double What = double.NaN, At = double.NaN; }
+// A row of FM's list of what decided a match (EventInfos). It is one man's, with every minute he did it in: "23, 71". Kind: 0 a goal, 1 an own goal, 2 a penalty, 3 a red card, 4 and 5
+// a penalty of a shoot-out scored and missed (FM's FixturesCardMatchEventTypeDataCollection)
+internal sealed class PastRow { public int Kind = -1; public string Who = "", Second = "", When = ""; }
 // One of the eleven who began, as FM's line-up of the match has him
 internal sealed class PastPlace { public int No, Pos; public double Role = double.NaN, Mark = double.NaN; }
 
@@ -47,9 +50,12 @@ internal static class PastRule
         foreach (var m in men)
         {
             double at = m.At > 0 && m.At < 200 ? m.At : double.NaN; m.S.On = m.S.Off = double.NaN;
-            if (Came(m)) m.S.On = at; else if (m.What == 2 || m.What == 5) m.S.Off = at; if (m.What is 5 or 7) m.S.Hurt = true;
+            if (m.What == 6) m.S.Off = at; else if (Came(m)) m.S.On = at; else if (m.What == 2 || m.What == 5) m.S.Off = at; if (m.What is 5 or 7) m.S.Hurt = true;
             if (places.FirstOrDefault(p => p.No == m.S.No) is { } his) { if (his.Pos != 0) m.S.Pos = his.Pos; if (double.IsNaN(m.S.Rating)) m.S.Rating = his.Mark; }
         }
+        // on and off again: FM has only the minute he went. He came on in one in which more went off than came on (Palace 1-3 Liverpool, 0.52.0: two off at 45', one on, and one off at 58')
+        var free = men.Where(m => m.S.Off > 0).Select(m => m.S.Off).ToList(); foreach (var m in men) if (m.S.On > 0) free.Remove(m.S.On);
+        foreach (var m in men.Where(m => m.What == 6 && m.S.Off > 0).OrderBy(m => m.S.Off)) { bool own = free.Remove(m.S.Off); if (free.Where(q => q <= m.S.Off).DefaultIfEmpty(double.NaN).Min() is > 0 and var came) { m.S.On = came; free.Remove(came); } if (own) free.Add(m.S.Off); }
         var known = men.Where(m => m.S.No > 0).ToList(); var nos = known.Select(m => m.S.No).ToHashSet(); var began = places.Where(p => nos.Contains(p.No)).Select(p => p.No).ToHashSet();
         if (began.Count < 7) began = known.Where(m => !Came(m) && Played(m.S)).Select(m => m.S.No).ToHashSet();
         if (began.Count > 11) began = known.Where(m => began.Contains(m.S.No)).Take(11).Select(m => m.S.No).ToHashSet();
@@ -64,8 +70,25 @@ internal static class PastRule
     internal static List<NowEvent> Of(bool home, IEnumerable<NowEvent> both, IReadOnlyCollection<string> ours, IReadOnlyCollection<string> theirs) =>
         both.Where(e => { bool a = ours.Contains(e.Who), b = theirs.Contains(e.Who); return a != b && (e.Kind == NowKind.Own ? b : a); }).Select(e => new NowEvent { Home = home, Minute = e.Minute, Kind = e.Kind, Who = e.Who, Second = e.Second }).ToList();
 
-    // FM's short list of a result (goals and red cards), its own numbers
-    internal static NowKind? Brief(int fm) => fm switch { 0 or 1 or 2 => NowKind.Goal, 3 => NowKind.Red, _ => null };
+    // FM's short list of a result, its own numbers (PastRow)
+    internal static NowKind? Brief(int fm) => fm switch { 0 => NowKind.Goal, 1 => NowKind.Own, 2 => NowKind.Pen, 3 => NowKind.Red, _ => null };
+    // What a side has in those lists, each time by itself: 0.52.0 took the first of a man's minutes and lost the second goal of two. An own goal counts for the side he doesn't play for,
+    // whichever list it is in. Who set up which of several isn't said, so nobody is named
+    internal static List<NowEvent> Each(bool home, IEnumerable<PastRow> mine, IEnumerable<PastRow> other, IReadOnlyCollection<string> ours, IReadOnlyCollection<string> theirs)
+    {
+        var l = new List<NowEvent>(); var seen = new HashSet<(int, string, string)>();
+        foreach (var (r, here) in mine.Select(r => (r, true)).Concat(other.Select(r => (r, false))))
+        {
+            if (Brief(r.Kind) is not { } kind || r.Who == "") continue; bool a = ours.Contains(r.Who), b = theirs.Contains(r.Who); if (!(kind == NowKind.Own && a != b ? b : here)) continue;
+            var at = LastMatchPlan.When(r.When); if (at.Count > 1 && !seen.Add((r.Kind, r.Who, r.When))) continue;      // the same man's row again, with all of them in it
+            foreach (int m in at) l.Add(new NowEvent { Home = home, Minute = m, Kind = kind, Who = r.Who, Second = at.Count == 1 ? r.Second : "" });
+        }
+        return l;
+    }
+    // Yellow and red cards and injuries, which those lists don't have: from the one thing FM keeps of each player. Of one booked and taken off it keeps only that he went off
+    internal static List<NowEvent> Marked(bool home, IEnumerable<PastMan> men, IReadOnlyCollection<NowEvent> told) => men.Where(m => m.What is 3 or 4 or 5 && m.At > 0 && m.At < 200)
+        .Select(m => new NowEvent { Home = home, Minute = (int)m.At, Kind = m.What == 3 ? NowKind.Yellow : m.What == 4 ? NowKind.Red : NowKind.Hurt, Who = Says(m.S) }).Where(e => e.Who != "" && !told.Any(q => q.Kind == e.Kind && q.Who == e.Who)).ToList();
+    internal static string Says(NowSaid s) => s.Shirt != "" ? s.Shirt : OfferFigures.Surname(s.P.Name);
 
     // How long it was: 90, or 120 where something happened after that
     internal static int Length(IEnumerable<NowEvent> events, float last) => last > 100 || events.Any(e => e.Minute > 90) ? 120 : 90;

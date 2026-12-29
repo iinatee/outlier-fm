@@ -44,8 +44,8 @@ internal static class MatchNowPlan
     {
         var l = new List<Bx>();
         void More(int n) { if (n > 1) l.Add(new Bx { W = Room(n.ToString(Sheet.Inv), 13, true) - 2, H = 20, Text = n.ToString(Sheet.Inv), Size = 13, Ink = Sheet.White, Bold = true }); }
-        if (m.Goals > 0) { l.Add(new Bx { W = 15, H = 15, Draw = p => Ball(p, 7.5f, 7.5f, 7), Sig = "g" }); More(m.Goals); }
-        if (m.Assists > 0) { var b = new Bx { W = 15, H = 15, Edge = Soft, Round = 7.5f }; b.Add(new Bx { X = -1, Y = -1, W = 15, H = 15, Text = "A", Size = 10, Ink = Text, Bold = true, Align = 0 }); l.Add(b); More(m.Assists); }
+        if (m.Goals > 0) { l.Add(MatchGrid.BallIcon(16)); More(m.Goals); }
+        if (m.Assists > 0) { l.Add(MatchGrid.BootIcon(16)); More(m.Assists); }
         if (m.Yellow && !m.Red) l.Add(new Bx { W = 9, H = 13, Fill = Card, Round = 2 });
         if (m.Red) l.Add(new Bx { W = 9, H = 13, Fill = Olr.Card, Round = 2 });
         if (m.Hurt) l.Add(new Bx { W = 13, H = 13, Draw = p => { p.Rect(5, 1, 3, 11, Olr.Card, 1); p.Rect(1, 5, 11, 3, Olr.Card, 1); }, Sig = "h" });
@@ -53,13 +53,7 @@ internal static class MatchNowPlan
         return l;
     }
 
-    internal static void Ball(IPen p, float x, float y, float r)
-    {
-        p.Disc(x, y, r, Olr.White, 1);
-        var v = new float[10]; for (int i = 0; i < 5; i++) { double a = Math.PI * (2 * i / 5.0 - 0.5); v[2 * i] = x + r * 0.42f * (float)Math.Cos(a); v[2 * i + 1] = y + r * 0.42f * (float)Math.Sin(a); }
-        p.Area(v, Olr.Well, 1);
-        for (int i = 0; i < 5; i++) { double a = Math.PI * (2 * i / 5.0 - 0.5); float c = (float)Math.Cos(a), s = (float)Math.Sin(a); p.Line(x + r * 0.42f * c, y + r * 0.42f * s, x + r * 0.95f * c, y + r * 0.95f * s, Olr.Well, 1, r * 0.13f); }
-    }
+    internal static void Ball(IPen p, float x, float y, float r) => MatchGrid.Football(p, x - r, y - r, 2 * r);
 
     // ---- where they played ------------------------------------------------------------------------------------------------------------------------------------
 

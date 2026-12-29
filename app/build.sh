@@ -6,6 +6,8 @@
 # Without 16:9 files the app is for 21:9 only, and says so. KEEP_PAYLOAD=1 leaves payload.zip there, for the tests.
 set -e
 here=$(cd "$(dirname "$0")" && pwd); mkdir -p "$5"; out=$(cd "$5" && pwd); tall=$7
+python3 "$here/../builder/skinversion.py" "$6" "$3" "$1"      # the version FM's start-up screens and the plugin say is the one asked for
+[ -z "$tall" ] || python3 "$here/../builder/skinversion.py" "$tall" "$3" "$1"
 set -- "$1" "$2" "$3" "$4" "$out/payload.zip" 21:9 "$6" "$here/../skin/outlier"
 if [ -n "$tall" ]; then
   python3 - "$here/../builder" "$here/../skin/outlier" "$out/skin-16x9" <<'PY'

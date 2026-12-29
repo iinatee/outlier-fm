@@ -8,7 +8,8 @@ namespace Outlier;
 // they are left, when such a page may be shown again, and when it has to go (PageKeep). Free of Unity and FM types, so Outlier.Tests checks it.
 //
 // A page that is shown again has to be right in every figure, so there are two safeguards that don't rest on each other. It stays bound: FM writes into it as it does into its main
-// screens under other pages. And it goes, before the game hears of it, as soon as the game is told anything at all that isn't known to change nothing (Harmless), and with every step of the game.
+// screens under other pages. And it goes, before the game hears of it, as soon as the game is told anything at all that isn't known to change nothing (Harmless, Nothings) or to be a page's own
+// as it opens (Ear), and with every step of the game.
 internal static class PageKeepRule
 {
     // The row of the list that opens it, FM's name for it, FM's number and the layer it stands in. One for each layer: two in one would have to give way to each other
@@ -58,6 +59,42 @@ internal static class PageKeepRule
         0x00000019,   // ReadMediaNews
     };
     internal static bool Changes(uint id) => !Harmless.Contains(id);
+
+    // The other way is writing to a value of one of the game's own things. After 0.52.0 (its first run: both pages were let go within a second, 29 times out of 30): once a second FM writes
+    // how long nobody has touched the mouse or the keyboard, and how long until a game with others goes on without them (IdleTimeoutModule, a clock of FM's own that never stops). And some of it
+    // is part of a question: FM lays what it asks about beside it, which actions there are for these "records", may this "action" be taken for them (the top bar's question about the club,
+    // player or competition on show, its tabs', the right-click menus'). Read in the code that writes them (27.2.1). path: FM's whole name for the value
+    private static readonly HashSet<string> Nothings = new(StringComparer.OrdinalIgnoreCase) { "IdleTime", "IdleTimeCountdown", "records", "action" };
+    internal static bool Nothing(string path) => !string.IsNullOrEmpty(path) && Nothings.Contains(path[(path.LastIndexOf('.') + 1)..]);
+
+    // The end of FM's name for a value: whose it is, and what
+    internal static string Short(string path) { if (string.IsNullOrEmpty(path)) return ""; int at = path.LastIndexOf('.'); at = at > 0 ? path.LastIndexOf('.', at - 1) : -1; return path[(at + 1)..]; }
+
+    // What isn't known by name: is it the page's own that is just being opened, or somebody's who has changed something? A page tells the game a few things by itself as it opens (what is picked on it
+    // to begin with), in the frames after FM was asked for it. What somebody changes, the game hears after a press that led to no page. So it is a page's own if nothing has been pressed since FM was
+    // asked, and no more than that one press before; what was heard so is known for the session. What is sent as a message (told) only on the way by the list or by Back: a button may send
+    // one and open a page too.
+    internal sealed class Ear
+    {
+        internal const float Settles = 3f;                        // by then a page has opened
+        private readonly HashSet<string> _own = new(StringComparer.Ordinal);
+        private int _before, _after, _beat = int.MinValue; private float _at = -100f; private bool _way;
+
+        internal float Since(float now) => now - _at;
+        internal void Press() => _after++;
+        // FM is asked for a page. It may be asked again for the same one, and for one nobody pressed for: what was pressed before still counts then
+        internal void Asked(int beat, float now, bool way) { if (_after > 0) { _before = _after; _after = 0; } _beat = beat; _at = now; _way = way; }
+        // Does this one count?
+        internal bool Counts(string what, bool told, int beat, float now)
+        {
+            if (beat <= _beat || now - _at > Settles || _after > 0) return true;
+            if (string.IsNullOrEmpty(what)) return _before > 1 || told;          // without a name nothing is learnt from it
+            if (_before > 1 || told && !_way) return !_own.Contains(what);
+            _own.Add(what);
+            return false;
+        }
+        internal string Said => $"{_before} pressed before the page, {_after} since";
+    }
 
     // Something about the game or the screen that no page may be kept over. Null: none
     internal readonly record struct State(bool Quits, bool Match, bool Career, bool Goes, bool Loads, bool Room);

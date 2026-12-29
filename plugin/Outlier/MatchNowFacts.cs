@@ -16,7 +16,7 @@ internal sealed class NowMan
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked, Came; public int Harm; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Came: he came on, and nobody says when; Who: FM's own of the player
-    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
+    public double Fit = double.NaN, Sharp = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray();               // before this match: from the start, goals, assists, best man, average, as a substitute
     // Harm: FM's level of an injury, 1 a knock he can play on with, 2 one he has to come off with, 0 while FM has only said that he is hurt
     public bool Knock => Hurt && Harm == 1; public string Harmed => NowRule.Harmed(Knock);
@@ -116,7 +116,7 @@ internal sealed class NowFacts
 {
     public readonly NowSide Home = new(), Away = new();
     public bool OursHome = true, Known;
-    public int Minute = -1, Subs = -1, Stops = -1; public bool Extra;          // Subs, Stops: how many changes and stoppages you have left
+    public int Minute = -1, Subs = -1, SubsOf = -1, Stops = -1, StopsOf = -1; public bool Extra;          // Subs, Stops: how many changes and stoppages you have left
     public float[] MomentumAt = Array.Empty<float>();                       // the minute each of them begins, and the last one's end; empty: five minutes each from kick-off
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
@@ -137,7 +137,7 @@ internal sealed class NowFacts
         }
         if (Momentum.Count == 0) { Momentum.AddRange(was.Momentum); MomentumAt = was.MomentumAt; }
         if (Table.Count == 0) Table.AddRange(was.Table); if (Scores.Count == 0) Scores.AddRange(was.Scores); if (Events.Count == 0) Events.AddRange(was.Events);
-        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
+        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; if (SubsOf < 0) SubsOf = was.SubsOf; if (StopsOf < 0) StopsOf = was.StopsOf; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
     }
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }
@@ -198,12 +198,10 @@ internal static class NowRule
     // Whether the play has the screen. FM makes its page between highlights as it is first shown: until then, and on Full Match for the whole match, the running
     // clock says so (owner 28 Dec 2026, of 0.50: "Back on key highlights, not shown on full match.")
     internal static bool Beside(bool made, bool seen, string clock) => made ? !seen : (clock ?? "").Any(c => c is >= '1' and <= '9');
-    // Where he stands among the eleven: line by line from the back, each from the left to the right, the wing-backs in one line with the defensive midfielders.
-    // By the shirt's number only where FM tells no difference (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
-    internal static int Stands(NowMan m)
-    {
-        var (row, side) = Spots.Line(m.Pos); if (row < 0) return 999; int within = side != 0 ? 0 : (m.Pos & Spots.LeftOf) != 0 ? -1 : (m.Pos & Spots.RightOf) != 0 ? 1 : m.Lies ?? 0; return (row is 2 or 3 ? 2 : row) * 10 + 5 + side * 3 + within;
-    }
+    // Where he stands among the eleven (Spots.Order), by the shirt's number only where FM tells no difference
+    // (owner 29 Dec 2026, of 0.50: "These positions seem out of order?": three centre-backs stood by their numbers)
+    internal static int Stands(NowMan m) => Stands(m.Pos, m.Lies);
+    internal static int Stands(int pos, int? lies) => Spots.Order(pos, lies);
     // Which side of his place the tactic has him on, with the ball or without: that of the phase in which he is in the line he is shown in, else with it. null: not said
     internal static int? Lies(int pos, int with, int without)
     {

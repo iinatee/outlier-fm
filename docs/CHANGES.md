@@ -2,7 +2,121 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (NOT YET SEEN IN GAME)
+## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "could you add a way of seeing in game the version of the skin? This could replace "data skin" when launching."
+
+- **Under OUTLIER it says "Football Manager 27 · skin version 0.53.0"**, where it said "data skin": on FM's warning at the start, over its start-up film and on its loading screen, which also comes up between big steps in the game.
+- The number stands in `builder/skinversion.py` and in the plugin. The two screens take it from there; the picture over the film is made by `tools/bootmark.py`. A version where one of them is left behind fails `tests/test_skinversion.py`, and the app's build stops on it.
+
+## 29 Dec 2026: Match sharpness wherever a substitution is made (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Can you make a slight adjustment to make a player's sharpness more apparent when mid-match making subs." Plugin only.
+
+- **The sign the skin has for match sharpness on every other page** (a tick, or arrows for gaining and losing it), in the same colours and by FM's own seven steps, with the figure where there is room (`MatchSharp.cs`): on the bench on Tactics under the condition, on the substitute's card there, on the card at the mouse while one is dragged, in the player card's list of who comes on, in the header of a substitute's own card, and on his picture in the bench along the foot. The hover says it in words.
+- Somebody who has to come off shows "Injured" in its place on Tactics; his sharpness is in the hover. Where FM gives none, nothing is shown.
+- FM gives it beside the condition on the rows we read already ("Sharpness", 0 to 100). Log: "your squad and bench over FM's bar: ... sharpness on the bench ...", the figures as read.
+- Tests: `MatchGridTests.EveryWayToASubstitutionSaysHowSharpHeIs`.
+
+## 29 Dec 2026: Staff's badges in full, and "Bid" leads to the staff offers (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 29 Dec: "Clicking a staff's 'Bid' icon brings you to the player transfers screen"; of the strip beside it, "That's another icon - could do with being expanded on all screens if possible."; then "Don't expand them for players - we've already tried that and I'm happy with where they are now. Staff will rarely have even more than one so that's fine."
+
+FM's list of what each badge opens has one page for a bid that has to do with your club (badge 175): the players' transfers, whoever it is about.
+
+- **"Bid" beside a member of staff opens the staff offers**, on that person's offer if there is one, else as the page always opens. On their own page, on the hover card, in Staff Search and in FM's table of staff offers the badge goes there at once (`builder/staffflags.py`). Where staff stand in a template of the players', FM opens its page, is asked whether that is a player, and the staff offers open over it only if it says no (`StaffBid.cs`). A player's badge is never held up. "Bid" for an offer between other clubs (badge 13) and all other badges open what they did.
+- **All of a member of staff's badges in full**: three have room, more come by the wheel. Before: one, and a strip 4 wide for the next. Their page at its three sizes, FM's older header, the hover card, the tables of staff. The column is 112 wide for 70; the others give about 3% each.
+- **Players' badges are as they were on every screen**: none of their templates or tables is changed.
+- Two of FM's unused templates are written over: `NonPlayerContractExpiryCell` (a badge), `NonPlayerAttributeNameWithIconCell` (the table's cell).
+- No new hook. Log: "staffbid:". Tests: `tests/test_staffflags.py`.
+
+## 29 Dec 2026: News: all its stories are made ready, not the transfers alone (NOT YET SEEN IN GAME)
+
+From the log of the owner's own play on 0.52.0 (28 Dec 2026, on 0.50: "Loading "News" needs to be smoother and more fluid"). Plugin only.
+
+- **The cause was ours**: since 0.51 the stories in sight on News > Home are made beside the screen before the page is opened, 23 of them. Every line of the logs says 5, those of the transfers. FM answers for the large stories, the top stories and the others only where it finds a team, a number and a search by name beside the question; the plugin gave none, so no answer ever came, and it waited six seconds for them each time. Now it gives those of FM's own page (`NewsSite.Lists`), and begins once every list has some (`NewsSiteRule.Enough`).
+- **A fault, once in that session**, "made ready, a fault: Object reference not set": the side list was off the screen (Team Selection) as the stories were to be made, and what holds them with it. They wait until it is back.
+- One story in every fourth frame, not in every second: there are more of them now.
+- Not mended by this: News > Competition Hub took 639 ms. FM makes 117 rows for its nine competitions there, all of them in sight.
+- Log: "news: ... stories made ready beside the screen (3 large ones, 10 top, 5 other, 5 transfers), asked for ... s". Tests: `NewsSiteRuleTests`, `tests/test_news_ahead.py`. The code before it: 86cee710.
+
+## 29 Dec 2026: Into a press conference or a meeting in one change (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:19, with a picture of the list of messages alone on an empty screen: "Messages are held on the left when going into press conferences - this has been the case for a few updates this isn't new." Plugin only.
+
+- **The cause was ours**: FM takes the list on the left and the bar off as it begins on a page that has the whole screen, and closes Messages over Home. `HomeTurn` keeps a page until Home is there whole; under a press conference Home never is, so it kept what was left of Messages for its longest time, 0.6 s ("kept 600 ms until it was whole ... it was not there in time", in every log since 0.48).
+- **All that was on the screen stays as it was**, side list, bar and message with it, as a picture (`PagePicture.Enters`, begun before FM changes anything: `PageStay.Begins`), until the press conference is there whole; then the picture fades away over it. The same for player and team meetings, from whatever page they are opened. No longer than before: the talk itself doesn't fade in besides.
+- If FM never opens it the picture goes after 1 s (`OpeningRule.Clear`), and after 2.2 s in any case.
+- Where there is no picture (as the game continues, `PagePictures` off, or a meeting left to FM), Messages is no longer waited for (`HomeTurn.Talks`).
+- The way back is as it was (`PagePicture.Parts`). Windows for short talks and agents lie over the page and are as they were.
+- Log: "pagepicture: the whole screen stayed until #PressConferenceCard was there after ... ms". Tests: `PressRoomTests`. The code before it: 87cede4.
+
+## 29 Dec 2026: The button that leaves is there at once (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
+
+- **No wait of ours any more**: the button came 0.7 s after the end; now it is drawn with what came of it, in the same moment and without a fade, for every meeting, press conference, interview, short talk and agent (`DayFacts.Leave` and `AwayRule.Reads` are gone). By earlier logs FM's end is read about 65 ms after its page changes.
+- **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
+- Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
+
+## 29 Dec 2026: Goals and assists as icons, bars for what is left (NOT YET SEEN IN GAME)
+
+The owner on 0.52.0: "Goals/assists could be more prevalent along the bottom. Little icons would be good, like you'd find in football site displays", "You could apply the same to the formation graphs when expanded." and "I need to see how many breaks in play I'm allowed, too. Put nice bars in."; on the first drawing "More detailed/recognisable icons", on the second "Build all as drawn". Plugin only, drawn in code (`MatchDeeds.cs`).
+
+- **A ball for each goal, a boot for each assist** in the squad bar, high and low; one of a kind with its number where they have no room. The minute a player came on stands beside a green arrow. The mood gives way to them and is in the hover.
+- **The enlarged Formation and Passes**: goals at the lower right of the face, assists at the lower left, a card or an injury at the left, the minute of a change over it; on Formation the rating too, and the minute beside those who went off in the list.
+- **The same icons** on the player card, in Notable players and Player of the match (match page, breaks, match report), on the momentum and beside the scorers.
+- **Changes and stoppages left**: a bar for each FM allows, the used ones faded, in the squad bar and over the bench on Tactics. The totals are FM's own (`TotalSubsAllowed`, `TotalStoppagesAllowed`), so extra time counts as FM counts it. Until FM has said them there is only the figure.
+
+## 29 Dec 2026: The player card in a match (NOT YET SEEN IN GAME)
+
+The owner on 0.52.0: "If season is selected, it should hold until Match is selected. Match should just be the default." and "Can there not be a flash when clicking between player cards, too." Plugin only.
+
+- **Match or Season** holds for every player, on every page of a match, in later matches and after a restart, until the other is pressed (`StageCard.OnSeason`; outlier.cfg [Match] PlayerCard). To 0.52 each card began on Match. Who hasn't played still has only the season.
+- **No flash.** A press beside the card closed it at once, and the next player's was made only then: the page was bare for a moment. The card now stays until it is known whether another player was pressed (`Leave`), and the last player's stays whole until the next one's season and heat map are there, for 0.8 seconds at most. A player of the other side: the card moves over as it changes.
+- **Quicker.** Six of the 45 figures of a season are never answered by FM for most players, and each was waited for: 1.5 seconds. Now 0.3 seconds after the last answer.
+- **Whom the season is compared with** goes by FM's best position of the player. Where that isn't where the player plays now the card says so: "Best position: winger".
+
+## 29 Dec 2026: The team listed from right to left (NOT YET SEEN IN GAME)
+
+The owner, of the squad bar in 0.52.0: "These would typically be listed from right to left, defensive to offensive". Plugin only.
+
+- **One order** (`Spots.Order`; in a match `NowRule.Stands` adds the tactic's left and right): keeper, defence, wing-backs with the defensive midfielders, midfield, attacking midfield, strikers; in each line the right of the pitch first and the left last. In 0.51 each line began on the left.
+- **Where:** the squad bar, the match page's tables of both teams, the players' lists in the large graphs, team talks, the tables at half time, full time and in the match report (those who came on still follow, by minute), the players' table on Tactics and the one of Opposition Instructions.
+- **Outside a match:** Team data and the best eleven on the Club pages, the manager's best eleven, the positions covered in a new tactic, and the talk before a match. They began each line with its middle. Tables sorted by a column are as they were.
+- Log: "your eleven, from the right in each line: ...".
+
+## 29 Dec 2026: Every goal in the match report (NOT YET SEEN IN GAME)
+
+The test of 0.52.0: the report of Crystal Palace 1-3 Liverpool had no third goal of Liverpool's. Plugin only: `MatchPastRule.cs`, `MatchNowPast.cs`.
+
+- **A man with two goals or more.** Once a match is over FM has one row for each scorer, with all his minutes in it ("23, 71"), and the report took the first. Now each is an event of its own. Who set up which of them isn't said there, so nobody is named beside them.
+- **Own goals and penalties** were called "Goal". FM's numbers in that list are 0 a goal, 1 an own goal, 2 a penalty, 3 a red card, 4 and 5 the shoot-out. An own goal counts for the side its scorer doesn't play for, whichever side's list has it.
+- **Yellow cards and injuries** were missing: that list has neither. They come from the one thing FM keeps of each player. Of one booked and later taken off FM keeps only the change: his card stays beside his name, without a line in Events.
+- **On and off again:** the minute FM has is when he went, not when he came on. When he came on is worked out from the other changes.
+- FM's longer list (`EventInfosLong`) is asked as well, and the fullest is taken. Log: "matchreport: home: ... short [...], long [...], goals 3 of 3". Tests: `MatchPastTests`.
+
+## 29 Dec 2026: Team Instructions, a caption and the count of what raises the Intensity (NOT YET SEEN IN GAME)
+
+Both seen in the run of 0.52.0. Plugin only.
+
+- **"Passes conceded in your defensive third" ran into its number** under Tactic Performance: it is "Their passes in your third" now. A test measures every name there beside its number.
+- **No "Intensity" count** where the page opened straight on Out of Possession after a load: its place over the pitch was looked for once, when FM turned the switch, and wasn't found yet. It is looked for until it is there, and again when FM makes that bar anew.
+
+## 29 Dec 2026: Squad and Tactics really stay loaded, and no long frame where a list was scrolled (NOT YET SEEN IN GAME)
+
+The first run of 0.52.0 in the game. The owner on it: "It's so so much smoother, transitioning from continuing is more fluid". The log showed two faults in what was new in it. Plugin only.
+
+- **The pages that were to stay were let go within a second, 29 times out of 30.** Once a second FM writes to the game how long nobody has touched the mouse or the keyboard (`IdleTimeoutModule`: `IdleTime` and `IdleTimeCountdown`), and that was taken for a change like any other: the times in the log lie 1.005 s apart. What is written is known by its name now (`PageKeepRule.Nothing`): that clock changes nothing, and neither does what FM lays beside a question to the game ("which actions are there for these records"). The one page that was asked for again soon enough was there in 12 ms, and the longest frame after it was 22 ms.
+- **What isn't known by name** counts as a change as before, unless it is a page's own as it opens (`PageKeepRule.Ear`): heard in the frames after FM was asked for a page, with nothing pressed since and no more than one press before. A message to the game only counts as a page's own on the way by the list or by Back. Each name is in the log once, with what was made of it.
+- **Letting a page go** took 30 to 59 ms in one frame. It is out of the running at once, as before, and is taken apart in three steps now, each in a quiet moment; at once where the game goes on, a save is loaded or the same page is opened anew.
+- **Squad took 100 to 128 ms in one frame at every visit once its list had been scrolled.** Outlier puts the list back to where it stood (`PageLeft`). A scroll bar that moves means to FM that you have begun to use the list, and it makes the rows it keeps ready out of sight, half a list's height above and below: all of them in that frame, on a page nobody could see yet. Out of sight, FM is made to wait for the mouse again (`RowPace.Waiting`). It was so before 0.52.0 as well.
+- **When the mouse comes to a list that stands further down**, those rows come a few a frame too, as they did at its top. Only where all rows are of one height; elsewhere FM works out first where they go.
+- **One long frame no longer slows down all the rows after it** (`RowRule.Pace`): what else FM did in a row's frame was taken for the cost of the row, and the rest came one a frame, on the next visits as well.
+- With the rows alone, 0.52.0's longest frames were 28 to 50 ms on Squad (not scrolled), 61 to 128 on Tactics, 17 to 61 on Messages and Fixtures, 50 and 111 on News, 67 and 83 on Competitions. What is left on Tactics is the page itself being made, and that is what staying loaded saves.
+- Log: "pagekeep: heard", "rowpace: ... moved out of sight". No new hook. Tests: `PageKeepRuleTests`, `RowRuleTests`. The code before it: ae25b200.
+
+## 29 Dec 2026: Squad and Tactics stay loaded once you leave them (0.52.0: seen once, let go too soon; see above)
 
 The owner on 0.51, 29 Dec: "Is it really necessary to build them entirely every time they're loaded?" and "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" Plugin only.
 
@@ -17,7 +131,7 @@ FM takes these pages apart as you leave them and makes them again at every visit
 - Not Messages: what it shows moves on from visit to visit.
 - [Views] `PagesKept`. Log: "pagekeep:", with what each page was let go for and the frames after each return. Hooks: `PanelHistoryManager.OpenPanel`, `GamePlugin.SendEvent`, `GameInteropSubsystem.UpdateChannelData` (hook-check: ok). Tests: `PageKeepRuleTests`. The code before it: 0d447e3d.
 
-## 29 Dec 2026: FM's lists come a few rows a frame (NOT YET SEEN IN GAME)
+## 29 Dec 2026: FM's lists come a few rows a frame (0.52.0: seen in game; a scrolled list wasn't covered, see above)
 
 The owner on 0.51: "There must be a way of smoothening those FM freezes." and "It's a noticeable stutter that's only present on fm's own screens and it needs to go." Plugin only.
 
@@ -2058,3 +2172,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | A player's hidden attributes on their Overview, behind a switch (the owner 28 Dec 2026: "Can we also add an option to toggle between pros/cons and the player's hidden attributes. This shouldn't require use/ownership of the in game editor but should be listed with a disclaimer."; drawing `Fm Skin/screens/player-overview/v8-hidden-attributes/`, 15:45 "Build it as drawn"). NOT YET SEEN IN GAME. **The switch** stands over the last column at 21:9, pros and cons first. At 16:9, which had no pros and cons, it takes the place of the heading over the profile chart: Profile, Pros and cons, Hidden. The part last chosen is kept (`[PlayerPage] Shows`). **The list:** the eight of the person and the five of the player, coloured as every other attribute, the three that are good when low (Controversy, Dirtiness, Injury proneness) the other way round, a line on each under the mouse, and the note "FM normally keeps these hidden. Seeing them takes away some of the scouting." **The numbers:** FM answers with nothing unless the in-game editor is owned and allowed in the save. Its answer is taken where there is one; otherwise Outlier reads the thirteen from the player's own record in memory. It only reads, through Windows, so a wrong address is an answer and not a crash; the editor and FM's check on it are left alone. The places hold for FM 27.2.1 alone and every step is checked (the list of people, the record, that it is a player's, each number 1 to 20); before a number shows, nine attributes in sight are compared with FM's own answers, and one that differs ends it for the session. No numbers, no switch: the page is as before. A player who is a coach too has none | `playerpage.py` (state), `plugin/Outlier/HiddenView.cs` (new), `HiddenRule.cs` and `PlayerMemory.cs` (new, tested). `[Views] HiddenAttributes`. Log: `hidden:` | `ui-visualtreeassets_assets_gameworldvisualtreeassetpreload` |
 | The training days on the Continue pop-up are cleaner (owner 29 Dec 2026, on 0.50: "Can this show the training schedule a bit cleaner?", drawing chosen "Build it as drawn"). NOT YET SEEN IN GAME. A day's three sessions stand at the same heights in every column, each in its kind's colour as on the Training page; rest and travel are quiet words, a match takes the sessions' place, the other teams' matches stand under them. The lists of days have the same colours as a mark before each session. The bare "Training" was FM's own summary of the day (event 19_GENERAL_TRAINING_SUMMARY), told now only where the sessions aren't known. The reading waits up to 1.5 s for the sessions' names and kinds, which some readings had closed without | `ContinuePlan.cs` (Day, Session), `ContinueMore.cs` (DayRow, Seven), `ContinueCard.cs` | `ContinuePlanTests` |
 | An offer with many fees and clauses can be read to its last line, on transfers, loans, contracts and promises (the owner on 0.50, 28 Dec 2026: "If too many clauses, I don't scroll to adjust/review"). NOT YET SEEN IN GAME. **Key Figures over a clause:** they lay over "Percentage Of Profit From Next Sale", and were a goalkeeper's on an attacking midfielder. Both are one fault. Someone who hasn't played this season has no Key Figures, but Outlier drew by what it had kept from the page before, whose player was a goalkeeper, without looking whether there was room. Now such a player has none, and what one page kept is gone on the next. **Offers that can only be read:** FM greys them out whole, with the list their terms scroll in, and greyed-out parts don't get the wheel. Outlier now turns that list itself, by FM's own step and no further than its ends; the look is as before. Offers that can be changed scroll as they did. Laid out with FM's own engine at 21:9 and 16:9 with three and eight more rows in each list: every row keeps its height, none covers another, and the list is taller than its window, so it scrolls. FM's own: that clause without a figure and with a bin beside it is one FM has no choice of values for | `plugin/Outlier/Negotiation.cs` (`KeysKey`, `Drop`), `TalksWheel.cs` (`Shut`), `WheelRule.cs` (`Scrolled`) | `WheelRuleTests` (`AListThatOnlyScrolls`); the pages laid out with many clauses. That the list is inside the greyed-out part is read from FM's templates; that such a part gets no wheel, and what is round it does, from Unity's manual |
+| The Continue pop-up shows the same stretch of days all through a holiday (the owner 29 Dec 2026, on a month's holiday with 0.52: "the fixtures clumped and them disappeared rather than showing a displaying a consistent frame of time"). NOT YET SEEN IN GAME. FM keeps one card up for the whole holiday, so Outlier's panel stood for 126 s on one reading of twelve days. Past those only the days with a match of yours were known, and they were drawn side by side as if one followed the other; then they ran out. **Now** every look draws days in a row from today on, each match on its own day; a day FM hasn't told of yet shows its date and nothing else. **Read on:** once two of the days read are gone, the days, training, matches, table, news and injuries are read again under the panel, 1 ms a frame, and taken over in one step; the time, the messages and the results of the day stay. Four days more than are shown are read, so the row is full meanwhile. The league's lists of the best are left as they are until the game stops | `ContinuePlan.cs` (`From`, `Known`, `Take`), `ContinueCard.cs` (`Onward`) | the holiday played through in `ContinuePlanTests` for four looks (the old code fails it as the run's pictures showed); log "continue: 2 days on with the panel up: read again in .. ms"
+| A click on a result on a competition's pages opens its match (run of 0.52.0, 29 Dec 2026: on the Premier League's overview it did nothing; the results there had never been given a link). NOT YET SEEN IN GAME. The score is FM's own link to the match, as on Breaking News, where that was seen working on 28 Dec. It is lit under the mouse, and the names beside it go on opening the clubs. The same on a cup's overview (ties already played), a cup's rounds under Stages, the results beside a league's table and the Last match column. A press beside the figures is made on the link by its number 0.4 s after the mouse is let go, if nothing has opened by then. A score FM gives no link for is only read, as before. Log: "matchlink:" | `MatchLinkRule.cs`, `MatchLink.cs`, `CompSite.cs`, `CompTable.cs` | `MatchLinkTests` |
