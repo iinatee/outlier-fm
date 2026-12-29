@@ -77,6 +77,8 @@ internal static class PageStay
     {
         if ((int)__0 != Binding || __instance == null) return;
         TabLists.Begins(__instance);
+        try { if (MatchDay.Whole(__instance.name) && (int)__instance.CurrentState != Active) { HomeTurn.Talks(); if (MatchDay.Comes(__instance.name) && PagePicture.Enters(__instance)) { Let(); return; } } }
+        catch (Exception x) { Note("a talk's way in: " + Hover.FirstLine(x.Message)); }
         if (_broken) return;
         try
         {

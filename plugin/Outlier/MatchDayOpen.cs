@@ -23,9 +23,15 @@ internal static partial class MatchDay
     private static void Covered(Page p)
     {
         // (between two windows of one talk there is nothing to fade: the one before is as it was)
-        p.Held = Fade.Hold(p.Panel, () => Open(p), OpeningRule.Cap, _staying != null ? 0.001f : OpeningRule.FadeIn, true);
+        // (nor under a picture of what was on the screen: that one fades away over it)
+        p.Held = Fade.Hold(p.Panel, () => Open(p), OpeningRule.Cap, _staying != null || PagePicture.Entering(p.Panel) ? 0.001f : OpeningRule.FadeIn, true);
         if (!p.Held && _notes < 300) Note($"{Name(p)}: FM's panel has an opacity of its own: not held");
     }
+    // A panel of FM's for a talk that has the whole screen; and is that one ours? (PageStay)
+    internal static bool Whole(string name) => name != null && (name.StartsWith("PressConference") && Panels.ContainsKey(name) || Meets.TryGetValue(name, out var k) && k is MeetKind.Player or MeetKind.Team || name.Contains("Meeting"));
+    internal static bool Comes(string name) => Panels.ContainsKey(name) && (Meets.TryGetValue(name, out var k) ? k is MeetKind.Player or MeetKind.Team && MeetWanted(k) : name.StartsWith("PressConference") && RoomWanted);
+    // Has this seen to it, and is it on the screen whole? One left to FM is when nothing holds it back
+    internal static (bool Has, bool There) Stands(VisualElement panel) => _p is { } p && p.Panel.Pointer == panel.Pointer ? (true, p.Shown && !Fade.Has(panel)) : _left != null && _left.Pointer == panel.Pointer ? (true, !Fade.Has(panel)) : (false, false);
     private static bool Open(Page p)
     {
         float now = Time.realtimeSinceStartup; bool gone = _p != p;
