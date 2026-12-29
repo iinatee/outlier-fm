@@ -2,6 +2,26 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Training ratings with a scale of their own, and flags in Individual Training (NOT YET SEEN IN GAME)
+
+The owner on the list of Individual Training, 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+" and "Can we add nationality flags here too, next to the player's name".
+
+- **Why they looked alike.** A training rating had the colour a match rating of the same figure has among the league's averages, where 7.20 can already be among the best tenth: 7.20 and 8.30 had one green.
+- **Its own limits now** (`Ratings.TrainingStep`), fixed and three tenths apart: from 6.20, 6.50, 6.80, 7.10, 7.40, 7.70 and 8.00, in the colours in use (Preferences, any set). The strongest is for 8.00 and more. A set whose last two colours are one ("Four colours") keeps that one for 8.00 and more. The steps under 8.00 are Outlier's choice. Match and average ratings are as they were.
+- **Wherever a training rating shows**: Training > Overview, Individual, Development, and FM's own bubbles (squad tables with a Training Rating column, a player's Training tiles, the youth pages, the training review), which had FM's five bands. FM's setter in seven templates has a class for it (`bubbles.py`, `olr-training-rating`); the figure is read from its text, as FM may pick the class by another number.
+- **Flags** stand before the name in the lists of Individual Training and Development: FM's own pictures, asked from FM. The nation's name is under the mouse. The gaps between the columns of Individual Training are 10 instead of 14, so names keep their room.
+- **One text size for positions** in both lists and on Training Intensity; three positions go on two lines instead of getting smaller.
+- Log: "ratingink: training ratings of FM's own have their scale", "a rating of training's, with its own scale". Plugin and the gameworld bundle; no new hook. Tests: `RatingsTests`, `TrainingTests`, `test_bubbles.py`.
+
+## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
+
+The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowPast.cs`, `MatchPastRule.cs`, `MatchGridPast.cs`, and the hidden part in the global bundle (`builder/matchdata.py`, `past`).
+
+- **What it waited for never came.** The hidden part asked for `fixture.MatchMomentum` and `fixture.XgValue`. Those belong to a match that is played; one that is over has them as `fixture.AnalysisData.MatchMomentumVisual` and `.XgStoryVisual`, which is what FM's own tiles ask for. So neither graph was ever on the page, for any match, and the page waited its whole time for them each time. `test_match_layouts.py` holds the names.
+- **It no longer waits for graphs.** It is shown as soon as the players, the score and the figures are in. FM says whether it has a match's graphs (`HasChalkboardData`): where it has, their places are kept and they come into them, with "Loading" until then and nothing moving; where it hasn't, those panels aren't there from the start.
+- **Action zones** are looked for by the name of FM's tile: they never came either, even with the graphs loaded.
+- Log: "matchreport: told after N ms; FM has its graphs", "all graphs are in after N ms". Tests: `MatchPastTests`.
+
 ## 29 Dec 2026: On trial, off unless switched on: News and Player Database stay loaded too, and a kept page goes unseen (NOT YET SEEN IN GAME)
 
 The owner, 29 Dec: "Could the structure/skeleton of each skin be held whilst the data displayed is refreshed each time it's loaded?" The run of 0.53.0 showed that Squad and Tactics do: there at once 15 times, no frame after it over 28 ms, nothing old on them. Plugin only, no new hook.
@@ -21,14 +41,15 @@ With the switch off as well:
 - As before, with the switch on or off: each page is made anew on the first visit after a Continue, and after any change. Clicking a row of Player Database or changing its filter counts as one and lets the others go.
 - Off, all of it: `[Views] PagesKept`. Log: "pagekeep:". Tests: `PageKeepRuleTests`, `NewsSiteRuleTests`. The code before it: 810e161f.
 
-## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
+## 29 Dec 2026: Match page: the low squad bar, a large graph and the minute of a change (NOT YET SEEN IN GAME)
 
-The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowPast.cs`, `MatchPastRule.cs`, `MatchGridPast.cs`, and the hidden part in the global bundle (`builder/matchdata.py`, `past`).
+From the run of 0.53.0. Plugin only.
 
-- **What it waited for never came.** The hidden part asked for `fixture.MatchMomentum` and `fixture.XgValue`. Those belong to a match that is played; one that is over has them as `fixture.AnalysisData.MatchMomentumVisual` and `.XgStoryVisual`, which is what FM's own tiles ask for. So neither graph was ever on the page, for any match, and the page waited its whole time for them each time. `test_match_layouts.py` holds the names.
-- **It no longer waits for graphs.** It is shown as soon as the players, the score and the figures are in. FM says whether it has a match's graphs (`HasChalkboardData`): where it has, their places are kept and they come into them, with "Loading" until then and nothing moving; where it hasn't, those panels aren't there from the start.
-- **Action zones** are looked for by the name of FM's tile: they never came either, even with the graphs loaded.
-- Log: "matchreport: told after N ms; FM has its graphs", "all graphs are in after N ms". Tests: `MatchPastTests`.
+- **The low bar shows match sharpness**: each substitute's sign at the end of his place. Whoever has gone off has none.
+- **"Bruno G." is no longer "G."** once a goal takes some of his room: where a name ends in an initial, what goes is the initial (`MatchStage.Brief`, so everywhere). The goal and assist signs of the low bar get smaller before the name does.
+- **A large graph keeps its tabs and its X when the bar is made low or high.** What it shows was laid out for the new height, the window round it kept the old one (`MatchNowGrid.Widen`, `Sized`).
+- **One change has one minute.** FM gives the minute for who comes on, counted from one, and hardly ever for who went off, whose minute was the one seen on the clock: on 11', off 10'. Both now have FM's (`NowBook.Timed`).
+- Tests: `MatchGridTests.TheLowBarSaysHowSharpAndKeepsANameWithAnInitial`, `OneChangeHasOneMinuteAndFMsStands`. The window round a large graph can only be seen in FM.
 
 ## 29 Dec 2026: The skin's version while FM starts (NOT YET SEEN IN GAME)
 

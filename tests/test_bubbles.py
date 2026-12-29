@@ -65,6 +65,7 @@ def test_every_column_has_room_for_its_bubble():
 
 
 # ---------------------------------------------------------------- the patches, on a stand-in
+B_RATINGS = tuple(B.RATINGS[engine.GAMEWORLD])
 SETTER, SHOWN = 'SI.Bindable.SIStyleSetter', 'SI.Bindable.SIVisible'
 
 
@@ -124,6 +125,14 @@ def test_only_a_template_with_the_bubbles_it_should_have_is_changed(monkeypatch,
     assert _tagged(good, B.RATING) == ['Background'] and good.saved and not odd.saved
     assert _tagged(good, B.TEXT_MARGIN) == []                            # the digits need that room
     assert capsys.readouterr().out.count('SKIP') == 2
+
+
+def test_a_training_rating_says_so_on_the_element_fm_colours_it_with(monkeypatch):
+    def cell(name, child): return _template(name, (SETTER, 'setter', [], _asks(B.TRAINING if child else B.AVERAGE, child), [(X, 'text', [], {}, [])]))
+    a, b, other = cell('PlayerTrainingRatingCell', True), cell('TrainingOverviewTile_2x2', False), cell('SquadOverviewPlayerBlock', False)
+    monkeypatch.setitem(B.RATINGS, engine.GAMEWORLD, {o.name: 1 for o in (a, b, other)}); assert B.ratings_copies(_Ctx(a, b, other)) == '3 bubbles'
+    assert [_tagged(o, B.TRAINED) for o in (a, b, other)] == [['setter'], ['setter'], []]
+    assert set(B.TRAININGS) == {n for n in B_RATINGS if 'Training' in n}
 
 
 def test_both_risk_cells_of_one_name_are_done_and_the_class_stands_on_the_word():
