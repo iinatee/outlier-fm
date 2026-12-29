@@ -58,6 +58,29 @@ internal static class SetRule
         }
     }
 
+    // What an instruction does to the Intensity of the tactic: 2 and 1 raise it, -1 and -2 lower it (owner 29 Dec 2026: "Impact on intensity needs to be clearer - like it is for
+    // Trigger Press: More Often and Defensive Transition: Counter-Press"; "Build both as drawn"). FM gives only the total. The hover of its Intensity names what drives it: how
+    // aggressive the press is, the tempo, the tackling style and the mentality. So these four and no others; that winning the ball back at once is pressing is our reading
+    internal static int Load(string name, string said)
+    {
+        bool H(string w) => (said ?? "").Contains(w, StringComparison.OrdinalIgnoreCase); int much = H("Much") ? 2 : 1;
+        return name switch
+        {
+            "Tempo" => H("Higher") ? much : H("Lower") ? -much : 0,
+            "Trigger Press" => H("More") ? much : H("Less") ? -much : 0,
+            "Defensive Transition" => H("Counter") ? 1 : H("Regroup") ? -1 : 0,
+            "Tackling" => H("Stuck In") || H("Harder") ? 1 : H("Feet") || H("Ease") ? -1 : 0,
+            _ => 0
+        };
+    }
+    internal static int Load(int i, string said) => Load(All[i].Name, said);
+    internal static int[] Loads(int i, SetLine l) => Choices(i, l).Select(w => Load(i, w)).ToArray();
+    // How many send the team forward and how many hold it back, by name: in words under Active instructions, since a colour means intensity
+    internal static (List<string> Up, List<string> Down) Leaning(IReadOnlyList<SetLine> l)
+    {
+        var up = new List<string>(); var down = new List<string>(); if (l.Count == All.Length) for (int i = 0; i < l.Count; i++) { int way = Intent(i, Said(i, l[i])); if (way != 0) (way > 0 ? up : down).Add($"{All[i].Name}: {Said(i, l[i])}"); } return (up, down);
+    }
+
     // Whether what FM's list shows is what the match is played with: nothing waits, and it hasn't moved for a while (FM says a moment later that a change waits). waits
     // null: FM hasn't said yet. first: nothing is known yet, so there was nothing it could have moved from
     internal static bool InForce(bool? waits, bool first, float still) => waits == false && (first || still > 4);

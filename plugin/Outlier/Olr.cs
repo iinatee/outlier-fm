@@ -18,6 +18,8 @@ internal static class Olr
     internal const uint Good = 0x3DBE5A, GoodText = 0x6FE0A2, Bad = 0xEC5A60, BadText = 0xF08A8D, Amber = 0xF2A53A, Gold = 0xF2C230;
     // a red card, an injury and the supporters' part of a page: what they are, not how good, so no colour set changes them
     internal const uint Card = 0xE5484D, Still = 0xF0A63E;
+    // an injury he has to come off with: a red of its own, filled; a knock he can play on with is Still, as a line round a dark ground
+    internal const uint Harm = 0xD92D2D, Knock = 0x2A1E10;
     // letters on a fill of its own (a result, a grade): not the page's colour, though it is as dark
     internal const uint OnFill = 0x0B1016;
     // a player's line: goalkeeper, defence, midfield, attacking midfield, attack

@@ -25,7 +25,7 @@ namespace Outlier;
 //  * On the grid ([Views] MatchGrid; MatchGridShape.cs) the lists are replaced by every instruction and the match's own figures: FM's lists of choices for them
 //    are read and pressed by MatchSet.cs. Too little room for that, or a fault in it: the two lists as before.
 // [Views] TacticsPage. Log: "matchshape:".
-internal static class MatchShape
+internal static partial class MatchShape
 {
     private const string Part = "matchshape";
     private const float Hold = 0.12f, Patient = 6f, Veil = 1.4f;
@@ -42,7 +42,7 @@ internal static class MatchShape
         public MatchNow.Feed<Said> Men; public Field Field; public Dictionary<int, int> Stand; public float FieldAt, MarksAt; public int Pitches; public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new();
         public int Squad = -1, MenAt = -1, Pitch = -1, Asked = -1, Mentality = -1; public float StillAt = -1, ReadAt;
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
-        public void Up() { Field?.P.End(); Field = null; Stand = null; FieldAt = 0; }                           // FM's pitch is gone, and with it the places it was asked from
+        public void Up() { Field?.P.End(); Field = null; Stand = null; FieldAt = 0; Healed(); }                           // FM's pitch is gone, and with it the places it was asked from
         public void End() { A.End(); Now?.End(); Tweaks?.End(); Men?.End(); Up(); }
     }
 
@@ -64,7 +64,7 @@ internal static class MatchShape
     private static string[] Here(string raw) => raw switch
     {
         "left" => new[] { "seats", "worth" }, "eleven" => new[] { "own" }, "bench" => new[] { "seats" }, "band" => new[] { "mom", "events" }, "pitch" => new[] { "own", "net", "heat" }, "best" or "squad" => new[] { "own", "seats" }, "advice" => new[] { "dugout" },
-        "set" => new[] { "in", "out", "menu" }, "worth" or "work" or "stats" or "shots" => new[] { raw }, _ => Array.Empty<string>()
+        "set" => new[] { "in", "out", "work", "menu" }, "worth" or "work" or "stats" or "shots" => new[] { raw }, _ => Array.Empty<string>()
     };
     private static readonly HashSet<string> Fresh = new();
 
@@ -532,7 +532,7 @@ internal static class MatchShape
 
     private static void Read(Page p, State s, float now)
     {
-        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Places(s, now, until);
+        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Hurts(s); Places(s, now, until);
         if (There(p) && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         if (p.Grid && There(p))
         {
@@ -586,7 +586,7 @@ internal static class MatchShape
             bool on = side.Men.Exists(x => x.No == q.N.No); var man = on ? side.Men.Find(x => x.No == q.N.No) : side.Rest.Find(x => x.No == q.N.No); if (man == null) continue;
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new ShapeMan());
             // FM's bar says -1 of a man who came on: until the pitch has been read (again, each time the page opens) his place isn't known
-            one.M = man; one.Slot = on && (q.Sub || man.On > 0) && q.Slot < 0 ? ShapeMan.Unsaid : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
+            one.M = man; one.Slot = on && (q.Sub || man.On > 0) && q.Slot < 0 ? ShapeMan.Unsaid : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) { man.Hurt = true; if (man.Harm == 0) man.Harm = q.Out + 1; }
             if (q.Plays != "") one.Plays = q.Plays; if (!double.IsNaN(q.Season)) one.Season = q.Season; one.HappyLevel = q.Step; one.Happy = Happy(q.Step);
         }
         // the pitch knows better, and of everybody: FM's bar leaves a man out while a change of him waits
