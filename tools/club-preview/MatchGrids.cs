@@ -126,7 +126,7 @@ internal static class MatchGrids
     internal static void Bench(StageFacts f)
     {
         var s = f.Now.Away; if (f.Now.SubsOf < 0) (f.Now.Subs, f.Now.SubsOf, f.Now.Stops, f.Now.StopsOf) = (5, 5, 3, 3); if (s.Rest.Count > 0) return; int i = 0; string[] moods = { "Normal", "Motivated", "Fired up", "Normal", "Frustrated", "Normal", "Motivated", "Looks nervous", "Normal", "Motivated", "Normal" }; int[] level = { 12, 16, 18, 12, 9, 12, 16, 8, 12, 16, 12 }; foreach (var m in s.Men) { m.Mood = moods[i]; m.MoodLevel = level[i++]; }
-        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], Seen.FirstOrDefault(q => p[1].EndsWith(q.Item1)).Item2 ?? ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
+        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], Seen.FirstOrDefault(q => p[1].EndsWith(q.Item1)).Item2 ?? ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); } int[] sharp = { 91, 78, 52, 100, 66, 38, 83, 70, 12, 95, 25, 60 }; for (int k = 0; k < s.Rest.Count; k++) s.Rest[k].Sharp = sharp[k % sharp.Length];
     }
     internal static Bx Page(StageFacts f, float w = W, float h = H) { var p = MatchGrid.Build(f, w, h); p.Fill = 0x2E4A35; return p; }
 

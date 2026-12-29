@@ -565,6 +565,21 @@ public class MatchGridTests
 
     // Owner 29 Dec 2026: "It's really unclear when a player is injured"
     [Fact]
+    public void EveryWayToASubstitutionSaysHowSharpHeIs()
+    {
+        // FM's own steps, 0 to 100; nothing known says nothing
+        foreach (var (v, step) in new[] { (double.NaN, 0), (0, 0), (1, 1), (14, 1), (15, 2), (29, 2), (30, 3), (44, 3), (45, 4), (60, 4), (61, 5), (72, 5), (73, 6), (84, 6), (85, 7), (100, 7) }) Assert.Equal(step, MatchGrid.SharpStep(v));
+        Assert.Equal(72, MatchGrid.SharpOf(72)); Assert.Equal(72, MatchGrid.SharpOf(7200)); Assert.True(double.IsNaN(MatchGrid.SharpOf(-1)) && double.IsNaN(MatchGrid.SharpOf(0)) && double.IsNaN(MatchGrid.SharpOf(99999)));
+        foreach (bool known in new[] { true, false })
+        {
+            var f = Late(); var s = MatchGrids.Tactic(f); if (!known) foreach (var q in f.Now.Home.Rest.Concat(f.Now.Away.Rest).Concat(s.Men.Select(m => m.M))) q.Sharp = double.NaN;
+            var us = f.Now.Of(f.Now.OursHome); var sub = us.Rest.First(m => m.Off <= 0 && !m.Hurt); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, f.Now.OursHome);
+            foreach (var (what, page) in new[] { ("Tactics", MatchGrid.ShapePage(s, f, 1704, 668)), ("the bench", MatchGrid.Strip(f, 2258, 94)), ("who comes on", MatchGrid.Man(f, us.Men[8], MatchStages.Paul(), false, w, h, true, null, "sub")), ("his card", MatchGrid.Man(f, sub, MatchStages.Paul(), true, w, h)) })
+                Assert.True(All(page).Any(b => b.Sig?.StartsWith("sharp") == true) == known, $"{what}, {(known ? "known" : "not known")}");
+        }
+    }
+
+    [Fact]
     public void AKnockAndAnInjuryAreToldApartAndNeverOnlyByColour()
     {
         var m = new NowMan { Hurt = true }; Assert.Equal("Injured", m.Harmed); m.Harm = 1; Assert.Equal("Knock", m.Harmed); m.Harm = 2; Assert.Equal("Injured", m.Harmed);

@@ -98,19 +98,20 @@ internal static partial class MatchGrid
             bool lean = !low && mw < LeanW; float nx = 8; if (lean) { if (m.P.Ref != null) { Icon(c, 4, 14.5f, m.P); nx = 20; } } else if (!low) { Portrait(c, 6, rh / 2, 34, m.P); nx = 45; if (m.P.Ref != null) { Icon(c, 42, 14.5f, m.P); nx = 58.5f; } }
             float mid = low ? rows > 1 ? rh / 2 : rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 1 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 4; 
             // his condition stands beside his name where the name keeps letters one can read, else on the line under it
+            if (!low && !lean && !off && SharpStep(m.Sharp) > 0) { var g = SharpSign(m.Sharp, 16); g.X = 27; g.Y = R(rh / 2 + 4); g.Edge = Olr.Deep; c.Add(g); }
             float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = lean || !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - (lean ? 3 : 6) - tag - vr, m, low && rows > 1 ? 13 : 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = HarmLine(m.Knock) }); else if (m.Hurt) { var j = Inj(m); j.X = mw - 4 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
             if (low) { Injured(c, m); continue; }
             // his positions and how fit; how he feels is under the mouse and on his card (owner 26 Dec 2026, of 0.36: "Body language next to positions doesn't work": there was room for it with one or two)
             string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; bool comes = f.Coming.Any(q => q.On == m); if (!(comes && under)) T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52 + (lean ? 38 : 0), begin = lean ? 7 : 45; at = mw - 2; if (under && !comes) { left -= vw + 7; at -= vw + 7; }
             if (comes) { T(c, begin, 24.5f, lean ? mw - 12 : left, "Coming on", 12.5f, Good); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Condition", v), ("Comes on at the next stoppage", "") }; Injured(c, m); continue; }
-            float z = 12.5f; bool Fits(string p) { for (z = 12.5f; z >= 10.5f; z -= 0.5f) if (p == "" || Room(p, z) <= left) return true; return false; }
+            if (lean && !off && SharpStep(m.Sharp) > 0) { var g = SharpSign(m.Sharp, 12); g.X = 4; g.Y = 28; c.Add(g); begin += 11; left = at - begin + 3; } float z = 12.5f; bool Fits(string p) { for (z = 12.5f; z >= (lean ? 10 : 10.5f); z -= 0.5f) if (p == "" || Room(p, z) <= left) return true; return false; }
             // all of them smaller, then fewer, then without the side he plays on
-            var ways = new List<string> { all }; while (ways[^1].LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) ways.Add(ways[^1][..cut]); if (ways[^1].IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) ways.Add(ways[^1][..side]);
+            var ways = new List<string> { all }; while (ways[^1].LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) ways.Add(ways[^1][..cut]); if (ways[^1].IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) ways.Add(ways[^1][..side]); if (lean && ways[^1].IndexOf('/') is > 0 and var or) ways.Add(ways[^1][..or]);
             plays = ways.Find(Fits) ?? ""; Fits(plays); if (plays != "") T(c, begin, 33 - z * 0.68f, Room(plays, z), plays, z, Grey); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all) }; if (m.Mood != "" && !off) c.Tip.Add(("Body language", m.Mood));
             Injured(c, m);
         }
     }
-    private static void Injured(Bx c, NowMan m) { if (m.Hurt) { c.TipTitle = m.Says; (c.Tip ??= new()).Add((m.Harmed, HarmMeans(m))); } }
+    private static void Injured(Bx c, NowMan m) { if (SharpStep(m.Sharp) > 0 && !(m.Off > 0) && m.On <= 0 && m.Role == "") { c.TipTitle = m.Says; (c.Tip ??= new()).Add(SharpTold(m)); } if (m.Hurt) { c.TipTitle = m.Says; (c.Tip ??= new()).Add((m.Harmed, HarmMeans(m))); } }
     // on one line, where two rows have to stand close
     private static void Lean(Bx c, NowSide s, NowMan m, float w, float h, int i, bool off)
     {

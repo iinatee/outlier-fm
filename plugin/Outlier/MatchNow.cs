@@ -514,7 +514,7 @@ internal static partial class MatchNow
     {
         var q = new NowSaid { Row = row };
         a.Num(row, "SquadNumber", n => q.No = (int)n); u.Num(row, "MatchRating", n => q.Rating = n); u.Num(row, "CameOnMinute", n => q.On = n); u.Num(row, "CameOffMinute", n => q.Off = n);
-        u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "MatchInjuryType", n => { if (n > 0) (q.Hurt, q.Harm) = (true, (int)n); });
+        u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "Sharpness", n => q.Sharp = MatchGrid.SharpOf(n)); u.Num(row, "MatchInjuryType", n => { if (n > 0) (q.Hurt, q.Harm) = (true, (int)n); });
         a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
         if (GridOn) { a.Text(row, "Person.PositionCombinedString", x => q.Plays = NowRule.Plain(x)); u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => q.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", n => q.MoodLevel = n); }
         return q;
