@@ -24,8 +24,9 @@ namespace Outlier.App
         /// <summary>BepInEx's own window stays away; it adds its other settings to this file, and still writes its log.</summary>
         public const string Quiet = "[Logging.Console]\r\n\r\nEnabled = false\r\n";
 
-        /// <summary>Squad and Tactics aren't kept loaded: in 0.52 that costs more than it gives. The plugin adds its other settings.</summary>
-        public const string Start = "[Views]\r\n\r\nPagesKept = false\r\n";
+        /// <summary>Squad and Tactics aren't kept loaded: in 0.52 that costs more than it gives. The plugin adds its other settings.
+        /// PagesKeptBy says that the app chose it, not the person, so that a later app can turn it on again.</summary>
+        public const string Start = "[Views]\r\n\r\nPagesKept = false\r\n\r\n[App]\r\n\r\nPagesKeptBy = 0.52.0\r\n";
 
         /// <summary>The plugin's settings with that in them, or null when the person's own already say it, either way.</summary>
         public static byte[] Started(byte[] settings)
