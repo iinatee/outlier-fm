@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The report of a match that is over, on one page (NOT YET SEEN IN GAME)
+
+The owner on 0.51, 01:22, with a picture of FM's page: "Match report could do with being one screen - why not model it after the full time report screen?" The drawing was agreed at 01:34 ("Build it as drawn"). Plugin, and one hidden part in the global bundle (`builder/matchdata.py`, `past`).
+
+- **Every match that has been played**, whoever played it, opened from Fixtures, a result or a competition's page (`PastMatchTeamReport`). Not while a match is being played: there FM's page stays.
+- **The page** (`MatchGridPast.cs`): both sides' players with their ratings, roles, cards and changes; score, date and ground; momentum and chances; FM's fifteen figures; player of the match; what happened; who stood out; the thirds; and for each side its line-up, passing, shots and heat maps. A map opens large over its side with a click. In 16:9 a side has one map at a time beside its line-up, with a list to choose from.
+- **FM's own buttons stay**: Goals, with FM's list of what to watch beside it, View Stats, and Load Graphs where FM has graphs of a match that aren't loaded. Ours press FM's, which stand under the page out of sight.
+- **A match FM keeps less of** has fewer panels, and those that are left share the room. Which matches keep what hasn't been seen: the log says it for each ("matchreport: FM says ...").
+- `MatchNowPast.cs` asks FM, `MatchPastRule.cs` works out who began, which of FM's lists of incidents is the fullest and what the thirds say. The match is a `fixture` to FM there, not a `match`: the two are different things, and only the first is set beside an ask.
+- Without the bundle's part the maps and graphs are read off FM's own tiles, as far as the page has them.
+- Off: `[Views] MatchReport`. Log: "matchreport:". Tests: `MatchPastTests`.
+
 ## 29 Dec 2026: A button in the middle that leaves (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 01:21, with a picture of a player meeting that was over: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished." Plugin only.

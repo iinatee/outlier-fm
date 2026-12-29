@@ -8,7 +8,9 @@ namespace Outlier;
 internal static class MatchPasts
 {
     internal const float W = 2112, H = 911;
-    internal static IEnumerable<(string, Bx)> Pages() { yield return ("past-full", MatchGrid.Past(Facts(false), W, H)); yield return ("past-less", MatchGrid.Past(Facts(true), W, H)); }
+    internal static IEnumerable<(string, Bx)> Pages() { yield return ("past-full", MatchGrid.Past(Facts(false), W, H)); yield return ("past-less", MatchGrid.Past(Facts(true), W, H)); foreach (var q in Slim()) yield return q; }
+    // beside 16:9's side list: one drawing of each side at a time; and one of them opened large
+    internal static IEnumerable<(string, Bx)> Slim() { yield return ("past-slim", MatchGrid.Past(Facts(false), 1690, H)); yield return ("past-slim-less", MatchGrid.Past(Facts(true), 1690, H)); var p = Facts(false); p.CanLoad = true; p.Report.Stage.Grid.Wide[0] = "net"; yield return ("past-wide", MatchGrid.Past(p, W, H)); }
 
     // number|name|shirt|picture|place|role|mark|on|off|goals assists|passes tried key open xG km sprints
     private const string Fulham = "1|Bernd Leno|Leno|u_leno|GK|BGK|6.5|0|0|0 0|24 27 0 0 0 5.4 0;33|Antonee Robinson|Robinson|u_robinson|DL|WB|6.6|0|0|0 0|44 54 1 1 .01 10.9 14;3|Calvin Bassey|Bassey|u_bassey|DC|CB|6.8|0|0|0 0|58 62 0 0 0 9.3 6;5|Joachim Andersen|Andersen|u_andersen|DC|BCB|6.4|0|0|0 0|64 66 0 0 0 9.4 5;2|Kenny Tete|Tete||DR|FB|6.9|0|46|0 0|21 24 0 0 0 5.1 6;"

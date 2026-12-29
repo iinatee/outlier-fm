@@ -98,7 +98,7 @@ internal static partial class MatchNow
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1, EachAt; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public readonly float[] WideAt = { -9, -9 };      // when each side's large pitch was opened
-        public int Lays, LaidBy = -1; public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
+        public int Lays, LaidBy = -1; public bool Sides, Playing = true, Replay, Past; public string ReplayOf = ""; public float From; /* Past: opened from Fixtures and the like, nothing moves any more (MatchNowPast.cs) */ public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
         public Pulse When, Figures, Shots, Lists; public bool Watched; public float HeatAt; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score, Subs;        // Watched: a page of ours that shows them is on the screen
@@ -900,7 +900,7 @@ internal static partial class MatchNow
     private static void Heat(Match m, float now)
     {
         if (now < m.HeatAt) return;
-        int minute = m.F.Minute; if (minute < 2 || !Watched && _b is not { Shown: true }) return;
+        int minute = m.F.Minute; if (minute < 2 || !m.Past && !Watched && _b is not { Shown: true }) return;
         // a phase that is being looked at comes first
         for (int k = 0; k < 4; k++)
         {
@@ -924,7 +924,8 @@ internal static partial class MatchNow
         h.Got = false; h.SentAt = now; var a = h.One = new ClubAsk(Part) { Stays = true };
         void Of(TypedValue who)
         {
-            var at = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("match", m.V), ("fixture", m.V), ("ishometeam", V(home)), ("person", who), ("possessionmode", V(h.Mode)));
+            // a finished match is a fixture to FM and never a match: asked as its own page asks (TeamHeat)
+            var at = m.Past ? ClubAsk.PlaceOf(null, m.Ours ?? s.Team, null, null, null, ("fixture", m.V), ("ishometeam", V(home)), ("person", who), ("possessionmode", V(h.Mode))) : ClubAsk.PlaceOf(null, s.Team, null, null, null, ("match", m.V), ("fixture", m.V), ("ishometeam", V(home)), ("person", who), ("possessionmode", V(h.Mode)));
             a.Ask(m.V, (home ? "HomeHeatMap" : "AwayHeatMap") + ".SubjectTeamPlayerData", v =>
             {
                 if (h.Got) return;

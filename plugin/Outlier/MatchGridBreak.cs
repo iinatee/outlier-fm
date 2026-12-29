@@ -94,8 +94,8 @@ internal static partial class MatchGrid
     // The eleven who began, as they stood, then those who came on, as they came
     internal static List<NowMan> Took(NowFacts n, bool home)
     {
-        var s = n.Of(home); var all = s.Men.Concat(s.Rest.Where(m => m.On > 0 || m.Off > 0)).ToList();
-        return all.Where(m => m.On <= 0).OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).Concat(all.Where(m => m.On > 0).OrderBy(m => m.On).ThenBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No)).ToList();
+        var s = n.Of(home); var all = s.Men.Concat(s.Rest.Where(m => m.On > 0 || m.Off > 0 || m.Came)).ToList();
+        return all.Where(m => m.On <= 0 && !m.Came).OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).Concat(all.Where(m => m.On > 0 || m.Came).OrderBy(m => m.On).ThenBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No)).ToList();
     }
 
     // Who had the most of it, in words and whole: of the spells, those nobody had left out
