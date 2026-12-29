@@ -145,7 +145,7 @@ internal static partial class MatchNow
             // shown as soon as all but the graphs is in; where FM has graphs their places are kept, and they come into them (0.52 and 0.53 waited for them all: 1.6 s each time)
             float age = now - _from; bool told = all && M.F.Known && F.Report.Score != "" && _heard == heard; if (told && !_told) { _told = true; Note($"told after {age * 1000:0} ms; FM {(F.Graphs switch { true => "has its graphs", false => "has no graphs loaded", _ => "hasn't said whether it has graphs" })}"); }
             if (!Settled && PastRule.Over(F, told, Drawings(), age)) { Settled = F.Report.Settled = true; M.F.Wait = "No data for this match"; Note($"{(Drawings() ? "all graphs are in" : "no more graphs are waited for")} after {age * 1000:0} ms"); Other(MatchGrid.PastParts); }
-            Known = M.F.Known && F.Report.Score != "" && PastRule.Ready(F, told, age) || now - _from > 3 && F.Report.Score != "" && M.F.Home.Team.Is && M.F.Away.Team.Is;
+            Known = M.F.Known && F.Report.Score != "" && PastRule.Ready(F, _told, age) || now - _from > 3 && F.Report.Score != "" && M.F.Home.Team.Is && M.F.Away.Team.Is;
             if (!_toldAll && now - _from > 6) { _toldAll = true; Tell(); }
         }
         private bool _told; private bool Drawings() => M.F.Home.Net != null && M.F.Away.Net != null && M.F.Momentum.Count > 0 && F.Report.Chances.Count > 1;
