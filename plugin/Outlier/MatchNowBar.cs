@@ -67,13 +67,12 @@ internal static partial class MatchNow
     {
         var all = p.Root.worldBound; float w = all.width, k = MatchTool.Grown(High(p)), bar = f?.Squad?.panel != null ? f.Squad.worldBound.y - all.y : float.NaN;
         float h = p.Shown ? p.Y + p.H : bar > 0 ? bar - 44 * k : all.height - 150 * k; if (!(w > 100) || !(h > 100)) return;
-        if (Broad(p)) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.NeedW(w / k), (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
+        if (Broad(p)) { float top = Head(p, all, k), x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.NeedW(w / k), (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
     }
 
-    private static (string What, int Frame) _shut;                              // the card a press beside it has just closed: the same press on the same man doesn't open it again
     private static void Open(Page p, string what)
     {
-        var card = Card(p); if (card.Open == what || Broad(p) && _shut == (what, Beat.Count)) { card.Shut(); return; }      // the same one again: put away
+        var card = Card(p); if (card.Open == what) { card.Shut(); return; }      // the same one again: put away
         card.Press(what);
     }
     // What FM's menu of the man on the card says and offers: read once for each he turns to, and again after something was chosen
@@ -188,8 +187,8 @@ internal static partial class MatchNow
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (e.button == 0 && p.Shown && !Covered && There(p, "tactic") is { } way && way.worldBound.Contains(e.position)) Ahead(p);      // FM opens it as the button comes up again
             if (e.button == 0 && ShoutBack.Press(p.Root, e.position) && !InWindow(p.Root, e.target)) { ShoutBack.Cancel(); e.StopPropagation(); return; }
-            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null || OnTop(p.Root, e.position) || InWindow(p.Root, e.target)) return;
-            _shut = (card.Open, Beat.Count); card.Shut();
+            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || CellAt(f, e.position) != null || OnTop(p.Root, e.position) || InWindow(p.Root, e.target)) return;
+            card.Leave();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>
@@ -245,7 +244,7 @@ internal static partial class MatchNow
         if (f.No > 0 && m.F.Man(id[4..]) != null) { f.Chosen = null; if (!f.Told) { f.Told = true; Note($"a card from the squad bar {(now - f.At) * 1000:0} ms after the press{(p.Shown ? "" : ", during play")}"); } Open(p, id); return; }
         if (now - f.At < 0.6f) return;
         // not known to us: FM's own menu, as before
-        Note(f.No > 0 ? $"number {f.No} isn't among yours" : "FM doesn't say whose cell was pressed"); f.Chosen = null; if (cell.panel != null && cell.enabledInHierarchy) f.Menu = cell;
+        p.Card?.Shut(); Note(f.No > 0 ? $"number {f.No} isn't among yours" : "FM doesn't say whose cell was pressed"); f.Chosen = null; if (cell.panel != null && cell.enabledInHierarchy) f.Menu = cell;
     }
 
     // ---- replays -----------------------------------------------------------------------------------------------------------------------------------------------------------

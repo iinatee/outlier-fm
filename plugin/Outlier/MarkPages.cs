@@ -84,6 +84,29 @@ internal static class MarkPages
         return PagePictureRule.Id(uid, row.Needs.Select(n => (n.Name, n.Must)), given);
     }
 
+    // PageKeep, after 0.51.0: each of those by itself. Null in one: it can't be told, or the page needs it and it isn't there
+    internal static List<PageKeepRule.Given> Given(uint uid, Il2CppSystem.Collections.Generic.List<SI.Bindable.Events.IOpenPanelEvent.Argument> args)
+    {
+        if (Where(uid) is not { } row) return null;
+        var o = new List<PageKeepRule.Given>();
+        for (int i = 0; args != null && i < args.Count; i++)
+        {
+            if (args[i] is not { } a) continue;
+            string name = a.name ?? "";
+            if (a.method == BindMethod.Remap) { o.Add(new(name, true, a.path is { Length: > 0 } path ? path : null)); continue; }
+            var key = a.key; string s = key.IsValid() ? Said(Fm.B.Get(ref key)) : "";
+            o.Add(new(name, false, s == "" && row.Needs.Any(n => n.Must && n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? null : s));
+        }
+        foreach (var n in row.Needs) if (n.Must && !o.Exists(g => n.Name.Equals(g.Name, StringComparison.OrdinalIgnoreCase))) o.Add(new(n.Name, false, null));
+        return o;
+    }
+    // and what an open page has under such a name by now
+    internal static string Now(Bindings.Key open, string name)
+    {
+        var span = Fm.Span(name); if (!Fm.B.Exists(ref open, ref span)) return "";
+        var at = Bindings.MakeKey(ref open, ref span); return Said(Fm.B.Get(ref at));
+    }
+
     // An open page has what it was asked for beside it, by the same names: is that this? Of two asked for right after each other the wrong one could be taken for it
     internal static bool Agrees(Bindings.Key open, uint uid, string key)
     {
@@ -133,14 +156,26 @@ internal static class MarkPages
     private static int _careerTries;
     private static float _careerAt;
 
-    internal static void NewSave() { Mine.Clear(); _askedAt = -100f; Career = ""; _careerTries = 0; _careerAt = 0f; _going = null; _late.Clear(); }
+    // The manager, team, club and team's squad that are ours, as Asks says them
+    private static HashSet<string> _own;
+    internal static ICollection<string> Own
+    {
+        get
+        {
+            if (_own != null) return _own;
+            var o = new HashSet<string>(); foreach (var (name, _) in Ours) if (name != "opponent" && Mine.TryGetValue(name, out var v) && Said(v) is { Length: > 0 } s) o.Add(s);
+            return _own = o;
+        }
+    }
+
+    internal static void NewSave() { Mine.Clear(); _own = null; _askedAt = -100f; Career = ""; _careerTries = 0; _careerAt = 0f; _going = null; _late.Clear(); }
 
     // Asked again whenever it is about to matter: the club may have changed. The last answer stands until then.
     internal static void Refresh(float now)
     {
         if (now - _askedAt < 1f) return;
         _askedAt = now;
-        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
+        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); _own = null; if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
     }
 
     private static int Kind(TypedValue v) => ClubAsk.RecordKind(v);
@@ -359,7 +394,7 @@ internal static class MarkPages
         var p = g.Page;
         bool mine = p.Args.All(a => a.Kind != 'm' || Mine.ContainsKey(a.Value));
         bool all = mine && g.Of.Count == g.Unique.Count && now - g.From > 0.02f;
-        if (!all && now - g.From < 1.5f) return;
+        if (!all && now - g.From < 1.5f || now - g.From < GlideRule.Wait && !Glide.There) return;      // after 0.51.0: the mark is there first (Glide)
         _going = null;
         Fm.Release(g.Asks);
         if (!mine) { g.Done("FM didn't say who that is now"); return; }

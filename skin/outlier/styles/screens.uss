@@ -492,11 +492,5 @@
 .league-table-top-play-off-color-group.league-table-top-play-off-color-group.league-table-top-play-off-color-group { background-color: #2EC4B6; } /* promotion play-off: teal */
 .league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group { background-color: #F2D04C; } /* relegation play-off: yellow */
 .league-table-relegated-color-group.league-table-relegated-color-group.league-table-relegated-color-group { background-color: #E5484D; } /* relegated: red */
-/* Line-up slot with no player: amber chip so "None Selected" reads at a glance (owner 15 Dec 23:25) */
-.olr-none-sel {
-    color: #F2B84B;
-    -unity-font-style: bold;
-    background-color: rgba(242, 184, 75, 0.14);
-    border-radius: 4px;
-    padding-right: 6px;
-}
+/* Line-up slot with no player: "None Selected" in the faded grey of empty values (owner 28 Dec 2026; amber chip before) */
+.olr-none-sel { color: var(--olr-muted); }

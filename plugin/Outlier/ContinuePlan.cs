@@ -25,7 +25,11 @@ internal sealed class ContinueGame
 internal sealed class ContinueDay
 {
     public (int Year, int Month, int Day) Date;
-    public readonly List<string> Sessions = new(), Other = new();
+    public readonly List<string> Sessions = new(), Other = new(); public readonly Dictionary<string, int> Types = new();   // a session's number at FM, by its name
+    // FM's calendar has "Training" once a day, its own summary of the sessions (19_GENERAL_TRAINING_SUMMARY): told only where they aren't known
+    public const int Summary = 19;
+    public void Train(string name, int type) { Sessions.Add(name); if (type >= 0) Types[name] = type; }
+    public int Type(string name) => Types.TryGetValue(name, out int n) ? n : -1;
     public readonly List<ContinueGame> Games = new();
     public bool Open;                           // FM has not said what training there is that day: nothing is said of it
 }
@@ -56,13 +60,35 @@ internal sealed class ContinueFacts
     public void Coming()
     {
         ContinueGame next = null; (int, int, int) day = default;
-        foreach (var d in From(60)) if (d.Games.FirstOrDefault(g => g.Ours && g.Result == "") is { } g) { next = g; day = d.Date; break; }
+        foreach (var d in Known) if (d.Games.FirstOrDefault(g => g.Ours && g.Result == "") is { } g) { next = g; day = d.Date; break; }
         if (next == null || Next != null && next.Opp.Name != Next.Opp.Name) NextForm = Shape = "";
         Next = next; NextDay = day;
     }
 
-    // The week from today on, whatever day the reading was made
-    public List<ContinueDay> From(int n) => Today.Year == 0 ? Days.Take(n).ToList() : Days.Where(d => ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today)).Take(n).ToList();
+    // The days read from today on: past the calendar's own only those with a match of yours
+    public IEnumerable<ContinueDay> Known => Today.Year == 0 ? Days : Days.Where(d => ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today));
+
+    // n days in a row from today on, whatever day the reading was made. One that was not read is there too, with nothing said of it
+    public List<ContinueDay> From(int n)
+    {
+        if (Today.Year == 0) return Days.Take(n).ToList();
+        var on = new DateTime(Today.Year, Today.Month, Today.Day);
+        return Enumerable.Range(0, n).Select(i => on.AddDays(i)).Select(d => (d.Year, d.Month, d.Day)).Select(d => Days.FirstOrDefault(q => q.Date == d) ?? new ContinueDay { Date = d, Open = true }).ToList();
+    }
+
+    // A reading made while the panel is up. The day, the time and what has come in since the press are heard on their own, and stay
+    public void Take(ContinueFacts r)
+    {
+        static void Into<T>(List<T> mine, List<T> theirs) { if (theirs.Count == 0) return; var l = theirs.ToList(); mine.Clear(); mine.AddRange(l); }
+        // a day FM left out this time keeps the training that was known of it
+        foreach (var d in r.Days.Where(d => d.Open))
+            if (Days.FirstOrDefault(q => q.Date == d.Date && !q.Open) is { } was) { d.Sessions.Clear(); d.Sessions.AddRange(was.Sessions); d.Types.Clear(); foreach (var (k, v) in was.Types) d.Types[k] = v; d.Open = false; }
+        // and one the new reading begins after, with midnight just gone, isn't lost either
+        if (r.Days.Count > 0) { int first = r.Days.Min(d => ContinuePlan.Number(d.Date)); r.Days.InsertRange(0, Days.Where(d => ContinuePlan.Number(d.Date) < first && ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today)).ToList()); }
+        Into(Days, r.Days); Into(Table, r.Table); Into(News, r.News); Into(Boards, r.Boards);
+        if (r.OutIn) { OutIn = true; var l = r.Out.ToList(); Out.Clear(); Out.AddRange(l); }
+        Next = r.Next; NextDay = r.NextDay; NextForm = r.NextForm; OurForm = r.OurForm; Shape = r.Shape;
+    }
 }
 
 // Something worth knowing: a line, what it counts, and the five it is about
@@ -230,26 +256,30 @@ internal static partial class ContinuePlan
         y += 26;
         float end = DaysH - 6;
         var ours = d.Games.Where(g => g.Ours).Take(1).ToList();
-        // the match first: what else there is that day is told in what is left under it
-        foreach (var g in ours) { Match(t, g, Pad - 2, y + 2, w + 4, today); y += Card + 8; }
-        var lines = Merge(d.Sessions).Where(s => s != "Match" || ours.Count == 0).ToList();
-        var others = d.Games.Where(g => !g.Ours).ToList();
-        int room = (int)((end - y) / Row_);
-        int forGames = Math.Min(others.Count, Math.Max(room - Math.Min(1, lines.Count + d.Other.Count), 0));
-        foreach (string s in lines.Concat(d.Other).Take(room - forGames)) { Words(t, Pad, y + Row_ / 2, w, s, 13, Soft); y += Row_; }
-        foreach (var g in others.Take(forGames))
+        // the day's three sessions stand at the same heights in every column, in the colours of the Training page; a match takes their place
+        const float th = 26, step = 29;
+        foreach (var g in ours) Match(t, g, Pad - 2, y + 2, w + 4, today);
+        var said = d.Sessions.Where(s => s != "").Take(3).ToList(); uint ground = today ? Olr.Lifted : Sheet_;
+        for (int i = 0; i < said.Count && ours.Count == 0; i++) Session(t, said[i], d.Type(said[i]), Pad - 4, y + 2 + i * step, w + 8, th, ground);
+        y += 3 * step + 4;
+        // under them, small: the other teams' matches, and what else FM's calendar has
+        const float low = 19;
+        var under = d.Games.Where(g => !g.Ours).Select(g => (S: $"{g.Team}{(g.Result != "" ? " " + g.Result : g.Where != "" ? ", " + g.Where.ToLowerInvariant() : "")}", G: g)).Concat(d.Other.Select(s => (S: s, G: (ContinueGame)null)));
+        foreach (var (s, g) in under.Take((int)((end - y) / low)))
         {
-            t.Add(new Bx { X = Pad, Y = y + 2.5f, W = 16, H = 16, Badge = g.Opp });
-            Words(t, Pad + 23, y + Row_ / 2, w - 23, $"{g.Team}{(g.Result != "" ? " " + g.Result : g.Where != "" ? ", " + g.Where.ToLowerInvariant() : "")}", 12.5f, Soft);
-            y += Row_;
+            float at = Pad - 4; if (g != null) { t.Add(new Bx { X = at, Y = y + 1.5f, W = 16, H = 16, Badge = g.Opp }); at += 22; }
+            Words(t, at, y + low / 2, t.W - Pad - at, s, 12.5f, Soft); y += low;
         }
+    }
+    // One session: its kind's colour, as on the Training page. Rest and travel are words alone
+    private static void Session(Bx t, string name, int type, float x, float y, float w, float h, uint ground)
+    {
+        var k = TrainingRule.KindOf(type); bool quiet = k is TrainingRule.Kind.Rest or TrainingRule.Kind.None;
+        if (!quiet) { var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Mix(ground, TrainingRule.Colour(k), 0.36), Round = 4 }); b.Add(new Bx { W = 3, H = h, Fill = TrainingRule.Colour(k), Round = 2 }); }
+        Words(t, x + 11, y + h / 2, w - 13, name, 13, quiet ? Mute : Txt);
     }
     // "Roda JC Kerkrade Under-21s" is "Under-21s" beside your own club's matches
     internal static string Side(string team, string club) => club != "" && team.Length > club.Length + 1 && team.StartsWith(club + " ", StringComparison.OrdinalIgnoreCase) ? team.Substring(club.Length + 1) : team;
-
-    // The same session twice in a day is told once
-    internal static List<string> Merge(List<string> sessions) =>
-        sessions.Where(s => s != "").GroupBy(s => s).Select(g => g.Count() > 1 && sessions.Count(s => s != "") > 1 && g.Count() == sessions.Count(s => s != "") ? g.Key + ", all day" : g.Key).ToList();
 
     private static void Match(Bx t, ContinueGame g, float x, float y, float w, bool today)
     {

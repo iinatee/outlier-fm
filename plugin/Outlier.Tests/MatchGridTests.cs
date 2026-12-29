@@ -54,6 +54,23 @@ public class MatchGridTests
     public void TheCardOfADraggedManIsHeldByItsMiddle(float x, float y, float left, float top) =>
         Assert.Equal((left, top), MatchGrid.GhostAt(x, y, 300, 52, 1920, 1080));
 
+    // owner 29 Dec 2026: a ball for each goal, a boot for each assist, one with its number where they have no room, never out of the room
+    [Fact]
+    public void GoalsAndAssistsAreDrawn()
+    {
+        int Of(System.Collections.Generic.List<Bx> l, string what) => l.Count(b => b.Sig == what);
+        var m = new NowMan { Goals = 3, Assists = 2 }; Assert.Empty(MatchGrid.Deeds(new NowMan(), 17, 200)); var l = MatchGrid.Deeds(m, 17, 200); Assert.Equal((3, 2), (Of(l, "goal"), Of(l, "assist")));
+        l = MatchGrid.Deeds(m, 17, 80); Assert.Equal((1, 1), (Of(l, "goal"), Of(l, "assist"))); Assert.Equal(new[] { "3", "2" }, l.Where(b => b.Text != null).Select(b => b.Text)); Assert.Empty(MatchGrid.Deeds(m, 17, 20));
+        for (int g = 0; g < 7; g++) for (int a = 0; a < 5; a++) for (float room = 0; room < 160; room += 7) Assert.True(MatchGrid.Long(MatchGrid.Deeds(new NowMan { Goals = g, Assists = a }, 17, room)) <= room + 0.5f);
+    }
+    // so many segments as FM allows, so many lit as are left; without FM's number only the figure
+    [Fact]
+    public void WhatIsLeftIsABarForEach()
+    {
+        (int All, int Lit) Bars(int left, int of) { var p = new Bx { W = 200, H = 40 }; MatchGrid.Allowed(p, 0, 0, 100, "Changes", left, of); var b = (p.Kids ?? new()).Where(k => k.Text == null).ToList(); Assert.True(b.Count == 0 || b.Max(k => k.X + k.W) <= 100.5f); return (b.Count, b.Count(k => k.FillA == 1)); }
+        Assert.Equal((5, 2), Bars(2, 5)); Assert.Equal((6, 0), Bars(0, 6)); Assert.Equal((3, 3), Bars(3, 3)); Assert.Equal((0, 0), Bars(3, -1)); Assert.Equal((4, 4), Bars(4, 3)); Assert.Equal((0, 0), Bars(-1, 5));
+    }
+
     [Fact]
     public void AnotherMatchBeginsOnTheMatchNotTheSeason()
     {
@@ -530,6 +547,44 @@ public class MatchGridTests
             ("Time Wasting", "Less Often", 0), ("Attacking Transition", "Counter-Attack", 1), ("Attacking Transition", "Hold Shape", 0), ("Defensive Transition", "Counter-Press", 1), ("Defensive Transition", "Regroup", -1), ("Creative Freedom", "More Disciplined", 0), ("Line of Engagement", "High Press", 1), ("Line of Engagement", "Low Block", -1), ("Line of Engagement", "Mid Block", 0),
             ("Line Behaviour", "Drop Off More", -1), ("Cross Engagement", "Invite Crosses", 0), ("Dribbling", "Discourage", 0), ("Shots from Distance", "Encourage", 0), ("Defensive Line", "Much Lower", -2), ("Overlaps", "Left", 1), ("Overlaps", "Balanced", 0), ("Pressing Trap", "Trap Outside", 0), ("Goal Kicks", "Long", 0), ("Pass Reception", "Pass Into Space", 0), ("Patience", "Work Ball Into Box", 0) })
         { int i = At(name); Assert.True(i >= 0, name); Assert.True(SetRule.Intent(i, said) == way, $"{name}, {said}: {SetRule.Intent(i, said)}"); }
+    }
+
+    // Owner 29 Dec 2026: "Impact on intensity needs to be clearer"
+    [Theory]
+    [InlineData("Tempo", "Much Higher", 2)] [InlineData("Tempo", "Lower", -1)] [InlineData("Tempo", "Standard", 0)] [InlineData("Trigger Press", "More Often", 1)] [InlineData("Trigger Press", "Much Less Often", -2)]
+    [InlineData("Defensive Transition", "Counter-Press", 1)] [InlineData("Defensive Transition", "Regroup", -1)] [InlineData("Tackling", "Get Stuck In", 1)] [InlineData("Tackling", "Stay on Feet", -1)]
+    [InlineData("Passing Directness", "Shorter", 0)] [InlineData("Defensive Line", "Much Higher", 0)] [InlineData("Time Wasting", "More Often", 0)] [InlineData("Attacking Transition", "Counter-Attack", 0)]
+    public void AnInstructionsArrowSaysWhatItDoesToTheIntensity(string name, string said, int way) => Assert.Equal(way, SetRule.Load(name, said));
+
+    [Fact]
+    public void EveryChoiceOfAnOpenListSaysWhatItDoesToTheIntensity()
+    {
+        var f = Late(); int i = Array.FindIndex(SetRule.All, a => a.Name == "Tempo"); Assert.Equal(new[] { -2, -1, 0, 1, 2 }, SetRule.Loads(i, f.Set[i]));
+        var l = MatchGrid.Lists(400, 400, 0, 0, 180, SetRule.Choices(i, f.Set[i]), 1, "choose:1:", 28, SetRule.Loads(i, f.Set[i])); Assert.Equal(4, All(l).Count(b => b.Sig?.StartsWith("lean") == true)); Assert.Single(All(l).Where(b => b.Text != null).Select(b => b.X).Distinct());
+    }
+
+    // Owner 29 Dec 2026: "It's really unclear when a player is injured"
+    [Fact]
+    public void EveryWayToASubstitutionSaysHowSharpHeIs()
+    {
+        // FM's own steps, 0 to 100; nothing known says nothing
+        foreach (var (v, step) in new[] { (double.NaN, 0), (0, 0), (1, 1), (14, 1), (15, 2), (29, 2), (30, 3), (44, 3), (45, 4), (60, 4), (61, 5), (72, 5), (73, 6), (84, 6), (85, 7), (100, 7) }) Assert.Equal(step, MatchGrid.SharpStep(v));
+        Assert.Equal(72, MatchGrid.SharpOf(72)); Assert.Equal(72, MatchGrid.SharpOf(7200)); Assert.True(double.IsNaN(MatchGrid.SharpOf(-1)) && double.IsNaN(MatchGrid.SharpOf(0)) && double.IsNaN(MatchGrid.SharpOf(99999)));
+        foreach (bool known in new[] { true, false })
+        {
+            var f = Late(); var s = MatchGrids.Tactic(f); if (!known) foreach (var q in f.Now.Home.Rest.Concat(f.Now.Away.Rest).Concat(s.Men.Select(m => m.M))) q.Sharp = double.NaN;
+            var us = f.Now.Of(f.Now.OursHome); var sub = us.Rest.First(m => m.Off <= 0 && !m.Hurt); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, f.Now.OursHome);
+            foreach (var (what, page) in new[] { ("Tactics", MatchGrid.ShapePage(s, f, 1704, 668)), ("the bench", MatchGrid.Strip(f, 2258, 94)), ("who comes on", MatchGrid.Man(f, us.Men[8], MatchStages.Paul(), false, w, h, true, null, "sub")), ("his card", MatchGrid.Man(f, sub, MatchStages.Paul(), true, w, h)) })
+                Assert.True(All(page).Any(b => b.Sig?.StartsWith("sharp") == true) == known, $"{what}, {(known ? "known" : "not known")}");
+        }
+    }
+
+    [Fact]
+    public void AKnockAndAnInjuryAreToldApartAndNeverOnlyByColour()
+    {
+        var m = new NowMan { Hurt = true }; Assert.Equal("Injured", m.Harmed); m.Harm = 1; Assert.Equal("Knock", m.Harmed); m.Harm = 2; Assert.Equal("Injured", m.Harmed);
+        Assert.Contains(All(MatchGrid.Inj(true, true)), b => b.Text == "Knock"); Assert.Contains(All(MatchGrid.Inj(false, true)), b => b.Text == "Injured"); Assert.NotNull(MatchGrid.Inj(true).Edge); Assert.Null(MatchGrid.Inj(false).Edge);
+        m.On = 60; var marks = MatchGrid.Signs(m); MatchGrid.Leave(marks, m, 0, w => w <= 60); Assert.Contains(marks, b => b.TipTitle == "Injured"); MatchGrid.Leave(marks, m, 0, w => w <= 24); Assert.Equal("Injured", Assert.Single(marks).TipTitle);
     }
 
     [Fact]

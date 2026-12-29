@@ -15,6 +15,9 @@ PositionIndicatorDetails in it (In Possession, Out of Possession, Both, and FM's
    its Text Scaling, as it does the body text;
  * at the right end of the stars' row two footprints, left and right, in the attribute scale's colour for each foot, as the bars
    on the player's profile are; under the mouse FM's own footedness lines (the word and the number out of 20).
+ * under the roles the box is one colour (DARK), and what its rows stand in has it too (owner, 28 Dec: "the white line cutting off
+   dm/pcm and the black player box", "are there also too colours in there?"). FM drew the stars on one dark and the name on black, each row with only its own
+   ground, and rounds each row to the screen's dots by itself: where two came out a dot apart, a line of the pitch showed through.
 Everything but the long names' size is set in the templates: no style rule is added.
 Not changed: the shirt FM draws under the mouse while a player is dragged, and the narrow pitch's unnamed shirts.
 
@@ -37,6 +40,7 @@ HIGH = ROLES + STARS + BAR
 FOOT, FOOT_GAP, FEET_END = (5.25, 10.5), 1.3, 2.6         # one footprint; between the two; after them
 ICON, SPOT = 12.0, 18.0                                   # the hover icon, as in the list; where it answers to the mouse
 ROUND = 1.0                                               # kept free round its picture: what rounding can take off a side
+DARK, FM_DARK = b'background-black', b'tactics-visualiser-player-bottom-border'          # what FM has behind the stars; behind the name
 AFTER = 2.5                                               # what stays free after the name
 NAME_ROOM = WIDE - SPOT - AFTER                           # the most a name can have (PitchNames.Room in the plugin is this less a unit)
 CARD = 'PlayerReportPreviewTooltipContent'
@@ -260,6 +264,18 @@ def _rows(t, src, style):
     for r in t.named('rating-and-cond'): _feet(t, src, style, r, UID + 200)      # during a match a rating stands in the stars' place
 
 
+def _ground(t):
+    """one dark under the roles: the name's row takes the stars' class, and so does what all rows stand in, which shows in any gap"""
+    bar = _only(t.with_class('tactics-visualiser-player-bottom'), 'name bar')
+    b = bytes(_data(t, bar)['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'])
+    was, new = (arg(STR_T, b'\x01' + vs(c)) for c in (FM_DARK, DARK))
+    if b.count(was) != 1: raise Unexpected('name bar in another colour')
+    _vf(t, bar, b.replace(was, new))
+    card = _only(t.with_class('tactics-position-details-layout'), 'box')
+    rows = _only((r for r in t.children(card) if _kind(t, r) == 'FMPitchPosition'), 'rows')
+    d = t.refs[rows]['data']; d['m_Classes'] = [*(d.get('m_Classes') or []), DARK.decode()]
+
+
 def _wide(t, style):
     """the marker's place stays FM's, which puts it on the pitch; the box is wider than it on both sides"""
     drag = _only(t.named('tactics-draggable'), 'box'); side = (FM_WIDE - WIDE) / 2
@@ -272,7 +288,7 @@ def _marker(ctx, name, *parts):
     src, fade = _open(ctx, 'TacticsPositionCombined'), _open(ctx, 'TacticsPositionDetailed')
     style = _face(ctx, t, src, fade) if 'face' in parts else Inline(ctx, t)
     if 'face' in parts: _wide(t, style)
-    if 'name' in parts: _name(t, src, style); _rows(t, src, style)
+    if 'name' in parts: _name(t, src, style); _rows(t, src, style); _ground(t)
     style.save(); t.save()
     return ' and '.join(parts)
 

@@ -105,12 +105,76 @@ public class ContinuePlanTests
     public void The_time_is_in_FMs_date(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.TimeIn(s));
 
     [Fact]
-    public void Sessions_are_told_once()
+    public void Another_teams_name_goes_without_the_clubs() { Assert.Equal("Under-21s", ContinuePlan.Side("Roda JC Kerkrade Under-21s", "Roda JC Kerkrade")); Assert.Equal("Jong Ajax", ContinuePlan.Side("Jong Ajax", "Ajax")); }
+
+    // The owner 29 Dec 2026, on a month's holiday with 0.52: "the fixtures clumped and them disappeared rather than showing a displaying a
+    // consistent frame of time". One reading was drawn all through it, and after its last day only days with a match were left
+    private static ContinueFacts Holiday(int gone)
     {
-        Assert.Equal(new[] { "Set pieces", "Attacking" }, ContinuePlan.Merge(new() { "Set pieces", "Attacking", "Set pieces" }));
-        Assert.Equal(new[] { "Defending, all day" }, ContinuePlan.Merge(new() { "Defending", "Defending", "Defending" }));
-        Assert.Equal(new[] { "Rest" }, ContinuePlan.Merge(new() { "Rest" }));
-        Assert.Equal("Under-21s", ContinuePlan.Side("Roda JC Kerkrade Under-21s", "Roda JC Kerkrade")); Assert.Equal("Jong Ajax", ContinuePlan.Side("Jong Ajax", "Ajax"));
+        var f = Continues.Day(); f.Days.Clear(); var on = new DateTime(2026, 11, 21);
+        for (int i = 0; i < 14; i++) { var d = new ContinueDay { Date = Of(on.AddDays(i)) }; d.Train("Attacking", 4); f.Days.Add(d); }
+        foreach (int i in new[] { 0, 4, 7, 11, 14, 18, 22, 25 })
+        {
+            var d = f.Days.FirstOrDefault(q => q.Date == Of(on.AddDays(i)));
+            if (d == null) f.Days.Add(d = new ContinueDay { Date = Of(on.AddDays(i)), Open = true });
+            d.Games.Add(new ContinueGame { Opp = new Named("Club " + i), At = "H", Time = "15:00" });
+        }
+        f.Today = Of(on.AddDays(gone)); f.Coming();
+        return f;
+    }
+    private static (int, int, int) Of(DateTime d) => (d.Year, d.Month, d.Day);
+
+    [Theory, InlineData(0), InlineData(2), InlineData(5), InlineData(12), InlineData(22), InlineData(30)]
+    public void The_same_stretch_of_days_shows_all_through_a_holiday(int gone)
+    {
+        var f = Holiday(gone); var first = new DateTime(2026, 11, 21).AddDays(gone);
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => Of(first.AddDays(i))), f.From(10).Select(d => d.Date));
+        foreach (var (look, w, h, n) in new[] { (Look_.Full, 1967f, 752f, 10), (Look_.Strip, 1967f, 334f, 10), (Look_.Side, 0f, 0f, 7), (Look_.Week, 1967f, 574f, 7) })
+        {
+            var page = ContinuePlan.Build(f, look, w > 0 ? w : ContinuePlan.Place(look, 2258, 945).W, h > 0 ? h : 885);
+            for (int i = 0; i < n; i++)
+            {
+                var on = first.AddDays(i); string said = string.Join("|", Words(Tile(page, "day" + i)));
+                Assert.Contains(on.Day.ToString(), said);
+                int day = (on - new DateTime(2026, 11, 21)).Days;
+                Assert.Equal(day is 0 or 4 or 7 or 11 or 14 or 18 or 22 or 25, said.Contains("Club "));        // on its own day, and only there
+                if (day > 13 && !said.Contains("Club ")) Assert.DoesNotContain("No events", said);              // not known isn't none
+            }
+        }
+    }
+
+    [Fact]
+    public void A_match_past_the_days_read_is_still_the_next()
+    {
+        var f = Holiday(12); Assert.Equal("Club 14", f.Next.Opp.Name); Assert.Equal((2026, 12, 5), f.NextDay);
+        f.Today = (2026, 12, 14); f.Coming(); Assert.Equal("Club 25", f.Next.Opp.Name);
+    }
+
+    [Fact]
+    public void A_newer_reading_is_taken_over_while_the_panel_is_up()
+    {
+        var f = Holiday(3); var note = new ContinueNote { Title = "New" }; f.Notes.Clear(); f.Notes.Add(note); f.Minutes = 600; int boards = f.Boards.Count, news = f.News.Count;
+        var r = Holiday(2); r.Days.RemoveAll(d => ContinuePlan.Number(d.Date) < ContinuePlan.Number(r.Today)); r.Days.Add(new ContinueDay { Date = (2026, 12, 8) }); r.Days[1].Sessions.Clear(); r.Days[1].Open = true;
+        r.NextForm = "LLLLL"; r.Shape = "3-4-3"; r.Notes.Clear(); r.Boards.Clear(); r.News.Clear(); r.Minutes = 0; var table = r.Table.ToList();
+        f.Take(r);
+        Assert.Equal((2026, 11, 24), f.Today); Assert.Equal(600, f.Minutes); Assert.Same(note, f.Notes.Single());      // what is heard while it is up stays
+        Assert.Contains(f.Days, d => d.Date == (2026, 12, 8)); Assert.Equal(table, f.Table); Assert.Equal(boards, f.Boards.Count); Assert.Equal(news, f.News.Count);
+        Assert.Equal(new[] { "Attacking" }, f.Days.Single(d => d.Date == (2026, 11, 24)).Sessions);       // a day FM left out this time keeps what was known
+        f.Coming(); Assert.Equal("Club 4", f.Next.Opp.Name); Assert.Equal("LLLLL", f.NextForm);
+    }
+
+    // The owner 29 Dec 2026: "Can this show the training schedule a bit cleaner?"
+    [Theory, InlineData(Look_.Full), InlineData(Look_.Strip)]
+    public void A_days_three_sessions_stand_in_order_in_their_kinds_colours_and_rest_is_words(int look)
+    {
+        var f = Continues.Day(); f.Days.Clear(); var d = new ContinueDay { Date = f.Today }; f.Days.Add(d);
+        d.Train("Pressing Trap", 4); d.Train("Rest", 300); d.Train("Light Conditioning", 302); d.Games.Add(new ContinueGame { Opp = new Named("PSG"), Team = "U21s", At = "H" });
+        var day = ContinuePlan.Build(f, look, 1967, look == Look_.Full ? 752 : 334).Kids.First(k => k.Key == "day0"); var all = day.Kids;
+        Bx Word(string s) => all.Single(k => k.Text == s);
+        Assert.True(Word("Pressing Trap").Y < Word("Rest").Y && Word("Rest").Y < Word("Light Conditioning").Y && Word("Light Conditioning").Y < Word("U21s, home").Y);
+        Assert.Equal(new[] { TrainingRule.Colour(TrainingRule.Kind.Tactics), TrainingRule.Colour(TrainingRule.Kind.Physical) }, all.Where(k => k.Kids?.Count == 1 && k.H == 26).Select(k => k.Kids[0].Fill.Value));
+        d.Games.Insert(0, new ContinueGame { Opp = new Named("Ajax"), At = "H", Time = "20:00" });          // a match of yours takes their place
+        var match = ContinuePlan.Build(f, look, 1967, look == Look_.Full ? 752 : 334).Kids.First(k => k.Key == "day0"); Assert.DoesNotContain(match.Kids, k => k.Text is "Rest" or "Pressing Trap"); Assert.Contains(match.Kids, k => k.Text == "U21s, home");
     }
 
     [Fact]

@@ -77,6 +77,8 @@ internal static class PageStay
     {
         if ((int)__0 != Binding || __instance == null) return;
         TabLists.Begins(__instance);
+        try { if (MatchDay.Whole(__instance.name) && (int)__instance.CurrentState != Active) { HomeTurn.Talks(); if (MatchDay.Comes(__instance.name) && PagePicture.Enters(__instance)) { Let(); return; } } }
+        catch (Exception x) { Note("a talk's way in: " + Hover.FirstLine(x.Message)); }
         if (_broken) return;
         try
         {
@@ -160,15 +162,16 @@ internal static class PageStay
 
     private static bool Shuts(Panel __0, bool __1)
     {
-        if (__0 != null) { PrefPage.Goes(__0.Pointer); TabLists.Shuts(__0); }
+        if (__0 != null) { MatchDay.Shuts(__0); PrefPage.Goes(__0.Pointer); TabLists.Shuts(__0); }
         if (_page == null || __0 == null || __0.Pointer != _at) return true;
         if (!__1) return !Keeps();
         Let();                                         // it is to go at once
         return true;
     }
 
-    private static bool Hides(Panel __instance)
+    private static bool Hides(Panel __instance, Panel.HideTransition __0)
     {
+        if (__instance != null && __0 == Panel.HideTransition.Close) MatchDay.Shuts(__instance);
         if (__instance != null) PrefPage.Goes(__instance.Pointer);
         return _page == null || __instance == null || __instance.Pointer != _at || !Keeps();
     }
@@ -199,6 +202,9 @@ internal static class PageStay
 
     internal static bool Moving => _page != null;
     internal static bool Has(VisualElement page) => _page != null && page != null && page.Pointer == _at;
+    // PageKeep, after 0.51.0: this page is still to be seen, whatever FM wants of it; it is out of FM's hands now
+    internal static bool Holding(VisualElement page) => Has(page) && Rule.Keeps;
+    internal static void Gone(VisualElement page) { if (Has(page)) { Told(); Back(); } }
     // Beneath: this page is on its way out, and the main screen under it is the one that is coming
     internal static bool Leaves(VisualElement page) => _page != null && _above && page != null && page.Pointer == _at;
 

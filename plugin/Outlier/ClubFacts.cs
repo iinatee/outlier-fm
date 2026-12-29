@@ -357,8 +357,14 @@ internal static class Spots
         return all == 11 ? string.Join("-", n.Where(q => q > 0)) : "";
     }
 
-    // keeper, the middle of the defence, its sides, and so on up: the order the data tile lists them in
-    internal static int Order(int mask) { var (r, s) = At(mask); return r < 0 ? 99 : r * 10 + (s == 0 ? 0 : s < 0 ? 1 : 2) + (r > 0 && (mask & RightOf) != 0 ? 1 : 0); }
+    // The one order an eleven is listed in, everywhere: line by line from the keeper to the strikers, each from the right of the pitch to the left, the wing-backs in
+    // one line with the defensive midfielders (owner 29 Dec 2026, of 0.52: "These would typically be listed from right to left, defensive to offensive").
+    // side: where he stands among those in his place, left (-1) to right (1), when the position itself doesn't say
+    internal static int Order(int mask) => Order(mask, null);
+    internal static int Order(int mask, int? side)
+    {
+        var (r, s) = At(mask); if (r < 0) return 999; int within = s != 0 ? 0 : (mask & LeftOf) != 0 ? -1 : (mask & RightOf) != 0 ? 1 : side ?? 0; return (r is 2 or 3 ? 2 : r) * 10 + 5 - s * 3 - within;
+    }
 
     internal static uint Colour(int mask) => At(mask).Row switch { 0 => Olr.Keeper, 1 => Olr.Defence, 2 or 3 => Olr.Midfield, 4 or 5 => Olr.Attacking, 6 => Olr.Forward, _ => Olr.EdgeStrong };
 

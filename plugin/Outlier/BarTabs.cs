@@ -35,6 +35,9 @@ internal static class BarTabs
     // They are in the bar at this moment
     internal static bool On { get; private set; }
 
+    // The one that is open (Glide)
+    internal static VisualElement LitFrame => On && _open >= 0 && _open < Tabs.Count ? Tabs[_open].Frame : null;
+
     // page: gone from the screen, the tabs go. button: its main page's button in the list ("OlrDataHubButton"). press: the tab's place.
     // names: "Competition Analytics|Competition" is the second where a long club name leaves too little room for the first
     internal static void Show(VisualElement page, string button, string[] names, int open, Action<int> press)

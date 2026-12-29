@@ -25,6 +25,8 @@ FMTacticsPanel.SetPitchSlotsToPositions	ok
 FixedAspectGridLayoutElement.UpdateCellSize	ok
 FloatingElement.Hide	ok
 FloatingElement.Show	ok
+GameInteropSubsystem.UpdateChannelData	ok
+GamePlugin.SendEvent	ok
 GameSubsystems.Clear	ok
 GenericClickedHandler.HandleClicked	ok
 GridLayoutElementBase.<.ctor>b__264_0	ok
@@ -52,6 +54,7 @@ PanelAnimator.Advance	ok
 PanelAnimator.Play	ok
 PanelHistoryManager.OnHistoryIndexChanged	ok
 PanelHistoryManager.OnPanelOpening	ok
+PanelHistoryManager.OpenPanel	ok
 PanelHistoryManager.ReturnToPanel	ok
 PanelManager.OnOpenPanelEvent	ok
 PanelManager.PanelClosed	ok
@@ -69,6 +72,7 @@ StreamedListView.BindToData	ok
 StreamedListView.SetList	ok
 TabGroup.RemoveClosingTab	ok
 TeamReferenceDataHandler.HandleClicked	ok
+VirtualisationController.BuildView	ok
 Visuals.Show	ok
 WrappedObjectList.BindToData	ok
 WrappedObjectList.SetList	ok

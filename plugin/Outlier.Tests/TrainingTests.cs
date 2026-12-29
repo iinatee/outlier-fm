@@ -187,6 +187,76 @@ public class TrainingTests
             Assert.Contains(All(p), b => b.Text?.StartsWith("Reading") == true);
     }
 
+    // The owner, 28 Dec 2026 22:02, on 0.49.0: "There's also nowhere to select trait training."; FM's own page had it, the weaker foot and the rest behind "Actions"
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void A_trait_the_weaker_foot_and_FMs_actions_can_be_chosen_for_the_player_looked_at(float w, float h)
+    {
+        var f = Trainings.Facts(); foreach (var x in f.Men) x.Src = new object(); var m = f.Men[8]; m.Traits = new() { "Plays One-Twos", "Shoots With Power" };
+        List<Bx> Of(string tab = "") => All(TrainingPeople.Individual(f, new TrainLook { Man = m.Id, Tab = tab }, w, h)).ToList();
+        foreach (var (trait, says, learns) in new[] { ("", "None", "Trait Training"), ("Tries Killer Balls Often", "Tries Killer Balls Often", "Trait Training: Learning"), ("Plays One-Twos", "Plays One-Twos", "Trait Training: Unlearning") })
+        {
+            m.Trait = trait; var all = Of(); var acts = all.Where(b => b.Act != null && ReferenceEquals(b.Act.On, m.Src)).Select(b => b.Act).ToList(); Assert.Contains(all, b => b.Text == learns); Assert.Contains(all, b => b.Text == says);
+            Assert.Single(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
+            Assert.All(acts.Where(a => a.Told != ""), a => Assert.StartsWith(m.Id + " ", a.Key));      // how a press is known to be about this player (TrainingRead.Picked)
+            var listed = Of("traits"); foreach (string s in m.Traits.Append(trait == "" ? "Plays One-Twos" : trait)) Assert.Contains(listed, b => b.Text == s);
+        }
+    }
+
+    // 22:02: "Clicking development > training on a player needs to take you to that player's individual training row, smoothly."
+    [Fact]
+    public void The_chosen_players_row_is_in_view_for_everyone_in_the_list()
+    {
+        var f = Trainings.Facts();
+        foreach (var (w, h) in new[] { (2030f, 867f), (1980f, 800f) }) foreach (string sort in new[] { "", "rating", "name" })
+        {
+            var men = TrainingPeople.Men(f, new TrainLook { Sort = sort });
+            for (int i = 0; i < men.Count; i++)
+            {
+                var b = All(TrainingPeople.Individual(f, new TrainLook { Man = men[i].Id, Sort = sort, Turn = 3 }, w, h)).Single(x => x.Rows > 0); Assert.Equal(3, b.Turn);
+                Assert.InRange(b.To, 0, Math.Max(0, b.Rows * b.RowH - b.H)); Assert.True(i * b.RowH >= b.To - 0.01f && (i + 1) * b.RowH <= b.To + b.H + 0.01f, $"row {i} at {b.To}");
+            }
+        }
+        Assert.Equal(0, TrainingRule.Into(3, 5, 56, 700)); Assert.Equal(0, TrainingRule.Into(-1, 50, 56, 700)); Assert.Equal(50 * 56 - 700, TrainingRule.Into(49, 50, 56, 700));
+    }
+
+    // The owner, 29 Dec 2026 01:30, on 0.51: "You also can't easily import downloaded/installed schedules.", and the names in that menu were cut
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void Schedules_can_be_imported_from_the_weeks_menu_and_every_name_is_whole(float w, float h)
+    {
+        var f = Trainings.Facts();
+        foreach (var week in f.Weeks) foreach (var g in f.Plans) foreach (int files in new[] { -1, 0, 44 })
+        {
+            var all = All(TrainingPlan.Build(f, new TrainLook { Menu = "plan:" + week.Key, Kinds = g.Name, Files = files }, w, h)).ToList();
+            foreach (var p in g.All) Assert.Contains(all, b => b.Text == p.Name);
+            Assert.Single(all, b => b.Do == "import"); Assert.Single(all, b => b.Do == "own"); Assert.Equal(files == 0 ? 1 : 0, all.Count(b => b.Do == "folder")); Assert.DoesNotContain(all, b => b.Text?.Contains('\u2026') == true);
+        }
+    }
+
+    [Fact]
+    public void A_schedule_is_named_without_its_group_where_the_group_stands_beside_it()
+    {
+        Assert.Equal("In Possession", TrainingRule.Short("Tactical Focus - In Possession", "Tactical Focus")); Assert.Equal("Late", TrainingRule.Short("Late", "Pre-Season")); Assert.Equal("Pre-Seasonal", TrainingRule.Short("Pre-Seasonal", "Pre-Season"));
+        Assert.Equal("Pre-Season Late", TrainingRule.Short("Pre-Season Late", "Pre-Season")); Assert.Equal("Tactical Focus", TrainingRule.Short("Tactical Focus", "Tactical Focus")); Assert.Equal("Own", TrainingRule.Short("Own", "")); Assert.Equal("", TrainingRule.Short(null, null));
+        Assert.Equal(("aa bb", "cc"), TrainingRule.Two("aa bb cc", s => s.Length <= 5)); Assert.Equal(("abcdefgh", ""), TrainingRule.Two("abcdefgh", s => s.Length <= 5)); Assert.Equal(("", ""), TrainingRule.Two("", _ => true));
+    }
+
+    [Fact]
+    public void Schedule_files_are_counted_straight_in_the_folder_and_a_missing_one_has_none()
+    {
+        string at = Path.Combine(Path.GetTempPath(), "olr-schedules-" + Guid.NewGuid().ToString("N")); Assert.Equal(0, TrainingFiles.Count(at));
+        try { Directory.CreateDirectory(Path.Combine(at, "in")); File.WriteAllText(Path.Combine(at, "a.fmf"), ""); File.WriteAllText(Path.Combine(at, "b.txt"), ""); File.WriteAllText(Path.Combine(at, "in", "c.fmf"), ""); Assert.Equal(1, TrainingFiles.Count(at)); } finally { Directory.Delete(at, true); }
+    }
+
+    // At the first opening after a load only the next match was in the calendar: the other side comes after all the rest, and nobody waited for it
+    [Fact]
+    public void A_match_without_its_other_side_is_waited_for()
+    {
+        Assert.True(TrainingRule.Awaited(new TrainSlot { No = 1, Type = 500 })); Assert.True(TrainingRule.Awaited(new TrainSlot { No = 1 })); Assert.False(TrainingRule.Awaited(new TrainSlot { No = 1, Type = 500, Opp = new Named("Lugano") }));
+        foreach (int t in new[] { 0, 107, 304, 401, 402 }) Assert.False(TrainingRule.Awaited(new TrainSlot { No = 1, Type = t })); Assert.False(TrainingRule.Awaited(new TrainSlot()));
+    }
+
     // The runner on 0.49.0, 28 Dec 2026: after a session was set, or Undo, "the calendar goes EMPTY". The calendar's ground was made again (Undo is on it) and came last, over the days
     [Fact]
     public void A_tile_made_again_goes_back_to_its_place()

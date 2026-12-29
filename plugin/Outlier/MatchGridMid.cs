@@ -49,7 +49,7 @@ internal static partial class MatchGrid
         }
         foreach (var e in n.Events) { spots.Add(new TipSpot { X = At(e.Minute), Y = e.Home ? mid - half / 2 : mid + half / 2, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }); sig.Append((int)e.Kind).Append(e.Minute); }
         if (spots.Count > 0) b.Add(new Bx { W = iw, H = ih, Spots = spots, Sig = sig.ToString() });
-        for (int m = 0; m <= to; m += to > 90 || iw < 230 ? 30 : 15) if (m != 45 || to == 45) T(b, At(m) - 40 + (m == 0 ? 40 : m == to ? -40 : 0), ih - 1, 80, m == to && end != null ? end : m + "'", 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0));
+        for (int m = 0; m <= to; m += to > 90 || iw < 230 ? 30 : 15) if ((m != 45 || to == 45) && (m == 0 || m == to || end == null || iw * (to - m) / to >= Wide(end, 12) + 16)) T(b, At(m) - 40 + (m == 0 ? 40 : m == to ? -40 : 0), ih - 1, 80, m == to && end != null ? end : m + "'", 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0));
         if (to > 45) T(b, At(45) - (iw < 380 ? 11 : 40), ih - 1, iw < 380 ? 22 : 80, iw < 380 ? "HT" : "Half-time", 12, Grey, false, 0).Fill = Back;
     }
 
@@ -131,7 +131,7 @@ internal static partial class MatchGrid
     // ---- what happened -------------------------------------------------------------------------------------------------------------------------------------------
 
     // some, aside, shot: after a half or the whole of it: which of them, in the order they came, what is said of them, and how a shoot-out ended
-    private static void Events(Bx page, StageFacts f, float x, float y, float w, float h, IEnumerable<NowEvent> some = null, string aside = null, (int Home, int Away)? shot = null)
+    private static void Events(Bx page, StageFacts f, float x, float y, float w, float h, IEnumerable<NowEvent> some = null, string aside = null, (int Home, int Away)? shot = null, float least = 11.5f)
     {
         var n = f.Now; var l = (some ?? n.Events).Where(e => e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var t = Panel(page, "events", x, y, w, h, "Events", aside != null ? aside : l.Count == 0 ? "" : l.Count.ToString(Inv)); float iw = w - 2, ih = h - 2 - HeadH - 4; if (l.Count == 0 && shot == null) { Nothing(t, w, h, some != null ? "No goals, cards or changes" : "No events yet"); return; } int all = l.Count + (shot != null ? 1 : 0);
         int fit = Math.Max(1, (int)(ih / 28)); if (some != null && all > fit) fit = Math.Max(fit, (int)(ih / 25)); float rh = all > fit ? some != null ? 25 : 28 : Math.Min(32, ih / fit); var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih }); int a = 0, c = 0; if (all > fit) { b.Scrolls = true; b.Sig = "events"; }
@@ -140,7 +140,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < rows.Count; i++)
         {
             var (e, what) = rows[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool goal = NowTable.Scores(e); T(r, 8, mid - 9.5f, 32, e.Minute + "'", 13, Grey, false, 1); Crest(r, 48, mid, 17, n.Of(e.Home).Team); float ww = Room(what, Body); T(r, 73, mid - 9.5f, ww, what, Body, goal ? White : Ink, goal);
-            string who = e.Kind == NowKind.Goal && e.Assist != "" ? $"{e.Who}, assist {e.Assist}" : e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; string whole = who; if (e.Kind is NowKind.Goal or NowKind.Sub && Room(who, 11.5f) > room && e.Who != "" && !e.Who.EndsWith(" changes", StringComparison.Ordinal)) who = e.Who; while (z > 9.5f && Room(who, z) > room) z -= 0.5f; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (whole != who) { o.TipTitle = what; o.Tip = new() { ("", whole) }; }
+            string who = e.Kind == NowKind.Goal && e.Assist != "" ? $"{e.Who}, assist {e.Assist}" : e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; string whole = who; if (least < 11.5f && e.Kind == NowKind.Goal && e.Assist != "" && Room(who, 11.5f) > room) who = $"{e.Who} ({e.Assist})"; if (e.Kind is NowKind.Goal or NowKind.Sub && Room(who, least) > room && e.Who != "" && !e.Who.EndsWith(" changes", StringComparison.Ordinal)) who = e.Who; while (z > 9.5f && Room(who, z) > room) z -= 0.5f; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (whole != who) { o.TipTitle = what; o.Tip = new() { ("", whole) }; }
         }
         if (shot is { } q) { var r = b.Add(new Bx { Y = rows.Count * rh, W = iw, H = rh }); if (rows.Count > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool up = q.Home > q.Away; if (q.Home != q.Away) Crest(r, 48, mid, 17, n.Of(up).Team); T(r, 73, mid - 9.5f, 110, $"Penalties, {q.Home}-{q.Away}", Body, White, true); if (q.Home != q.Away) ReportPlan.Fit(r, 190, mid - 9, iw - 202, n.Of(up).Short + " won", 13, White, false, 1); }
     }
@@ -189,7 +189,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; if (faces) { float d = Math.Min(25, rh - 3); Faced(r, 12, mid - d / 2, d, m, n); } else Crest(r, 12, mid, 17, n.Of(m.Home).Team); Icon(r, fx, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, fx + 21, mid, nw, m.Says, Body, White);
-            float room = iw - fx - 21 - nw - 24, z = 13; while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, fx + 21 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
+            float room = iw - fx - 21 - nw - 24, z = 13; var did = Deeds(m, 18, Math.Min(room, iw * 0.4f)); if (did.Count > 0) { float dw = Long(did); foreach (var q in did) { q.X += iw - 12 - dw; q.Y += R(mid - 9); r.Add(q); } why = Rest(why); room -= dw + 7; if (why == "" || ShapeRule.Within(why, room, 11) is var kept && Wide(kept, 11) > room) continue; } while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, fx + 21 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
         }
     }
 

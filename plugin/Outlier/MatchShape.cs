@@ -25,7 +25,7 @@ namespace Outlier;
 //  * On the grid ([Views] MatchGrid; MatchGridShape.cs) the lists are replaced by every instruction and the match's own figures: FM's lists of choices for them
 //    are read and pressed by MatchSet.cs. Too little room for that, or a fault in it: the two lists as before.
 // [Views] TacticsPage. Log: "matchshape:".
-internal static class MatchShape
+internal static partial class MatchShape
 {
     private const string Part = "matchshape";
     private const float Hold = 0.12f, Patient = 6f, Veil = 1.4f;
@@ -42,7 +42,7 @@ internal static class MatchShape
         public MatchNow.Feed<Said> Men; public Field Field; public Dictionary<int, int> Stand; public float FieldAt, MarksAt; public int Pitches; public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new();
         public int Squad = -1, MenAt = -1, Pitch = -1, Asked = -1, Mentality = -1; public float StillAt = -1, ReadAt;
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
-        public void Up() { Field?.P.End(); Field = null; Stand = null; FieldAt = 0; }                           // FM's pitch is gone, and with it the places it was asked from
+        public void Up() { Field?.P.End(); Field = null; Stand = null; FieldAt = 0; Healed(); }                           // FM's pitch is gone, and with it the places it was asked from
         public void End() { A.End(); Now?.End(); Tweaks?.End(); Men?.End(); Up(); }
     }
 
@@ -55,7 +55,7 @@ internal static class MatchShape
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
-    private static (string What, int Frame) _shut; private static bool _gridOff;
+    private static bool _gridOff;
     private static bool GridOn => MatchNow.GridOn && !_gridOff;
     // Either of the two pages, whole or one part of it
     private static Bx Whole(Page p, State s, float w, float h) => p.Grid ? MatchGrid.ShapePage(s.F, s.M.Stage.F, w, h) : MatchShapePlan.Build(s.F, w, h);
@@ -64,7 +64,7 @@ internal static class MatchShape
     private static string[] Here(string raw) => raw switch
     {
         "left" => new[] { "seats", "worth" }, "eleven" => new[] { "own" }, "bench" => new[] { "seats" }, "band" => new[] { "mom", "events" }, "pitch" => new[] { "own", "net", "heat" }, "best" or "squad" => new[] { "own", "seats" }, "advice" => new[] { "dugout" },
-        "set" => new[] { "in", "out", "menu" }, "worth" or "work" or "stats" or "shots" => new[] { raw }, _ => Array.Empty<string>()
+        "set" => new[] { "in", "out", "work", "menu" }, "worth" or "work" or "stats" or "shots" => new[] { raw }, _ => Array.Empty<string>()
     };
     private static readonly HashSet<string> Fresh = new();
 
@@ -470,7 +470,7 @@ internal static class MatchShape
     {
         var q = new Said(); var n = q.N; n.Row = row;
         a.Num(row, "SquadNumber", x => n.No = (int)x); u.Num(row, "PlayerTeamSelectionIndex", x => q.Slot = (int)x); u.Yes(row, "IsSub", v => q.Sub = v);
-        u.Num(row, "Condition", x => n.Fit = x); u.Text(row, "Performance", x => n.Doing = x.Length is > 1 and < 40 ? NowRule.Plain(x) : "");
+        u.Num(row, "Condition", x => n.Fit = x); u.Num(row, "Sharpness", x => n.Sharp = MatchGrid.SharpOf(x)); u.Text(row, "Performance", x => n.Doing = x.Length is > 1 and < 40 ? NowRule.Plain(x) : "");
         u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => n.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", x => n.MoodLevel = x);
         u.Yes(row, "RedCardedInMatch", v => n.Red = v); u.Num(row, "TacticsUnavailabilityStatus", x => q.Out = (int)x);
         a.Text(row, "Person.PositionCombinedString", x => q.Plays = x); a.Num(row, "Person.averagerating", x => q.Season = NowRule.Mark(x), false); a.Num(row, "Person.PlayingTimeHappinessLevel", x => q.Step = ShapeRule.Happy(x), false);
@@ -532,7 +532,7 @@ internal static class MatchShape
 
     private static void Read(Page p, State s, float now)
     {
-        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Places(s, now, until);
+        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Hurts(s); Places(s, now, until);
         if (There(p) && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         if (p.Grid && There(p))
         {
@@ -586,7 +586,7 @@ internal static class MatchShape
             bool on = side.Men.Exists(x => x.No == q.N.No); var man = on ? side.Men.Find(x => x.No == q.N.No) : side.Rest.Find(x => x.No == q.N.No); if (man == null) continue;
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new ShapeMan());
             // FM's bar says -1 of a man who came on: until the pitch has been read (again, each time the page opens) his place isn't known
-            one.M = man; one.Slot = on && (q.Sub || man.On > 0) && q.Slot < 0 ? ShapeMan.Unsaid : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
+            one.M = man; one.Slot = on && (q.Sub || man.On > 0) && q.Slot < 0 ? ShapeMan.Unsaid : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) { man.Hurt = true; if (man.Harm == 0) man.Harm = q.Out + 1; }
             if (q.Plays != "") one.Plays = q.Plays; if (!double.IsNaN(q.Season)) one.Season = q.Season; one.HappyLevel = q.Step; one.Happy = Happy(q.Step);
         }
         // the pitch knows better, and of everybody: FM's bar leaves a man out while a change of him waits
@@ -707,7 +707,7 @@ internal static class MatchShape
             if (what.StartsWith("tip:")) { MatchNow.Answer(what); return; }
             if (what.StartsWith("choose:") && what.Split(':') is { Length: 3 } c && int.TryParse(c[1], out int i) && int.TryParse(c[2], out int to)) { g.Menu = ""; p.Set?.Choose(i, to); p.Again = true; return; }
             if (MatchNow.Choose(s.M, what)) { p.Again = true; return; }
-            if (what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Beat.Count))) { p.Card.Shut(); return; }
+            if (what.StartsWith("man:") && p.Card.Open == what) { p.Card.Shut(); return; }
         }
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
@@ -835,8 +835,8 @@ internal static class MatchShape
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
         // his page stands beside the others here: a press next to it puts it away
-        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position) && !MatchNow.InWindow(p.Host, e.target)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } });
-        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
+        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position) && !MatchNow.InWindow(p.Host, e.target)) p.Card.Leave(); });
+        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && !p.Card.Stays && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {

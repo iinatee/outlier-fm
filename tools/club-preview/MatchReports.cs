@@ -97,11 +97,18 @@ internal static class MatchReports
     internal static IEnumerable<(string, bool Talk, DayFacts)> Spoken()
     {
         yield return ("day-t-half", true, Talk(false)); yield return ("day-t-full", true, Talk(true)); { var f = Talk(false); f.Ready = false; f.Groups = Array.Empty<string>(); f.Says.Clear(); f.More.Clear(); yield return ("day-t-half-first", true, f); }
+        { var f = Interview(); f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last")); f.Says.Clear(); f.Question = ""; f.Done = true; yield return ("day-i-over-done", false, f); }
         yield return ("day-i-over", false, Interview()); { var f = Interview(); f.Said = f.Says[0].In[1].Text; f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last, and the lads deserve all the praise that is coming their way after a result like this one")); yield return ("day-i-over-said", false, f); }
         // nobody has been spoken to: as the match left them
         { var f = Interview(); f.Us.Eleven.Clear(); f.Us.Bench.Clear(); MatchGrid.Played(f, f.Report); yield return ("day-i-over-left", false, f); }
         // the match was left to FM: only what they ask, and the score
         { var f = Interview(); f.Report = null; f.Bare = true; f.Us.Eleven.Clear(); f.Us.Bench.Clear(); yield return ("day-i-over-bare", false, f); }
+        // the owner's club, before a match: what stands in the middle alone
+        {
+            var f = Interview(); f.Report = null; f.Bare = f.OursHome = true; f.Over = false; f.Score = ""; f.Us.Eleven.Clear(); f.Us.Bench.Clear(); f.Home = new(); f.Home.H.Team = MatchStages.P("Arsenal", "e_ars"); f.Home.H.One = 0xDB0007; f.Home.H.Two = 0xFFFFFF; f.You.Ref = "x_you"; f.Asker = MatchStages.P("Jim Ward", "j_ward"); f.Paper = "ITV Sport"; f.Asked = 2; f.Of = 3;
+            f.Question = "Everton have been hard to beat away from home this season. How do you plan to break them down?"; f.Past.Clear(); f.Past.Add(("How important is a good start today?", "Very. We want the crowd behind us from the first minute.")); f.Says.Clear();
+            f.Says.AddRange(MatchDays.Three(new[] { "We've worked on it all week, and I believe we have the players to hurt anybody.", "If we move the ball quickly the chances will come. They always do here." }, new[] { "We respect what they do, but we'll concentrate on our own game." }, new[] { "They'll sit deep and make it ugly. It's up to us to deal with it.", "I'd rather talk about that after the match." })); yield return ("day-i-everton", false, f);
+        }
     }
     private static DayFacts Talk(bool over)
     {

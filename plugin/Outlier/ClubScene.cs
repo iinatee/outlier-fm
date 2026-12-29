@@ -45,10 +45,12 @@ internal sealed class Bx
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
-    public bool Scrolls;
+    public bool Scrolls, FromEnd;              // FromEnd: it opens at its last line, and goes there again when one is added
     // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
     // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
     public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;
+    // Where the list is to stand, once for each new Turn (0: it stays where it is): someone comes to the page for one of its rows
+    public float To; public int Turn;
     public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip
     // A pizza's slices, for the light under the mouse (25 Dec 2026); Glow: a name for the pizza within the page, where a table has rows about its
     // slices. Those have the same Glow; Of and From are the slice's key: Of lights up with it, and the mouse on From lights it
@@ -72,7 +74,7 @@ internal sealed class Bx
     internal Bx Zoom(float k)
     {
         if (k == 1) return this;
-        X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k;
+        X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k; To *= k;
         if (Draw is { } d) Draw = p => d(new Lens(p, k));
         Pie?.Zoom(k);
         if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }
@@ -110,6 +112,8 @@ internal sealed class TipSpot
 internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = "", Offer = "", After = ""; public bool? Can; public bool Main; public object Desk; public string Kind => Cell != "" ? Cell : Own != "" ? Own : Id.ToString();
     // 0.49, the Training pages: Own is one of FM's own drop-downs by the number of its template, With what it looks for by name beside On (as "person");
     // Bare: nothing of ours is drawn for it, as the page has drawn what is seen underneath
+    // Told: what the page calls it, to hear when something was chosen in it (FmButton.Chosen)
+    public string Told = ""; public string Groups = "";      // Groups: with Id 0, which of FM's lists of actions the menu has, by its number
     public string Own = ""; public (string Name, object Value)[] With; public bool Bare; }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.

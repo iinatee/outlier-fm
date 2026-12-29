@@ -125,7 +125,7 @@ public class CompSitePlanTests
     {
         var all = Comps.Pages().SelectMany(p => All(p.Item2)).Where(b => b.Do != null).Select(b => b.Do).Distinct().ToList();
         foreach (var go in new[] { "go:stages", "go:stats", "go:awards", "go:fixtures", "go:news", "tab:bosses", "tab:clubs", "news:0", "round:0" }) Assert.Contains(go, all);
-        Assert.All(all, d => Assert.True(d.StartsWith("go:") || d.StartsWith("tab:") || d.StartsWith("news:") || d.StartsWith("round:"), d));
+        Assert.All(all, d => Assert.True(d.StartsWith("go:") || d.StartsWith("tab:") || d.StartsWith("news:") || d.StartsWith("round:") || d.StartsWith(MatchLinkRule.Do), d));
         Assert.All(Comps.Pages().SelectMany(p => All(p.Item2)).Where(b => b.Do != null), b => Assert.True(b.Lit, b.Do));
     }
 

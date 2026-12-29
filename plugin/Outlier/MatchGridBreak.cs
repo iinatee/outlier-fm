@@ -94,8 +94,8 @@ internal static partial class MatchGrid
     // The eleven who began, as they stood, then those who came on, as they came
     internal static List<NowMan> Took(NowFacts n, bool home)
     {
-        var s = n.Of(home); var all = s.Men.Concat(s.Rest.Where(m => m.On > 0 || m.Off > 0)).ToList();
-        return all.Where(m => m.On <= 0).OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).Concat(all.Where(m => m.On > 0).OrderBy(m => m.On).ThenBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No)).ToList();
+        var s = n.Of(home); var all = s.Men.Concat(s.Rest.Where(m => m.On > 0 || m.Off > 0 || m.Came)).ToList();
+        return all.Where(m => m.On <= 0 && !m.Came).OrderBy(NowRule.Stands).ThenBy(m => m.No).Concat(all.Where(m => m.On > 0 || m.Came).OrderBy(m => m.On).ThenBy(NowRule.Stands).ThenBy(m => m.No)).ToList();
     }
 
     // Who had the most of it, in words and whole: of the spells, those nobody had left out
@@ -175,7 +175,7 @@ internal static partial class MatchGrid
     {
         var n = r.Now; var m = r.Best; var t = Panel(page, "star", x, y, w, h, r.Star == m && m != null || !r.Settled ? "Player of the match" : "Highest rating"); float iw = w - 2; if (m == null) { Nothing(t, w, h, r.Settled ? "No ratings" : ""); return; }
         const float bh = 98, pw = 72, ph = 80; var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); b.Add(new Bx { X = 12, Y = 9, W = pw, H = ph, Fill = Olr.Lifted, Edge = Olr.Edge, Round = 6 }); b.Add(new Bx { X = 14, Y = 11 + (ph - pw) / 2, W = pw - 4, H = pw - 4, Face = m.P });
-        float nx = 12 + pw + 14, room = iw - 12 - nx; Icon(b, nx, 25, m.P); Called(b, nx + FaceIcon + 5, 25, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 16, White); string did = Why(m); ReportPlan.Fit(b, nx, 36, room, ShapeRule.Within(did == "" ? n.Of(m.Home).Short : did, room, 11.5f), Body, Soft); Rating(b, nx + 42, 72, MarkOf(r, m), "mark");
+        float nx = 12 + pw + 14, room = iw - 12 - nx; Icon(b, nx, 25, m.P); Called(b, nx + FaceIcon + 5, 25, room - FaceIcon - 5, m.P.Is && (m.Shirt == "" || Room(m.P.Name, 14) <= room - FaceIcon - 5) ? m.P.Name : m.Says, 16, White); string did = Why(m); var deeds = Deeds(m, 20, room - 50); if (deeds.Count > 0) { did = Rest(did); foreach (var q in deeds) { q.X += nx + 50; q.Y += 62; b.Add(q); } } ReportPlan.Fit(b, nx, 36, room, ShapeRule.Within(did == "" ? n.Of(m.Home).Short : did, room, 11.5f), Body, Soft); Rating(b, nx + 42, 72, MarkOf(r, m), "mark");
         Hr(t, 12, HeadH + bh, iw - 24); Pie(t, r.Stage, m, new StageMan { Settled = true }, false, Rated(n), 0, HeadH + bh + 2, iw, h - 2 - HeadH - bh - 4, 8);
     }
 

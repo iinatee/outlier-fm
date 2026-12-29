@@ -31,6 +31,7 @@ Work on copies of FM's bundles, made while FM is closed.
 | `skin/variants/16x9/`, `builder/variants.py` | What 16:9 has in place of the 21:9 files |
 | `builder/engine.py`, `builder/patches.py` | The patching engine, and the patches with their command line |
 | `builder/installer.py` | Installs the skin and layouts with Python, for development |
+| `builder/skinversion.py` | The version. A new one goes there and into `plugin/Outlier/Plugin.cs`; then run `python tools/bootmark.py` |
 | Other files in `builder/` | The patches of one screen or area each, such as `tactics.py` |
 | `app/` | The app people download: installs, updates and uninstalls Outlier ([how to build it](../app/README.md)) |
 

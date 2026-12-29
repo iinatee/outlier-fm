@@ -188,10 +188,12 @@ internal static class StaffOffersPlan
         string age = o.Age == "" ? "" : $"{o.Age} years old", club = o.Club.Is ? o.Club.Name : o.Age == "" ? "" : "free agent", who = age == "" ? club : club == "" ? age : $"{age}, {club}";
         T(t, px + 72, 45, iw - 72, Fits(who, iw - 72, 13.5f), 13.5f, Soft);
         float at = 86, half = (iw - 24) / 2;
+        // as wide as the job is long, so that it stands whole ("Head of Youth Development"); the two beside it are short
+        float wide = Math.Clamp(Full(o.Job, 13.5f, true) + 48, half, iw - 24 - 190);
         void Two_(int c, int r, string a, string b)
         {
-            float part = a == "Job" ? 0.2f : 0.45f; b = b == "" ? "-" : b;
-            Pair(t, px + c * (half + 24), at + r * 30, half, a, Fits(b, half * (1 - part), 13.5f, true), b == "-" ? Mute : Txt, 30, part);
+            float cw = c == 0 ? wide : iw - 24 - wide, part = a == "Job" ? 44 / cw : c == 0 ? 0.45f : 100 / cw; b = b == "" ? "-" : b;
+            Pair(t, px + c * (wide + 24), at + r * 30, cw, a, Fits(b, cw * (1 - part), 13.5f, true), b == "-" ? Mute : Txt, 30, part);
         }
         Two_(0, 0, "Job", o.Job); Two_(1, 0, "Reputation", o.Standing); Two_(0, 1, "Wage", o.Wage); Two_(1, 1, "Compensation", d.Fee); at += 74;
         Head3(t, px, at, iw, "Status"); at += 24; T(t, px, at, iw, Fits(d.Status == "" ? "Not known" : d.Status, iw, 15, true), 15, o.Answer ? Amber : o.Over || d.Status == "" ? Mute : White, true); at += 36;
@@ -205,10 +207,14 @@ internal static class StaffOffersPlan
         if (now.Count == 0) T(t, px, at + 4, iw, j.Known ? "Nobody has this job." : "FM lists no places and no staff for this job.", 13.5f, j.Known ? Soft : Mute);
         float rh = Math.Min(34, room / Math.Max(1, now.Count));
         if (rh < row) { rh = row; to = t.Add(new Bx { X = px, Y = at, W = iw, H = room, Scrolls = true, Sig = j.Name }); rw = iw - Slim; at = 0; px = 0; }
+        // everybody's job is the one named above: said once, and the names have the room
+        bool jobs = now.Any(m => m.Job != j.Name && m.Job != j.Title);
         foreach (var m in now)
         {
             to.Add(new Bx { X = px, Y = at, W = rw, H = 1, Fill = Olr.Rule }); float mid = at + rh / 2, ex = px + rw;
-            Man(to, l, px, mid, rw - 326, m, 0, 13.5f); T(to, ex - 316, mid - 9.5f, 145, Fits(m.Job, 145, 13), 13, Soft); T(to, ex - 170, mid - 9.5f, 80, m.Wage == "" ? "-" : m.Wage, 13, Txt, false, 1); T(to, ex - 80, mid - 9.5f, 80, m.Until == "" ? "-" : m.Until, 13, Txt, false, 1); at += rh;
+            Man(to, l, px, mid, rw - (jobs ? 326 : 178), m, 0, 13.5f);
+            if (jobs) { float js = Full(m.Job, 13) <= 145 ? 13 : 12; T(to, ex - 316, mid - 9.5f, 145, Fits(m.Job, 145, js), js, Soft); }
+            T(to, ex - 170, mid - 9.5f, 80, m.Wage == "" ? "-" : m.Wage, 13, Txt, false, 1); T(to, ex - 80, mid - 9.5f, 80, m.Until == "" ? "-" : m.Until, 13, Txt, false, 1); at += rh;
         }
         Two(t, l, o, Pad, foot, (iw - 8) / 2, 8, 34, "Change Contract Offer", "Withdraw Contract Offer", true);
     }

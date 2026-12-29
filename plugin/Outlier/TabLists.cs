@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using SI.Bindable;
 using SI.UI;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Panel = SI.Bindable.Panel;
 
 namespace Outlier;
 
@@ -105,6 +107,25 @@ internal static class TabLists
             if (!m.UpdateSecondaryTabSelection(id, own.GetObjectUniqueIDToCheck())) Note($"FM finds no tab for {name}");
         }
         catch (Exception e) { _noLit = true; Note("the lit tab is left to FM: " + Settings.FirstLine(e.Message)); }
+    }
+
+    // Individual Training with the bar of a player's page (TabRule.Strayed): Training's own screen lies under it, and FM names the bar for that one as when a page over it has closed.
+    // The right tab is lit after that (Lit)
+    private static bool _noBack; private static int _backs, _backNotes; private static float _backAt = -1f; private static IntPtr _backOf;
+    internal static void Back(Panel page, VisualElement menu, bool player, float now)
+    {
+        if (_noBack) return;
+        try
+        {
+            if (page?.panel == null) { _backOf = IntPtr.Zero; return; } if (page.Pointer != _backOf) { _backOf = page.Pointer; _backs = 0; _backAt = -1f; }
+            string named = Marks.Module?.m_currentOpenPanel?.m_value?.name ?? "";
+            if (!TabRule.Strayed(named, player)) { _backAt = -1f; _backs = 0; return; } if (_backs >= 2 || PagePicture.Shows || ContinueCard.On) return;
+            if (_backAt < 0) { _backAt = now + 0.05f; return; } if (now < _backAt) return; _backAt = now + 0.6f; _backs++;
+            Panel under = null; for (int i = (menu?.hierarchy.childCount ?? 0) - 1; i >= 0 && under == null; i--) if (menu.hierarchy[i] is { name: "TrainingScreen" } e) under = e.TryCast<Panel>();
+            if (_backNotes++ < 12) Note($"the bar is #{named}'s on Individual Training: {(under == null ? "Training's screen isn't under it, left alone" : "named for Training")}"); if (under == null) { _backs = 2; return; }
+            Marks.Module.OnNewHighestPanelAfterClosing(under); _litOf = IntPtr.Zero;
+        }
+        catch (Exception e) { _noBack = true; Note("the bar after a player's page is left to FM: " + Settings.FirstLine(e.Message)); }
     }
 
     internal static void Look(GameWorldTabsAndBookmarksModule m, float now)

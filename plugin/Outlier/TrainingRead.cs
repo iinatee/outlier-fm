@@ -14,7 +14,8 @@ internal static class TrainingRead
 {
     private sealed class Part
     {
-        public string Key = ""; public ClubAsk A; public Action Put; public Func<bool> More;      // More: what is asked once the first of it is in; true: something was
+        public string Key = ""; public ClubAsk A; public Action Put; public Func<bool> More, Waits;      // More: what is asked once the first of it is in; true: something was
+        // Waits: something of it that FM gives late, and isn't waited for as a rule, is plainly still to come
         public float At; public bool Live; public int Seen = -1, Asked;
     }
 
@@ -28,7 +29,21 @@ internal static class TrainingRead
     private static int _notes; private static void Note(string s) { if (_notes++ < 40) Out.Line("training: " + s); }
 
     internal static void NewSave() { End(); F = new(); ReadAt.Clear(); Old.Clear(); TrainingPeople.ClubHuman = TrainingPeople.ClubJudge = null; _judgeAt = -1; _scales = false; Version++; }
-    internal static void End() { _watch?.End(); _watch = null; _watched = null; foreach (var p in Open.Values) p.A.End(); Open.Clear(); }
+    // A month that has been read is listened to for a while: who a match is against comes when FM has fetched that club, after all the rest, and what came after the end was lost (0.49.0:
+    // at the first opening after a load only the next match was there)
+    private static readonly List<(Part P, float Until)> Late = new(); private const float LateFor = 8f, LateWait = 2f; private static int _lates;
+    internal static bool Hears => Late.Count > 0;
+    private static void Hush(string key = null) { for (int i = Late.Count - 1; i >= 0; i--) if (key == null || Late[i].P.Key == key) { Late[i].P.A.End(); Late.RemoveAt(i); } }
+    private static void Hear(float now, long until)
+    {
+        for (int i = Late.Count - 1; i >= 0; i--)
+        {
+            var (p, end) = Late[i]; if (now > end || TrainingWrite.Sending) { p.A.End(); Late.RemoveAt(i); continue; } if (!p.A.Empty) p.A.Pump(until); if (p.A.Version == p.Seen) continue;
+            if (_lates++ < 3) Note($"more of {p.Key} came {(now - ReadAt[p.Key]) * 1000:0} ms after it was read"); p.Seen = p.A.Version; p.Put?.Invoke(); Version++;
+        }
+    }
+
+    internal static void End() { Hush(); _later.Clear(); _watch?.End(); _watch = null; _watched = null; foreach (var p in Open.Values) p.A.End(); Open.Clear(); }
     internal static void Stale() { foreach (string k in ReadAt.Keys) Old.Add(k); foreach (string k in Open.Keys) Old.Add(k); _judgeAt = -1; }
     internal static bool In(string key) => ReadAt.ContainsKey(key);
     internal static float When(string key) => ReadAt.TryGetValue(key, out float t) ? t : -1f;
@@ -37,7 +52,7 @@ internal static class TrainingRead
     internal static bool Reading(string key) => Open.ContainsKey(key);
 
     // Read anew: what FM said before is of before the press
-    internal static void Again(string key) { if (Open.Remove(key, out var p)) p.A.End(); Old.Add(key); }
+    internal static void Again(string key) { Hush(key); if (Open.Remove(key, out var p)) p.A.End(); Old.Add(key); }
 
     private static ClubAsk.Place At(params (string Name, TypedValue Value)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, more.Append(("judge", Judge)).Append(("numberofplayers", TypedValue.Create(3))).ToArray());
     private static TypedValue Judge => TrainingPeople.ClubJudge as TypedValue;
@@ -58,7 +73,7 @@ internal static class TrainingRead
     internal static void Want(string key, float now)
     {
         if (Open.ContainsKey(key) || In(key) && !Old.Contains(key) || !Ready(now)) return;
-        var p = new Part { Key = key, At = now, Live = !In(key), A = new ClubAsk("training " + key.Split(':')[0]) { Stays = true } }; string of = key.Contains(':') ? key.Substring(key.IndexOf(':') + 1) : "";
+        Hush(key); var p = new Part { Key = key, At = now, Live = !In(key), A = new ClubAsk("training " + key.Split(':')[0]) { Stays = true } }; string of = key.Contains(':') ? key.Substring(key.IndexOf(':') + 1) : "";
         Old.Remove(key); if (!Make(p, key.Split(':')[0], of)) return;
         Open[key] = p; if (p.Live) p.Put?.Invoke();
     }
@@ -87,14 +102,15 @@ internal static class TrainingRead
     // What is open, a frame's worth of it
     internal static void Step(float now, long until)
     {
-        if (Open.Count == 0) return;
+        Hear(now, until); if (Open.Count == 0) return;
         foreach (var p in Open.Values.ToArray())
         {
             if (!p.A.Empty) p.A.Pump(until);
             if (p.Live && p.A.Version != p.Seen) { p.Seen = p.A.Version; p.Put?.Invoke(); Version++; }
             if (!p.A.Settled(now, p.A.Version > 0 && now - p.At > Shorter, Cap)) continue;
             if (p.More != null) { var more = p.More; p.More = null; if (more()) continue; }
-            p.Put?.Invoke(); p.A.End(); Open.Remove(p.Key); bool first = !In(p.Key); ReadAt[p.Key] = now; Version++;
+            if (p.Waits != null && now - p.At < LateWait && p.Waits()) continue;
+            p.Put?.Invoke(); if (p.Key.StartsWith("month:")) { Hush(p.Key); p.Seen = p.A.Version; Late.Add((p, now + LateFor)); } else p.A.End(); Open.Remove(p.Key); bool first = !In(p.Key); ReadAt[p.Key] = now; Version++;
             if (first && Said.Add(p.Key.Split(':')[0])) Note($"{p.Key.Split(':')[0]} read in {(now - p.At) * 1000:0} ms, {p.A.Count} asks{(p.A.AllIn ? "" : ", unanswered: " + p.A.Missing)}");
         }
     }
@@ -168,6 +184,7 @@ internal static class TrainingRead
             }
             return Fill(a, all, now);
         };
+        p.Waits = () => all.Any(w => w.Days.Any(d => d.Slots.Any(TrainingRule.Awaited)));
         p.Put = () => { if (all.Count == 0 && !p.A.AllIn) return; if (Sel >= 0 && Sel != m) return; F.Weeks = all; F.WeeksIn = true; _month = m; };
         List<TrainWeek> Weeks(List<Cald> l) => l.Aggregate(new List<TrainWeek>(), (x, c) => TrainingRule.Join(x, TrainingRule.Pair(c.Weeks.ToList(), c.Days)));
         List<TrainWeek> Mine(List<Cald> l) => l.Aggregate(new List<TrainWeek>(), (x, c) => TrainingRule.Join(x, c.Weeks.Where(w => w.Days.Length == 7 && w.Days[0].Date.Year > 0).ToList()));
@@ -272,7 +289,7 @@ internal static class TrainingRead
                             var x = new TrainPlan(); g.All.Add(x); a.Text(one, "DescriptionShort", s => { if (s != "") x.Name = s; }); a.Text(one, "Name", s => { if (x.Name == "") x.Name = s; }, false); a.Text(one, "Description", s => { x.About = s; }, false); a.Ask(one, "Recommended", q => x.Recommended = ClubAsk.Yes(q)); a.Ask(one, "IsCustomSchedule", q => x.Own = ClubAsk.Yes(q));
                             a.Ask(one, "EventData", q => x.Data = Fm.Rewrap(q)); Effects(a, one, x.Effects, false);
                         }
-                    }, true, At(("date", date), ("trainingschedulecategory", r)), 40);
+                    }, true, At(("date", date), ("trainingschedulecategory", r)), 150);      // one can have dozens of downloaded ones
                 });
             }
         }, most: 14);
@@ -337,7 +354,7 @@ internal static class TrainingRead
             {
                 m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue;
                 if (!m.ReportIn && was.ReportIn) { m.Changes = was.Changes; m.Line = was.Line; m.Summary = was.Summary; m.Report = was.Report; m.ReportIn = true; }
-                if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.DetailIn = true; }
+                if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.Tells = was.Tells; m.Trait = was.Trait; m.Traits = was.Traits; m.Foot = was.Foot; m.FootCan = was.FootCan; m.DetailIn = true; }
             }
             F.Men = men; F.MenIn |= men.Count > 0 || p.More == null && a.AllIn; Mentors();
         };
@@ -370,6 +387,12 @@ internal static class TrainingRead
     {
         if (F.Men.Find(m => key.StartsWith(m.Id + " ", StringComparison.Ordinal)) is not { } man) return; string which = "";
         void Put(string of, string was, Action<string> set) { which = of; if (words == was || words == "") return; _past[man.Id + of] = (was, now); set(words); Version++; }
+        // a trait, the weaker foot, or something of FM's Actions menu, where the choice comes some time after the press
+        if (own is TrainingPeople.Tells.Trait or TrainingPeople.Tells.Foot or TrainingPeople.Tells.Actions)
+        {
+            if (_picks++ < 12) Out.Line($"training: {own} pressed for a player"); _later.RemoveAll(x => x.Id == man.Id); bool menu = own == TrainingPeople.Tells.Actions;
+            foreach (float by in menu ? new[] { 2f, 5f, 10f, 20f } : new[] { 0.4f, 1.5f, 4f, 10f }) _later.Add((now + by, man.Id)); return;
+        }
         switch (own)
         {
             case TrainingPeople.Drop.Focus: Put("focus", man.Focus, s => man.Focus = s); break; case TrainingPeople.Drop.Role: Put("role", man.Role, s => man.Role = s); break;
@@ -378,6 +401,12 @@ internal static class TrainingRead
         if (_picks++ < 12) Out.Line($"training: chosen for {which}: {(words == "" ? "FM's drop-down says the same as before" : words)}"); _anew.Clear(); _anew.AddRange(new[] { now + 0.3f, now + 1f, now + 2.2f });
     }
     private static int _picks;
+    // When a player's details are read again after such a press. FM's Actions can change what stands in the row too
+    private static readonly List<(float At, string Id)> _later = new();
+    internal static void Later(float now)
+    {
+        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); _watched = null;
+    }
     private static bool Before(string which, string s)
     {
         if (!_past.TryGetValue(which, out var p) || p.Was != s) return false;
@@ -456,9 +485,12 @@ internal static class TrainingRead
         }
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() != null) Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
+        var traits = new List<string>(); string trait = ""; double no = double.NaN; bool foot = false, can = true; const string pt = "PlayerTraining.";
+        a.Text(src, pt + "Traits.TraitInDevelopment.Text", s => trait = s, false); a.Num(src, pt + "Traits.TraitInDevelopment.PropertyValue", n => no = n, false); a.Ask(src, pt + "IsTrainingWeakerFoot", v => foot = ClubAsk.Yes(v), false); a.Ask(src, pt + "CanTrainWeakerFoot", v => can = ClubAsk.Yes(v), false);
+        a.List(src, "PlayerTraits", rows => { traits.Clear(); foreach (var r in rows) a.Text(r, "Text", s => { if (s != "" && !traits.Contains(s)) traits.Add(s); }, false); }, false, most: 24);
         p.Put = () =>
         {
-            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons;
+            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = no < 0 ? "" : trait; m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
             m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words;
         };

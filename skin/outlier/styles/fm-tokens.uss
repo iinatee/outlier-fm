@@ -23,6 +23,7 @@
     --colours-brand-foundation-twinight-120: var(--olr-base);
     --colours-brand-tertiary: var(--olr-raised);
     --cards-background: var(--olr-base);
+    --colours-speak-to-background-dark: var(--olr-deep);      /* FM: 6,9,18. The players' boxes on the Tactics pitch (pitch.py) */
 
     /* Tiles, blocks and cards: solid base on the deep background, with a slate outline.
        FM: blocks are 75% black over its background image, tiles and cards ui-soft. */

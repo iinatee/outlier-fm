@@ -208,6 +208,8 @@ internal static class Marks
         if (_edit != null) Editing();
         if (_fitIn > 0 && --_fitIn == 0 && !Fit()) _fitIn = 10;
         Follow(now);
+        if (_late && !Glide.Later) { _late = false; Light(); }
+        Glides();
         if (now < _lookAt) return;
         _lookAt = now + LookEvery;
         if (_book == null) Load();
@@ -280,7 +282,7 @@ internal static class Marks
         var rows = _book.Rows(There);
         string what = string.Join("\n", rows.Select(r => r.Mark == null ? $"{r.Group}\t{_book.Groups[r.Group].Name}\t{_book.Groups[r.Group].Shut}\t{r.Count}" : r.Mark + "\t" + Words(r.Mark)));
         if (what == _drawn || _down != null) return;
-        _drawn = what; _rows = rows; _lit = null;
+        _drawn = what; _rows = rows; _lit = null; _again = true;
         _sv.contentContainer.Clear(); Els.Clear(); Texts.Clear(); RowKeep.Clear(); _line = null;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -395,15 +397,37 @@ internal static class Marks
     {
         string lit = _ahead ?? _guess ?? Open_();
         if (lit == _lit) return;
+        if (_ahead == null && Glide.Later) { _late = true; return; }          // its words with the mark
         _lit = lit;
         for (int i = 0; i < _rows.Count; i++) if (_rows[i].Mark is { } m) Mark(i, m == lit);
+        Glides();
+    }
+
+    // The mark under the lit one goes there from the one before (Glide). Drawn anew, the rows have no place yet: it comes to stand under its own then, without the way
+    private static bool _again, _glided, _late;
+    private static void Glides()
+    {
+        // (the lit row has the fill and the line itself where the mark has gone, or hasn't come yet)
+        if (_glided != Glide.On && _rows != null) { _glided = Glide.On; for (int i = 0; i < _rows.Count && i < Els.Count; i++) if (_rows[i].Mark is { } m) Mark(i, m == _lit); }
+        if (!Glide.On || _sv == null || Glide.Later) return;      // later: FM is making the page, and nothing could move
+        int at = string.IsNullOrEmpty(_lit) ? -1 : _rows.FindIndex(r => r.Mark == _lit);
+        if (at < 0 || at >= Els.Count) { Glide.Book.Rule.None(); _again = false; return; }
+        var a = Els[at].layout; if (!(a.width > 1f && a.height > 1f)) return;
+        Glide.Book.Into(_sv.contentContainer);
+        if (Glide.Book.Rule.To(_lit, new GlideRule.Box(a.x, a.y, a.width, a.height), _again || Glide.Pictured, _ahead == _lit))
+        {
+            var s = Glide.Book.El.style; s.backgroundColor = new StyleColor(Lit); s.borderLeftWidth = 3; s.borderLeftColor = Edge;
+            Glide.Book.Draw();
+        }
+        _again = false;
     }
 
     private static void Mark(int i, bool on)
     {
         var s = Els[i].style;
-        s.backgroundColor = on ? new StyleColor(Lit) : new StyleColor(StyleKeyword.Null);
-        s.borderLeftWidth = on ? 3 : 0; s.borderLeftColor = Edge; s.paddingLeft = on ? Indent - 3 : Indent;
+        bool own = on && !Glide.On;                             // else the mark that lies under the rows has the fill and the line
+        s.backgroundColor = own ? new StyleColor(Lit) : new StyleColor(StyleKeyword.Null);
+        s.borderLeftWidth = own ? 3 : 0; s.borderLeftColor = Edge; s.paddingLeft = own ? Indent - 3 : Indent;
         Texts[i].style.color = on ? Color.white : Quiet;
     }
 
@@ -498,7 +522,13 @@ internal static class Marks
 
     private static void Press(string mark)
     {
-        if (!MarkBook.Own(mark)) { Ahead(mark); MarkPages.OpenFm(_module, Fms[mark].Info); return; }
+        // after 0.51.0: FM begins once the mark is there (Glide)
+        if (!MarkBook.Own(mark))
+        {
+            var of = Fms[mark].Info; bool card = ContinueCard.On; Glide.Ahead(MarkPages.Uid(of.PanelIDRef?.AssetGUID), true); Ahead(mark);
+            Glide.Then(() => { if (_module != null && (card || !ContinueCard.On)) MarkPages.OpenFm(_module, of); else Glide.Not(); });
+            return;
+        }
         if (_book.Pages[mark].Lacks is { } lacks)       // kept by 0.12 without its club: FM would open an empty page
         {
             Menu(At(mark), MarkBook.Without(lacks), new() { new("", null, "Bookmark that page again to mend it", true), new("Remove this bookmark", () => Remove(mark)) });
@@ -516,7 +546,7 @@ internal static class Marks
     {
         var p = _book.Pages[mark];
         _shaky = false; _triedAt = -1f; _book.Trying = mark; Save();      // still there at the next start: FM closed on it
-        Ahead(mark);
+        Glide.Ahead(p.Uid, !p.OfOne); Ahead(mark);
         MarkPages.Open(p, why =>
         {
             _triedAt = Time.realtimeSinceStartup;

@@ -19,7 +19,7 @@ internal static class SaveLoad
     private static readonly (string Name, Action<float> Go)[] Parts =
     {
         ("League", League.NewSave), ("Squad", Squad.NewSave),
-        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PagePicture", _ => PagePicture.NewSave()),
+        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PageKeep", _ => PageKeep.NewSave()), ("PagePicture", _ => PagePicture.NewSave()),
         ("OpenWait", _ => OpenWait.End()), ("Beneath", _ => Beneath.NewSave()), ("HubKeep", _ => HubKeep.DayGoes()),
         ("Answers", _ => Answers.NewSave()), ("HiddenView", _ => HiddenView.NewSave()), ("DayWatch", _ => DayWatch.NewSave()),
         ("Loans", _ => Loans.NewSave()), ("Staff", _ => Staff.NewSave()), ("Youth", _ => Youth.NewSave()), ("Contracts", _ => Contracts.NewSave()),
@@ -31,8 +31,8 @@ internal static class SaveLoad
         ("OppReport", _ => OppReport.NewSave()), ("CompSite", _ => CompSite.NewSave()), ("CompTable", _ => CompTable.NewSave()), ("CompStats", _ => CompStats.NewSave()),
         ("ContinueCard", _ => ContinueCard.NewSave()), ("HomeSite", _ => HomeSite.NewSave()), ("FixtureOpen", _ => FixtureOpen.NewSave()), ("StartKeep", _ => StartKeep.NewSave()),
         ("MatchDay", _ => MatchDay.NewSave()), ("PressPage", _ => PressPage.NewSave()), ("MatchNow", _ => MatchNow.NewSave()), ("MatchShape", _ => MatchShape.NewSave()),
-        ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()),
-        ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()),
+        ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()), ("Glide", _ => Glide.NewSave()), ("NewsSite", _ => NewsSite.NewSave()),
+        ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("PitchFaces", _ => PitchFaces.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()), ("IntensityMarks", _ => IntensityMarks.NewSave()),
         ("TacticSetup", _ => TacticSetup.NewSave()), ("StaffDuties", _ => StaffDuties.NewSave()), ("StaffOffers", _ => StaffOffers.NewSave()), ("CardCancel", _ => CardCancel.NewSave()), ("RoleMap", _ => RoleMap.NewSave()),
         ("PickPlayer", _ => PickPlayer.NewSave()), ("EditSearch", _ => EditSearch.NewSave()), ("SetPieceNames", _ => SetPieceNames.NewSave()), ("PitchPlaces", _ => PitchPlaces.NewSave()),
         ("PitchStill", _ => PitchStill.NewSave()), ("PlayerIcon", _ => PlayerIcon.NewSave()), ("TextFixes", _ => TextFixes.NewSave()), ("FixtureStats", _ => FixtureStats.NewSave()),
@@ -40,7 +40,7 @@ internal static class SaveLoad
     };
 
     // From FM's own loading screen (MatchLoadFade)
-    internal static void ScreenOpens() { if (MatchMode.Hooked) Rule.Opened(Now, MatchMode.Live, MatchMode.EndedAt); }
+    internal static void ScreenOpens() { PageKeep.Over("a loading screen"); if (MatchMode.Hooked) Rule.Opened(Now, MatchMode.Live, MatchMode.EndedAt); }
 
     internal static void ScreenCloses()
     {
@@ -60,6 +60,7 @@ internal static class SaveLoad
     internal static void Opened(VisualElement screen)
     {
         if (screen?.name != "LoadGameLoadingScreen") return;
+        PageKeep.Over("a save was picked");
         Rule.Picked(Now);
         if (_lines++ < 60) Out.Line($"saveload: a save was picked{(MatchMode.Live ? " in a match" : MatchMode.EndedAt > 0f ? $", {Now - MatchMode.EndedAt:0} s after a match" : "")}");
     }

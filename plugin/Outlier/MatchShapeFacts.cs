@@ -39,11 +39,10 @@ internal static class ShapeRule
     // The same place but for a last small step of FM's page
     internal static bool Nearly((float X, float Y, float W, float H) a, (float X, float Y, float W, float H) b) => Math.Abs(a.X - b.X) < 5 && Math.Abs(a.Y - b.Y) < 5 && Math.Abs(a.W - b.W) < 5 && Math.Abs(a.H - b.H) < 5;
 
-    // On the pitch, from the back; where FM has them side by side, from the right as its own table has it
-    internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => Order(m.M.Pos)).ThenBy(m => Seat(m)).ToList();
+    // On the pitch, in the squad bar's order: from the back, each line from the right as FM's own table has it
+    internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => NowRule.Stands(m.M)).ThenBy(Seat).ToList();
     internal static List<ShapeMan> Bench(ShapeFacts f) => f.Men.Where(m => !m.On && !m.Went && !m.M.Red).OrderBy(Seat).ThenBy(m => m.No).ToList();
     private static int Seat(ShapeMan m) => m.Held >= 0 ? m.Held : m.Slot >= 0 ? m.Slot : 99;
-    private static int Order(int pos) { var (r, s) = Spots.Line(pos); return r < 0 ? 99 : (r is 2 or 3 ? 2 : r) * 10 + (s > 0 ? 0 : s == 0 ? 4 : 8); }
 
     // How happy he is with his playing time, as FM steps it (its PlayingTimeHappinessDataCollection: a step holds up to this number); 0: nothing to say, 4: content
     internal static readonly int[] HappyTo = { -101, -40, -30, -20, 20, 49, 74, 100 }, HappyWords = { 25565, 31040, 31041, 31042, 31043, 26950, 26949, 26948 };
@@ -179,7 +178,7 @@ internal static class ShapeRule
     internal static double Need(ShapeMan m)
     {
         double n = 0; var q = m.M;
-        if (q.Hurt) n += 60; if (q.Fit < 70) n += (70 - q.Fit) * 1.6; if (q.Rating < 6.6) n += (6.6 - q.Rating) * 28;
+        if (q.Hurt) n += q.Knock ? 30 : 60; if (q.Fit < 70) n += (70 - q.Fit) * 1.6; if (q.Rating < 6.6) n += (6.6 - q.Rating) * 28;
         double fouls = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul]; if (q.Yellow) n += 9 + Math.Min(4, fouls) * 4;
         if (q.V[NowRule.AirOf] >= 5 && q.V[NowRule.Air] < q.V[NowRule.AirOf] * 0.4) n += 9;
         if (m.Came) n -= 15; if (Spots.Line(q.Pos).Row == 0 && !q.Hurt) n -= 30;
@@ -207,7 +206,7 @@ internal static class ShapeRule
     internal static string Why(ShapeMan m)
     {
         var q = m.M; var l = new List<string>(); double foul = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul];
-        if (q.Hurt) l.Add("Injured"); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
+        if (q.Hurt) l.Add(q.Harmed); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
         if (!double.IsNaN(q.Fit) && (q.Fit < 70 || l.Count == 0)) l.Add($"{q.Fit:0}%"); if (q.Rating > 0 && l.Sum(x => x.Length) < 9) l.Add($"rated {q.Rating.ToString("0.0", Sheet.Inv)}");
         return string.Join(", ", l.Take(2));
     }
@@ -220,7 +219,7 @@ internal static class ShapeRule
     // Whom a substitute could come on for, the one who asks for it most first
     internal static (string Text, bool Bad) For(ShapeFacts f, ShapeMan sub)
     {
-        if (sub.Out) return ("Unavailable", true); if (sub.M.Hurt) return ("Injured", true);
+        if (sub.Out) return ("Unavailable", true); if (sub.M.Hurt) return (sub.M.Harmed, true);
         bool keeper = (Places(sub.Plays) & Spots.Mask("GK")) != 0;
         return (string.Join(", ", f.Men.Where(m => m.On && Fits(sub, m) && (!keeper || m.M.Hurt)).OrderByDescending(Need).Take(3).Select(m => m.M.Says)), false);
     }
