@@ -492,6 +492,10 @@ internal static class Fade
         return null;
     }
 
+    // After 0.51.0: the page of FM's out of sight this element is in (RowPace)
+    internal static bool HoldsPage => Pages.Count > 0;
+    internal static VisualElement HeldPage(VisualElement el) => Within(el)?.El;
+
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
@@ -550,6 +554,7 @@ internal static class Fade
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
         r.Page.Ours = parts == 0 && Ours(r.El);
+        r.Page.Coming = RowPace.Coming(r.El);
         if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
         if (r.El.name is { } known && r.Page.Without(Flow.Pending) is >= 0 and var none) { if (Shorts.Count > 300) Shorts.Clear(); Shorts[known] = none; }

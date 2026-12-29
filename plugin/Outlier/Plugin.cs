@@ -113,6 +113,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("closing: could not install, FM's log may show faults as it closes: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
+        if (Settings.On("RowsInTurn")) try { RowPace.Install(h); } catch (Exception e) { Out.Line("rowpace: not installed: " + e.Message); }      // after 0.51.0
         try { ScreenTime.Install(h); }
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
         if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }

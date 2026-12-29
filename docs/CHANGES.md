@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: FM's lists come a few rows a frame (NOT YET SEEN IN GAME)
+
+The owner on 0.51: "There must be a way of smoothening those FM freezes." and "It's a noticeable stutter that's only present on fm's own screens and it needs to go." Plugin only.
+
+FM was timed on 0.51.0 as it opened its pages, one after the other. The largest part of the long frames on Squad (141 ms), Tactics (129 ms), the Player Database (118 ms), Messages and Fixtures is the rows of their lists: FM makes, fills and lays out every row in sight in one frame, about 7.5 ms each on Squad.
+
+- **A few rows in each frame** (`RowPace`, `RowRule`): while a page of FM's is still out of sight, each list gets two rows first and more in every frame after, as many as fit in about 20 ms. The page before it stands meanwhile, and what moves keeps moving. The rows are FM's own, made by FM's own loop in FM's order.
+- **The page is shown once its last row is there** (`PageReveal.Coming`), after 0.7 s at the latest; what the rows take counts towards none of its other waits.
+- **As the mouse is first on a list** FM makes the rows it keeps ready below what is in sight, half a list's height, in that frame as well. They come a few a frame too.
+- Left as they were: lists of up to four rows, lists in pages, lists cut to fit, a list in the row of another, and everything in a match.
+- It doesn't make FM quicker: a page opened for the first time may be whole a little later than before. It takes the long frame apart.
+- [Views] `RowsInTurn`. Log: "rowpace:". Hook: `VirtualisedList.VirtualisationController.BuildView` (hook-check: ok). Tests: `RowRuleTests`, `PageRevealTests`. The code before it: 421a4e4c.
+
 ## 29 Dec 2026: A button in the middle that leaves (NOT YET SEEN IN GAME)
 
 The owner on 0.51, 01:21, with a picture of a player meeting that was over: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished." Plugin only.

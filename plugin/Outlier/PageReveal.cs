@@ -36,6 +36,9 @@ namespace Outlier;
 // FM's, and was drawn within 0 to 80 ms. FM's under it has no table and asks nothing, so it stood out of sight for 0.09 to 0.115 s more until FM was still: at every visit, for what
 // nobody sees. With Ours it is shown once that was laid out.
 //
+// After 0.51.0 (owner 29 Dec: "It's a noticeable stutter that's only present on fm's own screens and it needs to go."): the rows of its lists come a few a frame (RowPace), so for as long
+// as there are more to come it isn't whole, whatever its asks and tables say (Coming), and the time that takes counts towards none of the waits here: RowsCap has its own.
+//
 // One Look a frame, with what Flow and the page's tables say.
 internal sealed class PageReveal
 {
@@ -46,8 +49,12 @@ internal sealed class PageReveal
     private const int IdleLooks = 3, OursLooks = 2;
     public const float Cap = 0.28f, PartCap = 0.36f;
     public const float RealCap = 0.6f;       // by the clock, whatever the frames: FM can take many long ones in a row
+    public const float RowsCap = 0.7f;       // by the clock: rows that take longer than this come in sight
     private const float Most = 0.7f;
     public bool Quick;                       // whole once its tables are full and nothing is open
+
+    public bool Coming;                      // rows of its lists are still to come
+    private float _rows;                     // how long that took, by the clock
 
     public bool Ours;                        // Outlier's own page is there, over all of it
     private int _ours;
@@ -70,13 +77,18 @@ internal sealed class PageReveal
     {
         // the frame FM opened the screen in is not a wait
         float step = _looks++ == 0 ? 0f : Step(dt);
-        Age += step;
-        if (_looks > 1 && dt > 0f) _real += dt;
+        if (Coming) { if (_looks > 1 && dt > 0f) _rows += dt; }
+        else { Age += step; if (_looks > 1 && dt > 0f) _real += dt; }
         if (pending > _peak) _peak = pending;
         if (pending < _low) _low = pending;
         if (tables != _tables || full != _full) { _tables = tables; _full = full; active = true; }     // a table came or was filled
         if (active) { _quiet = 0f; _quietLooks = 0; } else { _quiet += step; _quietLooks++; }
         if (known && pending == _base && _low == _base) _idle += step; else _idle = 0f;
+        if (Coming)
+        {
+            _quiet = _idle = 0f; _quietLooks = 0;
+            return _rows >= RowsCap && Say("cap, rows still to come");
+        }
         if (_real >= RealCap) return Say("cap, long frames");
         if (parts > 0) return Age >= PartCap && Say("cap, a part of Outlier's still open");
         if (Ours && ++_ours > OursLooks) return Say("Outlier's own page is there");

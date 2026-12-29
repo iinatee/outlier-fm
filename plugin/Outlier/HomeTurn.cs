@@ -97,6 +97,7 @@ internal static class HomeTurn
         if (__0 == null) return;
         if (!_broken) Keeps(__0);
         PagePicture.Asked(__0);          // after 0.40: every page FM is asked for comes by here
+        RowPace.Asked();                 // after 0.51.0
         if (__0.RebindMethod != RebindMethod.MaintainPanel && !PagePicture.Shows) OpenWait.Begin();
     }
 

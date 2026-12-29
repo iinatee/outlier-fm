@@ -69,6 +69,7 @@ StreamedListView.BindToData	ok
 StreamedListView.SetList	ok
 TabGroup.RemoveClosingTab	ok
 TeamReferenceDataHandler.HandleClicked	ok
+VirtualisationController.BuildView	ok
 Visuals.Show	ok
 WrappedObjectList.BindToData	ok
 WrappedObjectList.SetList	ok
