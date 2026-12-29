@@ -141,7 +141,7 @@ internal static class Settings
         new("KeepTabs", "The Data Hub's tabs, and those of Tactics in a match, stay loaded when you go from one to another, so that they come back as you left them. Off: FM makes each again every time."),   // 0.19
         new("GapScroll", "The mouse wheel scrolls a page of tiles in the gaps between its tiles too, not only over them. Off: over the tiles only, as FM has it."),   // 0.13
         new("HandCursor", "The hand over everything a click does something on: the pictures, words and boxes lying on a button too, where FM shows the arrow. Off: FM's own.", "hand"),   // 0.13
-        new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
+        new("MouseSideButtons", "The mouse's forward side button presses Continue (as Space); back is FM's own and goes back. For this session only; FM's key settings are not changed. Off: forward goes forward a screen, as FM has it."),
     };
 
     private static readonly Dictionary<string, View> ByKey = new();
