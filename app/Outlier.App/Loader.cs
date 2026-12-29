@@ -24,6 +24,19 @@ namespace Outlier.App
         /// <summary>BepInEx's own window stays away; it adds its other settings to this file, and still writes its log.</summary>
         public const string Quiet = "[Logging.Console]\r\n\r\nEnabled = false\r\n";
 
+        /// <summary>News and Player Database stay loaded as Squad and Tactics do: the plugin of 0.54.0 has that off until it is switched on.
+        /// The plugin adds its other settings. MorePagesKeptBy says that the app chose it, not the person.</summary>
+        public const string Start = "[Views]\r\n\r\nMorePagesKept = true\r\n\r\n[App]\r\n\r\nMorePagesKeptBy = 0.54.0\r\n";
+
+        /// <summary>The plugin's settings with that in them, or null when the person's own already say it, either way.</summary>
+        public static byte[] Started(byte[] settings)
+        {
+            byte[] start = Encoding.ASCII.GetBytes(Start);
+            if (settings == null) return start;
+            if (Regex.IsMatch(Encoding.UTF8.GetString(settings), @"(?m)^\s*MorePagesKept\s*=")) return null;
+            return settings.Concat(Encoding.ASCII.GetBytes("\r\n")).Concat(start).ToArray();
+        }
+
         /// <summary>The BepInEx folder FM starts, or null.</summary>
         public static string Find(string game)
         {
