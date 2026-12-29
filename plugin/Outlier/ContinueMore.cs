@@ -262,7 +262,7 @@ internal static partial class ContinuePlan
     private static float Later(Bx t, ContinueFacts f, float y, int most)
     {
         float w = t.W;
-        var later = f.From(60).SelectMany(d => d.Games.Where(g => g.Ours && g.Result == "" && !ReferenceEquals(g, f.Next)).Select(g => (d.Date, G: g))).Take(most).ToList();
+        var later = f.Known.SelectMany(d => d.Games.Where(g => g.Ours && g.Result == "" && !ReferenceEquals(g, f.Next)).Select(g => (d.Date, G: g))).Take(most).ToList();
         if (later.Count == 0) { T(t, 0, y + 4, w, "No other match in the days ahead", 14, Mute); return y + 34; }
         foreach (var (d, g) in later)
         {

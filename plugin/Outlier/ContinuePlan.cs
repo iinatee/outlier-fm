@@ -60,13 +60,35 @@ internal sealed class ContinueFacts
     public void Coming()
     {
         ContinueGame next = null; (int, int, int) day = default;
-        foreach (var d in From(60)) if (d.Games.FirstOrDefault(g => g.Ours && g.Result == "") is { } g) { next = g; day = d.Date; break; }
+        foreach (var d in Known) if (d.Games.FirstOrDefault(g => g.Ours && g.Result == "") is { } g) { next = g; day = d.Date; break; }
         if (next == null || Next != null && next.Opp.Name != Next.Opp.Name) NextForm = Shape = "";
         Next = next; NextDay = day;
     }
 
-    // The week from today on, whatever day the reading was made
-    public List<ContinueDay> From(int n) => Today.Year == 0 ? Days.Take(n).ToList() : Days.Where(d => ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today)).Take(n).ToList();
+    // The days read from today on: past the calendar's own only those with a match of yours
+    public IEnumerable<ContinueDay> Known => Today.Year == 0 ? Days : Days.Where(d => ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today));
+
+    // n days in a row from today on, whatever day the reading was made. One that was not read is there too, with nothing said of it
+    public List<ContinueDay> From(int n)
+    {
+        if (Today.Year == 0) return Days.Take(n).ToList();
+        var on = new DateTime(Today.Year, Today.Month, Today.Day);
+        return Enumerable.Range(0, n).Select(i => on.AddDays(i)).Select(d => (d.Year, d.Month, d.Day)).Select(d => Days.FirstOrDefault(q => q.Date == d) ?? new ContinueDay { Date = d, Open = true }).ToList();
+    }
+
+    // A reading made while the panel is up. The day, the time and what has come in since the press are heard on their own, and stay
+    public void Take(ContinueFacts r)
+    {
+        static void Into<T>(List<T> mine, List<T> theirs) { if (theirs.Count == 0) return; var l = theirs.ToList(); mine.Clear(); mine.AddRange(l); }
+        // a day FM left out this time keeps the training that was known of it
+        foreach (var d in r.Days.Where(d => d.Open))
+            if (Days.FirstOrDefault(q => q.Date == d.Date && !q.Open) is { } was) { d.Sessions.Clear(); d.Sessions.AddRange(was.Sessions); d.Types.Clear(); foreach (var (k, v) in was.Types) d.Types[k] = v; d.Open = false; }
+        // and one the new reading begins after, with midnight just gone, isn't lost either
+        if (r.Days.Count > 0) { int first = r.Days.Min(d => ContinuePlan.Number(d.Date)); r.Days.InsertRange(0, Days.Where(d => ContinuePlan.Number(d.Date) < first && ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today)).ToList()); }
+        Into(Days, r.Days); Into(Table, r.Table); Into(News, r.News); Into(Boards, r.Boards);
+        if (r.OutIn) { OutIn = true; var l = r.Out.ToList(); Out.Clear(); Out.AddRange(l); }
+        Next = r.Next; NextDay = r.NextDay; NextForm = r.NextForm; OurForm = r.OurForm; Shape = r.Shape;
+    }
 }
 
 // Something worth knowing: a line, what it counts, and the five it is about
