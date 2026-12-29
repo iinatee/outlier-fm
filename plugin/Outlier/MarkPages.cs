@@ -94,7 +94,8 @@ internal static class MarkPages
             if (args[i] is not { } a) continue;
             string name = a.name ?? "";
             if (a.method == BindMethod.Remap) { o.Add(new(name, true, a.path is { Length: > 0 } path ? path : null)); continue; }
-            var key = a.key; string s = key.IsValid() ? Said(Fm.B.Get(ref key)) : "";
+            var key = a.key; var v = key.IsValid() ? Fm.B.Get(ref key) : null; string s = Told(v);
+            if (s == null) Note($"page {uid} is asked for with a {name} that can't be told: {Type(v)}");
             o.Add(new(name, false, s == "" && row.Needs.Any(n => n.Must && n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? null : s));
         }
         foreach (var n in row.Needs) if (n.Must && !o.Exists(g => n.Name.Equals(g.Name, StringComparison.OrdinalIgnoreCase))) o.Add(new(n.Name, false, null));
@@ -104,8 +105,16 @@ internal static class MarkPages
     internal static string Now(Bindings.Key open, string name)
     {
         var span = Fm.Span(name); if (!Fm.B.Exists(ref open, ref span)) return "";
-        var at = Bindings.MakeKey(ref open, ref span); return Said(Fm.B.Get(ref at));
+        var at = Bindings.MakeKey(ref open, ref span); return Told(Fm.B.Get(ref at));
     }
+    // After 0.53.0: FM has numbers of other sizes than a bookmark keeps. Player Database is asked for with FM's own const.One, and in every log so far that "can't be told"
+    private static string Told(TypedValue v)
+    {
+        if (Said(v) is { } s) return s;
+        try { if (v.TryCast<NumericTypedValue>() != null && ClubAsk.Number(v) is var d && !double.IsNaN(d)) return "n" + d.ToString("R", CultureInfo.InvariantCulture); } catch { }
+        return null;
+    }
+    private static string Type(TypedValue v) { try { return $"{v.DataType?.FullName} {v.AsString()}"; } catch { return "?"; } }
 
     // An open page has what it was asked for beside it, by the same names: is that this? Of two asked for right after each other the wrong one could be taken for it
     internal static bool Agrees(Bindings.Key open, uint uid, string key)
