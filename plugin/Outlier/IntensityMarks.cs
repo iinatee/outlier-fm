@@ -23,7 +23,7 @@ internal static class IntensityMarks
     private sealed class Mark { public VisualElement El; public int Load; public uint Ink; }
     private sealed class Row { public IntPtr Of; public Mark M; public VisualElement In; public TextElement Word; public string Said; }
     private sealed class Listing { public string Name; public bool Ball, Steps; public VisualElement Root; public SIRadioGroup Radio; public int[] Loads = Array.Empty<int>(); public int At = -1; public readonly List<Row> Rows = new(); public readonly Row Chosen = new(); }
-    private sealed class Site { public BindableSwitchElement Sides; public VisualElement Out, In, Total; public readonly List<Listing> Lists = new(); public string Told; public float From; public bool Logged; public readonly (Mark M, Label N)[] Counts = new (Mark, Label)[2]; }
+    private sealed class Site { public BindableSwitchElement Sides; public VisualElement Out, In, Total; public readonly List<Listing> Lists = new(); public string Told; public float From, Sought; public bool Logged, Above; public readonly (Mark M, Label N)[] Counts = new (Mark, Label)[2]; }
 
     private static readonly List<Site> Sites = new();
     private static readonly List<object> Keep = new();
@@ -40,11 +40,7 @@ internal static class IntensityMarks
         {
             Sites.RemoveAll(s => s.Sides.Pointer != turner.Pointer && s.Sides.panel == null);      // of a page FM has put away
             var site = Sites.FirstOrDefault(s => s.Sides.Pointer == turner.Pointer);
-            if (site == null)
-            {
-                VisualElement page = turner; for (int i = 0; i < 24 && page != null && page.name != Page; i++) page = page.hierarchy.parent;
-                Sites.Add(site = new Site { Sides = turner, Total = page?.Q(Total, (string)null) });
-            }
+            if (site == null) Sites.Add(site = new Site { Sides = turner });
             site.Out ??= turner.Q("OlrOutOfPossession", (string)null); site.In ??= turner.Q("OlrInPossession", (string)null);
             foreach (var (part, name, ball) in IntensityRule.All)
                 if (site.Lists.All(l => l.Name != name) && (ball ? site.In : site.Out)?.Q(part, (string)null) is { } root) site.Lists.Add(new Listing { Name = name, Ball = ball, Root = root, Steps = name == "Tempo" });
@@ -86,9 +82,21 @@ internal static class IntensityMarks
         foreach (var l in side) Look(l);
         var n = IntensityRule.Count(side.Select(l => (l.Loads, l.At)).ToList());
         if (n == null && now - s.From < Early) return;
+        if (Placed(s, now)) s.Told = null; else if (s.Total == null && now - s.From < Early) return;
         string told = n is { } c ? $"{c.Up} {c.Down}" : "";
         if (told != s.Told) { s.Told = told; Say(s, n); }
-        if (!s.Logged && _lines++ < 4) { s.Logged = true; Out.Line($"{Part}: {(ball ? "in" : "out of")} possession, {(n == null ? "not all could be read" : told.Replace(" ", " up, ") + " down")}, {(now - s.From) * 1000:0} ms after the page{(s.Total == null ? ", no place for the count" : "")}: {string.Join("; ", side.Select(l => $"{l.Name} {l.At} of [{string.Join(" ", l.Loads)}]"))}"); }
+        if (!s.Logged && _lines++ < 4) { s.Logged = true; Out.Line($"{Part}: {(ball ? "in" : "out of")} possession, {(n == null ? "not all could be read" : told.Replace(" ", " up, ") + " down")}, {(now - s.From) * 1000:0} ms after the page{(s.Total == null ? (s.Above ? ", no place for the count yet" : ", its page not found yet") : "")}: {string.Join("; ", side.Select(l => $"{l.Name} {l.At} of [{string.Join(" ", l.Loads)}]"))}"); }
+    }
+
+    // Where the count goes. FM may turn the switch before the page it is on hangs together, or before the bar over the pitch is made (0.52.0, the page opened straight on
+    // Out of Possession after a load: no place, so no count for as long as the page stood), and it may make that bar anew. True: there is a new place
+    private static bool Placed(Site s, float now)
+    {
+        if (s.Total?.panel != null || now - s.Sought < (now - s.From > Early ? 1f : 0.05f)) return false;
+        s.Sought = now; s.Total = null; s.Counts[0] = s.Counts[1] = default;
+        VisualElement page = s.Sides; for (int i = 0; i < 40 && page != null && page.name != Page; i++) page = page.hierarchy.parent;
+        s.Above = page != null; s.Total = page?.Q(Total, (string)null); if (s.Total == null) return false;
+        if (s.Logged && _lines++ < 8) Out.Line($"{Part}: the place for the count is there, {(now - s.From) * 1000:0} ms after the page"); return true;
     }
 
     private static void Look(Listing l)

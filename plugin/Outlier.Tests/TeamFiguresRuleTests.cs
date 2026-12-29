@@ -90,6 +90,18 @@ public class TeamFiguresRuleTests
         }
     }
 
+    // under the pizza a figure's name and its value share the panel's width, 304 less its padding and edges (TeamFigures.Figure). 0.52.0: "Passes conceded in your defensive third" ran into 36.0
+    [Fact]
+    public void ANameUnderThePizzaEndsBeforeItsValue()
+    {
+        foreach (var l in TeamFiguresRule.With.Concat(TeamFiguresRule.Without))
+        {
+            float Real(string t, float size, bool bold) => Sheet.Wide(t, size, bold) * 0.9f;      // Wide is an upper bound: 239 for "Their passes per defensive action", 210 in the game
+            float name = Real(l.Name, 13f, false), value = Real(l.Share ? "100.0%" : "888.8", 14f, true);
+            Assert.True(name + 10 + value <= 304 - 28 - 2, $"{l.Name}: {name} and {value}");
+        }
+    }
+
     [Fact]
     public void ACountIsNeverShownAsAShare()
     {
