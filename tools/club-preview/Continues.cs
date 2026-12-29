@@ -19,7 +19,8 @@ internal static class Continues
     internal static IEnumerable<(string, ContinueFacts)> All() => new[] { ("day", Day()), ("long", Long()), ("first", First()), ("summer", Summer()), ("empty", new ContinueFacts()) };
 
     private static Named W(string name, string pic = null, byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
-    private static ContinueDay D(int m, int d, params string[] s) { var o = new ContinueDay { Date = (2033, m, d) }; o.Sessions.AddRange(s); return o; }
+    private static ContinueDay D(int m, int d, params string[] s) { var o = new ContinueDay { Date = (2033, m, d) }; foreach (string x in s) o.Train(x, Types.TryGetValue(x, out int n) ? n : -1); return o; }
+    private static readonly Dictionary<string, int> Types = new() { ["Tactics"] = 0, ["Attacking"] = 102, ["Defending"] = 103, ["Set pieces"] = 106, ["Gym work"] = 303, ["Rest"] = 300, ["Travel"] = 402, ["Defending Transition Restrict"] = 5, ["Attacking Shadow Play"] = 200, ["Team Building Community Day"] = 401 };
     private static ContinueGame G(string opp, string pic, string at, string time, string team = "") => new() { Opp = W(opp, "c_" + pic), Comp = W("Eredivisie", null, 2), Colour = 0x3340D8, At = at, Time = time, Team = team };
 
     internal static ContinueFacts Day()
@@ -57,7 +58,7 @@ internal static class Continues
         for (int i = 0; i < 12; i++)
         {
             var d = new ContinueDay { Date = (2033, 9, 28 + i) }; if (i > 2) d.Date = (2033, 10, i - 2);
-            d.Sessions.AddRange(new[] { "Defending Transition Restrict", "Attacking Shadow Play", "Team Building Community Day" });
+            foreach (string x in new[] { "Defending Transition Restrict", "Attacking Shadow Play", "Team Building Community Day" }) d.Train(x, Types[x]);
             if (i % 2 == 0) d.Games.Add(new ContinueGame { Opp = f.Next.Opp, Comp = f.Next.Comp, At = "A", Time = "20:45", Colour = 0x101010 });
             for (int k = 0; k < 4; k++) d.Games.Add(G("Ajax", "ajax", "A", "11:00", "Under-21s Reserves " + k));
             d.Other.Add("Transfer window closes");

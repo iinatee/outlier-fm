@@ -81,12 +81,20 @@ internal static partial class ContinuePlan
             Words(b, x + w - right, mid, right, g.Result != "" ? $"{g.Where}, {g.Result}" : string.Join(", ", new[] { g.Where, g.Time }.Where(s => s != "")), 13.5f, Txt, false, 1);
             return;
         }
-        var said = Merge(d.Sessions).Concat(d.Other).ToList();
-        foreach (var o in d.Games) said.Add(o.Team + (o.Result != "" ? " " + o.Result : o.Where != "" ? " " + o.Where.ToLowerInvariant() : ""));
+        // what is trained, each session once with its kind's colour before it; rest only on a day of nothing else
+        var said = d.Sessions.Where(s => s != "").Distinct().Select(s => (S: s, K: TrainingRule.KindOf(d.Type(s)))).ToList();
+        if (said.Any(s => s.K != TrainingRule.Kind.Rest)) said.RemoveAll(s => s.K == TrainingRule.Kind.Rest);
+        foreach (string s in d.Other.Concat(d.Games.Select(o => o.Team + (o.Result != "" ? " " + o.Result : o.Where != "" ? " " + o.Where.ToLowerInvariant() : "")))) said.Add((s, TrainingRule.Kind.None));
+        if (said.Count == 0) { Words(b, x, mid, w, d.Open ? "" : "No events", 13.5f, Mute); return; }
         // as many as fit, whole
-        string line = "";
-        foreach (string s in said) { string next = line == "" ? s : line + ", " + s; if (line != "" && Wide(next, 13.5f) > w) break; line = next; }
-        Words(b, x, mid, w, line != "" ? line : d.Open ? "" : "No events", 13.5f, line == "" ? Mute : Soft);
+        float at = 0;
+        foreach (var (s, k) in said)
+        {
+            bool lit = k is not (TrainingRule.Kind.None or TrainingRule.Kind.Rest); float lead = lit ? 10 : 0, sw = Wide(s, 13.5f) + 2;
+            if (at > 0 && at + lead + sw > w) break;
+            if (lit) b.Add(new Bx { X = x + at, Y = mid - 8, W = 3, H = 16, Fill = TrainingRule.Colour(k), Round = 1.5f });
+            Words(b, x + at + lead, mid, Math.Min(sw, w - at - lead), s, 13.5f, k == TrainingRule.Kind.Rest ? Mute : lit ? Txt : Soft); at += lead + sw + 14;
+        }
     }
 
     // ---- Side: down the right edge ------------------------------------------------------------------------------------------------------------
@@ -298,11 +306,12 @@ internal static partial class ContinuePlan
                 Words(b, 12, 146, bw - 20, g.Comp.Name, 13, Soft, false, 0);
                 at += 176;
             }
-            var lines = Merge(d.Sessions).Where(s => s != "Match" || !d.Games.Any(g => g.Ours)).Select(s => (S: s, G: (ContinueGame)null))
+            var lines = d.Sessions.Where(s => s != "" && (s != "Match" && TrainingRule.KindOf(d.Type(s)) != TrainingRule.Kind.Rest || !d.Games.Any(g => g.Ours))).Select(s => (S: s, G: (ContinueGame)null))
                 .Concat(d.Games.Where(g => !g.Ours).Select(g => (S: g.Team + (g.Result != "" ? " " + g.Result : g.Where != "" ? ", " + g.Where.ToLowerInvariant() : ""), G: g)))
                 .Concat(d.Other.Select(s => (S: s, G: (ContinueGame)null))).ToList();
             foreach (var (s, g) in lines.Take((int)((dh - 6 - at) / 42)))
             {
+                if (g == null && d.Type(s) >= 0) { Session(t, s, d.Type(s), pad - 4, at, cw + 8, 36, today ? Olr.Lifted : Sheet_); at += 42; continue; }
                 var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 36, Fill = today ? Olr.Picked : Olr.Bar, Round = 4 });
                 if (g != null) b.Add(new Bx { X = 10, Y = 9, W = 18, H = 18, Badge = g.Opp });
                 Words(b, g != null ? 36 : 12, 18, cw + 8 - (g != null ? 42 : 20), s, 13.5f, Txt);

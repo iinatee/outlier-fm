@@ -32,6 +32,7 @@ internal sealed class PagePictureRule
 
     public Is At { get; private set; }
     public bool Held { get; private set; }      // it is of the page that is left
+    public bool Parts { get; private set; }     // and that was a press conference or a meeting: it fades away over the page he comes back to (MatchDayAway.cs)
     public float Alpha { get; private set; }    // how much of it all covers what is under it
     public float Up { get; private set; }       // how long it has been up
     public string Why { get; private set; } = "";
@@ -46,8 +47,8 @@ internal sealed class PagePictureRule
     public void Begin() => Set(false);
 
     // The page that is left
-    public void Hold() => Set(true);
-    private void Set(bool held) { At = Is.Stays; Held = held; Alpha = 1f; Up = _t = _whole = _out = 0f; _looks = 0; Why = ""; _looked = false; }
+    public void Hold(bool parts = false) { Set(true); Parts = parts; }
+    private void Set(bool held) { At = Is.Stays; Held = held; Parts = false; Alpha = 1f; Up = _t = _whole = _out = 0f; _looks = 0; Why = ""; _looked = false; }
 
     public void End() { At = Is.Off; Alpha = 0f; }
 
@@ -73,7 +74,7 @@ internal sealed class PagePictureRule
                 return;
             case Is.Leaves:
                 _t += Math.Min(dt, Frame); _out += dt;
-                float t = pace <= 0f ? 1f : _t / (Out * pace);
+                float t = pace <= 0f ? 1f : _t / ((Parts ? AwayRule.Fade : Out) * pace);
                 if (t >= 1f || _out >= Most) End(); else Alpha = (1f - t) * (1f - t);
                 return;
         }
@@ -84,7 +85,7 @@ internal sealed class PagePictureRule
     {
         if (At is Is.Off or Is.Leaves) return;
         Why = why;
-        if (Held || why != "") { End(); return; }
+        if ((Held || why != "") && !Parts) { End(); return; }
         At = Is.Leaves; _t = _out = 0f;
     }
 
