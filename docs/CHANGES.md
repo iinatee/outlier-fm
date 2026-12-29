@@ -31,6 +31,7 @@ The owner on 0.50, 00:09: "My front mouse button doesn't continue anymore either
 - Continue is looked up in FM's own set of actions now, on or off, as soon as a career is open, and only another action on the forward button itself keeps it off. It is looked at again every five seconds and put back if FM has taken it off.
 - The back button is FM's own Back. Nothing of ours is on it any more.
 - Log: "inputs: the mouse's forward button presses Continue". Tests: `SideRuleTests`.
+
 ## 29 Dec 2026: The squad bar in the order they stand in (NOT YET SEEN IN GAME)
 
 The owner, of 0.50, after four substitutions: "These positions seem out of order?"
