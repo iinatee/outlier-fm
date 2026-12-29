@@ -97,7 +97,7 @@ internal static class MatchReports
     internal static IEnumerable<(string, bool Talk, DayFacts)> Spoken()
     {
         yield return ("day-t-half", true, Talk(false)); yield return ("day-t-full", true, Talk(true)); { var f = Talk(false); f.Ready = false; f.Groups = Array.Empty<string>(); f.Says.Clear(); f.More.Clear(); yield return ("day-t-half-first", true, f); }
-        { var f = Interview(); f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last")); f.Says.Clear(); f.Question = ""; f.Done = f.Leave = true; yield return ("day-i-over-done", false, f); }
+        { var f = Interview(); f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last")); f.Says.Clear(); f.Question = ""; f.Done = true; yield return ("day-i-over-done", false, f); }
         yield return ("day-i-over", false, Interview()); { var f = Interview(); f.Said = f.Says[0].In[1].Text; f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last, and the lads deserve all the praise that is coming their way after a result like this one")); yield return ("day-i-over-said", false, f); }
         // nobody has been spoken to: as the match left them
         { var f = Interview(); f.Us.Eleven.Clear(); f.Us.Bench.Clear(); MatchGrid.Played(f, f.Report); yield return ("day-i-over-left", false, f); }

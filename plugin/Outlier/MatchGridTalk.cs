@@ -79,12 +79,12 @@ internal static partial class MatchGrid
         float w = ActW(f); var b = page.Add(new Bx { Key = "more", X = right - w, Y = y, W = w, H = ActH, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "menu:more", Lit = true, Hot = Olr.Rule }); T(b, 13, ActH / 2 - 10.8f, w - 40, Or(f.MoreName, "Additional actions"), 14, Ink); Chevron(b, w - 25, ActH / 2 - 4);
     }
     // It is over (owner 29 Dec 2026, 01:21, on 0.51: "There needs to be a 'leave interview/meeting' button in the middle of the screen when the interaction has finished."): where the
-    // answers were, under what came of it. Its room is kept from the moment it is over, so nothing moves as it comes
+    // answers were, under what came of it. It comes with that, in the same moment
     private const float LeaveH = 42, LeaveRoom = LeaveH + 20;
     private static float Left(DayFacts f) => f.Done ? LeaveRoom : 0;
     private static void Leaves(Bx page, DayFacts f, string said, float x, float y, float w)
     {
-        if (!f.Done || !f.Leave) return; float bw = Math.Min(w, Math.Max(220, Room(said, 17) + 64)); var b = page.Add(new Bx { Key = "leave", X = R(x + (w - bw) / 2), Y = R(y), W = bw, H = LeaveH, Fill = Olr.Main, Edge = Olr.MainEdge, Round = 5, Do = "leave", Lit = true }); T(b, 0, LeaveH / 2 - 17 * 0.76f, bw - 2, said, 17, White, false, 0);
+        if (!f.Done) return; float bw = Math.Min(w, Math.Max(220, Room(said, 17) + 64)); var b = page.Add(new Bx { Key = "leave", X = R(x + (w - bw) / 2), Y = R(y), W = bw, H = LeaveH, Fill = Olr.Main, Edge = Olr.MainEdge, Round = 5, Do = "leave", Lit = true }); T(b, 0, LeaveH / 2 - 17 * 0.76f, bw - 2, said, 17, White, false, 0);
     }
     // Nothing else stands there: in the middle of its height, but never far below where the first answer was
     private static float Alone(float room) => Math.Clamp((room - LeaveH) / 2, 0, 110);
