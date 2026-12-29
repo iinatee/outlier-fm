@@ -81,10 +81,11 @@ internal static class InkRule
     }
 
     // The colour a figure has. null: FM's own.
-    internal static uint? Rgb(Kind k, float figure)
+    internal static uint? Rgb(Kind k, float figure, bool training = false)
     {
         if (float.IsNaN(figure)) return null;
         if (k == Kind.Attribute) return Scale.Attr(figure);
+        if (training) return Ratings.TrainingInk(figure);
         return Ratings.Step(figure) is int s ? Scale.Percentiles.At(s) : null;
     }
 }

@@ -91,12 +91,12 @@ internal static class TrainingGroups
         float px = Left + lw + Gap, pw = w - px - Left; t = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, pw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Player"); Ask(t, pw - 14 - 180, 5, 180, 27, "Reset all to Automatic", TrainingPlan.Act.Levels, f.Team);
         var men = f.Men; var names = men.Select(m => m.Choices).FirstOrDefault(c => c.Count > 0)?.Select(c => c.Name).ToList() ?? new(); float seg = names.Count > 0 ? SegmentsW(names, 12) : 420;
         // name, position, condition, injury risk, workload, the choice: what is least needed goes first where there is no room
-        bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 114, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
+        bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 130, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
         foreach (var (i, s) in new[] { (0, "Player"), (1, "Position"), (2, "Condition"), (3, risk ? "Injury Risk" : ""), (4, load ? "Workload" : ""), (5, "Intensity") }) if (s != "") T(t, i == 0 ? 12 : c_[i].X, hy, c_[i].W, s, 12, Mute);
         if (men.Count == 0) { T(t, 16, HeadH + 42, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); return page; }
         TrainingPeople.Rows(t, "intensity", HeadH + 26, pw - 2, ph - 2 - HeadH - 26, 50, men, (m, r) =>
         {
-            const float mid = 25; r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c_[0].W - 52, 50); T(r, c_[1].X, mid - 9.5f, c_[1].W, m.Position, Wide(m.Position, 13) <= c_[1].W ? 13 : 11);
+            const float mid = 25; r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c_[0].W - 52, 50); TrainingPeople.Place(r, c_[1].X, mid, c_[1].W, m.Position);
             int k = ConditionOf(m.Condition); if (k >= 0) T(r, c_[2].X, mid - 9.5f, c_[2].W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true); else T(r, c_[2].X, mid - 9.5f, 40, "-", 13, Mute);
             if (risk) T(r, c_[3].X, mid - 9.5f, c_[3].W, m.Injury == "" ? "-" : m.Injury, 13); if (load) T(r, c_[4].X, mid - 9.5f, c_[4].W, m.Words == "" ? "-" : m.Words, 13);
             if (m.Choices.Count > 0) Segments(r, c_[5].X, 11, m.Choices.Select(q => q.Name).ToList(), m.Choices.FindIndex(q => q.Name == m.Intensity), i => $"to:{m.Id}:{i}", 12); else TrainingPeople.Choose(r, c_[5].X, 10, Math.Min(230, c_[5].W), m, TrainingPeople.Drop.Intensity, m.Intensity, f); return true;      // without the names of his choices FM's own list of them is there
