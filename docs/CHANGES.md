@@ -6,8 +6,9 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 The owner, of the squad bar in 0.52.0: "These would typically be listed from right to left, defensive to offensive". Plugin only.
 
-- **One order** (`NowRule.Stands`): keeper, defence, wing-backs with the defensive midfielders, midfield, attacking midfield, strikers; in each line the right of the pitch first and the left last. In 0.51 each line began on the left.
+- **One order** (`Spots.Order`; in a match `NowRule.Stands` adds the tactic's left and right): keeper, defence, wing-backs with the defensive midfielders, midfield, attacking midfield, strikers; in each line the right of the pitch first and the left last. In 0.51 each line began on the left.
 - **Where:** the squad bar, the match page's tables of both teams, the players' lists in the large graphs, team talks, the tables at half time, full time and in the match report (those who came on still follow, by minute), the players' table on Tactics and the one of Opposition Instructions.
+- **Outside a match:** Team data and the best eleven on the Club pages, the manager's best eleven, the positions covered in a new tactic, and the talk before a match. They began each line with its middle. Tables sorted by a column are as they were.
 - Log: "your eleven, from the right in each line: ...".
 
 ## 29 Dec 2026: Every goal in the match report (NOT YET SEEN IN GAME)

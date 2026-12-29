@@ -107,6 +107,12 @@ public class MatchNowTests
         tactic[2] = (21, dc | left, dc | left); tactic[6] = (4, dm | left, dm | left); tactic[7] = (8, dm | right, dm | right); Assert.True(b.Lie(true, tactic)); Assert.Equal("1 5 2 21 17 8 4 3 7 10 9", Now());
     }
     [Fact]
+    public void AnElevenIsListedFromRightToLeftOutsideAMatchToo()
+    {
+        var masks = new[] { "ST", "AML", "AMC", "AMR", "DM", "WBL", "WBR", "DC", "DL", "DR", "GK" }.Select(Spots.Mask).Append(Spots.Mask("DC") | Spots.LeftOf).Append(Spots.Mask("DC") | Spots.RightOf).Append(0);
+        Assert.Equal("GK DR DC+ DC DC- DL WBR DM WBL AMR AMC AML ST ", string.Join(" ", masks.OrderBy(Spots.Order).Select(m => Spots.Name(m) + ((m & Spots.LeftOf) != 0 ? "-" : (m & Spots.RightOf) != 0 ? "+" : ""))));
+    }
+    [Fact]
     public void HisSideIsThatOfThePhaseHeIsShownIn()
     {
         int dc = Spots.Mask("DC"), dm = Spots.Mask("DM"); Assert.Null(NowRule.Lies(dc, 0, 0)); Assert.Equal(0, NowRule.Lies(dc, dc, dc)); Assert.Equal(1, NowRule.Lies(dc, dm | Spots.LeftOf, dc | Spots.RightOf));
