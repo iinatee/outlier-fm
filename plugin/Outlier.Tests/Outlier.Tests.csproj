@@ -157,7 +157,7 @@
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
-    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
     <Compile Include="../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
