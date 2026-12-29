@@ -10,6 +10,14 @@ The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
 - **A press that was meant for one more answer doesn't leave** (`AwayRule.Meant`): one in the button's first 0.2 s; and where the mouse already stood in the button's place as it came and hasn't left it, one within 0.7 s of the last answer. A mouse that goes to the button isn't held up.
 - Log: "matchday: ... over, the button that leaves is there ... ms after the last answer", "... was meant for another". Tests: `MeetingTests`. The code before it: bdf9964.
 
+## 29 Dec 2026: The team listed from right to left (NOT YET SEEN IN GAME)
+
+The owner, of the squad bar in 0.52.0: "These would typically be listed from right to left, defensive to offensive". Plugin only.
+
+- **One order** (`NowRule.Stands`): keeper, defence, wing-backs with the defensive midfielders, midfield, attacking midfield, strikers; in each line the right of the pitch first and the left last. In 0.51 each line began on the left.
+- **Where:** the squad bar, the match page's tables of both teams, the players' lists in the large graphs, team talks, the tables at half time, full time and in the match report (those who came on still follow, by minute), the players' table on Tactics and the one of Opposition Instructions.
+- Log: "your eleven, from the right in each line: ...".
+
 ## 29 Dec 2026: Every goal in the match report (NOT YET SEEN IN GAME)
 
 The test of 0.52.0: the report of Crystal Palace 1-3 Liverpool had no third goal of Liverpool's. Plugin only: `MatchPastRule.cs`, `MatchNowPast.cs`.
