@@ -207,6 +207,7 @@ internal static class Fade
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
+        NewsSite.Opened(element);        // after 0.50: its pictures belong to it
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
@@ -241,7 +242,7 @@ internal static class Fade
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
-        if (Closing.Gone || HubKeep.Quiet(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen
+        if (Closing.Gone || HubKeep.Quiet(__instance) || NewsSite.Beside(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen; after 0.50: a story of News
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
@@ -351,6 +352,14 @@ internal static class Fade
         el.style.opacity = 0f;
         Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el), Own = own });
         if (!own) Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
+        return true;
+    }
+
+    // After 0.50.0: something on a page that is on show already comes in where it belongs, at its own pace. It isn't part of what the page is waited for (There)
+    public static bool HoldLater(VisualElement el, Func<bool> ready, float cap, float dur)
+    {
+        if (!Enabled || !Hold(el, ready, cap, dur, true)) return false;
+        Runs[^1].Later = true;
         return true;
     }
 

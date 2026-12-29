@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: News opens whole (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 28 Dec 23:59: "Loading "News" needs to be smoother and more fluid". Read as News in the page list on the left and its pages, not Breaking News after a match. Plugin only (`NewsSite.cs`, `NewsSiteRule.cs`); no new hook.
+
+- **What it did.** Shown after 302 ms, with its words and lists there. The pictures of its stories, up to sixty (what is behind each, a face, a badge), were asked for only then, took 35 to 100 ms each, up to 440, and came one by one on the open page. After a Continue the picture kept of the page stood there first: the stories of the day before, and then others in their place.
+- **Its pictures belong to it now.** The page is held back until none in sight is missing, for 0.36 s of frames at most as for every page with a part of Outlier's on it; the page that is left stays until then. A picture that comes later than that fades in where it belongs (0.12 s). One that never comes isn't waited for a second time.
+- **No old stories.** A picture kept of a News page from before the game went on is not shown.
+- **Fetched before it is opened.** Once nothing has been opened for a few seconds after a load or a Continue, FM's own rows for the stories in sight on News > Home are made beside the screen, up to 23, one at a time in idle frames and never while something moves. FM has the stories and their pictures from then on. They go after News has been open, with the next Continue, a match or another save. Where two of them take over 45 ms each no more are made in that session.
+- Off: `[Views] NewsWhole`, `NewsAhead`. A crash while the first ones are made switches NewsAhead off at the next start. Log: "news:" says how many pictures were in sight, how many still to come as it was shown and how long the last one took, and what the making ready cost. Tests: `NewsSiteRuleTests`.
+
 ## 29 Dec 2026: The mark of the open page goes with the page (NOT YET SEEN IN GAME)
 
 The owner on 0.50, 00:08: "Highlights need to follow the screen more fluidly throughout the game.", "No, menu highlights." The page list on the left, the tabs along the top, the bookmarks (`Glide.cs`, `GlideRule.cs`, `navigation.uss`). Plugin and styles; no new hook.

@@ -93,6 +93,7 @@ internal static class PagePicture
     // The page that is coming is seen already
     internal static bool Shows => Covers && !Rule.Held;
     internal static bool Moving => _up != null;
+    internal static int Day => _day;                                             // counts how often the game went on
     // The bar lies under a picture: 0 no, 1 with the tabs of the page that is left, 2 with those of the page that comes (Glide)
     internal static int BarCovered => _up == null ? 0 : _all ? 1 : _strip == null || _strip.style.display == DisplayStyle.None ? 0 : Rule.Held ? 1 : 2;
     // On its way out, for the log: that is to go evenly
@@ -191,7 +192,7 @@ internal static class PagePicture
     private static Pic Kept(string key)
     {
         if (key == null || Pics.Find(p => p.Key == key) is not { } pic) return null;
-        if (Fits(pic)) return pic;
+        if (Fits(pic) && !NewsSite.Old(pic.Name, pic.Day, _day)) return pic;
         Free(pic); return null;
     }
 

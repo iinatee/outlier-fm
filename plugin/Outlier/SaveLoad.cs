@@ -31,7 +31,7 @@ internal static class SaveLoad
         ("OppReport", _ => OppReport.NewSave()), ("CompSite", _ => CompSite.NewSave()), ("CompTable", _ => CompTable.NewSave()), ("CompStats", _ => CompStats.NewSave()),
         ("ContinueCard", _ => ContinueCard.NewSave()), ("HomeSite", _ => HomeSite.NewSave()), ("FixtureOpen", _ => FixtureOpen.NewSave()), ("StartKeep", _ => StartKeep.NewSave()),
         ("MatchDay", _ => MatchDay.NewSave()), ("PressPage", _ => PressPage.NewSave()), ("MatchNow", _ => MatchNow.NewSave()), ("MatchShape", _ => MatchShape.NewSave()),
-        ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()), ("Glide", _ => Glide.NewSave()),
+        ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()), ("Glide", _ => Glide.NewSave()), ("NewsSite", _ => NewsSite.NewSave()),
         ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("PitchFaces", _ => PitchFaces.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()),
         ("TacticSetup", _ => TacticSetup.NewSave()), ("StaffDuties", _ => StaffDuties.NewSave()), ("StaffOffers", _ => StaffOffers.NewSave()), ("CardCancel", _ => CardCancel.NewSave()), ("RoleMap", _ => RoleMap.NewSave()),
         ("PickPlayer", _ => PickPlayer.NewSave()), ("EditSearch", _ => EditSearch.NewSave()), ("SetPieceNames", _ => SetPieceNames.NewSave()), ("PitchPlaces", _ => PitchPlaces.NewSave()),
