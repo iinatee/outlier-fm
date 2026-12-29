@@ -45,6 +45,13 @@ internal sealed class NowBook
         return true;
     }
 
+    // A match that is over, all of a side's men at once: who began it and who came on (PastRule.Sort)
+    public void Whole(bool home, IReadOnlyList<NowSaid> rows, HashSet<int> began, HashSet<int> unsaid)
+    {
+        foreach (var r in rows) if (r.No > 0) Take(home, r); var s = _f.Of(home); var all = _men[home ? 0 : 1].Values; foreach (var m in all) m.Came = unsaid.Contains(m.No);
+        s.Men.Clear(); s.Men.AddRange(all.Where(m => began.Contains(m.No)).OrderBy(NowRule.Stands).ThenBy(m => m.No)); s.Rest.Clear(); s.Rest.AddRange(all.Where(m => !began.Contains(m.No)).OrderBy(m => m.No));
+    }
+
     // Where the tactic has them, by number: with the ball and without. A man who comes on keeps what the one before him had until it is said of him. True: they stand in another order now
     public bool Lie(bool home, IEnumerable<(int No, int With, int Without)> places)
     {

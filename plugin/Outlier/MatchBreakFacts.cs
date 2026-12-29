@@ -76,7 +76,7 @@ internal static class BreakRule
         int G(bool h) => n.Events.Count(e => e.Home == h && e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen); return Score(G(true), G(false));
     }
 
-    private static DateTime? Date(string s) { var (y, m, d) = TransferPlan.DateOf(s ?? ""); try { return y > 0 ? new DateTime(y, m, d) : null; } catch { return null; } }
+    internal static DateTime? Date(string s) { var (y, m, d) = TransferPlan.DateOf(s ?? ""); try { return y > 0 ? new DateTime(y, m, d) : null; } catch { return null; } }
     internal static string Day(string s) => Date(s) is { } d ? d.ToString("dddd d MMMM", CultureInfo.InvariantCulture) : "";
     // "Half-time at Euroborg, Eredivisie, Sunday 9 October"
     internal static string Line(string called, string ground, string comp, string day) => string.Join(", ", new[] { ground != "" ? $"{called} at {ground}" : called, comp, Day(day) }.Where(s => s != ""));

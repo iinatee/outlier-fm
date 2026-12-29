@@ -34,7 +34,7 @@ internal sealed class StageRead
     internal bool Tick(float now, long until)
     {
         if (_from < 0) { _from = now; _a.At = _m.At; Hues(); _a.Named(_m.V, "Competition", F.League, 2, true, null, v => _comp ??= v); }
-        if (!_sides && (_comp != null || now - _from > 1.5f)) { _sides = true; Sides(); }
+        if (!_sides && !_m.Past && (_comp != null || now - _from > 1.5f)) { _sides = true; Sides(); }
         _a.Pump(until); if (_a.Empty) _men.Pump(until);
         foreach (bool home in new[] { true, false }) foreach (var m in F.Now.Of(home).Men) { Season(m); if (_said.TryGetValue(m.Id, out var y)) Array.Copy(y.Year, m.Year, m.Year.Length); }
         bool more = Opened(now, until);

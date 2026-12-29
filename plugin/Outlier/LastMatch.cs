@@ -794,7 +794,7 @@ internal static class LastMatch
     // ---- action zones ----
     private static readonly uint[] ThirdIds = { 0x74546B37, 0x45535149, 0x31373249 };   // a side's own third, the middle, its last third
 
-    private static int[] ThirdsOf(DynamicReference d)
+    internal static int[] ThirdsOf(DynamicReference d)
     {
         if (d == null) return null;
         var got = new int[3]; int n = 0;
