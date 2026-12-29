@@ -13,6 +13,11 @@ internal static class OpeningRule
     // pictures: every face has its picture; still: FM's window has stopped moving
     public static bool Ready(bool gone, bool said, bool bar, bool pictures, bool still, float since) => gone || said && (since >= Rest || bar && pictures && still);
 
+    // A press conference or a meeting comes, and a picture of what was on the screen lies over it (PagePicture.Enters): may that go? has: ours, or left to FM; there: it is on the
+    // screen, all of it; met: it was before, and is gone again; since: how long the picture has been up. FM has opened the panel 20 to 150 ms after it began on it
+    public const float Begun = 1f;
+    public static bool Clear(bool has, bool there, bool met, float since) => has ? there : met || since >= Begun;
+
     // A window FM takes away: does it stay on the screen for the one that follows? asked: seconds since the last press in it
     public static bool Stays(bool window, bool shown, bool shut, bool done, float asked) => window && shown && !shut && !done && asked < Answer;
     // and may it go now? next: the one in its place is on the screen

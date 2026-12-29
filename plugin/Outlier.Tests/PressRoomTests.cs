@@ -124,6 +124,19 @@ public class OpeningTests
         Assert.True(OpeningRule.Stays(true, true, false, false, 0.2f)); Assert.False(OpeningRule.Stays(false, true, false, false, 0.2f)); Assert.False(OpeningRule.Stays(true, true, true, false, 0.2f)); Assert.False(OpeningRule.Stays(true, true, false, true, 0.2f)); Assert.False(OpeningRule.Stays(true, true, false, false, 9));
         Assert.True(OpeningRule.Goes(true, false, 0)); Assert.False(OpeningRule.Goes(false, false, 0.1f)); Assert.True(OpeningRule.Goes(false, false, 0.31f)); Assert.False(OpeningRule.Goes(false, true, 0.5f)); Assert.True(OpeningRule.Goes(false, true, 1.1f));
     }
+
+    // On the way in from Messages (owner 29 Dec 2026, 04:19): the whole screen stays as it was until the talk is there, then it is seen through to it evenly
+    [Fact]
+    public void TheScreenStaysUntilTheTalkIsThere()
+    {
+        Assert.False(OpeningRule.Clear(false, false, false, 0.15f)); Assert.False(OpeningRule.Clear(true, false, true, 0.9f)); Assert.True(OpeningRule.Clear(true, true, true, 0.4f));
+        Assert.True(OpeningRule.Clear(false, false, true, 0.3f)); Assert.True(OpeningRule.Clear(false, false, false, OpeningRule.Begun));      // it went again, or never came
+        var r = new PagePictureRule(); r.Hold(true); const float dt = 1 / 60f; float t = 0, was = 1; int steps = 0;
+        for (; t < 0.4f; t += dt) { r.Look(dt, true, true, false, OpeningRule.Clear(t > 0.1f, false, t > 0.1f, t), 1); Assert.True(r.Shields); Assert.Equal(1, r.Alpha); }
+        for (; r.At != PagePictureRule.Is.Off && steps < 60; steps++) { r.Look(dt, true, true, false, true, 1); Assert.True(r.Alpha <= was); was = r.Alpha; }
+        Assert.InRange(steps, 6, 20);
+        r.Hold(true); for (t = 0; t < PagePictureRule.Longest + 0.1f; t += dt) r.Look(dt, true, true, false, false, 1); Assert.False(r.Shields);          // never for good
+    }
 }
 
 // How they leave it (AwayRule.cs)

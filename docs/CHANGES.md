@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Into a press conference or a meeting in one change (NOT YET SEEN IN GAME)
+
+The owner on 0.52, 04:19, with a picture of the list of messages alone on an empty screen: "Messages are held on the left when going into press conferences - this has been the case for a few updates this isn't new." Plugin only.
+
+- **The cause was ours**: FM takes the list on the left and the bar off as it begins on a page that has the whole screen, and closes Messages over Home. `HomeTurn` keeps a page until Home is there whole; under a press conference Home never is, so it kept what was left of Messages for its longest time, 0.6 s ("kept 600 ms until it was whole ... it was not there in time", in every log since 0.48).
+- **All that was on the screen stays as it was**, side list, bar and message with it, as a picture (`PagePicture.Enters`, begun before FM changes anything: `PageStay.Begins`), until the press conference is there whole; then the picture fades away over it. The same for player and team meetings, from whatever page they are opened. No longer than before: the talk itself doesn't fade in besides.
+- If FM never opens it the picture goes after 1 s (`OpeningRule.Clear`), and after 2.2 s in any case.
+- Where there is no picture (as the game continues, `PagePictures` off, or a meeting left to FM), Messages is no longer waited for (`HomeTurn.Talks`).
+- The way back is as it was (`PagePicture.Parts`). Windows for short talks and agents lie over the page and are as they were.
+- Log: "pagepicture: the whole screen stayed until #PressConferenceCard was there after ... ms". Tests: `PressRoomTests`. The code before it: 87cede4.
+
 ## 29 Dec 2026: The button that leaves is there at once (NOT YET SEEN IN GAME)
 
 The owner on 0.52, 04:08: ""Leave talk" needs to pop up instantly". Plugin only.
