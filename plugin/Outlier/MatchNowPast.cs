@@ -19,7 +19,7 @@ internal static partial class MatchNow
 {
     internal sealed class PastRead
     {
-        private const string Of = "matchreport"; private const float Enough = 1.6f;          // after that the page is what FM has said so far
+        private const string Of = "matchreport"; private const float Enough = 1.6f;          // after that what FM has said so far is written down as it is
 
         private sealed class One
         {
@@ -35,7 +35,7 @@ internal static partial class MatchNow
 
         internal PastRead(TypedValue fixture, VisualElement panel, VisualElement fm, float now)
         {
-            V = fixture; _from = now; _fm = fm; M = new Match { V = fixture, From = now, Ours = ClubOurs.Team, Past = true, Playing = false }; M.Book = new NowBook(M.F); M.Stage = new StageRead(M); M.F.Minute = 90; M.F.NoTable = true;
+            V = fixture; _from = now; _fm = fm; M = new Match { V = fixture, From = now, Ours = ClubOurs.Team, Past = true, Playing = false }; M.Book = new NowBook(M.F); M.Stage = new StageRead(M); M.F.Minute = 90; M.F.NoTable = true; M.F.Wait = "Loading";
             // the choices of its tables stay from one report to the next, and are another matter than those of a match being played
             _state ??= new GridState(); _state.Begins(); _state.Wide[0] = _state.Wide[1] = ""; M.Stage.F.Grid = _state; F.Report.Stage = M.Stage.F; F.Report.Settled = false; _p = new Page { Panel = panel, From = now, Shown = true };
             var a = M.A; a.At = M.At = ClubAsk.PlaceOf(null, M.Ours, null, null, null, ("fixture", fixture));
@@ -75,6 +75,7 @@ internal static partial class MatchNow
                 }
                 a.Num(V, $"PenaltyShootoutIncidents.PenaltyShootout{which}Score", x => { one.Pens = x; Other("score"); }, false, at);
             }
+            a.Ask(V, "HasChalkboardData", v => { if (v.Get() == null) return; F.Graphs = ClubAsk.Yes(v); Other(MatchGrid.PastParts); }, false);
             a.List(V, "Incidents", l => Told(_both, l, true), false, M.At, 120);
             a.Ask(V, "FixtureDate", v => { F.Day = PastRule.Day(ClubRead.Day(ClubAsk.Str(v))); Other("score"); }); a.Text(V, "Stadium.Name", x => { if (F.Ground == "") F.Ground = x; Other("score"); }, false); a.Text(V, "Stadium.NameForComp", x => { if (x != "") F.Ground = x; Other("score"); }, false);
             a.Text(V, "Weather.WeatherWindDescriptionString", x => { F.Weather = NowRule.Plain(x); Other("score"); }, false); a.Num(V, "Attendance", n => { F.Crowd = PastRule.Crowd(n); Other("score"); }, false);
@@ -141,12 +142,13 @@ internal static partial class MatchNow
             Heat(M, now); Maps(M); Read(now); Shots(now);
             if (M.ChancesAt != _chances) { _chances = M.ChancesAt; F.Report.Chances.Clear(); F.Report.Chances.AddRange(M.Chances); Other("race"); }
             if (open.StartsWith("man:", StringComparison.Ordinal) && M.F.Man(open[4..]) is { } man) Drawn(M, man);
-            // shown once the maps are there too, or FM has none, or it has had its time: panels don't come and go before his eyes
-            if (!Settled && (now - _from > Enough || all && Drawings(now))) { Settled = F.Report.Settled = true; Other(MatchGrid.PastParts); }
-            Known = M.F.Known && F.Report.Score != "" && Settled || now - _from > 3 && F.Report.Score != "" && M.F.Home.Team.Is && M.F.Away.Team.Is;
+            // shown as soon as all but the graphs is in; where FM has graphs their places are kept, and they come into them (0.52 and 0.53 waited for them all: 1.6 s each time)
+            float age = now - _from; bool told = all && M.F.Known && F.Report.Score != "" && _heard == heard; if (told && !_told) { _told = true; Note($"told after {age * 1000:0} ms; FM {(F.Graphs switch { true => "has its graphs", false => "has no graphs loaded", _ => "hasn't said whether it has graphs" })}"); }
+            if (!Settled && PastRule.Over(F, told, Drawings(), age)) { Settled = F.Report.Settled = true; M.F.Wait = "No data for this match"; Note($"{(Drawings() ? "all graphs are in" : "no more graphs are waited for")} after {age * 1000:0} ms"); Other(MatchGrid.PastParts); }
+            Known = M.F.Known && F.Report.Score != "" && PastRule.Ready(F, told, age) || now - _from > 3 && F.Report.Score != "" && M.F.Home.Team.Is && M.F.Away.Team.Is;
             if (!_toldAll && now - _from > 6) { _toldAll = true; Tell(); }
         }
-        private bool Drawings(float now) => M.F.Home.Net != null && M.F.Away.Net != null && M.F.Momentum.Count > 0 && F.Report.Chances.Count > 1;
+        private bool _told; private bool Drawings() => M.F.Home.Net != null && M.F.Away.Net != null && M.F.Momentum.Count > 0 && F.Report.Chances.Count > 1;
 
         private void Write(bool enough)
         {
@@ -197,7 +199,9 @@ internal static partial class MatchNow
             if (p.Fm?.panel == null || now < p.NextRead) return; p.NextRead = now + (now - _from < 12 ? 0.25f : 3f);
             if (p.Mom?.m_matchMomentumData is { _size: > 0 } list && list._items is { } a && M.F.Minute < 120) { int n = Math.Min(list._size, a.Length); var at = new int[n]; for (int i = 0; i < n; i++) at[i] = a[i]._MatchTime_k__BackingField; if (NowRule.Stretches(at) is { Length: > 0 } when && when[^1] > 100) { M.F.Minute = 120; M.F.Extra = true; } }
             Momentum(p, M); for (int i = 0; i < 2; i++) Passing(p, M, i, now); Chances(p, M);
-            if (now < _zonesAt || !double.IsNaN(F.Zones[0])) return; _zonesAt = now + 0.5f; if (_zones?.panel == null) _zones = MatchNow.First(_fm, e => e.TryCast<FMActionZonesPanel>() != null)?.TryCast<FMActionZonesPanel>();
+            if (now < _zonesAt || !double.IsNaN(F.Zones[0])) return; _zonesAt = now + 0.3f;
+            // by the name of FM's tile: First looks 24 elements deep, and FM's grid may go deeper (0.52: no zones, even with the graphs loaded)
+            if (_zones?.panel == null) { _zones = MatchNow.First(_fm.Q("action-zones-map-4x6", (string)null), e => e.TryCast<FMActionZonesPanel>() != null)?.TryCast<FMActionZonesPanel>(); if (_zones != null) Note($"FM's action zones are there after {(now - _from) * 1000:0} ms"); }
             if (_zones != null) { PastRule.Thirds(F, LastMatch.ThirdsOf(_zones.m_homeDataRef), LastMatch.ThirdsOf(_zones.m_awayDataRef)); if (!double.IsNaN(F.Zones[0])) Other("zones", "best"); }
         }
 

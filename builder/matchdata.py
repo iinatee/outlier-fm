@@ -434,7 +434,7 @@ def _read(p, parent, of='match', dugout=True):
         d = t.sd(t.refs[shown])['data']
         for size, metres in (('PitchLength', 105.0), ('PitchWidth', 68.0)): d.update({size: metres, size + '_UxmlAttributeFlags': 1}); d.update({size + 'Binding_UxmlAttributeFlags': 0}); d[size + 'Binding']['m_path'] = ''
         _set(t, shown, Orientation=1)                 # lying down, as on Last Match
-    s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation=f'{of}.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
+    s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation='match.MatchMomentum' if of == 'match' else f'{of}.AnalysisData.MatchMomentumVisual'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
     p.bare(names, s, p.find(s, 'FMMatchMomentumChart'), 'OlrNowMomentum', ['graph_datavis_accent_background'], flex_grow=1)
     if not dugout: return read
     p.instance(p.box(read, 'OlrNowDugoutRoom', position='absolute', left=560.0, top=380.0, width=470.0, height=330.0), DUGOUT, 'OlrNowDugout', ['flex-grow-class'], flex_grow=1); return read
@@ -493,8 +493,11 @@ def place_breaks(ctx):
 
 @_on(GLOBAL, "Match report of a finished match: what the plugin's page reads, beside FM's report")
 def past(ctx):
-    """The report of a match that is over, opened from Fixtures and the like (PastMatchTeamReport), is the plugin's (MatchPast.cs). FM calls the match `fixture` there"""
+    """The report of a match that is over, opened from Fixtures and the like (PastMatchTeamReport), is the plugin's (MatchPast.cs). FM calls the match `fixture` there,
+    and that has no MatchMomentum and no XgValue: FM's own tiles take both from its AnalysisData (their BindingSetter). 0.52 and 0.53 asked for the first two, and had neither graph"""
     p = Page(ctx, 'PastMatchTeamReport', start=1794600000); at = _only([r for r in p.t.refs if _kind(p.t, r) == 'BindingRoot'], "the page's root")
     read = _read(p, p.box(at, 'OlrPast', position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden'), 'fixture', False); s = 'xGStoryTile_4x4'
-    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='fixture.XgValue', team='fixture.HomeTeam', TeamRequestingReport='fixture.HomeTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
-    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1); p.save(); return 'four elements to be read'
+    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='fixture.AnalysisData.XgStoryVisual', team='fixture.HomeTeam', TeamRequestingReport='fixture.HomeTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1)
+    # the thirds are read off FM's own tile: this bundle doesn't know the type of its panel
+    p.save(); return 'four elements to be read'
