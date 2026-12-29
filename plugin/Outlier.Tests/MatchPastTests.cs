@@ -36,6 +36,40 @@ public class MatchPastTests
         Assert.Equal(new[] { 10, 20 }, PastRule.Fullest(new[] { c, a, b }).Select(e => e.Minute)); Assert.Empty(PastRule.Fullest(Array.Empty<List<NowEvent>>()));
     }
 
+    // Palace 1-3 Liverpool (0.52.0): one row for a man with two goals, and the third goal wasn't on the page
+    [Fact]
+    public void EveryGoalOfAManIsAnEvent()
+    {
+        PastRow R(int kind, string who, string when, string second = "") => new() { Kind = kind, Who = who, When = when, Second = second }; string[] home = { "Ahanor", "Mingueza" }, away = { "Szoboszlai", "Mac Allister", "Gakpo" };
+        var a = new[] { R(0, "Szoboszlai", "6", "Gakpo"), R(0, "Mac Allister", "23, 71", "B.Barcola") }; var h = new[] { R(0, "Ahanor", "65", "Mingueza") }; var l = PastRule.Each(false, a, h, away, home);
+        Assert.Equal(new[] { 6, 23, 71 }, l.Select(e => e.Minute)); Assert.Equal(new[] { "Gakpo", "", "" }, l.Select(e => e.Second)); Assert.All(l, e => Assert.False(e.Home)); Assert.Equal(new[] { 65 }, PastRule.Each(true, h, a, home, away).Select(e => e.Minute));
+        // two rows of one man, with his own minute each, are two; the same whole row twice is one
+        Assert.Equal(2, PastRule.Each(false, new[] { R(0, "Gakpo", "10"), R(0, "Gakpo", "45+2") }, h, away, home).Count); Assert.Equal(2, PastRule.Each(false, new[] { R(0, "Gakpo", "10, 20"), R(0, "Gakpo", "10, 20") }, h, away, home).Count);
+    }
+
+    [Fact]
+    public void OwnGoalsPenaltiesAndCardsAreWhatTheyAre()
+    {
+        PastRow R(int kind, string who, string when) => new() { Kind = kind, Who = who, When = when }; string[] home = { "H" }, away = { "A" };
+        foreach (bool inOurs in new[] { true, false })
+        {
+            var own = new[] { R(1, "A", "30") }; var none = Array.Empty<PastRow>(); var l = PastRule.Each(true, inOurs ? own : none, inOurs ? none : own, home, away); Assert.Equal(NowKind.Own, Assert.Single(l).Kind); Assert.True(l[0].Home);
+            Assert.Empty(PastRule.Each(false, inOurs ? none : own, inOurs ? own : none, away, home));
+        }
+        Assert.Equal(new[] { NowKind.Pen, NowKind.Red }, PastRule.Each(true, new[] { R(2, "H", "12"), R(3, "H", "80"), R(4, "H", "120"), R(5, "H", "120") }, Array.Empty<PastRow>(), home, away).Select(e => e.Kind));
+        var men = new List<PastMan> { M(5, 3, 43), M(6, 4, 80), M(7, 3), M(8, 5, 20) }; foreach (var m in men) m.S.Shirt = "P" + m.S.No; Assert.Equal(new[] { (43, NowKind.Yellow), (80, NowKind.Red), (20, NowKind.Hurt) }, PastRule.Marked(true, men, Array.Empty<NowEvent>()).Select(e => (e.Minute, e.Kind)));
+        Assert.Equal(2, PastRule.Marked(true, men, new[] { E(80, NowKind.Red, "P6") }).Count);
+    }
+
+    // Of a man who came on and went off again FM keeps the minute he went
+    [Fact]
+    public void OnAndOffAgain()
+    {
+        var men = Enumerable.Range(1, 11).Select(i => M(i)).ToList(); foreach (var (i, at) in new[] { (0, 45), (1, 45), (2, 51), (3, 55) }) (men[i].What, men[i].At) = (2, at); foreach (var (no, what, at) in new[] { (18, 1, 55), (14, 6, 58), (12, 1, 45), (21, 1, 58), (33, 1, 51) }) men.Add(M(no, what, at));
+        var (began, unsaid) = PastRule.Sort(men, Eleven()); var he = men.Single(m => m.S.No == 14).S; Assert.Equal((45, 58), (he.On, he.Off)); Assert.Empty(unsaid); Assert.Equal(11, began.Count);
+        men = Enumerable.Range(1, 11).Select(i => M(i)).ToList(); men.Add(M(14, 6, 58)); Assert.Equal(new[] { 14 }, PastRule.Sort(men, Eleven()).Unsaid);
+    }
+
     [Fact]
     public void OneListForBothIsPartedByTheNames()
     {
