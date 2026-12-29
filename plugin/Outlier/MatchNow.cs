@@ -122,9 +122,9 @@ internal static partial class MatchNow
     // FM's page and ours in it
     private sealed class Page
     {
-        public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
+        public VisualElement Panel, Root, Tiles, Fm, Full, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
         public List<Renewed> Renew; public float SettledAt;
-        public VisualElement Said, Band; public TextElement Words; public float Up, Down; public bool Cut; public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
+        public VisualElement Said, Band; public TextElement Words; public float Up, Down; public bool Cut; public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead, NextFull, Head = float.NaN; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
@@ -138,6 +138,9 @@ internal static partial class MatchNow
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     // Ours is on the screen, the page or a player's card over a highlight: pictures, hover icons and tooltips are served in a match too then (Probe)
     internal static bool Up => _p is { } p && (p.Shown || p.Card is { Open: not "" });
+    // That, or one of the panels beside the play is open: on Full Match nothing else is ever looked at, and the figures in them go on
+    private static bool Watched => Up || _p is { } p && Flanked(p);
+    private static bool Flanked(Page p) => p.Grid is { Alone: >= 0 } && _m?.Stage.F.Grid is { } g && !(g.HideLeft && g.HideRight);
     // The page on one grid (MatchNowGrid.cs), as long as it is wanted and has had no fault
     internal static bool GridOn => !_gridOff && Settings.On("MatchGrid"); private static bool _gridOff;
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("MatchPage");
@@ -184,7 +187,7 @@ internal static partial class MatchNow
             Bar(p, _m, now);
             Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
-            if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
+            if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Watched, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
             Fade.Kept(now);
@@ -318,6 +321,13 @@ internal static partial class MatchNow
         }
         if (p.Said?.panel == null) p.Said = p.Root.Q("OlrCommentary", (string)null); if (p.Said is { panel: not null } said && said.worldBound is { height: > 10 } s && s.yMax - all.y + MatchGrid.Foot - foot is > 4 and < 90 and var more) p.Down = more;
         y -= p.Up; h += p.Up + p.Down;
+    }
+    // Where what stands beside the play begins: where the match page does, or would if it had ever been there, right under FM's bar
+    private static float Head(Page p, Rect all, float k)
+    {
+        if (p.W > 0) return p.Y;
+        if ((p.Band is { panel: not null } known && known.areAncestorsAndSelfDisplayed ? known : p.Band = MatchLift.Seen(p.Root.panel.visualTree)) is { } band && band.worldBound.yMax is var under && MatchLift.Cut(p.Root, under) == null && !p.Root.ShouldClip()) p.Head = under - all.y;
+        return float.IsNaN(p.Head) ? 48 * k : p.Head;
     }
     // What FM's commentary says, and on which colour: read as it is shown, in highlights too
     private static void Comments(Page p, Match m)
@@ -573,9 +583,27 @@ internal static partial class MatchNow
 
     private static void Read(Page p, Match m, float now)
     {
-        bool known = Know(m, now, Idle.ForPage(p.Shown ? 1.5 : 3)); if (known) { Heat(m, now); Maps(m); } if (!known || p.Fm?.panel == null || Afresh(p, m, now) || now < p.NextRead) return;
+        bool known = Know(m, now, Idle.ForPage(p.Shown || Flanked(p) ? 1.5 : 3)); if (known) { Heat(m, now); Maps(m); } if (!known || !Fuller(p, now) || Afresh(p, m, now) || now < p.NextRead) return;
         p.NextRead = now + 0.35f;
         Momentum(p, m); for (int i = 0; i < 2; i++) Passing(p, m, i, now); Dugout(p, m);
+    }
+
+    // What only FM's elements work out (momentum, both passing maps, the dugout) stands in FM's page between highlights, and FM makes that as it is first shown: on Full
+    // Match never. The same elements stand in reserve beside FM's page then (matchset.py, #OlrFullOr), made once a panel beside the play is open. True: there is something to read
+    private static bool Fuller(Page p, float now)
+    {
+        if (p.Fm?.panel != null)
+        {
+            if (p.Full != null) { p.Full = null; p.Panel.Q("OlrFullOr", (string)null)?.TryCast<BindableSwitchElement>()?.SetVisible(0); }
+            return true;
+        }
+        if (p.Full?.panel != null) return true; if (now < p.NextFull || !Flanked(p)) return false; p.NextFull = now + 0.3f;
+        if (p.Panel.Q("OlrFullOr", (string)null)?.TryCast<BindableSwitchElement>() is not { } or) { p.NextFull = now + 10; return false; }        // templates of another version
+        if (!or.IsVisible(1)) { or.SetVisible(1); return false; }
+        if (or.Q("OlrNowRead", (string)null) is not { } e) return false;
+        p.Full = e; p.Renew = null; p.Dug = e.Q("OlrNowDugout", (string)null); p.Mom = e.Q("OlrNowMomentum", (string)null)?.TryCast<FMMatchMomentumChart>();
+        for (int i = 0; i < 2; i++) p.Net[i] = e.Q($"OlrNowPass{i}", (string)null)?.TryCast<FMPassMapPanel>();
+        Note($"no page between highlights so far: momentum ({(p.Mom != null ? "yes" : "no")}) and passing ({(p.Net[0] != null && p.Net[1] != null ? "yes" : "no")}) are read from the reserve"); return true;
     }
 
     // Tactics that comes on in place of the match page, and FM's page round it: in every frame, a beat or not (Probe.Moves). Until 0.38 only in the
@@ -598,7 +626,7 @@ internal static partial class MatchNow
     private static bool Know(Match m, float now, long until)
     {
         _knew = Beat.Count; m.A.Pump(until); if (m.Work.Count > 0) Made(m);
-        bool seen = Up || _others >= Beat.Count - 2; if (seen && !m.Watched) m.Hurry(); m.Watched = seen;
+        bool seen = Watched || _others >= Beat.Count - 2; if (seen && !m.Watched) m.Hurry(); m.Watched = seen;
         m.When.Tick(now, until, seen || !m.Sides ? (long)now : (long)(now / 10), m.Clock, true);
         // a press on Tactics or a page like it changes the side while the match stands still: FM has done it by some time in the next seconds
         if (_others >= Beat.Count - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
@@ -718,7 +746,7 @@ internal static partial class MatchNow
         }
         if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Beat.Count >= off.Off + MatchBeat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
         if (now < p.SettledAt) return true;
-        if (!p.Shown) return false;
+        if (!p.Shown && !Flanked(p)) return false;
         var due = p.Renew.Where(r => r.Step != m.Step && now >= r.At).OrderBy(r => r.At).FirstOrDefault(); if (due == null) return false;
         due.Step = m.Step; due.At = now + due.Every; due.Off = Beat.Count; due.Take(); return true;
     }
@@ -868,7 +896,7 @@ internal static partial class MatchNow
     private static void Heat(Match m, float now)
     {
         if (now < m.HeatAt) return;
-        int minute = m.F.Minute; if (minute < 2 || !Up && _b is not { Shown: true }) return;
+        int minute = m.F.Minute; if (minute < 2 || !Watched && _b is not { Shown: true }) return;
         // a phase that is being looked at comes first
         for (int k = 0; k < 4; k++)
         {

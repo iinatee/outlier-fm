@@ -7,7 +7,7 @@ groups of four, each group on the far side of a switch the plugin turns: a few i
 """
 from engine import GAMEWORLD
 from matchday import MATCH
-from matchdata import NO, NOW_AWAY, Page, _on
+from matchdata import NO, NOW_AWAY, Page, _on, _read
 from matchinstructions import OF_FIVE, OF_FOUR, OF_THREE, OF_TWO, places
 from overview import Build
 from pitch import Inline, _instance
@@ -54,7 +54,10 @@ def lists(ctx):
         for r in t.named(name): p._called(r, name)
         for i in range(n, min(n + GROUP, len(ALL))):
             side = p.sides(there, i < WITH_BALL, height=76.0, flex_shrink=0); p._called(side, f'OlrSet{i}'); _one(p, side, *ALL[i])
-    p.save(); return f'{len(ALL)} instructions'
+    # what the match page reads off FM's own elements, a second time: that page's are made when it is first shown, on Full Match never. Made only when the plugin turns this
+    _, there = p.b.when(room, NO, 'width-100-percent', inner=('width-100-percent',), name='OlrFullOr')
+    for r in t.named('OlrFullOr'): p._called(r, 'OlrFullOr')
+    _read(p, there); p.save(); return f'{len(ALL)} instructions, and what a full match is read from'
 
 
 @_on(MATCH, "Match > The match page and Tactics: those lists beside the page")
