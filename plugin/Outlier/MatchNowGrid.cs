@@ -166,7 +166,7 @@ internal static partial class MatchNow
         bool moved = l.Place(0, at.y - all.y, all.width, at.height, k);
         if (l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.Page = MatchGrid.Strip(m.Stage.F, w, h).Zoom(k); l.View.Show(l.Page); }
         bool done = l.View.Pump(3); if (!done) return;
-        if (!g.Told) { g.Told = true; Note($"your squad and bench over FM's bar: {w:0} x {h:0} at {at.y - all.y:0} ({us.Men.Count} and {us.Rest.Count}, {m.F.Subs} changes and {m.F.Stops} stoppages left)"); }
+        if (!g.Told) { g.Told = true; Note($"your squad and bench over FM's bar: {w:0} x {h:0} at {at.y - all.y:0} ({us.Men.Count} and {us.Rest.Count}, {m.F.Subs} of {m.F.SubsOf} changes and {m.F.Stops} of {m.F.StopsOf} stoppages left; sharpness on the bench {string.Join(" ", us.Rest.ConvertAll(q => q.Sharp.ToString("0")))})"); }
         l.Show(true); Aside(g, true, bar);
     }
     // FM's bar out of sight: under ours, and while Tactics, Set Pieces, Penalties or Opposition Instructions are up, where it shone through at the foot. Its menus open out

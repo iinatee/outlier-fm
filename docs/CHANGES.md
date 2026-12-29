@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Match sharpness wherever a substitution is made (NOT YET SEEN IN GAME)
+
+The owner, 29 Dec: "Can you make a slight adjustment to make a player's sharpness more apparent when mid-match making subs." Plugin only.
+
+- **The sign the skin has for match sharpness on every other page** (a tick, or arrows for gaining and losing it), in the same colours and by FM's own seven steps, with the figure where there is room (`MatchSharp.cs`): on the bench on Tactics under the condition, on the substitute's card there, on the card at the mouse while one is dragged, in the player card's list of who comes on, in the header of a substitute's own card, and on his picture in the bench along the foot. The hover says it in words.
+- Somebody who has to come off shows "Injured" in its place on Tactics; his sharpness is in the hover. Where FM gives none, nothing is shown.
+- FM gives it beside the condition on the rows we read already ("Sharpness", 0 to 100). Log: "your squad and bench over FM's bar: ... sharpness on the bench ...", the figures as read.
+- Tests: `MatchGridTests.EveryWayToASubstitutionSaysHowSharpHeIs`.
+
 ## 29 Dec 2026: Staff's badges in full, and "Bid" leads to the staff offers (NOT YET SEEN IN GAME)
 
 The owner on 0.52, 29 Dec: "Clicking a staff's 'Bid' icon brings you to the player transfers screen"; of the strip beside it, "That's another icon - could do with being expanded on all screens if possible."; then "Don't expand them for players - we've already tried that and I'm happy with where they are now. Staff will rarely have even more than one so that's fine."

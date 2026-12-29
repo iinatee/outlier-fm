@@ -470,7 +470,7 @@ internal static partial class MatchShape
     {
         var q = new Said(); var n = q.N; n.Row = row;
         a.Num(row, "SquadNumber", x => n.No = (int)x); u.Num(row, "PlayerTeamSelectionIndex", x => q.Slot = (int)x); u.Yes(row, "IsSub", v => q.Sub = v);
-        u.Num(row, "Condition", x => n.Fit = x); u.Text(row, "Performance", x => n.Doing = x.Length is > 1 and < 40 ? NowRule.Plain(x) : "");
+        u.Num(row, "Condition", x => n.Fit = x); u.Num(row, "Sharpness", x => n.Sharp = MatchGrid.SharpOf(x)); u.Text(row, "Performance", x => n.Doing = x.Length is > 1 and < 40 ? NowRule.Plain(x) : "");
         u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => n.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", x => n.MoodLevel = x);
         u.Yes(row, "RedCardedInMatch", v => n.Red = v); u.Num(row, "TacticsUnavailabilityStatus", x => q.Out = (int)x);
         a.Text(row, "Person.PositionCombinedString", x => q.Plays = x); a.Num(row, "Person.averagerating", x => q.Season = NowRule.Mark(x), false); a.Num(row, "Person.PlayingTimeHappinessLevel", x => q.Step = ShapeRule.Happy(x), false);

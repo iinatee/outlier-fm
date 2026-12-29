@@ -14,7 +14,7 @@ internal sealed class NowSaid
 {
     public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "", Plays = "";
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
-    public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
+    public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, Sharp = double.NaN, MoodLevel = double.NaN;
     public bool? Yellow, Red, Hurt; public int Harm;
     public object Row, Who;                                                   // FM's own of it, and of the player
 }
@@ -109,7 +109,7 @@ internal sealed class NowBook
         if (NowRule.Mark(r.Rating) is > 0 and var mark) { m.Rating = mark; m.Marked = true; } else if (!m.Marked && NowRule.Mark(r.Total) is > 0 and var total) m.Rating = total;
         if (r.On > 0) m.On = (int)r.On;
         if (r.Off > 0) m.Off = (int)r.Off;
-        if (!double.IsNaN(r.Fit)) m.Fit = r.Fit;
+        if (!double.IsNaN(r.Fit)) m.Fit = r.Fit; if (!double.IsNaN(r.Sharp)) m.Sharp = r.Sharp;
         if (!double.IsNaN(r.MoodLevel)) m.MoodLevel = (int)r.MoodLevel;
         if (r.Mood != "") m.Mood = r.Mood;
         if (r.Doing != "") m.Doing = r.Doing;
@@ -160,7 +160,7 @@ internal sealed class NowBook
             for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
             if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
             if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On; if (m.Role == "") (m.Role, m.RoleId) = (old.Role, old.RoleId); if (m.Plays == "") m.Plays = old.Plays;
-            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt; if (m.Harm == 0) m.Harm = old.Harm;
+            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (double.IsNaN(m.Sharp)) m.Sharp = old.Sharp; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt; if (m.Harm == 0) m.Harm = old.Harm;
         }
         // nobody is on the pitch as far as FM's new lists say yet: those who were, until they do
         var s = _f.Of(i == 0); if (s.Men.Count == 0 && then.Count > 0) s.Men.AddRange(then.Select(m => all[m.No])); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }
