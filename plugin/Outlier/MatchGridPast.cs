@@ -14,12 +14,13 @@ internal static partial class MatchGrid
     internal const float ReportW = 2112, ReportH = 911;                           // what it is laid out in at the menus' size beside the side list
     private const float ScoreH = 104;
     internal static (float X, float Y, float W, float H) PastScore(float w, float h) { var up = At(w, h, 2, 0, 3, 3, FullRows); return (up.X, up.Y, up.W, ScoreH); }
-    private static bool Mapped(PastFacts p) => !p.Report.Settled && !p.CanLoad || new[] { p.Report.Now.Home, p.Report.Now.Away }.Any(s => s.Net != null || s.Heat.Pic != null || s.Shots.Any(q => q.N > 0));
+    private static bool Mapped(PastFacts p) => PastRule.Awaited(p) || new[] { p.Report.Now.Home, p.Report.Now.Away }.Any(s => s.Net != null || s.Heat.Pic != null || s.Shots.Any(q => q.N > 0));
     // It is another one as soon as a panel comes or goes: then all of them have to be drawn again
-    internal static string PastPlan(PastFacts p) => $"{(Mapped(p) ? "m" : "")}{(Lined(p) ? "l" : "")}{(double.IsNaN(p.Zones[0]) ? "" : "z")}";
+    internal static string PastPlan(PastFacts p) => $"{(Mapped(p) ? "m" : "")}{(Lined(p) ? "l" : "")}{(Zoned(p) ? "z" : "")}";
+    private static bool Zoned(PastFacts p) => PastRule.Awaited(p) && !p.Report.Settled && p.Graphs == true || !double.IsNaN(p.Zones[0]);
     // over a side's own columns, from the top to the bottom: one player, or one of its pitches opened large
     internal static (float X, float Y, float W, float H) PastMan(float w, float h, bool home) => Over(At(w, h, home ? 0 : 5, 0, 2, 5, FullRows), w, home);
-    private static bool Lined(PastFacts p) => !p.Report.Settled && !p.CanLoad || p.Report.Now.Momentum.Count > 0 || p.Report.Chances.Count > 1;
+    private static bool Lined(PastFacts p) => PastRule.Awaited(p) || p.Report.Now.Momentum.Count > 0 || p.Report.Chances.Count > 1;
 
     private static (float X, float Y, float W, float H)? PastAt(PastFacts p, string key, float w, float h)
     {
@@ -34,7 +35,7 @@ internal static partial class MatchGrid
         if (key == "score") return (up.X, up.Y, up.W, ScoreH);
         if (lines) switch (key) { case "mom": return (up.X, from, half, graph); case "race": return (up.X + up.W - half, from, half, graph); case "stats": return (up.X, from + graph + Gap, up.W, left - graph - Gap); }
         else switch (key) { case "stats": return (up.X, from, half, left); case "events": return (up.X + up.W - half, from, half, left); case "star": return (low.X, low.Y, half, low.H); case "best": return (low.X + low.W - half, low.Y, half, low.H); default: return null; }
-        return key switch { "star" => At(w, h, 2, 3, 1, 2, FullRows), "events" => At(w, h, 3, 3, 1, 2, FullRows), "best" => At(w, h, 4, 3, 1, double.IsNaN(p.Zones[0]) ? 2 : 1, FullRows), "zones" => double.IsNaN(p.Zones[0]) ? null : At(w, h, 4, 4, 1, 1, FullRows), _ => null };
+        return key switch { "star" => At(w, h, 2, 3, 1, 2, FullRows), "events" => At(w, h, 3, 3, 1, 2, FullRows), "best" => At(w, h, 4, 3, 1, Zoned(p) ? 1 : 2, FullRows), "zones" => !Zoned(p) ? null : At(w, h, 4, 4, 1, 1, FullRows), _ => null };
     }
 
     internal static Bx Past(PastFacts p, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in PastParts) page.Add(PastPart(p, k, w, h)); return page; }
@@ -54,8 +55,8 @@ internal static partial class MatchGrid
             case "hteam": case "ateam": Team(page, f, key, home, x, y, a, b, list: Took(n, home), faces: true); break;
             case "hshape": case "ashape": Shape(page, f, key, home, x, y, a, b); break;
             case "hnet": case "anet": case "hshots": case "ashots": case "hheat": case "aheat": Draw(page, f, key, x, y, a, b); break;
-            case "mom": Momentum(page, f, x, y, a, b, n.Extra ? 120 : 90, "Full time", Mostly(n, a - 130)); break;
-            case "race": Added(page, r, x, y, a, b); break;
+            case "mom": Momentum(page, f, x, y, a, b, n.Extra ? 120 : 90, "Full time", Mostly(n, a - 130)); if (n.Momentum.Count == 0 && n.Wait != null) { var t = page.Kids[0]; Later(t, a - 2, b - 2, n.Wait); } break;
+            case "race": Added(page, r, x, y, a, b); if (r.Chances.Count < 2 && !r.Settled && n.Wait != null) Later(page.Kids[0], a - 2, b - 2, n.Wait); break;
             case "stats": Counted(page, p, x, y, a, b); break;
             case "star": Star(page, r, x, y, a, b); break;
             case "events": Events(page, f, x, y, a, b, n.Events.Where(e => e.Minute >= 0).ToList(), n.Minute > 105 ? "After extra time" : "", r.Pens, 10); break;
@@ -104,7 +105,7 @@ internal static partial class MatchGrid
     // Where on the pitch it was played
     private static void Thirds(Bx page, PastFacts p, float x, float y, float w, float h)
     {
-        var n = p.Report.Now; var t = Graph(page, "zones", x, y, w, h, "Action zones", $"{n.Home.Short} attack to the right"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); double most = p.Zones.Max(), least = p.Zones.Min();
+        var n = p.Report.Now; var t = Graph(page, "zones", x, y, w, h, "Action zones", $"{n.Home.Short} attack to the right"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); if (double.IsNaN(p.Zones[0])) { Later(b, gw, gh, n.Wait ?? ""); return; } double most = p.Zones.Max(), least = p.Zones.Min();
         for (int i = 0; i < 3; i++) { float cw = gw / 3; b.Add(new Bx { X = i * cw, W = cw, H = gh, Fill = White, FillA = (float)(0.05 + 0.2 * (most > least ? (p.Zones[i] - least) / (most - least) : 0)) }); if (i > 0) b.Add(new Bx { X = i * cw, W = 1, H = gh, Fill = White, FillA = 0.5f }); if (double.IsNaN(p.Theirs[i])) T(b, i * cw, gh / 2 - 14, cw, $"{p.Zones[i]:0}%", 20, White, true, 0); else { T(b, i * cw, gh / 2 - 25, cw, $"{p.Zones[i]:0}%", 17, Tint(n, true), true, 0); T(b, i * cw, gh / 2 + 1, cw, $"{p.Theirs[i]:0}%", 17, Tint(n, false), true, 0); } }
     }
 }

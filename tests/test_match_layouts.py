@@ -116,3 +116,11 @@ def test_every_row_still_fills_a_37_column_grid():
         for row in range(_rows(spec)):
             names, w = _row_widths(_row(spec, row), 37)
             assert sum(w) == 37, f'{name}: row {row} fills {sum(w)} of 37 columns ({list(zip(names, w))})'
+
+
+def test_a_match_that_is_over_is_asked_for_what_it_has():
+    """a fixture has no MatchMomentum and no XgValue (0.52, 0.53: neither graph ever came); FM's own tiles take both from its AnalysisData"""
+    import inspect, matchdata, re
+    asked = set(re.findall(r"fixture\.([A-Za-z.]+)", inspect.getsource(matchdata.past))) | {'AnalysisData.MatchMomentumVisual'}
+    assert asked == {'AnalysisData.XgStoryVisual', 'AnalysisData.MatchMomentumVisual', 'HomeTeam'}
+    assert "f'{of}.AnalysisData.MatchMomentumVisual'" in inspect.getsource(matchdata._read)

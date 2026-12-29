@@ -453,7 +453,7 @@ internal static partial class MatchGrid
     private static void Net(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
         var s = f.Now.Of(home); var t = Graph(page, f, home, key, x, y, w, h, "Passes"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var n = s.Net;
-        if (n == null || n.Men.Count == 0) { Later(b, gw, gh, "Comes after a few minutes"); return; }
+        if (n == null || n.Men.Count == 0) { Later(b, gw, gh, f.Now.Wait ?? "Comes after a few minutes"); return; }
         Passing(b, f, home, gw, gh, Math.Clamp(R(gh * 0.13f), 16, 27), null);
     }
     private static void Later(Bx b, float w, float h, string s) { float z = Body; while (z > 10 && Room(s, z) > w - 8) z -= 0.5f; float bw = Math.Min(w, Room(s, z) + 16); b.Add(new Bx { X = (w - bw) / 2, Y = h / 2 - 13, W = bw, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, h / 2 - z * 0.7f, w, s, z, Ink, false, 0); }
@@ -488,7 +488,7 @@ internal static partial class MatchGrid
     }
     private static void Warm(Bx b, StageFacts f, bool home, float gw, float gh)
     {
-        var s = f.Now.Of(home).Heat; if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { Later(b, gw, gh, s.None ? "No data for this match" : f.Now.Minute > 3 ? "Loading" : "Comes after a few minutes"); return; }
+        var s = f.Now.Of(home).Heat; if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { Later(b, gw, gh, s.None ? "No data for this match" : f.Now.Wait is { } wait ? wait : f.Now.Minute > 3 ? "Loading" : "Comes after a few minutes"); return; }
         b.TipTitle = "Heat map"; b.Tip = s.Thirds is { } p ? new() { ("Own third", p[0] + "%"), ("Middle third", p[1] + "%"), ("Final third", p[2] + "%") } : new();
     }
 }
