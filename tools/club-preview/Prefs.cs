@@ -11,6 +11,9 @@ internal static class Prefs
         yield return ("prefs-tab", PrefPlan.Make(1320, 651, new()));
         yield return ("prefs-pct", PrefPlan.Make(1320, 651, new() { Page = 1, Percent = true, BarClub = true, Tint = true, Screen = true }));
         yield return ("prefs-pick", PrefPlan.Make(1320, 651, new() { Page = 1, Step = 5 }));
+        yield return ("prefs-train", PrefPlan.Make(1320, 651, new() { Page = 1, Training = true, X = 800, Y = 90 }));
+        Scale.Training.Limit(7, -1); Scale.Training.Limit(7, -1); Scale.Training.Set(7, 9); yield return ("prefs-train-set", PrefPlan.Make(1320, 651, new() { Page = 1, Training = true, Step = 7, Unsaved = true, X = 800, Y = 60 })); Scale.Training.Limits(); Scale.Training.Drop();
+        Scale.ChooseSet("clear"); yield return ("prefs-train-four", PrefPlan.Make(1120, 540, new() { Page = 1, Training = true })); Scale.ChooseSet("gradient");
         yield return ("prefs-small", PrefPlan.Make(960, 470, new()));
         yield return ("prefs-wide", PrefPlan.Make(1800, 760, new()));
         Theme.Highlight("hue-19"); yield return ("prefs-custom", PrefPlan.Make(1320, 651, new() { View = 1 })); Theme.Highlight(null);

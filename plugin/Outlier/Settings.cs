@@ -196,14 +196,23 @@ internal static class Settings
         // after 0.30: the attributes' limits, changed in Preferences > Outlier
         var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
         if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
-        ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else { attr.Value = v; limits.Value = Scale.Attributes.SaveLimits(); } };
+        // after 0.53.0: training's ratings, coloured by themselves. "-": a file from before that, which has the percentiles' set for them too
+        var train = cfg.Bind("Colours", "TrainingRatings", "-", "The colours of training ratings. Changed in the game: Preferences, the Outlier tab, Rating colours. Written as the ones above, with where a step begins in hundredths, as in: gradient, 800=8");
+        var trainFrom = cfg.Bind("Colours", "TrainingLimits", Scale.Training.SaveLimits(), "The lowest training rating of each step, in hundredths (800 is 8.00), from the second step to the eighth, each higher than the one before. Changed in the same place.");
+        if (!Scale.Training.LoadLimits(trainFrom.Value)) Out.Line($"settings: [Colours] TrainingLimits '{trainFrom.Value}' not understood: {Scale.Training.SaveLimits()}");
         // after 0.32: the last colours of the player's own, kept while a ready-made set is in use. "-": a file from before that, read once
         var mineA = cfg.Bind("Colours", "AttributesOwn", "-", "Your own colours for attributes as last made, for \"My own\" in Preferences > Outlier. Written by Outlier.");
         var mineP = cfg.Bind("Colours", "PercentilesOwn", "-", "The same for percentiles. Written by Outlier.");
         if (mineA.Value == "-" && Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
-        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
-        var store = ScaleUi.Store;
-        ScaleUi.Store = (p, v) => PrefHold.Write(p ? "percentiles" : "attributes", () => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; });
+        var mineT = cfg.Bind("Colours", "TrainingOwn", "", "The same for training ratings. Written by Outlier.");
+        if (train.Value == "-") { Scale.Training.Choose(Scale.Percentiles.Base.Key); train.Value = Scale.Training.Save(); }
+        else if (!Scale.Training.Load(train.Value)) Out.Line($"settings: [Colours] TrainingRatings '{train.Value}' only partly understood: read as '{Scale.Training.Save()}'");
+        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP), (Scale.Training, mineT) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
+        ScaleUi.Store = r => PrefHold.Write("scale " + Array.IndexOf(Scale.All, r), () =>
+        {
+            var (now, own, from) = r == Scale.Attributes ? (attr, mineA, limits) : r == Scale.Percentiles ? (pct, mineP, null) : (train, mineT, trainFrom);
+            now.Value = r.Save(); own.Value = r.Mine; if (from != null) from.Value = r.SaveLimits();
+        });
         LoadTheme(cfg);
         LoadDisplay(cfg);
         // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in Preferences > Outlier > Layouts

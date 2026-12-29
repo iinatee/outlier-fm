@@ -63,8 +63,12 @@ internal static class Scale
     private static readonly int[] PctFrom = { 0, 15, 30, 45, 60, 75, 90, 100 };
     private static readonly int[] PctFromOld = { 0, 10, 25, 40, 50, 60, 75, 90 };   // until 0.10.6, in a line saved then
     private const string AttrLook = "gradient", PctLook = "gradient";
+    // After 0.53.0, a third for training's ratings (owner 29 Dec 2026 19:04: "Training ratings need more of a gradient. You'd usually praise someone with
+    // 8.00+"; 19:12: "Make training rating colours adjustable"), in hundredths, three tenths apart: training has nothing to do with the league's averages.
+    private static readonly int[] TrainFrom = { 0, 620, 650, 680, 710, 740, 770, 800 };
 
-    internal static readonly Ramp Attributes, Percentiles;
+    internal static readonly Ramp Attributes, Percentiles, Training;
+    internal static readonly Ramp[] All;
     internal static int Version { get; private set; }
     internal static int LimitVersion { get; private set; }     // moves with a limit only
 
@@ -80,16 +84,24 @@ internal static class Scale
         private readonly int[] _own = { -1, -1, -1, -1, -1, -1, -1, -1 };   // step -> swatch, -1: the preset's
         private readonly uint[] _now = new uint[Steps];
 
-        internal Ramp(int first, int[] from, string[] names, string look, int[] was = null) { _first = first; _was = was; _key = (int[])from.Clone(); From = from; Names = names; Base = Default = Find(look); Apply(); }
+        private readonly int _by, _top;              // how far one press moves a limit, and the highest the last step can begin at
+        private readonly bool _apart;                // hundredths, and the last step's colour is never the one before's (Of)
+
+        internal Ramp(int first, int[] from, string[] names, string look, int[] was = null, int by = 1, int top = 0)
+        {
+            _first = first; _was = was; _key = (int[])from.Clone(); From = from; Names = names ?? new string[Steps]; _by = by; _top = top > 0 ? top : from[^1]; _apart = by > 1; Base = Default = Find(look);
+            if (names == null) Name(); Apply();
+        }
 
         internal int Own(int step) => _own[step];
         internal bool Edited => _own.Any(o => o >= 0);
         // A set of the player's own: the last one with a step in a swatch, kept while a ready-made one is in use
         internal string Mine { get; private set; } = "";
         internal void Keep() { if (Edited) Mine = Save(); }
+        internal void Drop() { Array.Fill(_own, -1); Apply(); }      // each step the set's again
         internal void KeepAs(string line) { var own = new int[Steps]; Mine = Read(line, own, out var of) && own.Any(o => o >= 0) ? Line(of, own) : ""; }
         // (looked at while the page is drawn: nothing of the scale in use is touched)
-        internal uint[] MineRgb() { if (Mine == "") return null; var own = new int[Steps]; Read(Mine, own, out var of); return own.Select((o, i) => o >= 0 ? Swatches[o] : of.Rgb[i]).ToArray(); }
+        internal uint[] MineRgb() { if (Mine == "") return null; var own = new int[Steps]; Read(Mine, own, out var of); return own.Select((o, i) => o >= 0 ? Swatches[o] : Of(of, i)).ToArray(); }
         internal void Choose(string key) { Base = Find(key) ?? Default; Array.Fill(_own, -1); Apply(); }
         internal void Set(int step, int swatch)
         {
@@ -105,7 +117,9 @@ internal static class Scale
         }
 
         // step's colour as the skin has it, and as the plugin uses it (see Issue)
-        internal uint Plain(int step) => _own[step] >= 0 ? Swatches[_own[step]] : Base.Rgb[step];
+        internal uint Plain(int step) => _own[step] >= 0 ? Swatches[_own[step]] : Of(Base, step);
+        // a set with one colour for its last two steps ("Four colours"): in training that colour is kept for the ones to praise
+        internal uint Of(Preset p, int step) => p.Rgb[_apart && step == Steps - 2 && p.Rgb[step] == p.Rgb[step + 1] ? step - 1 : step];
         internal uint At(int step) => _now[Math.Clamp(step, 0, Steps - 1)];
         internal uint Verdict(int band) => At(Base.Bands[band]);
 
@@ -127,15 +141,18 @@ internal static class Scale
 
         // How far step i's lowest value can go: every step keeps at least one value of its own, the last ends at the highest
         internal bool CanLimit(int step, int by) => step > 0 && step < Steps && by is 1 or -1
-            && From[step] + by > From[step - 1] && From[step] + by < (step < Steps - 1 ? From[step + 1] : _key[^1] + 1);
+            && From[step] + by * _by > From[step - 1] && From[step] + by * _by < (step < Steps - 1 ? From[step + 1] : _top + 1);
 
-        internal bool Limit(int step, int by) { if (!CanLimit(step, by)) return false; From[step] += by; Named(); return true; }
+        internal bool Limit(int step, int by) { if (!CanLimit(step, by)) return false; From[step] += by * _by; Named(); return true; }
         internal void Limits() { _key.CopyTo(From, 0); Named(); }
 
-        private void Named()
+        private void Named() { Name(); LimitVersion++; Version++; }
+        // where a step begins, as it is written on the screen
+        internal string Start(int step) => _apart ? (From[step] / 100.0).ToString("0.00", CultureInfo.InvariantCulture) : From[step].ToString(CultureInfo.InvariantCulture);
+        private void Name()
         {
+            if (_apart) { for (int i = 0; i < Steps; i++) Names[i] = i == 0 ? "Under " + Start(1) : i == Steps - 1 ? Start(i) + " and higher" : Start(i) + "\u2013" + ((From[i + 1] - 1) / 100.0).ToString("0.00", CultureInfo.InvariantCulture); return; }
             for (int i = 0; i < Steps; i++) { int to = i < Steps - 1 ? From[i + 1] - 1 : _key[^1]; Names[i] = to > From[i] ? $"{From[i]}\u2013{to}" : $"{From[i]}"; }
-            LimitVersion++; Version++;
         }
 
         // "5, 8, 10, 12, 14, 16, 20": where the second step and those after it begin; false (and the skin's) for anything else
@@ -144,7 +161,7 @@ internal static class Scale
         {
             var n = (text ?? "").Split(',').Select(p => int.TryParse(p.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : -1).ToArray();
             bool ok = n.Length == Steps - 1; int last = _key[0];
-            if (ok) foreach (int v in n) { ok &= v > last && v <= _key[^1]; last = v; }
+            if (ok) foreach (int v in n) { ok &= v > last && v <= _top; last = v; }
             if (!ok) { if (Moved) Limits(); return string.IsNullOrWhiteSpace(text); }
             if (n.AsSpan().SequenceEqual(From.AsSpan(1))) return true;
             n.CopyTo(From, 1); Named(); return true;
@@ -192,11 +209,13 @@ internal static class Scale
         foreach (uint c in Fixed) _stepOf[c] = -1;
         Attributes = new Ramp(0, AttrFrom, new[] { "1\u20134", "5\u20137", "8\u20139", "10\u201311", "12\u201313", "14\u201315", "16\u201319", "20" }, AttrLook);
         Percentiles = new Ramp(Steps, PctFrom, new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, PctLook, PctFromOld);
+        Training = new Ramp(2 * Steps, TrainFrom, null, PctLook, by: 5, top: 1000);
+        All = new[] { Attributes, Percentiles, Training };
     }
 
-    // A ready-made set is for both scales (owner 25 Dec 2026 16:04, attributes blue and orange, ratings still red and green: "Shouldn't average
+    // A ready-made set is for every scale (owner 25 Dec 2026 16:04, attributes blue and orange, ratings still red and green: "Shouldn't average
     // ratings also update?"). A single step's colour, and the limits, stay each scale's own.
-    internal static void ChooseSet(string key) { Attributes.Choose(key); Percentiles.Choose(key); }
+    internal static void ChooseSet(string key) { foreach (var r in All) r.Choose(key); }
     // A line saved before that, with a set for the attributes alone: the ratings follow it
     internal static bool Join()
     {
@@ -235,7 +254,7 @@ internal static class Scale
     internal static int AttrOf(uint rgb) => _stepOf.TryGetValue(rgb, out int s) && s is >= 0 and < Steps ? s : -1;
 
     // A colour drawn earlier, as it is now.
-    internal static uint Live(uint rgb) => !_stepOf.TryGetValue(rgb, out int s) || s < 0 ? rgb : s < Steps ? Attributes.At(s) : Percentiles.At(s - Steps);
+    internal static uint Live(uint rgb) => !_stepOf.TryGetValue(rgb, out int s) || s < 0 ? rgb : All[s / Steps].At(s % Steps);
 
     // ---- which colour a figure has ---------------------------------------------------------------------------------
 

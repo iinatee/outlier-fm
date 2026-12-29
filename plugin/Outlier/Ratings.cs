@@ -146,19 +146,13 @@ internal static class Ratings
 
     // ---- training's ratings -----------------------------------------------------------------------------------------
     // The owner, 29 Dec 2026 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+". They were coloured as a match's until then, and nearly every one
-    // of 7.20 and more had the same green. Training has nothing to do with the league's averages: its limits are fixed, three tenths apart, in hundredths, and the last step begins at 8.00
-    internal static readonly int[] TrainingFrom = { 620, 650, 680, 710, 740, 770, 800 };
+    // of 7.20 and more had the same green. They have a scale of their own, whose colours and limits can be changed (Scale.Training; Preferences > Outlier > Rating colours)
 
-    // The step of the percentile scale a training rating has. null: no rating
-    internal static int? TrainingStep(float rating)
-    {
-        int h = Hundredths(rating); if (h <= 0) return null; int s = 0; while (s < TrainingFrom.Length && h >= TrainingFrom[s]) s++;
-        // a set with one colour for its last two steps ("Four colours"): that colour is kept for the ones to praise
-        return s == Scale.Steps - 2 && Scale.Percentiles.Plain(s) == Scale.Percentiles.Plain(s + 1) ? s - 1 : s;
-    }
+    // The step of that scale a training rating has. null: no rating
+    internal static int? TrainingStep(float rating) => Hundredths(rating) is > 0 and var h ? Scale.Training.Step(h) : null;
 
     // The colour of a training rating, wherever one shows: Training's pages (TrainingPeople.Rating) and FM's own bubbles (InkRule.Rgb). null: no rating
-    internal static uint? TrainingInk(float rating) => TrainingStep(rating) is int s ? Scale.Percentiles.At(s) : null;
+    internal static uint? TrainingInk(float rating) => TrainingStep(rating) is int s ? Scale.Training.At(s) : null;
 
     // A rating's pill outside a table: is it training's (TrainingInk)? Told by the names FM gives the elements
     // around it, nearest first (the pill's own container, then its parents); every template of 27.2.1 with a pill was gone

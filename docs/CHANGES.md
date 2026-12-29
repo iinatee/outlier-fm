@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The colours of training ratings in Preferences, and the Outlier tab on the start screen (NOT YET SEEN IN GAME)
+
+The owner, 19:12: "Make training rating colours adjustable somewhere in the outlier tab in preferences." and "You can't select the outlier preferences tab from the game start screen."
+
+- **Why the tab was missing.** The start screen opens another window than a save does, made of the same template: `PreferencesFullscreenMenuCard` in place of `PreferencesFMMenuCard`. The tab was only put into the second. Now it is in both (`PrefPlan.IsWindow`), with every page and Confirm as in a save. "Your club" stands for the club of the last session there. In the start screen's window FM's own explanations at the foot and the lit rows work too, as they hung on the same name.
+- **Rating colours has a third list, Training**, beside Attributes and Percentiles: where each of the eight steps begins, with minus and plus (0.05 a press, up to 10.00), and its colour, from the same 24. Three example players show it. Match and average ratings are as they were.
+- **A colour set is for all three.** A step's own colour and the limits are each list's own. With "Four colours", whose last two colours are one, training keeps that one for the last step, as before, and the set's strip shows it.
+- **The way back**: "Reset this list" beside the heading, while something in the list on show isn't standard, for each of the three; "Reset this page" puts back all of them.
+- **At once, and kept with Confirm.** Outlier's Training pages are drawn again (`TrainingPages.Live`), FM's bubbles recoloured (`RatingInk`). Closed without Confirm, all of it goes back. Saved looks have the training colours, not the limits; a look saved earlier has its set for them.
+- outlier.cfg, [Colours]: `TrainingRatings`, `TrainingOwn`, `TrainingLimits` (in hundredths). The scale is `Scale.Training`; `Ratings.TrainingInk` is still the one place a training rating's colour comes from. Plugin only; no new hook. Tests: `PrefPlanTests`, `RatingsTests`, `test_preferences.py`.
+
 ## 29 Dec 2026: Training ratings with a scale of their own, and flags in Individual Training (NOT YET SEEN IN GAME)
 
 The owner on the list of Individual Training, 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+" and "Can we add nationality flags here too, next to the player's name".
