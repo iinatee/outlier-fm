@@ -15,7 +15,7 @@ internal sealed class NowMan
     public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public int? Lies; public bool Home;    // Rec: FM's number of the player; Lies: left (-1), middle or right (1) of those in his place, as the tactic has him
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
-    public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
+    public bool Yellow, Red, Hurt, Marked, Came; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Came: he came on, and nobody says when; Who: FM's own of the player
     public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray();               // before this match: from the start, goals, assists, best man, average, as a substitute
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);

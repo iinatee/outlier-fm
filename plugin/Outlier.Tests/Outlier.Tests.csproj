@@ -196,6 +196,9 @@
     <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
     <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />
     <Compile Include="../Outlier/MatchGridBreak.cs" Link="Plugin/MatchGridBreak.cs" />
+    <Compile Include="../Outlier/MatchPastRule.cs" Link="Plugin/MatchPastRule.cs" />
+    <Compile Include="../Outlier/MatchGridPast.cs" Link="Plugin/MatchGridPast.cs" />
+    <Compile Include="../../tools/club-preview/MatchPasts.cs" Link="Preview/MatchPasts.cs" />
     <Compile Include="../Outlier/PressRoomPlan.cs;../Outlier/MatchGridStage.cs;../Outlier/OpeningRule.cs;../Outlier/AwayRule.cs" Link="Plugin/PressRoomPlan.cs" />
     <Compile Include="../Outlier/MeetingPlan.cs" Link="Plugin/MeetingPlan.cs" />
     <Compile Include="../../tools/club-preview/Meetings.cs" Link="Preview/Meetings.cs" />

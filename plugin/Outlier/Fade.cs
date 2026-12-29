@@ -201,7 +201,7 @@ internal static class Fade
         // 0.48.1: the pages known by their name before those a watch waits for (ClubWatch): it holds any page about a club for a moment, and none after it was asked
         // (0.48.0: Staff Offers never came up)
         bool club = false;
-        try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club = !proc && (MatchPast.Holds(element) || MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, Swift ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
