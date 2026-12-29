@@ -50,8 +50,16 @@ def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
 def test_the_tab_is_saved_with_fms_confirm_button():
     # The owner 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked." Every way from the tab to outlier.cfg waits for it
     page, kept, stay = (read('plugin', 'Outlier', n) for n in ('PrefPage.cs', 'Settings.cs', 'PageStay.cs'))
-    for store in ('ThemeUi.Store = () => ', 'PrefPage.Store = () => ', 'ScaleUi.Store = (p, v) => ', 'v.Writes = on => '): assert store + 'PrefHold.Write(' in kept
+    for store in ('ThemeUi.Store = () => ', 'PrefPage.Store = () => ', 'ScaleUi.Store = r => ', 'v.Writes = on => '): assert store + 'PrefHold.Write(' in kept
     assert 'ConfirmButton = "ConfirmButton"' in page and stay.count('PrefPage.Goes(') == 2
+    # each scale's colours, the player's own and the limits: kept, read and put back
+    for name in ('training, own', 'limits', 'training limits', 'percentiles, own', 'attributes, own'): assert page.count(f'"{name}"') == 3, name
+
+
+def test_the_tab_is_in_the_window_of_the_start_menu_too():
+    # The owner 29 Dec 2026 19:12: "You can't select the outlier preferences tab from the game start screen." FM opens another window there, by another name
+    page, plan = (read('plugin', 'Outlier', n) for n in ('PrefPage.cs', 'PrefPlan.cs'))
+    assert '!PrefPlan.IsWindow(panel?.name)' in page and '"PreferencesFMMenuCard" or "PreferencesFullscreenMenuCard"' in plan
 
 
 def test_the_3d_settings_say_when_they_can_be_changed():
