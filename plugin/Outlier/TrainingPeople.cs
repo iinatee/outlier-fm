@@ -26,7 +26,7 @@ internal static class TrainingPeople
     internal static void Rating(Bx p, float x, float mid, double r)
     {
         if (double.IsNaN(r) || r <= 0) { T(p, x, mid - 9.5f, 50, "-", 13.5f, Mute, false, 0); return; }
-        uint c = RatingInk(r); Pill(p, x, mid, 50, 22, r.ToString("0.00", Inv), c, 13, MatchDayPlan.Ink(c, Olr.OnFill));
+        uint c = Ratings.TrainingInk((float)r) ?? Soft; Pill(p, x, mid, 50, 22, r.ToString("0.00", Inv), c, 13, MatchDayPlan.Ink(c, Olr.OnFill));
     }
 
     private static readonly float[] Hand = { 4.6f, 8, 8, 1.8f, 9.1f, 2.2f, 9.7f, 3.2f, 9.6f, 4.4f, 9.2f, 6.6f, 13.5f, 6.6f, 14.5f, 7.1f, 14.8f, 8.3f, 13.6f, 13.6f, 13, 14.6f, 11.9f, 15, 4.6f, 15 }, Cuff = { 2, 8, 4.6f, 8, 4.6f, 15, 2, 15 };
@@ -69,18 +69,33 @@ internal static class TrainingPeople
         p.Add(new Bx { X = x, Y = mid - 14, W = w, H = 28, TipTitle = "Attribute changes", Tip = all.Select(c => (c.Name, (c.Up ? "Up" : "Down") + (double.IsNaN(c.Value) ? "" : $", now {c.Value:0}"))).ToList() });
     }
 
-    internal static void Who(Bx r, TrainMan m, float x, float w, float h, float face = 38) { Player(r, x, m.Status == "" ? h / 2 : h / 2 - 8, w, m.P, 0, 13.5f, true); if (m.Status != "") T(r, x + FaceIcon + 5, h / 2 + 3, w - FaceIcon - 6, m.Status, SizeFor(m.Status, w - FaceIcon - 10) is var ss && ss > 12 ? 12 : ss, Soft); }
-    private static void Faced(Bx r, TrainMan m, float w, float h) { r.Add(new Bx { X = 10, Y = h / 2 - 19, W = 38, H = 38, Face = m.P }); Who(r, m, 56, w - 56, h); }
+    // flag: his country's, between FM's mark of a player and the name (owner 29 Dec 2026 19:04: "Can we add nationality flags here too, next to the player's name"); its place is kept for
+    // one that isn't known, so the names stay in one line
+    internal static void Who(Bx r, TrainMan m, float x, float w, float h, float face = 38, bool flag = false)
+    {
+        float mid = m.Status == "" ? h / 2 : h / 2 - 8, by = flag ? FlagW : 0; Player(r, x, mid, w, m.P, 0, 13.5f, true, lead: by);
+        if (flag && m.Nation.Is) r.Add(new Bx { X = x + FaceIcon + 5, Y = mid - 9, W = 18, H = 18, Badge = m.Nation, TipTitle = m.Nation.Name, Tip = new() { ("", "Nationality") } });
+        x += by; w -= by; if (m.Status != "") T(r, x + FaceIcon + 5, h / 2 + 3, w - FaceIcon - 6, m.Status, SizeFor(m.Status, w - FaceIcon - 10) is var ss && ss > 12 ? 12 : ss, Soft);
+    }
+    private const float FlagW = 24;
+    private static void Faced(Bx r, TrainMan m, float w, float h) { r.Add(new Bx { X = 10, Y = h / 2 - 19, W = 38, H = 38, Face = m.P }); Who(r, m, 56, w - 56, h, flag: true); }
+    // Where he plays: one size in every row, and on two lines where one hasn't the room (three positions)
+    internal static void Place(Bx r, float x, float mid, float w, string s)
+    {
+        if (Wide(s, 13) <= w) { T(r, x, mid - 9.5f, w, s, 13, Txt); return; }
+        var (one, two) = TrainingRule.Two(s.Replace(" (", "\u00A0("), q => Wide(q.Replace('\u00A0', ' '), 13) <= w); one = one.Replace('\u00A0', ' '); two = two.Replace('\u00A0', ' ');
+        T(r, x, mid - 18.5f, w, one, SizeFor(one, w), Txt); T(r, x, mid - 0.5f, w, two, SizeFor(two, w), Txt);
+    }
 
     // What the rows of a list say, as one number: only then are they made again
     internal static ulong Said(IEnumerable<string> all) { ulong n = 14695981039346656037; foreach (string s in all) foreach (char c in s + "\n") n = (n ^ c) * 1099511628211; return n; }
-    private static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
+    private static string Row(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up)), m.RecentIn, m.Age, m.Now.Key, m.Then.Key, string.Join(",", m.Changes.Select(c => c.Name + c.Up + c.Value)), m.Line.Count, m.ReportIn, m.Report, TrainingRule.Working(m), m.Happiness, m.Injury, m.LevelNo, m.Auto, m.Words, m.Condition, m.Choices.Count);
 
     internal static List<TrainMan> Men(TrainFacts f, TrainLook l) => TrainingRule.Sorted(f.Men.Where(m => TrainingRule.In(m, l.Filter)), l.Sort);
     internal static TrainMan Chosen(List<TrainMan> men, string id) => men.Find(m => m.Id == id) ?? men.FirstOrDefault();
 
     // What the rows of Individual Training say of it: a player's details come with the press on his row, and his row hasn't changed for that
-    private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
+    private static string Brief(TrainMan m) => string.Join("|", m.Id, m.Src != null, m.P.Name, m.Status, m.Position, m.Nation.Name, m.Rating.ToString("0.00", Inv), m.Focus, m.Role, m.Intensity, string.Join(",", m.Recent.Select(c => c.Name + c.Up + c.Value)), m.RecentIn);
 
     internal static void Rows(Bx t, string key, float y, float w, float h, float rh, List<TrainMan> men, Func<TrainMan, Bx, bool> fill, bool pick, Func<TrainMan, string> says = null, int turn = 0, TrainMan to = null)
     {
@@ -111,12 +126,12 @@ internal static class TrainingPeople
         var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training");
         float right = Filters(t, lw - 2 - 12, f, l); if (l.Said != "") T(t, 230, 9, right - 470, TrainingPlan.Fitted(l.Said, right - 474), 13, Olr.Amber); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27);
         // name, position, rating, recent change, praise, focus, role, intensity ("Normal Intensity" was cut at 116)
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 138, 58, 132, 76, 186, 214, 148); float hy = HeadH + 5;
+        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 10, -1, 138, 58, 132, 76, 186, 214, 148); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Position", (string)null), (2, "Rating", "rating"), (3, "Recent Change", null), (4, "Praise", null), (5, "Individual Focus", null), (6, "IP Role", null), (7, "Intensity", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
         else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
         {
-            Faced(r, m, c[0].W, RowH); T(r, c[1].X, RowH / 2 - 9.5f, c[1].W, m.Position, SizeFor(m.Position, c[1].W), Txt); Rating(r, c[2].X, RowH / 2, m.Rating); Changes(r, c[3].X, RowH / 2, c[3].W, m.Recent, m.RecentIn);
+            Faced(r, m, c[0].W, RowH); Place(r, c[1].X, RowH / 2, c[1].W, m.Position); Rating(r, c[2].X, RowH / 2, m.Rating); Changes(r, c[3].X, RowH / 2, c[3].W, m.Recent, m.RecentIn);
             Judge(r, c[4].X, 13, m, true); Judge(r, c[4].X + 38, 13, m, false); Choose(r, c[5].X, 13, c[5].W, m, Drop.Focus, m.Focus, f); Choose(r, c[6].X, 13, c[6].W, m, Drop.Role, m.Role, f); Choose(r, c[7].X, 13, c[7].W, m, Drop.Intensity, m.Intensity, f); return true;
         }, true, Brief, l.Turn, on);
         if (on != null) Detail(page, f, l, on, w - Left - side, side, ph);
@@ -217,14 +232,14 @@ internal static class TrainingPeople
             foreach (var (n, s, way) in new[] { (down, "declined", -1), (men.Count - up - down, "no change", 0), (up, "improved", 1) }) { string q = $"{n} {s}"; float qw = Wide(q, 13) + 4; T(t, right - qw, 9, qw, q, 13, Txt); right -= qw; if (way != 0) { Move(t, right - 13, 19, way > 0); right -= 13; } right -= 18; }
         }
         // name, age, position, stars, stars, line, changes, focus, whether it works
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 34, 132, 80, 80, 150, -0.95f, 152, 108); float hy = HeadH + 5;
+        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 12, -1, 34, 138, 80, 80, 150, -0.95f, 152, 108); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Age", "age"), (2, "Position", (string)null), (3, "Current", null), (4, "Potential", null), (5, "Ability", null), (6, "Attribute Changes", "change"), (7, "Individual Focus", null), (8, "Focus Attributes", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         // our reading and not a verdict of FM's: said where it is pointed at
         t.Add(new Bx { X = c[8].X, Y = HeadH, W = c[8].W, H = HeadsH, TipTitle = "Focus Attributes", Tip = new() { ("Outlier's reading", "Not FM's"), ("Improving", "One the focus trains has gone up"), ("Declining", "One the focus trains has gone down"), ("No change yet", "None of them has changed") } });
         if (men.Count == 0) T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute);
         else Rows(t, "development " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
         {
-            const float mid = RowH / 2; Faced(r, m, c[0].W, RowH); T(r, c[1].X, mid - 9.5f, c[1].W, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); T(r, c[2].X, mid - 9.5f, c[2].W, m.Position, SizeFor(m.Position, c[2].W));
+            const float mid = RowH / 2; Faced(r, m, c[0].W, RowH); T(r, c[1].X, mid - 9.5f, c[1].W, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); Place(r, c[2].X, mid, c[2].W, m.Position);
             foreach (var (i, s) in new[] { (3, m.Now), (4, m.Then) }) if (s.Known) r.Add(new Bx { X = c[i].X, Y = mid - 8, W = 72, H = 16, Stars = s }); else T(r, c[i].X, mid - 9.5f, 40, "-", 13, Mute);
             Line(r, c[5].X, 7, c[5].W, RowH - 14, m, false); Changes(r, c[6].X, mid, c[6].W, m.Changes, m.ReportIn); T(r, c[7].X, mid - 9.5f, c[7].W, m.Focus == "" ? "-" : m.Focus, SizeFor(m.Focus, c[7].W), m.Focus is "" or "None" ? Soft : Txt);
             string work = TrainingRule.Working(m); T(r, c[8].X, mid - 9.5f, c[8].W, work == "" ? "-" : work, 13, TrainingRule.WorkInk(work)); return true;

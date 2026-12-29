@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: Training ratings with a scale of their own, and flags in Individual Training (NOT YET SEEN IN GAME)
+
+The owner on the list of Individual Training, 19:04: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+" and "Can we add nationality flags here too, next to the player's name".
+
+- **Why they looked alike.** A training rating had the colour a match rating of the same figure has among the league's averages, where 7.20 can already be among the best tenth: 7.20 and 8.30 had one green.
+- **Its own limits now** (`Ratings.TrainingStep`), fixed and three tenths apart: from 6.20, 6.50, 6.80, 7.10, 7.40, 7.70 and 8.00, in the colours in use (Preferences, any set). The strongest is for 8.00 and more. A set whose last two colours are one ("Four colours") keeps that one for 8.00 and more. The steps under 8.00 are Outlier's choice. Match and average ratings are as they were.
+- **Wherever a training rating shows**: Training > Overview, Individual, Development, and FM's own bubbles (squad tables with a Training Rating column, a player's Training tiles, the youth pages, the training review), which had FM's five bands. FM's setter in seven templates has a class for it (`bubbles.py`, `olr-training-rating`); the figure is read from its text, as FM may pick the class by another number.
+- **Flags** stand before the name in the lists of Individual Training and Development: FM's own pictures, asked from FM. The nation's name is under the mouse. The gaps between the columns of Individual Training are 10 instead of 14, so names keep their room.
+- **One text size for positions** in both lists and on Training Intensity; three positions go on two lines instead of getting smaller.
+- Log: "ratingink: training ratings of FM's own have their scale", "a rating of training's, with its own scale". Plugin and the gameworld bundle; no new hook. Tests: `RatingsTests`, `TrainingTests`, `test_bubbles.py`.
+
 ## 29 Dec 2026: The match report comes at once, and with momentum and expected goals (NOT YET SEEN IN GAME)
 
 The run of 0.53.0: the page came 1.6 s after the click, 6 times of 6. `MatchNowPast.cs`, `MatchPastRule.cs`, `MatchGridPast.cs`, and the hidden part in the global bundle (`builder/matchdata.py`, `past`).
