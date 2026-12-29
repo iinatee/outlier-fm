@@ -50,6 +50,7 @@ internal static class PagePicture
     private const string Part = "pagepicture", Home = "PortalScreen", HomeRow = "PortalButton", Messages = "PortalMessagesTool";
     private const uint HomeUid = 989379584;
     private const float LookEvery = 0.1f, Inner = 0.4f;     // Inner: parts of the page that still come on by themselves are waited for this long
+    private const float Named = 0.25f;                      // FM changes the bar 0.02 to 0.05 s after it has such a page (his log): longer than this it isn't waited for
     private const float Straight = 0.25f;                   // what FM is asked for so soon after a press on the list comes of that press
     // what lies over the pages, by FM's names of its layers
     internal static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
@@ -122,6 +123,9 @@ internal static class PagePicture
         catch (Exception x) { Fail(x); }
     }
 
+    // Rail: FM is told of that press now
+    internal static void Goes(string row) { if (row == _row) _rowAt = Now; }
+
     // HomeTurn, for everything FM is asked to open, just before it does: a row of the list, a tab along the top, a name on a page, a card
     internal static void Asked(OpenPanelEvent e)
     {
@@ -132,7 +136,7 @@ internal static class PagePicture
             uint uid = MarkPages.Uid(e.PanelID?.AssetGUID); if (uid == 0) return;                                  // no full page
             float now = Now; string key = null, why = null;
             try { key = MarkPages.Asks(uid, e.Arguments); } catch (Exception x) { why = Hover.FirstLine(x.Message); }      // that page as FM opens it, the others as ever
-            Glide.Asked(uid, key, Glide.On && Layers() ? Of(Top())?.Key : null);
+            Glide.Asked(uid, key, Glide.On && Layers() ? Of(Top())?.Key : null, e.RebindMethod == RebindMethod.MaintainPanel);
             if (rests) return;
             if (key != null && !string.IsNullOrEmpty(e.Anchor)) key += " at " + e.Anchor;
             if (key == HomeUid.ToString()) key = Row(HomeRow);
@@ -159,7 +163,7 @@ internal static class PagePicture
     }
 
     // FM goes to a page of its history: seen in its wait before that (Tick), or as it does it (BackTo's hook)
-    internal static void Returns(PanelHistoryManager history, int at)
+    internal static void Returns(PanelHistoryManager history, int at, bool waits = false)
     {
         if (_broken) return;
         try
@@ -168,7 +172,7 @@ internal static class PagePicture
             _backAt = now; _backTo = at;
             var (uid, number, open) = MarkPages.Entry(history, at);
             var top = Top();
-            Glide.Asked(uid, number != 0 && Known.TryGetValue(number, out var known) ? known : null, Of(top)?.Key);
+            Glide.Asked(uid, number != 0 && Known.TryGetValue(number, out var known) ? known : null, Of(top)?.Key, waits);
             if (rests || uid == 0 || top == null) return;
             Leave(top, now);
             string key = !open && number != 0 && Known.TryGetValue(number, out var k) ? k : null; if (key != null && Shows && _up.Key == key) return;
@@ -360,11 +364,12 @@ internal static class PagePicture
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
         _all = all; _coming = null;
         _up = pic; pic.Used = _pressed = now; _there = _by = _long = _seen = _putAt = _barAt = 0f; _frames = _put = 0; _new = IntPtr.Zero; _tabbed = _left = false; _over = Windows();
-        _title = Rail.PageName;
-        if (!held) pic.Left?.Ahead();
+        _title = Rail.PageName; Lengths.Clear();
+        if (!held) { pic.Left?.Ahead(); Glide.With(); }
         Beat.Wake();
     }
     private static string _title = "";
+    private static readonly List<int> Lengths = new();                  // of its frames, for the log: when FM stops everything, and for how long
 
     private static void Lay(VisualElement e, (int X, int Y, int W, int H) d, RenderTexture of)
     {
@@ -438,6 +443,7 @@ internal static class PagePicture
         {
             float dt = Time.unscaledDeltaTime, now = Now;
             _frames++; if (_frames > 1 && dt > _long) { _long = dt; _by = now; }
+            if (_frames > 1 && Lengths.Count < 40) Lengths.Add((int)(dt * 1000f + 0.5f));
             if (_root?.panel == null || ContinueCard.On || MatchMode.Live) Rule.Go("the game went on");
             else if (!_over && _openedAt < _pressed && _frames % 6 == 0 && Windows()) Rule.Go("FM asks something first");
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
@@ -467,6 +473,8 @@ internal static class PagePicture
         if (_new == IntPtr.Zero || _openedAt < _pressed || Top() is not { } top) return default;
         if (top.Pointer != _new) return (false, now - _openedAt >= PagePictureRule.Else);
         if (top.name == Home && !HomeSite.There && now - _openedAt < 0.8f) return default;
+        // after 0.51.0: a page of Outlier's own is there before FM has changed the bar for it, and the old name would be seen over it
+        if (now - _openedAt < Named && Fade.Ours(top) && Glide.Named is not 0 and var named && Of(top) is { Uid: not 0 } page && page.Uid != named) return default;
         return (Fade.There(top) && !FixtureOpen.Waits(top, now), false);
     }
 
@@ -502,7 +510,7 @@ internal static class PagePicture
     private static void Told(float now)
     {
         string Ms(float at) => at <= 0f ? "never" : $"{(at - _pressed) * 1000:0} ms";
-        string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}";
+        string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}; frames {string.Join(" ", Lengths)}";
         if (Rule.Held) { if (_holds++ < 80) Note($"{(_all ? "the whole screen" : "what was on the screen")} stayed until #{(Top() is { } t && t.Pointer == _new ? t.name : "?")} was whole after {Ms(_there)}, FM had it after {(_openedAt < _pressed ? "never" : Ms(_openedAt))}; {end}"); return; }
         Note($"{_up.Key}: up at once, #{_up.Name} whole under it after {Ms(_there)}{(_up.Left is { Any: true } l ? $" ({l.Said}: {(_left ? "as it was left" : "not all of it put back")})" : "")}; {end}");
     }
@@ -529,7 +537,7 @@ internal static class PagePicture
         {
             bool goes = ContinueCard.On || MatchMode.Live; if (goes && !_went) _day++; _went = goes;
             // Back and Forward: FM counts the steps and waits 0.2 s for more of them
-            if (Rail.History is { Of: { } h, At: var here } && h.m_movementCount is var steps && steps != _steps) { _steps = steps; if (steps != 0) Returns(h, here + steps); }
+            if (Rail.History is { Of: { } h, At: var here } && h.m_movementCount is var steps && steps != _steps) { _steps = steps; if (steps != 0) Returns(h, here + steps, true); }
             if (_up != null || now < _look) return;
             _look = now + LookEvery;
             if (MatchMode.Live) { if (_memory < PagePictureRule.Ample) Clear("a match"); return; }

@@ -520,6 +520,12 @@ internal static class Fade
     // laid out with a size: FM keeps tables it doesn't show
     private static bool On(VisualElement e) { var b = e.worldBound; return b.width > 1f && b.height > 1f; }
 
+    // After 0.51.0: a page of Outlier's own lies over all of this one and is drawn: what FM still does under it is seen by nobody
+    internal static bool Ours(VisualElement page)
+    {
+        try { return page != null && (RecruitPages.Fills(page) || TrainingPages.Fills(page)); } catch { return false; }
+    }
+
     // One frame of a held screen: true while it stays out of sight
     private static bool Held(Run r, float now)
     {
@@ -542,10 +548,11 @@ internal static class Fade
         }
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
+        r.Page.Ours = parts == 0 && Ours(r.El);
         if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
         if (r.El.name is { } known && r.Page.Without(Flow.Pending) is >= 0 and var none) { if (Shorts.Count > 300) Shorts.Clear(); Shorts[known] = none; }
-        if (r.El.name is { } named && r.Page.Done && bare > 0) { if (Bares.Count > 300) Bares.Clear(); Bares[named] = bare; }
+        if (r.El.name is { } named && r.Page.Done && !r.Page.Ours && bare > 0) { if (Bares.Count > 300) Bares.Clear(); Bares[named] = bare; }
         if (r.Page.Why.StartsWith("cap")) _pageCaps++;
         if (_pageNotes++ < 60)
             Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full{(with == 1 ? least : "")}; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
@@ -560,7 +567,7 @@ internal static class Fade
     {
         Pages.Remove(r);
         bool done = r.Page.Done;
-        foreach (var t in r.Tables)
+        if (!r.Page.Ours) foreach (var t in r.Tables)              // under a page of Outlier's own nobody sees them
         {
             var table = t;
             if (t.Whole && t.Rows > 0 && (t.WithText >= t.Rows || done && t.WithText > 0) || !On(t.T)) continue;

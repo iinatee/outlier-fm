@@ -6,9 +6,9 @@ public class PageFillTests
     private const float F = 1 / 60f;
 
     // the moment the page is shown, looked at every frame from t to end; -1: not by then
-    private static float Shown(PageFill p, float t, float end, int columns, int named, int lists, int full, int rows)
+    private static float Shown(PageFill p, float t, float end, int columns, int named, int lists, int full, int rows, int bare = 0)
     {
-        for (; t < end; t += F) if (p.Look(columns, named, lists, full, rows, t)) return t;
+        for (; t < end; t += F) if (p.Look(columns, named, lists, full, rows, t, bare)) return t;
         return -1f;
     }
 
@@ -48,6 +48,33 @@ public class PageFillTests
         Assert.Equal(-1f, Shown(p, 0f, 1.30f, 5, 0, 10, 0, 0));
         Assert.Equal(-1f, Shown(p, 1.30f, 1.436f, 5, 5, 10, 1, 3));
         Assert.InRange(Shown(p, 1.436f, 1.7f, 5, 5, 10, 8, 60), 1.52f, 1.57f);
+    }
+
+    // his 0.51 log: four columns, 7 of 27 lists with rows, all full, the other 20 without one for good: it stood ready for 0.35 s
+    [Fact]
+    public void Lists_that_have_no_row_are_not_waited_for()
+    {
+        var p = new PageFill();
+        Assert.Equal(-1f, Shown(p, 0.08f, 0.37f, 4, 4, 5, 3, 30, 22));
+        Assert.InRange(Shown(p, 0.37f, 1f, 4, 4, 7, 7, 65, 20), 0.46f, 0.51f);
+    }
+
+    // one list has its rows, those of the other columns are still bare: they come 0.14 s later
+    [Fact]
+    public void But_not_while_most_columns_have_none_with_rows()
+    {
+        var p = new PageFill();
+        Assert.Equal(-1f, Shown(p, 1.30f, 1.436f, 5, 5, 1, 1, 3, 9));
+        Assert.Equal(-1f, Shown(p, 1.436f, 1.45f, 5, 5, 9, 9, 80, 1));
+    }
+
+    // a list that got its first row is a change: the wait begins anew
+    [Fact]
+    public void A_bare_list_that_fills_starts_the_wait_again()
+    {
+        var p = new PageFill();
+        Assert.Equal(-1f, Shown(p, 1f, 1.09f, 4, 4, 7, 7, 65, 20));
+        Assert.InRange(Shown(p, 1.09f, 2f, 4, 4, 8, 8, 70, 19), 1.18f, 1.22f);
     }
 
     // a competition that has not started: no table, a date in its place
