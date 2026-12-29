@@ -19,6 +19,7 @@ namespace Outlier;
 //  * A picture of News from before the game went on isn't shown.
 //  * So that there is little to wait for: once nothing has been opened for a few seconds after a Continue or a load, FM's own rows for the stories in sight are made beside
 //    the screen, one at a time in idle frames. FM has the stories and their pictures from then on. They go once News has been open, or as the game goes on.
+//    To 0.52.0 only the five of the transfers ever were (every "made ready" line of its logs): FM answers for the others only where it finds a team and a place in the list by name (Lists).
 internal static class NewsSite
 {
     private const string Part = "news", AheadPart = "newsahead";
@@ -139,6 +140,9 @@ internal static class NewsSite
     private static float _closeAt = -1f;
     private static bool _proven;
 
+    // What FM's page of News gives its lists by name, and answers none but the transfers without (GetContextsInternal, 27.2.1; NewsHomeBlock_Large): the first of each, for the team you manage
+    private static ClubAsk.Place Lists(TypedValue team) => ClubAsk.PlaceOf(ClubOurs.Club, team, null, null, null, ("number", TypedValue.Create(0)), ("debugsearchid", TypedValue.Create(0)));
+
     public static void Tick(float now)
     {
         if (_look != null) try { Follow(now); } catch (Exception e) { _look = null; Fault(e); }
@@ -155,8 +159,9 @@ internal static class NewsSite
         if (_ahead is { } gone && (gone.Day != PagePicture.Day || MatchMode.Live || !AheadOn)) { Drop(); return; }
         if (_ahead == null)
         {
-            if (MatchMode.Live || ContinueCard.On || Rail.Holder?.panel == null || !ClubOurs.Ready(now, "news") || ClubOurs.Human is not { } human) return;
+            if (MatchMode.Live || ContinueCard.On || Rail.Holder?.panel == null || !ClubOurs.Ready(now, "news") || ClubOurs.Human is not { } human || ClubOurs.Team is not { } team) return;
             var a = _ahead = new Ahead { Day = PagePicture.Day, AskedAt = now };
+            a.A.At = Lists(team);
             string[] leads = { "HumanNewsHeadline", "OtherStoriesHeadline", "TransferStoriesHeadline" };
             for (int i = 0; i < leads.Length; i++) { int at = i; a.A.Ask(human, leads[i], v => { if (v.Get() != null) a.Leads[at] = Fm.Rewrap(v); }); }
             string[] lists = { "HumanTopStories", "OtherStories", "TransferStories" };
@@ -172,24 +177,27 @@ internal static class NewsSite
         if (!h.A.Empty) { if (Idle.Take(now, out long until)) h.A.Pump(until); return; }
         if (h.Todo == null)
         {
-            if (!h.A.AllIn && now - h.AskedAt < 6f) return;
+            int leads = 0; foreach (var lead in h.Leads) if (lead != null) leads++;
+            if (!NewsSiteRule.Enough(h.A.AllIn, leads, h.Lists[1].Count, h.Lists[2].Count, h.Lists[3].Count, now - h.AskedAt)) return;
             foreach (var lead in h.Leads) if (lead != null) h.Lists[0].Add(lead);
             h.Todo = NewsSiteRule.Order(h.Lists[0].Count, h.Lists[1].Count, h.Lists[2].Count, h.Lists[3].Count);
             h.FirstAt = now;
         }
         if (h.Made.Count >= h.Todo.Count) { h.DoneAt = now; if (h.Made.Count > 0) _proven = true; return; }
-        if (++_beats % 2 != 0 || !Idle.Take(now, out _)) return;
+        // Team Selection and a match take the side list off the screen, and what holds these with it (0.52.0: a fault, and none that day)
+        if (Rail.Holder?.panel is not { } panel) return;
+        if (++_beats % 4 != 0 || !Idle.Take(now, out _)) return;
         var (list, place) = h.Todo[h.Made.Count];
         var story = h.Lists[list][place];
         long from = Stopwatch.GetTimestamp();
         int form = list > 0 ? 0 : ReferenceEquals(story, h.Leads[0]) ? 1 : 2; bool first = _forms[form] == null;
-        Make(h, form, story);
+        Make(h, panel, form, story);
         _pace.Took(Ms(from), first);
         if (_pace.Off) Note($"no more made ready in this session: one took {_pace.Longest:0} ms");
     }
 
     // FM's own row for one story, beside the screen and out of sight
-    private static void Make(Ahead h, int form, TypedValue story)
+    private static void Make(Ahead h, IPanel panel, int form, TypedValue story)
     {
         if (!_proven) BlackBox.Made("newsahead");
         _forms[form] ??= PlayerIcon.LoadTemplate(form == 0 ? Row : form == 1 ? Large : Square, Keep) ?? throw new Exception("FM's template for a story was not found");
@@ -202,7 +210,7 @@ internal static class NewsSite
         el.style.position = Position.Absolute; el.style.width = w; el.style.height = high;
         el.style.visibility = Visibility.Hidden;                    // laid out and filled, but nothing of it is drawn
         h.Made.Add((el, wrapped.Item2));
-        PlayerIcon.Stash(Rail.Holder.panel).Add(el);
+        PlayerIcon.Stash(panel).Add(el);
         var key = Fm.Child(Bindings.RootKey, "olrnews");
         var name = Fm.Span("newsitem");
         Fm.B.Set(ref key, ref name, story);
@@ -228,7 +236,7 @@ internal static class NewsSite
             var l = el.Query<VisualElement>((string)null, "unity-image").ToList();
             for (int i = 0; i < l.Count; i++) if (l[i]?.TryCast<SIImage>() is { } image && !string.IsNullOrEmpty(image.m_imageAddressableID)) { all++; if (!Has(image)) coming++; }
         }
-        Note($"{h.Made.Count} stories made ready beside the screen ({h.Lists[0].Count} large ones, {h.Lists[1].Count} top, {h.Lists[2].Count} other, {h.Lists[3].Count} transfers) over {h.DoneAt - h.FirstAt:0.0} s,"
+        Note($"{h.Made.Count} stories made ready beside the screen ({h.Lists[0].Count} large ones, {h.Lists[1].Count} top, {h.Lists[2].Count} other, {h.Lists[3].Count} transfers), asked for {h.FirstAt - h.AskedAt:0.0} s, made over {h.DoneAt - h.FirstAt:0.0} s; not answered: {h.A.Missing};"
             + $" {_pace.Sum / Math.Max(1, _pace.Made):0.0} ms each, {_pace.Longest:0} at most; {all} pictures, {coming} of them not there after 1.5 s");
     }
 

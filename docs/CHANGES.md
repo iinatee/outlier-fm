@@ -14,6 +14,16 @@ FM's list of what each badge opens has one page for a bid that has to do with yo
 - Two of FM's unused templates are written over: `NonPlayerContractExpiryCell` (a badge), `NonPlayerAttributeNameWithIconCell` (the table's cell).
 - No new hook. Log: "staffbid:". Tests: `tests/test_staffflags.py`.
 
+## 29 Dec 2026: News: all its stories are made ready, not the transfers alone (NOT YET SEEN IN GAME)
+
+From the log of the owner's own play on 0.52.0 (28 Dec 2026, on 0.50: "Loading "News" needs to be smoother and more fluid"). Plugin only.
+
+- **The cause was ours**: since 0.51 the stories in sight on News > Home are made beside the screen before the page is opened, 23 of them. Every line of the logs says 5, those of the transfers. FM answers for the large stories, the top stories and the others only where it finds a team, a number and a search by name beside the question; the plugin gave none, so no answer ever came, and it waited six seconds for them each time. Now it gives those of FM's own page (`NewsSite.Lists`), and begins once every list has some (`NewsSiteRule.Enough`).
+- **A fault, once in that session**, "made ready, a fault: Object reference not set": the side list was off the screen (Team Selection) as the stories were to be made, and what holds them with it. They wait until it is back.
+- One story in every fourth frame, not in every second: there are more of them now.
+- Not mended by this: News > Competition Hub took 639 ms. FM makes 117 rows for its nine competitions there, all of them in sight.
+- Log: "news: ... stories made ready beside the screen (3 large ones, 10 top, 5 other, 5 transfers), asked for ... s". Tests: `NewsSiteRuleTests`, `tests/test_news_ahead.py`. The code before it: 86cee710.
+
 ## 29 Dec 2026: Into a press conference or a meeting in one change (NOT YET SEEN IN GAME)
 
 The owner on 0.52, 04:19, with a picture of the list of messages alone on an empty screen: "Messages are held on the left when going into press conferences - this has been the case for a few updates this isn't new." Plugin only.
