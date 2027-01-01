@@ -57,6 +57,13 @@ internal static class FindRead
         foreach (var m in Open) m.A?.End();
         Open.Clear(); Todo.Clear(); Asked.Clear(); Worded.Clear(); Met.Clear(); Topped.Clear(); _lookedFor = ""; _r?.End(); _r = null; _offering.Clear(); _of = null; _at = null; _plan = -1; _whole = false; _crowdOf = null; _crowdAt = -1;
     }
+    // A day is about to pass: who was being asked about is asked again after it, with the new day's reading
+    internal static void DayGoes()
+    {
+        foreach (var m in Open) m.A?.End();
+        Open.Clear(); Todo.Clear(); Asked.Clear(); Worded.Clear(); Met.Clear(); Topped.Clear(); _plan = -1; _whole = false;
+        if (_r != null) { _r.End(); _r = null; _offering.Clear(); _roleAt = -100f; }
+    }
     internal static void NewSave() { End(); Kept.Clear(); More.Clear(); Crowd.Clear(); Roles.Clear(); _seats.Clear(); _told = Told.None; _roleAt = -100f; _career = ""; _shown = false; }
 
     // ---- the picked leagues -----------------------------------------------------------------------------------------------------------------
@@ -91,7 +98,13 @@ internal static class FindRead
         _of = f; _from = UnityEngine.Time.realtimeSinceStartup; _asks = _men = 0;
         bool some = false; var still = new HashSet<string>(RecruitStore.Broken ? Array.Empty<string>() : RecruitStore.Listed().Select(w => w.Id));
         foreach (var p in More.ToList()) if (still.Contains(p.Id) && ReferenceEquals(RecruitRule.Join(f, p), p)) some = true; else More.Remove(p);      // of a league still picked
-        foreach (var p in f.Found.Concat(f.Own)) if (p.Id != "" && Kept.TryGetValue(p.Id, out var d)) p.More = d;
+        foreach (var p in f.Found.Concat(f.Own))
+        {
+            if (p.Id == "" || !Kept.TryGetValue(p.Id, out var d)) continue;
+            p.More = d;
+            // the lists are read several times a day, and what is asked here doesn't change within one
+            if (f.Today.Year > 0 && d.Day == f.Today) Asked[p] = new HashSet<string>(d.For);
+        }
         f.Told = _told;
         Hand(f);
         Everybody(f);
@@ -257,9 +270,10 @@ internal static class FindRead
     {
         var p = m.P; var d = m.D; _news = true; _told |= f.Told;
         if (m.Words) { p.More.Pros.Clear(); p.More.Pros.AddRange(d.Pros.Where(s => s != "")); p.More.Cons.Clear(); p.More.Cons.AddRange(d.Cons.Where(s => s != "")); if (p.More.Pros.Count > 0) _told = f.Told |= Told.Pros; return; }
-        if (m.Part) { foreach (var (k, v) in d.At) p.More.At[k] = v; return; }
+        if (m.Part) { foreach (var (k, v) in d.At) p.More.At[k] = v; p.More.For.UnionWith(m.Keys); return; }
         foreach (var (k, v) in p.More.At) if (!m.Keys.Contains(k)) d.At.TryAdd(k, v);      // of another role, read before
         d.Pros.AddRange(p.More.Pros); d.Cons.AddRange(p.More.Cons);
+        d.For.UnionWith(p.More.For); d.For.UnionWith(m.Keys); d.Day = f.Today;
         d.In = d.Asked = true; p.More = d; if (p.Id != "") { Kept[p.Id] = d; if (Kept.Count > 3000) Kept.Clear(); }
         if (m.Who == null) return;
         RecruitRead.Figures(p, m.Who); Asked[p] = new HashSet<string>(m.Keys);

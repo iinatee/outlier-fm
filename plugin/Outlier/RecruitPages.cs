@@ -277,6 +277,15 @@ internal static class RecruitPages
         _own = _next = null; _watch = _sel = null; _selP = null;
     }
 
+    // A day is about to pass (ContinueRun): nothing that is being read stays open with FM. It is read anew after the day
+    internal static void DayGoes()
+    {
+        if (_next != null) { _next.End(); _next = null; _wantAt = Time.realtimeSinceStartup; }
+        Unchosen();
+        if (Cols.Busy) Cols.End();
+        FindRead.DayGoes(); RecruitScores.End();
+    }
+
     private static void Reads(float now)
     {
         bool open = false;
@@ -434,7 +443,9 @@ internal static class RecruitPages
 
     private static void Chosen(Recruiting f, float now, bool shown)
     {
-        if (f == null || !shown || !f.Done || f.Needs.Count == 0 || FmButton.Going(now)) return;
+        if (FmButton.Going(now)) return;
+        if (!shown) { Unchosen(); return; }                       // nothing of it stays open with FM once the page is left
+        if (f == null || !f.Done || f.Needs.Count == 0) return;
         Listed(f);
         if (!ReferenceEquals(_beside, _chosenOf))
         {
@@ -451,6 +462,7 @@ internal static class RecruitPages
         _selSeen = _sel.Version;
     }
     private static Prospect _chosenOf;
+    private static void Unchosen() { if (_sel == null && _chosenOf == null) return; _sel?.End(); _sel = null; _chosenOf = _selP = null; _selSeen = 0; }
 
     // The data scores of everyone found, whatever league they play in (RecruitScores). The order of the list doesn't change under the
     // mouse, nor while the page of one of its players is looked at: it is made anew once the page has been away for a while.

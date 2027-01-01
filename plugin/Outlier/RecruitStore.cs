@@ -455,6 +455,14 @@ internal static class RecruitStore
         }
     }
 
+    // A day is about to pass: nothing stays open with FM for this list, and who was asked about is asked again after it
+    internal static void DayGoes()
+    {
+        foreach (var w in Open) { var m = (Man)w.Tag; Release(w); if (m.Gone || m.Got >= m.Asked) continue; m.Asked = 0; m.Queued = true; ToAsk.Enqueue(w); }
+        Open.Clear();
+        if (DivHandles.Count > 0) Fm.Release(DivHandles);
+    }
+
     private static void Release(Who w)
     {
         var m = (Man)w.Tag;

@@ -30,6 +30,8 @@ internal sealed class Depth
     public bool ForSale, ForLoan;
     public readonly List<string> Pros = new(), Cons = new();       // the scouts' own words, of the chosen one
     public bool Asked, In;                                         // In: FM has had its time to answer
+    public readonly HashSet<string> For = new();                   // the attributes that were asked for
+    public (int Year, int Month, int Day) Day;                     // FM's day it was read on
 }
 
 // A role of the tactic's position, or another that can be played there

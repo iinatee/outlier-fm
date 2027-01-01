@@ -141,8 +141,9 @@ internal static partial class ContinueCard
                 // two frames whole, so the last of them is on the screen while FM works
                 if (_whole < 2 && now - _holdFrom < HoldMost) return;
                 Alpha(1);
-                HubKeep.DayGoes(); PageKeep.DayGoes();
+                HubKeep.DayGoes(); PageKeep.DayGoes(); ReadsGo();
                 Go(At.Called);
+                _still = Fm.Open;
                 HandOn();
                 return;
             case At.Called:
@@ -168,6 +169,18 @@ internal static partial class ContinueCard
         }
     }
 
+    // What is being read in the background is given back too, answered or not: each reading begins again once the day is over (0.57.0: a
+    // league of Find Players was under way at two presses, 9,301 and 7,030 asks open, and FM took about 150 ms longer than with 1,600)
+    private static void ReadsGo()
+    {
+        long at = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var (who, go) in new (string, Action)[] { ("the leagues", OtherLeagues.DayGoes), ("the leagues' players", RecruitStore.DayGoes), ("Find Players", RecruitPages.DayGoes) })
+            try { go(); } catch (Exception e) { Note($"{who}: {Hover.FirstLine(e.Message)}"); }
+        try { _back = Fm.LetReleased(); } catch (Exception e) { Note($"asks given back: {Hover.FirstLine(e.Message)}"); }
+        _backMs = Ms(at);
+    }
+    private static int _back, _still; private static double _backMs;
+
     internal static bool Comes => _at == At.Coming;              // pressed, and FM doesn't have it yet
     internal static bool Moving => _at is At.Coming or At.Card && _alpha < 1 || _at == At.Going;
     // The panel coming and going, in a frame between two beats. What follows on it is for the next beat
@@ -186,7 +199,7 @@ internal static partial class ContinueCard
     private static void Told(string how)
     {
         if (_calledAt <= 0 || _runs > 12) return;
-        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; {_let} answered asks let go in {_letMs:0.0} ms, {Fm.Open} still open; FM worked {_inCall:0} ms on it, its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
+        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; {_let} answered asks let go in {_letMs:0.0} ms, {_back} of readings under way in {_backMs:0.0} ms, {_still} still open; FM worked {_inCall:0} ms on it, its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
         _calledAt = 0;
     }
 

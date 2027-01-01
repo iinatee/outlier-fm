@@ -179,7 +179,30 @@ internal static class OtherLeagues
     private static Other _job;
     private static readonly List<League.Template> _jobTs = new();
     private static readonly Queue<Action> Asks = new();
-    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    // What is asked and not answered yet: an answer is taken once, and its ask given back with the next frame. (A league's 8,000 to 20,000
+    // asks used to stay open until the last of them had answered. FM works every open one out again as a day passes: 0.57.0 had 9,301 open
+    // at a Continue while the Championship was read, and FM took 130 ms longer for it than with 1,600)
+    private static readonly Dictionary<int, (SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static readonly Queue<int> Done = new();
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Back = new();
+    private static int _no;
+    private static void GiveBack(bool all)
+    {
+        if (all) { Back.AddRange(Handles.Values); Handles.Clear(); Done.Clear(); }
+        while (Done.Count > 0) if (Handles.Remove(Done.Dequeue(), out var h)) Back.Add(h);
+        if (Back.Count > 0) Fm.Release(Back);
+    }
+
+    // A day is about to pass: what is under way is given back and begun again after it, with the figures that are in kept
+    internal static void DayGoes()
+    {
+        if (_job == null) return;
+        var l = _job; var ts = _jobTs.ToList(); bool waits = l.Waits;
+        End();
+        l.Waits = waits;
+        if (!Whole.Contains(l)) foreach (var t in ts) if (!Wanted.Exists(x => x.L == l && x.T == t)) Wanted.Add((l, t));
+    }
+
     private static int _gen, _issued, _answered, _seen, _teams;
     private static float _last, _began;
     private static bool _figures, _moved;       // _moved: the player it was met with is in another league by now
@@ -189,7 +212,7 @@ internal static class OtherLeagues
         _gen++;   // answers still on their way are dropped
         if (_job != null) _job.Waits = false;
         Asks.Clear();
-        Fm.Release(Handles);
+        GiveBack(true);
         _job = null; _jobTs.Clear();
     }
 
@@ -215,6 +238,7 @@ internal static class OtherLeagues
 
     private static void Step(float now)
     {
+        GiveBack(false);
         if (_job == null)
         {
             _job = Wanted.Count > 0 ? (Wanted.Find(x => x.L.Waits).L ?? Wanted[0].L) : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && RecruitPlan.TryAgain(FailsOf(l.Name), now - l.FailedAt));
@@ -237,10 +261,10 @@ internal static class OtherLeagues
     // sink: false when this isn't the answer yet (FM may give an empty list first)
     private static void Request(TypedValue from, string path, Func<TypedValue, bool> sink)
     {
-        int gen = _gen;
+        int gen = _gen, no = ++_no;
         bool done = false;
         _issued++;
-        try { Handles.Add(Fm.Request(from, path, v => { if (!done && gen == _gen && sink(v)) { done = true; _answered++; } })); }
+        try { Handles[no] = Fm.Request(from, path, v => { if (!done && gen == _gen && sink(v)) { done = true; _answered++; Done.Enqueue(no); } }); }
         catch { _answered++; }
     }
 
@@ -294,7 +318,7 @@ internal static class OtherLeagues
             Fail(now);
             return;
         }
-        Fm.Release(Handles);
+        GiveBack(true);
         _gen++;
         _job.Indexed = true;
         Fails.Remove(_job.Name);
@@ -320,7 +344,7 @@ internal static class OtherLeagues
         {
             if (!_jobTs.Exists(t => Counts(row, t))) continue;
             int pos = (int)row[nm];
-            Asks.Enqueue(() => { for (int i = 0; i < nm; i++) if (ScoreRule.Asked(i, pos) && !League.Silent(i)) Number(p, League.Fields[i], row, i); });
+            Asks.Enqueue(() => { for (int i = 0; i < nm; i++) if (ScoreRule.Asked(i, pos) && !League.Silent(i) && float.IsNaN(row[i])) Number(p, League.Fields[i], row, i); });
         }
     }
 

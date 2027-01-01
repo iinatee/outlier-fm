@@ -695,14 +695,17 @@ internal static class Fm
         while (GoneEarly.Count > 20000) GoneEarly.Dequeue();
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
         Clear();
-        for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
-        {
-            var h = ToRelease.Dequeue();
-            try { if (!Owned.ContainsKey(h.Cb.Pointer)) continue; } catch { }     // let go before (LetAnswered)
-            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
-        }
+        for (int n = 0; n < 300 && ToRelease.Count > 0; n++) LetOne();
     }
+    private static void LetOne()
+    {
+        var h = ToRelease.Dequeue();
+        try { if (!Owned.ContainsKey(h.Cb.Pointer)) return; } catch { }     // let go before (LetAnswered)
+        try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
+        try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
+    }
+    // All that was given back, gone at once: the day moves next, and FM would work each of them out again (ContinueRun). How many
+    public static int LetReleased() { int n = ToRelease.Count; while (ToRelease.Count > 0) LetOne(); return n; }
 
     // The value FM bound under a parameter name (e.g. "selectedleftplayer") for an element: walks up
     // to the nearest binding roots and asks each for the named node. Null when none answers.
