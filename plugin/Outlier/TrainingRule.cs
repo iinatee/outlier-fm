@@ -197,7 +197,7 @@ internal static class TrainingRule
     // ---- mentoring, coaches -------------------------------------------------------------------------------------------------------------------------------------------------
 
     internal static string Pull(int k) => k switch { 0 => "None", 1 => "Light", 2 => "Average", 3 => "Significant", _ => "" };
-    internal static uint PullInk(int k) => k switch { 1 => Olr.Amber, 2 => Olr.Gold, 3 => Olr.Good, _ => Olr.Dim };
+    internal static uint PullInk(int k) => k switch { 1 => Olr.Accent, 2 => Olr.Gold, 3 => Olr.Good, _ => Olr.Rule };
 
     // FM's nine categories, by its name for each, in the order of its own page
     internal static readonly (string Key, string Name)[] CoachAreas =

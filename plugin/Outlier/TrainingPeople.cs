@@ -18,7 +18,7 @@ internal static class TrainingPeople
     }
 
     // What is heard of a press on the rest of FM's own (FmButton.Chosen); FM's list of actions that its own Individual Training has behind "Actions"
-    internal static class Tells { internal const string Trait = "a trait", Foot = "the weaker foot", Actions = "Actions"; }
+    internal static class Tells { internal const string Trait = "a trait", Foot = "the weaker foot", Actions = "Actions", Groups = "the assistant's groups"; }
     private const string Actions_ = "545340c490dfbbd4bbfad3331e116039";
 
     // ---- the columns ------------------------------------------------------------------------------------------------------------------------------------------------------------

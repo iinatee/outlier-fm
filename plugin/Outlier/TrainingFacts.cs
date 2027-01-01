@@ -78,8 +78,7 @@ internal sealed class TrainAttr { public string Name = ""; public double Value =
 
 internal sealed class TrainGroup
 {
-    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Status = { "", "", "" };
-    public int[] Pull = { -1, -1, -1 };        // how much 1 and 2, 2 and 3, 3 and 1 influence each other: 0 none to 3 significant, -1 not known
+    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Ids = { "", "", "" };      // Ids: theirs, as in Kin
 }
 
 internal sealed class TrainLevel { public int No = -1; public string Name = ""; public object Value; }
@@ -98,6 +97,7 @@ internal sealed class TrainFacts
     public List<TrainMan> Best = new(), Worst = new(); public bool BestIn;
     public List<TrainMan> Men = new(); public bool MenIn;
     public List<TrainGroup> Groups = new(); public bool GroupsIn;
+    public readonly Dictionary<string, MentorMan> Kin = new(); public readonly Dictionary<(string From, string On), int> Sway = new();      // Sway: how much one influences another, 0 none to 3 significant. FM has it both ways
     public List<TrainLevel> Levels = new(); public List<TrainCondition> Conditions = new();
     public List<(TrainSlot Slot, string When)> Fixtures = new();
     public List<TrainCoach> Coaches = new(); public DealRule.Stars[] Lead = new DealRule.Stars[TrainingRule.CoachAreas.Length]; public bool CoachesIn;
@@ -110,6 +110,7 @@ internal sealed class TrainLook
 {
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
     public int Month = -1, Undo, Turn, Files = -1;      // Turn: another one, and the list of players goes to the one chosen; Files: schedule files in the folder FM loads them from, -1 not known
+    public string Place = "", Only = ""; public bool Swayed;      // Mentoring: the place someone is being chosen for ("3:2"), which players are shown ("free", "young"); Swayed: the influence of those there are to choose from has been read
     public bool AllAdvice, Sending; public string Sort = "", Filter = "";
     public ColumnBook Cols = new(); public ColPick Pick = new(); public float Levels = 0, Rules = 740;      // which columns the lists show; the menu of them
 }
