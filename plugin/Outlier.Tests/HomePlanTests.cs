@@ -69,6 +69,22 @@ public class HomePlanTests
             foreach (string s in (k.Tip ?? new()).Select(t => t.Item2).Append(k.Text ?? "")) Assert.False(System.Text.RegularExpressions.Regex.Matches(s ?? "", "doubt", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count > 1, $"{name}: {s}");
     }
 
+    // The owner on 0.55: Home stood still behind the pop-up while on holiday. Its news is then drawn where FM's tile is, and only then
+    [Fact]
+    public void On_a_holiday_the_news_stands_in_the_place_of_FMs()
+    {
+        var f = Homes.Days(); var l = Enumerable.Range(0, 6).Select(i => new CompStory { Title = "Story " + i, Age = "Today" }).ToList();
+        for (int d = 0; d < LayoutRule.Home.Names.Length; d++) foreach (var (w, h) in new[] { (2061f, 889f), (1640f, 860f) })
+        {
+            Assert.DoesNotContain(HomePlan.Build(f, d, w, h).Kids, k => k.Key == "news");
+            var t = HomePlan.Build(f, d, w, h, l).Kids.FirstOrDefault(k => k.Key == "news"); Assert.Equal(HomePlan.HasNews(d), t != null);
+            var c = HomePlan.Cells(d, w, h).News; Assert.Equal(HomePlan.HasNews(d), c.W > 0);
+            if (t == null) continue;
+            Assert.True(t.X >= c.X && t.Y > c.Y && t.X + t.W <= c.X + c.W && t.Y + t.H <= c.Y + c.H); Assert.Contains(t.Kids, k => k.Text == "Story 0");
+            Assert.All(t.Kids, k => Assert.True(k.Y >= -1 && k.Y + k.H <= t.H + 1));
+        }
+    }
+
     // A name is FM's own link, whose letters run wider: "Gabriel" was "Gabri..." with half its column free (0.46.1, Numbers)
     [Theory, InlineData("Gabriel"), InlineData("Martin \u00d8degaard"), InlineData("Mart\u00edn Zubimendi"), InlineData("Bruno Guimar\u00e3es"), InlineData("Bukayo Saka"), InlineData("Kepa Arrizabalaga")]
     public void A_players_name_has_the_room_FM_draws_it_in(string name)

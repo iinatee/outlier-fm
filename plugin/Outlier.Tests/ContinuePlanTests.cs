@@ -190,6 +190,55 @@ public class ContinuePlanTests
         Assert.Equal("a", Two(N("a", ""))); Assert.Equal("", Two());
     }
 
+    // The owner on 0.55, a holiday: "News doesn't update on the continue pop up", "continue pop up message count is wrong" (12 beside 93 in the list)
+    [Fact]
+    public void While_FMs_news_stands_still_your_own_results_are_the_news()
+    {
+        static CompStory S(string t, string age) => new() { Title = t, Age = age };
+        var f = new ContinueFacts { Today = (2033, 10, 9), Of = (2033, 10, 9) }; var us = new Named("Roda JC Kerkrade"); var psv = new Named("PSV Eindhoven");
+        string Said() { f.Tell(); return string.Join(",", f.News.Select(s => s.Title + " " + s.Age)); }
+        f.Fm.Add(S("old", "3d ago")); f.Fm.Add(S("new", "5h ago"));
+        f.Past.Add(((2033, 10, 8), ContinueFacts.Report(us, psv, false, 2, 1)));
+        Assert.Equal("new 5h ago,old 3d ago", Said());                                                        // FM has news: as it was
+        f.Today = (2033, 10, 12); Assert.Equal("new 5h ago,Roda JC Kerkrade beat PSV Eindhoven 2 - 1 4d ago,old 3d ago", Said());
+        f.Past.Insert(0, ((2033, 10, 12), ContinueFacts.Report(us, psv, true, 0, 3))); f.Past.Add(((2033, 10, 14), ContinueFacts.Report(us, psv, true, 1, 1)));
+        Assert.StartsWith("PSV Eindhoven beat Roda JC Kerkrade 3 - 0 Today,", Said()); Assert.DoesNotContain("draw", Said());      // (not one still to come)
+        Assert.Same(psv, f.Past[1].Story.One); Assert.Same(us, f.Past[0].Story.One);                                  // the home side's badge first
+        Assert.Equal("Yesterday", ContinueFacts.Ago(1)); Assert.Equal("2w ago", ContinueFacts.Ago(15));
+    }
+
+    [Fact]
+    public void The_messages_are_counted_as_in_the_page_list_and_the_newest_is_on_top()
+    {
+        var f = new ContinueFacts { NotesN = 12 }; Assert.Equal("12 new messages", f.Mail);
+        f.Unread = 93; Assert.Equal("93 unread messages", f.Mail); f.Unread = 1; Assert.Equal("1 unread message", f.Mail); f.Unread = 0; Assert.Equal("No unread messages", f.Mail);
+        static ContinueNote N(string t, string at) => new() { Title = t, Time = at };
+        Assert.True(f.Arrived(N("a", "9:00"))); Assert.False(f.Arrived(N("a", "9:00"))); Assert.False(f.Arrived(N("", "")));
+        Assert.True(f.Arrived(N("b", "10:00"))); Assert.True(f.Arrived(N("b", "11:00"))); Assert.Equal("11:00,10:00", string.Join(",", f.Notes.Select(n => n.Time)));
+        f = Continues.Day(); f.Unread = 93;
+        foreach (int look in new[] { Look_.Full, Look_.Strip, Look_.Bar })
+        {
+            var said = All(ContinuePlan.Build(f, look, 1967, look == Look_.Full ? 752 : 334)).Where(k => k.B.Text != null).Select(k => k.B.Text).ToList();
+            Assert.Contains("93 unread messages", said); Assert.DoesNotContain("12 new messages", said);
+        }
+    }
+
+    // The owner on 0.55: "Competition colours are a little unclear."
+    [Theory, InlineData(0x1E1450u), InlineData(0x0A0A0Au), InlineData(0xF36C21u), InlineData(0xFFFFFFu), InlineData(0x00308Fu)]
+    public void A_match_stands_out_in_its_competitions_colour(uint colour)
+    {
+        Assert.Equal(0xF36C21u, ClubInk.Seen(0x1E1450, 0xF36C21)); Assert.Equal(0xF36C21u, ClubInk.Seen(0xF36C21, 0x1E1450)); Assert.Equal(0x1E1450u, ClubInk.Seen(0xFFFFFF, 0x1E1450)); Assert.Null(ClubInk.Seen(null, null));
+        foreach (bool today in new[] { true, false })
+        {
+            var f = Continues.Day(); f.Days.Clear(); var d = new ContinueDay { Date = today ? f.Today : (2033, 10, 7) }; f.Days.Add(d);
+            d.Games.Add(new ContinueGame { Opp = new Named("Ajax"), Comp = new Named("KNVB Beker"), Colour = colour, At = "H", Time = "20:00" });
+            var card = All(ContinuePlan.Build(f, Look_.Full, 1967, 752)).Select(k => k.B).First(k => k.Kids?.Any(x => x.Text == "KNVB Beker") == true && k.Fill != null);
+            var edge = card.Kids[0]; var name = card.Kids.First(x => x.Text == "KNVB Beker");
+            Assert.True(ClubInk.Contrast(edge.Fill.Value, card.Fill.Value) >= 2, $"edge {ClubInk.Contrast(edge.Fill.Value, card.Fill.Value):0.0}");
+            Assert.True(ClubInk.Contrast(name.Ink, card.Fill.Value) >= 4.5, $"name {ClubInk.Contrast(name.Ink, card.Fill.Value):0.0}");
+        }
+    }
+
     // The owner 29 Dec 2026: "Can this show the training schedule a bit cleaner?"
     [Theory, InlineData(Look_.Full), InlineData(Look_.Strip)]
     public void A_days_three_sessions_stand_in_order_in_their_kinds_colours_and_rest_is_words(int look)

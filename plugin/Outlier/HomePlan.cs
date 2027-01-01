@@ -137,7 +137,10 @@ internal static partial class HomePlan
     internal const float NewsDown = 14;                      // FM's picture goes this much lower than FM has it: under the bar of our heading
     internal static float Picture(float tile) => Math.Clamp(tile - 2 - 8 - 24 - NewsDown - 8 - 12 - 8 - 3 * 88, 170, 312);
 
-    internal static Bx Build(HomeFacts f, int design, float w, float h)
+    internal static bool HasNews(int design) => design < SquadRoom;
+
+    // stories: shown in the place of FM's news tile, while a holiday runs
+    internal static Bx Build(HomeFacts f, int design, float w, float h, IReadOnlyList<CompStory> stories = null)
     {
         var page = new Bx { W = w, H = h };
         var p = Lay(design, w, h);
@@ -147,6 +150,12 @@ internal static partial class HomePlan
         // the heading of FM's news, over FM's tile
         var head = page.Add(new Bx { Key = "newshead", X = p.News.X + 1, Y = p.News.Y + 1, W = p.News.W - 2, H = HeadH }); Band(head, head.W, HeadH);
         head.Add(new Bx { X = 16, Y = 8, W = 60, H = 23, Text = "NEWS", Size = Olr.HeadSize, Ink = Head, Bold = true, Narrow = true, Do = "go:news", Lit = true });
+        if (stories is { Count: > 0 })
+        {
+            float high = p.News.H - HeadH - 2; int n = Math.Clamp((int)(high / 84), 1, stories.Count); float row = Math.Min(110, high / n);
+            var b = page.Add(new Bx { Key = "news", X = p.News.X + 1, Y = p.News.Y + HeadH + 1, W = p.News.W - 2, H = high, Fill = Tile });
+            for (int i = 0; i < n; i++) { if (i > 0) Hair(b, 16, i * row, b.W - 32); ContinuePlan.Story(b, stories[i], 16, i * row, b.W - 32, row, Math.Min(72, row - 16)); }
+        }
         Table(page, f, p.Table);
         if (!f.FmWeek) Week(page, f, p.Week);
         Club(page, f, p.Club, design == FrontPage);
