@@ -24,7 +24,7 @@
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
     <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
-    <Compile Include="../Outlier/EveryoneRule.cs" Link="Plugin/EveryoneRule.cs" />
+    <Compile Include="../Outlier/GroupRule.cs" Link="Plugin/GroupRule.cs" />
     <Compile Include="../Outlier/HiddenRule.cs;../Outlier/PlayerMemory.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
     <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />

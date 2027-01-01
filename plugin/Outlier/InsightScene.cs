@@ -357,7 +357,7 @@ internal static class InsightScene
     private static void Dots(Scene s, Insight.Plan p, Func<Insight.Dot, float> fx, Func<Insight.Dot, float> fy, Box a, float fs, bool big,
         Func<Insight.Dot, uint> col, Func<Insight.Dot, (List<(string, string)> Rows, string Note)> tip)
     {
-        // a whole league (some 300 players, Everyone): smaller and fainter, so that the crowd shows where it is thick and ours stand out of it
+        // a big league's: smaller and fainter, so that the crowd shows where it is thick and ours stand out of it
         bool crowd = p.Dots.Count > 150;
         float r = crowd ? big ? 3.6f : 2.2f : big ? 5f : p.Dots.Count > 40 ? 2.8f : 3.6f, ro = big ? 6.5f : 5f;
         var spots = p.Dots.Select(d => (X: fx(d), Y: fy(d), D: d)).ToList();
