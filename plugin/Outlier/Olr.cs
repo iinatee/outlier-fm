@@ -27,6 +27,8 @@ internal static class Olr
 
     // the pitch, and its darker stripe: of the player's own choosing (Theme.Pitch)
     internal const uint Pitch = 0x1D4A3E, PitchMown = 0x1B4438;
+    // behind a player's picture on the pitch and round it, as the templates have them (pitch.py GROUND and RING)
+    internal const uint FaceGround = 0x232E3C, FaceRing = 0xC9D6E4;
 
     // corners: a bar or a mark, a chip, a button or a box in a panel, a panel (its heading bar one less, inside the line)
     internal const float Mark = 2, Chip = 4, Box = 6, Panel = 8, InPanel = 7;
