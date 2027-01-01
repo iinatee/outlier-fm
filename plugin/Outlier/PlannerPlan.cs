@@ -8,7 +8,7 @@ namespace Outlier;
 // What was chosen on the Squad Planner, and where things stand in it as it was drawn last
 internal sealed class PlannerView
 {
-    public string Mode = "pitch", From = "squad", Menu = "", Man = "", Said = "", Sort = ""; public int Season, Seat = -1, Filter, Undo, Tray, Side; public bool Form, Sending;
+    public string Mode = "pitch", From = "squad", Menu = "", Man = "", Said = "", Sort = ""; public int Season, Seat = -1, Filter, Undo, Tray, Side; public bool Form, Sending, Theirs;
     public string Drag = "", DragFrom = ""; public int DragSeason;              // who is being carried, and from which place of the page
     public ColumnBook Cols = new(); public ColPick Pick = new(); public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;
     public readonly List<PlanSpot> Spots = new();
@@ -51,9 +51,9 @@ internal static partial class PlannerPlan
             float yw = Wide(y + ", ", 13) * 0.9f; T(b, 18, 31, yw + 6, y == "" ? "" : y + ",", 13, Soft); if (f.PlansIn) T(b, 18 + (y == "" ? 0 : yw + 4), 31, sw - 24 - yw, GapWords(n), 13, n > 0 ? Olr.Gold : Soft); t.Add(new Bx { X = (i + 1) * sw - 1, W = 1, H = TopH - 2, Fill = Olr.Rule });
         }
         float x = 3 * sw + 14; x = Switch(t, x, 13, 34, 14, new[] { ("pitch", "Pitch"), ("all", "All Seasons"), ("list", "List") }, v.Mode, "mode:");
-        float right = iw - 2 - 14; string copy = big ? $"Copy {PlannerRule.Names[v.Season]} plan to" : "Copy plan to"; right = Drop(t, right, 13, copy, "copy", v) - 10; string tac = f.Tactics.Find(q => q.No == f.Tactic).Name ?? ""; if (tac != "") right = Drop(t, right, 13, TrainingPlan.Fitted(tac, big ? 230 : 200, 13), "tactic", v) - 10;
+        float right = iw - 2 - 14; string copy = big ? $"Copy {PlannerRule.Names[v.Season]} plan to" : "Copy plan to"; right = Drop(t, right, 13, copy, "copy", v) - 10; string tac = f.Tactics.Find(q => q.No == f.Tactic).Name ?? ""; if (tac != "") right = Drop(t, right, 13, TrainingPlan.Fitted(tac, big ? 230 : v.Theirs && v.Said != "" ? 100 : 200, 13), "tactic", v) - 10;
         const float uw = 64; right -= uw; if (v.Undo > 0 && !v.Sending) RecruitDraw.Button(t, right, 13, uw, "Undo", "undo"); else { var b = t.Add(new Bx { X = right, Y = 13, W = uw, H = 34, Edge = Olr.Edge, Round = 4 }); T(b, 0, 7, uw - 2, "Undo", 13, Olr.Dim, false, 0); } right -= 18;
-        if (v.Said != "") { float room = right - x - 14; T(t, right - room, 20, room, TrainingPlan.Fitted(v.Said, room, 13.5f), 13.5f, Olr.Amber, false, 1); return; }
+        if (v.Said != "") { if (v.Theirs) { const float fw = 92; right -= fw; RecruitDraw.Button(t, right, 13, fw, "FM's Page", "theirs"); right -= 12; } float room = right - x - 14; T(t, right - room, 20, room, v.Theirs && Wide(v.Said, 13.5f) > room ? "Refused by FM" : TrainingPlan.Fitted(v.Said, room, 13.5f), 13.5f, Olr.Amber, false, 1); return; }
         if (big && PlannerRule.Average(f, v.Season) is { Known: true } a) { RecruitDraw.Stars(t, right - 74, 30, a); const string s = "Team average ability"; T(t, right - 84 - Wide(s, 13.5f), 20, Wide(s, 13.5f), s, 13.5f, Soft, false, 1); }
     }
     // Choices in one piece; returns where it ends
@@ -224,7 +224,7 @@ internal static partial class PlannerPlan
     // What FM's assistant can be asked to do with the plan, in FM's words
     private static void Asks(Bx t, PlanFacts f, float y, float w)
     {
-        if (f.Asks.Count == 0) { T(t, 16, y + 12, w - 32, f.AsksIn ? "Your assistant has nothing to suggest here" : "Reading\u2026", 14, Soft); return; } T(t, 16, y + 6, w - 32, "Your assistant fills in the plan. Undo takes it back.", 13, Soft); y += 32;
+        if (f.Asks.Count == 0) { T(t, 16, y + 12, w - 32, f.AsksIn ? "Your assistant has nothing to suggest here" : "Reading\u2026", 14, Soft); return; } T(t, 16, y + 6, w - 32, f.Tactics.Count > 1 ? "Undo takes back this tactic's plan only." : "Your assistant fills in the plan. Undo takes it back.", 13, Soft); y += 32;
         for (int i = 0; i < f.Asks.Count && i < 6; i++) RecruitDraw.Button(t, 14, y + i * 42, w - 28, TrainingPlan.Fitted(f.Asks[i].Name, w - 50, 13), $"ask:{i}");
     }
 

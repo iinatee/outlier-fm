@@ -189,8 +189,8 @@ internal static class PlannerRead
     }
     private static void Suggests(int season)
     {
-        Old.Remove("asks"); var l = new List<(string Name, object Row)>(); var a = Part_("asks", 3f, At(("squadplantype", TypedValue.Create(season)), ("tacticindex", Tactic(F.Tactic))), () => { F.Asks = l.Where(q => q.Name != "").ToList(); F.AsksIn = true; });
-        a.List(Planner, "AskAssistantDropdown", rows => { l.Clear(); for (int i = 0; i < rows.Count; i++) { int n = i; l.Add(("", rows[i])); a.Text(rows[i], "DisplayValue", s => { if (n < l.Count) l[n] = (s, l[n].Row); }); } }, most: 6);
+        Old.Remove("asks"); var l = new List<(string Name, object Row)>(); var a = Part_("asks", 3f, At(("squadplantype", TypedValue.Create(season)), ("tacticindex", Tactic(F.Tactic))), () => { F.Asks = l.Where(q => q.Name != "" && q.Row != null).ToList(); F.AsksIn = true; });
+        a.List(Planner, "AskAssistantDropdown", rows => { l.Clear(); for (int i = 0; i < rows.Count; i++) { int n = i; l.Add(("", null)); a.Ask(rows[i], "PropertyValue", v => { if (n < l.Count && !double.IsNaN(ClubAsk.Number(v))) l[n] = (l[n].Name, TypedValue.CreateCopyFrom(v)); }); a.Text(rows[i], "DisplayValue", s => { if (n < l.Count) l[n] = (s, l[n].Row); }); } }, most: 6);
     }
 
     // ---- how good somebody is at a place, in a season -------------------------------------------------------------------------------------------------------------------------------------------

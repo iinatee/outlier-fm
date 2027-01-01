@@ -114,7 +114,7 @@ internal static class PlannerPages
         int stamp = HashCode.Combine(PlannerRead.Version, Cols.Version, _change, PlannerWrite.Version, PlannerWrite.Undos, PlannerWrite.Busy, Scale.Version, Display.Version); bool pressed = _built != -1 && _pressed > _drawnAt;
         if (_built != stamp && (!_shown || !Stage.View.Busy) && (_built == -1 || pressed || !PlannerRead.Busy && !Cols.Busy || now - _drawnAt > 0.25f))
         {
-            long t0 = Stopwatch.GetTimestamp(); V.Undo = PlannerWrite.Undos; V.Sending = false; V.Said = PlannerWrite.Said; var page = PlannerPlan.Build(f, V, Stage.W, Stage.H); _moving = _shown && now - _pressed < 0.6f ? V.Moves.ToList() : null; if (_moving == null) Stood(); Stage.View.Show(page); _built = stamp; _drawnAt = now; _spent += Us(t0);
+            long t0 = Stopwatch.GetTimestamp(); V.Undo = PlannerWrite.Undos; V.Sending = false; V.Said = PlannerWrite.Said; V.Theirs = PlannerWrite.Failed >= 2; var page = PlannerPlan.Build(f, V, Stage.W, Stage.H); _moving = _shown && now - _pressed < 0.6f ? V.Moves.ToList() : null; if (_moving == null) Stood(); Stage.View.Show(page); _built = stamp; _drawnAt = now; _spent += Us(t0);
         }
         long t1 = Stopwatch.GetTimestamp(); bool done = Stage.View.Pump(!_shown || pressed || _moving != null ? 12 : 2.5); if (_moving != null && done) { Glided(); } if (!_shown) _spent += Us(t1); if (!done || _shown) return; _shown = true; _faults = 0;
         if (_pages++ < 14) Note($"shown {(now - _at) * 1000:0} ms after FM's page ({Stage.View.Made} elements in {_spent / 1000f:0.0} ms, {Stage.W:0} x {Stage.H:0} at {Stage.K:0.00}{(_held ? "" : ", in view")}{(f.PlansIn ? "" : ", without the plans")})"); static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
@@ -159,7 +159,7 @@ internal static class PlannerPages
         Listen<PointerMoveEvent>(e => { if (_carry is { Man: not "" }) Carried(e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {
-            var c = _carry; if (c == null) return; bool on = c.On; Lifted(); _pressed = Time.realtimeSinceStartup; if (!on) { if (c.Later != "") Act(c.Later); return; } if (c.To is not { } to || Refuses()) return; Dropped(c, to);
+            var c = _carry; if (c == null) return; bool on = c.On; Lifted(); _pressed = Time.realtimeSinceStartup; if (!on) { if (c.Later != "") Act(c.Later); return; } if (c.To is not { } to) return; Dropped(c, to);
         });
     }
     private static (float X, float Y) Point(Vector3 at) { var o = Stage.Host.worldBound; return ((at.x - o.x) / Stage.K, (at.y - o.y) / Stage.K); }
@@ -190,7 +190,8 @@ internal static class PlannerPages
 
     // ---- presses ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-    private static bool Refuses() { if (PlannerWrite.Failed < 2) return false; Note("FM took no change twice: its own page"); _away = true; Stage.ToFm("Back to Squad Planner"); return true; }
+    // Where FM didn't take a change twice the way to its own page is offered beside the words; the page itself stays (owner 1 Jan 2027: "and then it reverts back to FM's own")
+    private static void TheirPage() { Note("FM's own page chosen"); _away = true; Stage.ToFm("Back to Squad Planner"); }
     private static void Clicked(string what)
     {
         try
@@ -204,14 +205,14 @@ internal static class PlannerPages
         int c = what.IndexOf(':'); string verb = c < 0 ? what : what.Substring(0, c), of = c < 0 ? "" : what.Substring(c + 1); var f = PlannerRead.F; int.TryParse(of, out int n); var seat = V.Seat >= 0 && V.Seat < f.Seats.Count ? f.Seats[V.Seat] : null; string menu = V.Menu; if (verb is not ("cols" or "stay")) V.Pick.Open = false;
         switch (verb)
         {
-            case "stay": return; case "season": V.Season = Math.Clamp(n, 0, PlannerRule.Seasons - 1); V.Tray = V.Side = 0; V.Menu = ""; if (V.From == "ask") PlannerRead.Again("asks"); break; case "mode": V.Mode = of; V.Menu = ""; break;
-            case "menu": if (of == "stay") return; V.Menu = of == menu ? "" : of; break; case "undo": if (!Refuses()) PlannerWrite.Undo(); break; case "filter": V.Filter = Math.Clamp(n, 0, PlannerRule.Filters.Length - 1); V.Menu = ""; break;
-            case "tactic": V.Menu = ""; Tactic(n); break; case "copy": V.Menu = ""; if (!Refuses()) PlannerWrite.Copy(V.Season, of == "both" ? Enumerable.Range(0, PlannerRule.Seasons) : new[] { n }); break; case "ask": if (!Refuses()) PlannerWrite.Ask(V.Season, n); break;
+            case "stay": return; case "theirs": TheirPage(); break; case "season": V.Season = Math.Clamp(n, 0, PlannerRule.Seasons - 1); V.Tray = V.Side = 0; V.Menu = ""; if (V.From == "ask") PlannerRead.Again("asks"); break; case "mode": V.Mode = of; V.Menu = ""; break;
+            case "menu": if (of == "stay") return; V.Menu = of == menu ? "" : of; break; case "undo": PlannerWrite.Undo(); break; case "filter": V.Filter = Math.Clamp(n, 0, PlannerRule.Filters.Length - 1); V.Menu = ""; break;
+            case "tactic": V.Menu = ""; Tactic(n); break; case "copy": V.Menu = ""; PlannerWrite.Copy(V.Season, of == "both" ? Enumerable.Range(0, PlannerRule.Seasons) : new[] { n }); break; case "ask": PlannerWrite.Ask(V.Season, n, seat?.List ?? -1); break;
             case "seat": if (V.Seat != n) { V.Seat = n; V.Side = 0; } break; case "man": { var p = of.Split(':', 3); if (p.Length < 3) return; if (V.Mode == "pitch" && int.TryParse(p[1], out int i) && i >= 0 && i != V.Seat) { V.Seat = i; V.Side = 0; } else if (V.Mode == "all") { Act($"open:{p[1]}:{p[0]}:{p[2]}"); return; } V.Man = p[2]; break; }
             case "open": { var p = of.Split(':', 3); if (p.Length > 1 && int.TryParse(p[1], out int s)) V.Season = Math.Clamp(s, 0, PlannerRule.Seasons - 1); if (int.TryParse(p[0], out int i) && i >= 0) V.Seat = i; if (p.Length > 2) V.Man = p[2]; V.Side = 0; V.Mode = "pitch"; break; }
             case "tray": V.Tray = of == "-" ? Math.Max(0, V.Tray - 5) : n; break; case "side": V.Side = n; break; case "from": V.From = of; V.Menu = ""; if (of == "ask") PlannerRead.Again("asks"); break; case "list": V.Form = of == "form"; V.Sort = ""; break; case "sort": V.Sort = of; break;
-            case "order": { int q = of.IndexOf(':'); if (q < 0 || seat == null || !int.TryParse(of.Substring(0, q), out int k) || Refuses()) break; string id = of.Substring(q + 1); V.Man = id; PlannerWrite.Want(PlannerRule.Put(f.Plans, id, V.Season, seat, V.Season, seat, k)); break; }
-            case "add": if (seat != null && !Refuses()) { V.Man = of; PlannerWrite.Want(PlannerRule.Put(f.Plans, of, V.Season, null, V.Season, seat, PlannerRule.Of(f, V.Season, seat).Count)); } break; case "drop": if (seat != null && !Refuses()) PlannerWrite.Want(PlannerRule.Put(f.Plans, of, V.Season, seat, V.Season, null, 0)); break;
+            case "order": { int q = of.IndexOf(':'); if (q < 0 || seat == null || !int.TryParse(of.Substring(0, q), out int k)) break; string id = of.Substring(q + 1); V.Man = id; PlannerWrite.Want(PlannerRule.Put(f.Plans, id, V.Season, seat, V.Season, seat, k)); break; }
+            case "add": if (seat != null) { V.Man = of; PlannerWrite.Want(PlannerRule.Put(f.Plans, of, V.Season, null, V.Season, seat, PlannerRule.Of(f, V.Season, seat).Count)); } break; case "drop": if (seat != null) PlannerWrite.Want(PlannerRule.Put(f.Plans, of, V.Season, seat, V.Season, null, 0)); break;
             case "find": if (n >= 0 && n < f.Seats.Count) { V.Seat = n; Find(f.Seats[n]); } break;
             case "cols": { var list = PlannerPlan.List(V); int was = V.Cols.Version; if (!ColumnMenu.Press(of, V.Cols, list, V.Pick, x => PlannerPlan.ColumnAt(V, Stage.W, x))) return; V.Menu = ""; if (V.Cols.Version != was) ColumnStore.Save(list); break; }
         }
