@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: The team talk in the dressing room (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Player reactions need to be clearer what the reaction is and in a standardised layout.", "I like the dressing room touch in the background and the reaction animation.", and on the drawing of 16:37: "Build as drawn". Before the match, at half-time and at full-time, 21:9 and 16:9. Plugin only, no new hook.
+
+- **The room** is drawn in the club's colours: kit on its pegs, benches, towels, bottles, boots, a bag. No picture file. A locker for each of the eleven, the talk in the middle, a board at each side (how you line up; form, or the match's figures from a break on), the bench along the foot.
+- **A reaction is one of five**, in the same place and as wide for everybody: Very positive, Positive, No reaction, Uneasy, Negative. FM's own words are under the mouse. A count of the five stands between the talk and the bench.
+- **They pop in one after the other**, in about a second and a half, and the count goes up with them; within 0.7 s for who clicks quickly. Nothing waits for it. `Bx.Pop`, `Bx.Steps`, run by `ClubView.Fades`, which runs every frame.
+- **Nothing is gone**: the panels that stood beside the talk (table, meetings, last matches, the opposition; from a break on momentum, figures, events and shots) come over the room with "Match facts". One by one: a press on a player's card.
+- After a press only what changed is made again, as before. The interview is as it was.
+- Least sure: whether FM's reactions come all in one reading (else they pop in in two goes), and what the room's drawing costs when the page opens.
+- `MatchGridDressing` (the page), `MatchRoomArt` (the picture). Tests: `MatchDayPlanTests`, `MatchBreakTests`. Pictures: `tools/club-preview`, "talk". Off with `MatchDayPages`, as before. The code before it: d74e4b1c.
+
 ## 1 Jan 2027: Match day after 0.55.0: goalscorer, instructions, graph headings, hover, small formations (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0. Plugin only, no new hook.
@@ -11,7 +23,6 @@ The owner on 0.55.0. Plugin only, no new hook.
 - **Club name still** ("Club name move when opening a graph."): badge, name and bar stand in one place on the team's panel and on an opened graph, from one set of numbers.
 - **Player hover** at the bottom left of each man of the squad bar, beside morale.
 - **Small formations** ("Small formations need to be cleaner when positions are tight.", then "The clearer small formations don't look any better?"): each line stands straight and evenly over the width, wing-backs and defensive midfielders are one line, no plates behind names, one size, fainter pitch. With very long names a line of three or fewer moves up or down as a whole; who still has no room shows the shirt's number. `MatchGrid.Portraits`.
-- Drawn only, not built: the team talk in a dressing room (`tools/club-preview/TalkRooms.cs`).
 - Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Attributes in groups on Edit Search: these, and any two of those three (NOT YET SEEN IN GAME)
