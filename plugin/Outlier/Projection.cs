@@ -63,8 +63,6 @@ internal static class Projection
         public float W, H, RoomW, RoomH; public int LookTo; public bool Sized;
         // 0.42: on a player's own page (ManPage): what was read while the player's dot is looked for, since when, when again, whose page that was, their place in FM's list
         public bool Man; public KeyFindings.Scatter Held; public float AskFrom, TryAt, StrayAt; public int Turn = -1, Me = -1;
-        // the Data Hub's player graphs compare with every player of the league (Everyone): since when that is asked for, what it came to, and the axes FM's own dots were kept for
-        public float AllFrom, ReadyFrom; public KeyFindings.Scatter All; public string FmFor; public VisualElement Waits;
         public VisualElement Part;   // 0.19: the part of the Data Hub it is in
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
@@ -531,7 +529,7 @@ internal static class Projection
                         p.CheckVer = Ui.Ver(ch);   // after its own changes, if it made any
                     }
                 }
-                if ((p.Held != null || p.AllFrom > 0f && p.Dirty) && now < p.TryAt) { p.EarlyAt = now; pending = true; continue; }     // the player's dot is still looked for
+                if (p.Held != null && now < p.TryAt) { p.EarlyAt = now; pending = true; continue; }     // the player's dot is still looked for
                 if (!p.Dirty || work >= most) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
@@ -737,9 +735,8 @@ internal static class Projection
     private static void Drop(P p)
     {
         p.Early = false;
-        NoWait(p); p.AllFrom = 0f; p.All = null;
         if (p.Plot != null) { InsightPlot.Release(p.Plot); p.Chrome?.Restore(); try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
-        else p.Chrome?.Restore();      // its words were out of sight while it waited for the league's clubs or players
+        else if (p.Spider != null) p.Chrome?.Restore();      // a team pizza's words were out of sight while it waited for the league's clubs
         foreach (var e in p.Hidden) { try { e.style.display = StyleKeyword.Null; } catch { } }
         p.Hidden.Clear();
         try
@@ -842,22 +839,6 @@ internal static class Projection
         return t == null ? "" : Dump.Plain(t.text ?? "").Replace("\u2605", "").Trim();
     }
 
-    // Every league player's dots in a graph of the Data Hub's Player Analytics, as its tile has them (an opened graph shows the same). Null: FM's own stand in it
-    internal static KeyFindings.Scatter EveryoneIn(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Plot != null && !p.Team && !p.Man ? p.All : null;
-
-    // The league takes up to half a minute to read after a save is loaded: the tile says what it waits for
-    private static void Waiting(P p)
-    {
-        if (p.Waits != null && p.Waits.hierarchy.parent != null) return;
-        var box = p.Waits = new VisualElement { name = Name + "-waits", pickingMode = PickingMode.Ignore };
-        box.style.position = Position.Absolute; box.style.left = 0; box.style.top = 0; box.style.right = 0; box.style.bottom = 0;
-        box.style.justifyContent = Justify.Center; box.style.visibility = Visibility.Visible;
-        var l = KeyFindings.Lbl(box, "Reading the league's players", 14f, KeyFindings.Muted);
-        l.style.unityTextAlign = TextAnchor.MiddleCenter; l.pickingMode = PickingMode.Ignore;
-        p.Chart.hierarchy.Add(box);
-    }
-    private static void NoWait(P p) { if (p.Waits == null) return; try { p.Waits.RemoveFromHierarchy(); } catch { } p.Waits = null; }
-
     private static void Build(P p, VisualElement tile)
     {
         p.Dirty = false;
@@ -885,33 +866,6 @@ internal static class Projection
         }
         var (xNamed, yNamed) = AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
         if (p.Team) Feed(ch, sc, xNamed, yNamed);
-        else if (!p.Man && xNamed && yNamed)
-        {
-            // one drawn with FM's own dots keeps them while it is on show: nothing changes over under the eye
-            string axes = sc.YLabel + "|" + sc.XLabel;
-            if (p.Plot == null || p.FmFor != axes)
-            {
-                float now = Time.realtimeSinceStartup;
-                if (p.AllFrom == 0f) { p.AllFrom = now; p.ReadyFrom = 0f; }
-                if (!Everyone.Ready) p.ReadyFrom = 0f; else if (p.ReadyFrom == 0f) p.ReadyFrom = now;
-                var dots = Everyone.Take(sc, Captions.LineOf(ch), p.AllFrom, p.ReadyFrom, now);
-                if (dots == Everyone.Dots.Wait)
-                {
-                    if (p.Plot == null)
-                    {
-                        Hold(p);
-                        if (p.Chrome == null) (p.Chrome = InsightPlot.Chrome.Of(ch, tile))?.Hush();
-                        if (now - p.AllFrom > 0.5f) Waiting(p);
-                    }
-                    // while the league is read the graph is not held: FM may mark ours, or change its figures, in that time
-                    p.Held = Everyone.Ready ? sc : null; p.Dirty = true; p.TryAt = now + (p.Held != null ? 0.05f : 0.25f); p.EarlyAt = now;
-                    return;
-                }
-                p.Held = null; p.AllFrom = 0f;
-                p.All = dots == Everyone.Dots.All ? sc : null; p.FmFor = p.All != null ? null : axes;
-                own = sc.Points.Count(q => q.Own);
-            }
-        }
         // 0.7.62: FM sets the same data again on a relayout; unchanged data and size = nothing to redo
         double ph = 0;
         foreach (var pt in sc.Points) ph = ph * 1.000003 + pt.V.x * 31.0 + pt.V.y + (pt.Own ? 7 : 0);
@@ -926,7 +880,6 @@ internal static class Projection
         p.Sig = sig;
         InsightPlot.Release(p.Plot);
         p.Plot?.RemoveFromHierarchy();
-        NoWait(p);
         for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
             if (ch.hierarchy[i].name == Name) ch.hierarchy[i].RemoveFromHierarchy();
 

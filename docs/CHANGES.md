@@ -11,6 +11,16 @@ The owner on 0.55.0, on clicking quickly through talks: "Stuttery and make you f
 - **Kept pages go later.** A talk makes FM say that something has changed, and the kept Squad or Tactics page was then taken apart, 28 to 42 ms in one frame, often as the talk left. Not while a talk in a window is open, or within 0.6 s of it.
 - **What is left is FM's**: a frame of 83 to 161 ms after about half of the answers in player talks (17 of 33 in the three logs), with none of Outlier's code in it. What FM does then isn't in the log. The next log has each frame of such a moment, and how many pages were kept: "frames after the answer", "frames as it leaves".
 - Tests: `PressRoomTests`. The code before it: d40dc0f.
+## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
+
+- **Four parts of the team**: goalkeepers; defenders (centre-backs, full-backs, wing-backs); midfielders (holding, central, attacking); attackers (wingers, strikers). They are FM's own: the numbers of dots in its graphs fit these and no other split (82 defenders, 65 midfielders, 62 attackers, beside 84, 69 and 61 in Outlier's read).
+- **Player Analytics** has FM's own dots again, which are just these players ("TACKLING - MIDFIELDERS"). They are there at once, with nothing to wait for.
+- **Why 0.55's figures differed from FM's** (tackles attempted 1.22 for 1.5, headers 6.77 for 8.12, possession lost 10.72 for 12.19): FM's graphs count the league's games, Outlier's read counts all competitions. All of one player's FM figures are whole numbers of actions in 421 minutes, all of Outlier's in 781. With FM's dots they are FM's figures again.
+- **Key Findings**: the players' pizzas, and the squad table's percentiles, strengths and weaknesses, are among the player's part of the team, and the lines over them say so. These figures are still of all competitions. Which measures a row shows and the data score still follow the exact position.
+- The log line of a finding's figures ("FM's/ours") had ours on both sides; now FM's are kept before ours take their place.
+- Code: `GroupRule` (the parts), `GroupPeers` (the pool), `KeyFindings`. `Everyone` and `EveryoneRule` are gone. Log: "grouppeers:". Tests: `GroupRuleTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
