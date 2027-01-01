@@ -12,10 +12,11 @@ SITE = Path(__file__).resolve().parent.parent / 'docs' / 'site'
 URL = 'https://iinatee.github.io/outlier-fm/'
 REPO = 'https://github.com/iinatee/outlier-fm'
 DOWNLOAD = REPO + '/releases/latest/download/Outlier.exe'
-VERSION = '0.53.0'      # the newest public release: put the page on main only once that is out
+VERSION = '0.54.0'      # the newest public release: put the page on main only once that is out
 RELEASED = True        # True once a release with Outlier.exe is public: shows the download button
 WIDE_ONLY = False       # True while the download is for 21:9 alone
 TRIED_169 = '0.49.0'    # the newest release played in FM at 16:9: if it isn't VERSION, the page says so
+VERY_NEW = True         # True while most of what is new in VERSION hasn't been seen in FM: the page says so
 TAKEN = {'21x9': ('3440 × 1440', '0.46.1 to 0.49.0'), '16x9': ('1920 × 1080', '0.47.0 to 0.49.0')}
 
 TITLE = 'Outlier for Football Manager 27'
@@ -67,8 +68,11 @@ def download():
         return '<p class="soon">The first download is coming soon.</p>'
     screens = '21:9 screens only for now' if WIDE_ONLY else '21:9 and 16:9 screens. The app picks the right one for your screen'
     older = '' if WIDE_ONLY or TRIED_169 == VERSION else (
-        f'<p>On a 16:9 screen: I have played {VERSION} at 21:9 only. The last version I tried in game at 16:9 is '
+        f'<p>On a 16:9 screen: the last version I tried in game is '
         f'<a href="{REPO}/releases/tag/v{TRIED_169}">{TRIED_169}</a>.</p>\n')
+    if VERY_NEW:
+        older = (f'<p>{VERSION} is very new, and I haven\'t checked most of its changes in game yet. '
+                 f'<a href="{REPO}/releases/tag/v{VERSION}">What\'s new</a></p>\n') + older
     return f'''<p><a class="btn main" href="{DOWNLOAD}">Download Outlier</a></p>
 <p>Version {VERSION}, for Football Manager 27.2.1 on Windows, {screens}. About 5 MB. Installing and the first start need the internet.</p>
 {older}<ol>
