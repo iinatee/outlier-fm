@@ -77,6 +77,17 @@ public class LastMatchMenTests
     public void DistanceIsInKilometres(string raw, double v, double km) => Assert.Equal(km, LastMatchMenPlan.Km(raw, v), 6);
 
     [Fact]
+    public void TheListStopsWhereNoPlayerIsCutInHalf()
+    {
+        var t = SquadAreaPlan.Table(SquadAreas.Facts(), 1300); var e = SquadAreaPlan.Edges(t); Assert.True(e.Length > 10); float head = SquadAreaPlan.HeadRow, most = e[^3] - 60;
+        for (float over = 1; over < most; over += 7) foreach (int way in new[] { -1, 1 })
+        {
+            float d = SquadAreaPlan.Settle(e, over, way); Assert.InRange(d * way, 0, 38.5f); Assert.Contains(e, q => System.Math.Abs(q - over - d - head) < 0.6f);      // a line begins there, and it never goes back
+        }
+        float foot = SquadAreaPlan.Foot(e, most); Assert.InRange(foot, 0, 38); Assert.Equal(0, SquadAreaPlan.Settle(e, most + foot, 1)); Assert.Equal(0, SquadAreaPlan.Settle(e, 0, 1)); Assert.Equal(0, SquadAreaPlan.Settle(e, -50, 1));
+        Assert.NotEmpty(SquadAreaPlan.ManBar(null, 500).Kids);
+    }
+    [Fact]
     public void EveryFigureOfTheDataScoreHasItsWords() { foreach (var g in ScoreRule.Figs) Assert.True(SquadAreaPlan.Figure.ContainsKey(g.Key), g.Key); }
 
     [Theory] [InlineData(0.68, 'p', "68%")] [InlineData(68.2, 'p', "68%")] [InlineData(0, 'p', "0%")] [InlineData(0.12, '+', "+0.12")] [InlineData(-0.12, '+', "-0.12")] [InlineData(double.NaN, 'n', "-")]
