@@ -54,7 +54,7 @@ internal static partial class RecruitData
         foreach (var l in Lists)
         {
             Il2CppSystem.Collections.IList r = null;
-            try { r = l.SourceData; } catch { }
+            try { r = l.SourceData; if (r != null && SearchGroups.Whole(r) is { } whole && Fm.N(whole) >= FmSearch.Most) r = whole; } catch { }      // what FM cut short stays known as that
             if (r != null && Fm.N(r) >= n) { table = l; rows = r; n = Fm.N(r); }
         }
         return (table, rows, n);
