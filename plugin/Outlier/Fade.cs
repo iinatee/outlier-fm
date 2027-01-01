@@ -263,6 +263,7 @@ internal static class Fade
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
+        try { SearchGroups.Turned(__instance); } catch { }   // after 0.55: who doesn't fit the attribute groups of its search
         try
         {
             if (index >= 0 && index < __instance.hierarchy.childCount)

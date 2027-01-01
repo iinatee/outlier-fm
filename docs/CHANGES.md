@@ -14,6 +14,20 @@ The owner on 0.55.0. Plugin only, no new hook.
 - Drawn only, not built: the team talk in a dressing room (`tools/club-preview/TalkRooms.cs`).
 - Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: Attributes in groups on Edit Search: these, and any two of those three (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "I'd like to be able to say for example, "At least 15 finishing, and then any 2/3 of Long shots, First touch and Crossing at 15+"". The owner chose "Build it as drawn". Plugin only, no new hook, no new style rule.
+
+- **Edit Search, Attributes**: each row has a switch, Must or Any. The rows stand under "Must have, all of these" and "Any 2 of these 3", where the number is a small menu. "+ Another group" makes a second and a third group of that kind (the switch is then Must, A, B, C). The line under them says the search in words.
+- **FM has one number for all of it** ("Match 2 / 4") and no groups. It is asked for as many as all groups need together (Finishing and two of three: 3 of 4), by its own drop-down, which is out of sight. Whoever fits is in that answer. Then those who don't fit are taken out of the list in Player Database: here, who has the three others and no Finishing.
+- **Player Database**: FM's table gets the shorter list, and the number above it follows (its hover says how many FM found). Sorted by another heading it is shortened before it is drawn. Outlier's Data list goes by what the table has, so it follows too.
+- **Ranges** (a player who isn't known well, 12 to 16): where it depends on which end counts, FM's own way is told from the players it found; where that doesn't show, they stay. A player FM says nothing of stays too. Only what FM shows on a player's page is asked for, never what it hides.
+- **Saved searches**: FM keeps its searches without the groups. They are in `BepInEx/config/outlier-search-groups.txt`, and a search is known again by its attributes, their values and its "Match". Nothing is read or asked until groups were made once.
+- Only the search for players, and only with FM in English (the attributes are known by their names). Otherwise, and where FM doesn't take the list or the number: FM's own "Match" and list, the log says why.
+- NOT PROVEN: that FM answers for an attribute's comparison; that its "Match" can be set while it is out of sight; that its table keeps a list it is given (if it asks for its own again after each, the list goes past that).
+- The arrows from one player's page to the next go by FM's whole list.
+- Code: `AttributeGroups` (the rules), `EditSearchGroups` (the panel), `SearchRules` (what FM has, `GroupStore`), `SearchGroups` (the shorter list), `Fm.ListOnly`. Log: "editsearch: groups:", "searchgroups:". Off: [Views] AttributeGroups. Tests: `AttributeGroupsTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Columns moved by dragging, ready-made sets, a Reset button and no stutter (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets throughout. All columns should be slightly highlighted and show a hover cursor when actionable.", "Need a reset button." and "List stutters when adding columns." Plugin only, no new hook. In every list with columns of one's own: Individual Training, Development, Intensity, Targets, Scouting reports, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table and the teams in Competition Analytics.

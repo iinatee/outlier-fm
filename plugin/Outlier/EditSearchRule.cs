@@ -235,6 +235,12 @@ internal static class EditSearchRule
         return row;
     }
 
+    // An attribute's row: the switch for its group, its name, how it is compared, "and" between two values, and the room between them. two:
+    // one of them has two values ("Is Between"), null: FM's row as editsearch.py made it. At 21:9 there are 918 units for it, at 16:9 642
+    internal static (float Switch, float Name, float How, float And, float Gap) GroupColumns(bool slim, bool? two) => slim
+        ? two switch { true => (70f, 82f, 112f, 22f, 4f), false => (72f, 151f, 118f, 28f, 6f), _ => (0f, 151f, 118f, 28f, 6f) }
+        : two switch { true => (88f, 154f, 164f, 36f, 10f), false => (88f, 205f, 164f, 36f, 10f), _ => (0f, 224f, 164f, 36f, 10f) };
+
     // FM's "Conditions (3)" with another number, in any language
     internal static string Counted(string words, int n)
     {
