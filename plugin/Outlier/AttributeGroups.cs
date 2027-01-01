@@ -159,8 +159,8 @@ internal sealed class AttributeGroups
     // value: what FM says of an attribute, its lowest and highest
     internal bool Fits(Func<string, (double Low, double High)> value, End end)
     {
-        var has = _rules.Select(r => value(r.Name)).ToList();
-        return new Test(this, name => _rules.FindIndex(r => r.Name == name)).Fits(has.Select(x => x.Low).ToArray(), has.Select(x => x.High).ToArray(), end);
+        var read = ToRead().Select(r => r.Name).ToList(); var has = read.Select(value).ToList();
+        return new Test(this, name => read.IndexOf(name)).Fits(has.Select(x => x.Low).ToArray(), has.Select(x => x.High).ToArray(), end);
     }
 
     // Which part of a range FM counts by, from some players of its answer with all their attributes: the strictest by which every one of
