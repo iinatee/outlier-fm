@@ -106,6 +106,20 @@ The owner on 0.55.0, where the pop-up with every attribute works: "You should be
 - To look at in FM: that nothing is lit wrongly when the pop-up of the next person is opened after a press, and that the plugin's card can be reached from the icon without going away.
 - Log: "staffcard: role". Tests: `test_staffpopup`, `StaffDutiesTests`, `TipRuleTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: The in-game editor's pages as one: every section in view, no lists of sections (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, with four pictures: "Ain't great. The screens feel really fragmented.", then "Build it as drawn" (`screens/ingame-editor/v2`). Templates and sheet only, no plugin code. In 21:9 and 16:9.
+
+- **Every section of a page is in view at once, as a card**: no list of sections at the left and no second row of buttons. FM has no template for that, so three stand over ones it doesn't use (`PAGE`, `SECTION`, `CARD` in `ingameeditor.py`). A page longer than the screen scrolls.
+- **One strip at the top**: face or badge, name and the page's tabs beside each other. The quick actions are a card at the right.
+- **Fields stand in three columns**, a record of up to four in one. FM counts them. How far a number may go is "0 to 20" in place of "Between 0 and 20."
+- **A list has Add and Clear beside its name**, and the fields of the chosen line under it. The chosen line is lit in place of a circle before it. An empty one says "None yet". Each keeps its own choice, as `selectedfield` is a name of the list's own in FM too.
+- **Attributes**: key, hidden and positions or roles beside each other, traits, fitness, clubs and bans under them.
+- **Kits** stay one at a time: their names as tabs, the parts with large pictures, the style large, the fields in two columns.
+- **Mended**: colour fields were cut at the right (FM's 200 wide round our box of 250) and had a dark edge; the dots between the sections went with their list. Dropped: FM's "Select and change the value in the input box to edit the attribute", on every card of attributes.
+- Only FM shows: how long a page takes with all its sections made at once, what its sections hold, scrolling.
+- Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
