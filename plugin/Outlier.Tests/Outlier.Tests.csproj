@@ -169,10 +169,11 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
-    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
     <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
+    <Compile Include="../../tools/club-preview/Crews.cs" Link="Plugin/Crews.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
     <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />
     <Compile Include="../Outlier/FeedbackTactics.cs" Link="Plugin/FeedbackTactics.cs" />

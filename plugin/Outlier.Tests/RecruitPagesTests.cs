@@ -13,7 +13,7 @@ public class RecruitPagesTests
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { 1980f, 1067f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH } };
 
     // the staff offers are made of the same pieces (StaffOffersPlan)
-    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Finds.Pages(w, h)).Concat(Hires.Pages(w, h));
+    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Finds.Pages(w, h)).Concat(Hires.Pages(w, h)).Concat(Crews.Pages(Math.Max(w, CrewPlan.MinW), Math.Max(h, CrewPlan.MinH)));      // and so are Staff's (CrewPlan)
 
     // every box with its place on the page; end: where the list it is in is cut off
     private static IEnumerable<(Bx B, float X, float Y, string Path)> All(Bx b, float x, float y, string path, float end = 1e6f)

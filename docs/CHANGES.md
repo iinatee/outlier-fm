@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
+
+The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.
+
+- **Overview.** The three departments beside one another, with a face for everybody. The ring round a face is FM's own figure for how well their job suits them (`StaffRoles`, as in the staff pop-up), the two things they are best at stand beside the name, and every open place is a dashed "+". At the right the open places with Place Advert and Find Staff, and how the staff stand in the league in 16 areas, every club a dot. A job with several people is pressed to list them with their attributes. Along the foot coach workload, responsibilities, advice and reports, and staff moves.
+- **Coaching, Recruitment and Medical Team.** The people by job, with FM's own views (Coaching, Scouting, Medical, Mental, Contract), a filter by job or team, and every column to sort by; what counts for somebody's job is lit. Beside it each area against the league with our best at it, and all clubs; an area is pressed to rank the clubs by it. A club's figure is the average of its best three, as FM's page has had it since 0.7.
+- **All Staff.** Everybody in one list, the best suited first, and the one who is chosen in full beside it: attributes, the jobs that suit them, reputation, qualification, personality and style.
+- **What FM's page can do stays**: Make Board Request and Place Advert are FM's own buttons (`ClubStaffActionsButtons`) under ours; Shortlists, Find Staff, Coach Assignments, Responsibilities and Change press the heading of FM's tile, which stands hidden below; ticked people get FM's Actions menu together; "FM's own table" in the list of views shows FM's page, with a way back.
+- FM's line on who is most respected for one attribute isn't on the page: the list of all clubs says it for each. It is still on FM's own page.
+- Who has which job is read at every visit; how good they are once and again after a Continue; the league when the pages are first looked at and after a Continue. What is known stays on the page while it is read again.
+- `FmAct` has three more: `For` (the name FM's part looks for what it is about by), `In` (which of several buttons in FM's template is meant) and `More` (the others a menu is for). Nothing that had them empty has changed.
+- Files: `CrewPages`, `CrewRead`, `CrewFacts`, `CrewPlan`, `CrewTeamPlan`. Log: "crew:". Tests: `CrewTests`, `tests/test_crew.py`.
+
 ## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
 
 The owner's test of 0.56.0, of Back from a player's page to Individual Training: "Same place highlighted, not same place scrolled. Needs to be smoother." Plugin only, no new hook.

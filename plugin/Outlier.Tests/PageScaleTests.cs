@@ -13,7 +13,7 @@ public class PageScaleTests
     private static readonly (string Name, float MinW, float MinH, float Less, Func<float, float, IEnumerable<(string, Bx)>> Pages)[] All =
     {
         ("club", ClubPlan.MinW, ClubPlan.MinH, 0, Clubs.Pages), ("home", HomePlan.MinW, HomePlan.MinH, 0, Homes.Pages), ("comp", CompSitePlan.MinW, CompSitePlan.MinH, 0, Comps.Pages),
-        ("table", CompTablePlan.MinW, CompTablePlan.MinH, 0, Comps.TablePages), ("stats", CompStatsPlan.MinW, CompStatsPlan.MinH, 0, Stats.Pages), ("recruit", RecruitDraw.MinW, RecruitDraw.MinH, 0, Recruits.Pages), ("hires", StaffOffersPlan.MinW, StaffOffersPlan.MinH, 0, Hires.Pages),
+        ("table", CompTablePlan.MinW, CompTablePlan.MinH, 0, Comps.TablePages), ("stats", CompStatsPlan.MinW, CompStatsPlan.MinH, 0, Stats.Pages), ("recruit", RecruitDraw.MinW, RecruitDraw.MinH, 0, Recruits.Pages), ("hires", StaffOffersPlan.MinW, StaffOffersPlan.MinH, 0, Hires.Pages), ("crew", CrewPlan.MinW, CrewPlan.MinH, 0, Crews.Pages),
         ("feedback", FeedbackPlan.MinW, FeedbackPlan.MinH, 47, Feedbacks.Pages), ("report", ReportPlan.MinW, ReportPlan.MinH, 156, Reports.Pages), ("press", PressPlan.LeastW, PressPlan.LeastH, 0, Presses.Pages),
     };
     public static IEnumerable<object[]> Names() => All.Select(a => new object[] { a.Name });

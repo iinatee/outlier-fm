@@ -113,6 +113,12 @@ internal static class StaffCard
         var f = o.F; f.P = who; f.Job = o.Said; return Drawn(o);
     }
 
+    // What the card says, for a page that shows it itself (Staff > All Staff); null while it isn't known
+    internal static StaffFacts Facts(string key, Named who, string job, float now)
+    {
+        if (key == "" || who.Ref is not Il2CppSystem.Object man) return null; if (!All.TryGetValue(key, out var o)) { All[key] = o = Asked(man, now, true); o.Said = job; } return o.Known ? o.F : null;
+    }
+
     // FM gives a person's jobs and attributes where it finds the person and the job by name, as its own card gives them
     private static void At(One o) => o.Ask.At = o.Place = Near(o, o.Job);
     private static ClubAsk.Place Near(One o, TypedValue job) => ClubAsk.PlaceOf(null, ClubOurs.Team, null, more: new[] { ("person", o.Who), ("club", o.Who), ("jobtype", job), ("type", TypedValue.Create(-1)), ("milestoneid", TypedValue.Create(-1)) });

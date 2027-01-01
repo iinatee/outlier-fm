@@ -98,7 +98,7 @@ internal static partial class FindPlan
         float cw = count < 0 ? 0 : Wide(count.ToString(Inv), 14) + 2; T(b, 31, m - 10, w - 27 - cw - 4, text, 14, can ? Txt : Mute); if (count >= 0) T(b, w + 4 - cw, m - 10, cw, count.ToString(Inv), 14, count > 0 ? Txt : Mute, false, 1);
         return b;
     }
-    private static void TickBox(Bx b, float x, float m, bool on, bool can = true)
+    internal static void TickBox(Bx b, float x, float m, bool on, bool can = true)
     {
         var q = b.Add(new Bx { X = x, Y = m - 8.5f, W = 17, H = 17, Fill = on ? Main : Olr.Well, Edge = on ? Olr.MainEdge : can ? Olr.ActionEdge : Olr.Rule, Round = 4 });
         if (on) q.Add(new Bx { W = 15, H = 15, Sig = "tick", Draw = d => d.Path(new[] { 3.5f, 7.8f, 6.4f, 10.6f, 11.5f, 4.4f }, White, 1, 1.8f) });

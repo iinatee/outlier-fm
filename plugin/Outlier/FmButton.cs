@@ -103,7 +103,7 @@ internal sealed class FmButton
 
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
-    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic or TrainingPlan.Act.Groups or TrainingPlan.Act.Levels ? new[] { "team" } : Player;
+    private string[] Names => _act.Cell != "" ? Offer : _act.For != "" ? new[] { _act.For } : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic or TrainingPlan.Act.Groups or TrainingPlan.Act.Levels ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
     private bool Passes(float now) => !_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) && (!_twice || _desk.Lock.Confirms(_who, now));
@@ -258,7 +258,7 @@ internal sealed class FmButton
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
         if (!view.IsValid()) return false;
-        VisualElement part = _menu ? Menu(_act.Groups) : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
+        VisualElement part = _menu ? Menu(_act.Groups, _act.More?.Length ?? 0) : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
         {
             ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true,
         };
@@ -271,6 +271,7 @@ internal sealed class FmButton
         var key = Fm.Child(view, "olract");
         foreach (string n in Names) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, what); }
         if (_act.With != null) foreach (var (n, value) in _act.With) if (value is Il2CppSystem.Object o && Fm.AsTyped(o) is { } also) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, also); }
+        for (int i = 0; i < (_act.More?.Length ?? 0); i++) if (_act.More[i] is Il2CppSystem.Object o && Fm.AsTyped(o) is { } one) { var name = Fm.Span(More + i); Fm.B.Set(ref key, ref name, one); }
         wrapped.Item2?.Bind(ref key);
         _roots.Add(wrapped.Item2);
         return true;
@@ -297,7 +298,7 @@ internal sealed class FmButton
             if (_bound && _menu) { Able(true); _next = now + Again; return false; }
             if (_bound && (_fm == null || _fm.panel == null || !Shown(_fm)))
             {
-                _fm = Press(_holder, 0);
+                _fm = _act.In.StartsWith(Not) || _act.In == "" ? Press(_holder, 0) : Part(_holder, _act.In, 0) is { } in_ ? Press(in_, 0) : null;
                 if (_fm != null) { Fit(_fm); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); }
             }
             if ((_fm == null || !_told && !_fm.enabledInHierarchy) && now - _at < Wait) return false;      // FM's can't be pressed until all of it is bound
@@ -319,11 +320,20 @@ internal sealed class FmButton
     }
 
     // FM's button, or its drop-down where there is more than one thing to choose
+    private const string Not = "!", More = "olrmore";      // Not: all but the part of that name
     private VisualElement Press(VisualElement e, int d)
     {
+        if (_act.In.StartsWith(Not) && e.name is { Length: > 0 } n && n.StartsWith(_act.In.Substring(1), StringComparison.Ordinal)) return null;
         if (e.TryCast<SIButton>() is { } b) return Shown(b) ? b : null;
         if (e.TryCast<SIDropdown>() is { } m) return Shown(m) ? m : null;
         for (int i = 0; d < 24 && i < e.hierarchy.childCount; i++) if (Press(e.hierarchy[i], d + 1) is { } x) return x;
+        return null;
+    }
+    // The part of FM's template that is on show and begins with this name (it has one for each size of screen)
+    private VisualElement Part(VisualElement e, string name, int d)
+    {
+        if (e.name?.StartsWith(name, StringComparison.Ordinal) == true && Shown(e)) return e;
+        for (int i = 0; d < 24 && i < e.hierarchy.childCount; i++) if (Part(e.hierarchy[i], name, d + 1) is { } x) return x;
         return null;
     }
     private bool Shown(VisualElement e)
@@ -357,12 +367,13 @@ internal sealed class FmButton
     }
 
     // FM's menu for the player, as its Actions button opens it
-    internal static PluginContextMenuBindings Menu(string groups = "")
+    internal static PluginContextMenuBindings Menu(string groups = "", int more = 0)
     {
         var menu = new PluginContextMenuBindings();
         if (groups != "") menu.CustomActionGroupings = new AssetReferenceT<ActionGroupings>(groups);
         var paths = new Il2CppSystem.Collections.Generic.List<BindingPath>();
         Fm.AddValue(paths, new BindingPath(Player[0]));
+        for (int i = 0; i < more; i++) Fm.AddValue(paths, new BindingPath(More + i));
         menu.BindingPaths = paths;
         menu.MouseButton = MouseButton.LeftMouse;
         Fill(menu);

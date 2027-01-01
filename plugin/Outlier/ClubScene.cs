@@ -139,7 +139,9 @@ internal sealed class FmAct { public uint Id; public object On; public string Te
     // Told: what the page calls it, to hear when something was chosen in it (FmButton.Chosen)
     public string Told = ""; public string Groups = "";      // Groups: with Id 0, which of FM's lists of actions the menu has, by its number
     public string Own = ""; public (string Name, object Value)[] With; public bool Bare;
-    public string Along = ""; }      // Along: what the page does of its own as FM's button is pressed (the row it stands in is chosen)
+    public string Along = ""; public string For = "", In = ""; public object[] More;      // Along: what the page does of its own as FM's button is pressed (the row it stands in is chosen)
+    // For: the name FM's part looks for On by, where it isn't a person; In: which of the buttons in it is meant, by the beginning of its name (Staff's "PlaceAdvertAction"), with "!" before it any but that; More: with Id 0, the others the menu is for
+}
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
 internal sealed class Named
