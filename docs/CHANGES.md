@@ -8,7 +8,8 @@ The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and T
 
 - **It was Outlier that had hidden it.** FM tells from where a page stands whether it is to be seen (`Panel.IsVisible`: its place compared with the one off the screen). A kept page that comes back puts the page before it off the screen at once (`PageKeep.Comes`), and FM closes that one a moment later, which is when it is looked at whether it can stay. So any page that gave way to a kept one of its own layer was taken for hidden: News, Squad and Player Database among each other. How it was, whole and to be seen, is noted now before it is moved.
 - **Three kept pages went in one frame of 73 ms, just as a press conference opened.** It takes the list on the left off the screen, and with another room for the pages everything went at once. No page may be kept or come back then, as before, but those on their way out go one after another, while the mouse rests (`PageKeepRule.Hurries`). A match, a load, a Continue and leaving FM still take all of them at once.
-- Only with `[Views] MorePagesKept`, still off unless switched on; without it all is as in 0.54.0. Tests: `PageKeepRuleTests`. The code before it: f2b59737.
+- Player Database: nothing wrong was found, in the log or in the code. It was kept for 96 s and not opened again in that time, so it has still not been seen to come back. Left for a kept Squad or News it would have gone the way News did.
+- Only with `[Views] MorePagesKept` (29 Dec, the owner: "I need that switch on."); without it all is as in 0.54.0. Tests: `PageKeepRuleTests`. The code before it: f2b59737.
 
 ## 29 Dec 2026: The colours of training ratings in Preferences, and the Outlier tab on the start screen (NOT YET SEEN IN GAME)
 
