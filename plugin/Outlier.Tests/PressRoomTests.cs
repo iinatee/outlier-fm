@@ -150,6 +150,43 @@ public class AwayTests
         Assert.False(AwayRule.Goes(false, true, 9, 0.3f)); Assert.True(AwayRule.Goes(false, true, 40, AwayRule.Next));
     }
 
+    // A half-time talk stood over the second half, at the 60 frames a second a match has unless another rate is chosen (1 Jan 2027, on 0.54): what makes it go ran only in the frames
+    // between two beats, and there are none then
+    [Theory]
+    [InlineData(30)] [InlineData(60)] [InlineData(74)] [InlineData(120)] [InlineData(180)]
+    public void ATalkIsGoneAtEveryFrameRate(int rate)
+    {
+        string probe = System.IO.File.ReadAllText(System.IO.Path.Combine(Code(), "Probe.cs"));
+        string Body(string from) { int at = probe.IndexOf(from, System.StringComparison.Ordinal); return probe[at..probe.IndexOf("\n    }", at, System.StringComparison.Ordinal)]; }
+        const string Day = "if (MatchDay.Moving) Run(\"matchday\", BDay, t);";
+        bool each = Body("private static void Moves(float t)").Contains(Day), between = each || Body("public static void Between()").Contains(Day);
+        Assert.Contains("Moves(t);", Body("public static void Tick()")); Assert.Contains("Moves(t);", Body("public static void Between()"));
+        foreach (bool window in new[] { false, true })
+        {
+            var pace = new FrameRule.Pace(); float dt = 1f / rate; for (int i = 0; i < 600; i++) pace.Frame(dt, false);
+            double from = -1, t = 0; int frames = 0; bool gone = false;
+            for (; t < 1.5 && !gone; t += dt)
+            {
+                bool beat = pace.Frame(dt, false);
+                if (beat ? each : between) { frames++; if (from < 0 && AwayRule.Goes(window, t < 0.3, frames, (float)t)) from = t; }
+                if (beat && from >= 0 && AwayRule.Seen(t - from, 1) <= 0) gone = true;
+            }
+            Assert.True(gone, $"{rate} frames a second: still there after {t:0.0} s");
+        }
+    }
+    private static string Code([System.Runtime.CompilerServices.CallerFilePath] string at = "") => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(at)!, "..", "Outlier");
+
+    [Fact]
+    public void WhateverHoldsATalkUpItIsTakenOff()
+    {
+        Assert.False(AwayRule.Over(AwayRule.Next + AwayRule.Fade * 2)); Assert.True(AwayRule.Over(AwayRule.Limit)); Assert.True(AwayRule.Over(float.NaN));
+        string away = System.IO.File.ReadAllText(System.IO.Path.Combine(Code(), "MatchDayAway.cs")), open = System.IO.File.ReadAllText(System.IO.Path.Combine(Code(), "MatchDayOpen.cs"));
+        // ... once a beat, where the fade isn't asked; and its words go with it onto FM's screen, which has no font
+        Assert.Contains("AwayRule.Over(since)", away[away.IndexOf("static void Away(", System.StringComparison.Ordinal)..]);
+        Assert.True(away.IndexOf("Kept(p.Host, true)", System.StringComparison.Ordinal) is > 0 and var k && k < away.IndexOf("Raise(p.Host, root", System.StringComparison.Ordinal));
+        Assert.True(open.IndexOf("Kept(p.Host, false)", System.StringComparison.Ordinal) is > 0 and var h && h < open.IndexOf("p.Host.RemoveFromHierarchy()", System.StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ThePageHeComesBackToIsWholeBeforeAnythingOfItIsSeen()
     {

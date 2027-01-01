@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: A team talk no longer stays on the screen after it is over (NOT YET SEEN IN GAME)
+
+The owner on 0.54: "Issue with the team talk overlay - it doesn't disappear." A picture in 16:9 shows the half-time talk over the second half, without any of its words. Plugin only, both shapes, no new hook.
+
+- **Why it stayed.** When FM closes a talk, Outlier's page is lifted off FM's panel and fades once the next page is there. That fade ran only in the extra frames between two beats of Outlier's work, and up to 74 frames a second there are none. A match is held at 60 unless another "Match frame rate" is chosen, so with the setting as it comes the page never began to fade and was never taken off. At 90 and more it went as it should. Player and agent windows had the same fault wherever the game runs at about 60.
+- **Now** it goes in every frame, at every frame rate (`Probe.Moves`), and whatever holds it up it is taken off 2.5 s after FM closed the talk (`AwayRule.Limit`).
+- **Why its words were gone.** FM's screen as a whole has no font, only its panels have one. A page that leaves keeps the font it is drawn in (`MatchDay.Kept`), and so does a window that waits for the next one.
+- It holds for the talk before the match, at half time and at full time, interviews, and the windows for players and agents. Press conferences and team meetings leave by another way, which ran in every frame already.
+- Log: "matchday: Team Talk: gone N ms after FM closed it", with "at the limit" if the limit was needed. Tests: `AwayTests` (30 to 180 frames a second; the first three rates fail on the code before it, 03fa9147).
+
 ## 1 Jan 2027: Staff > Responsibilities: the pop-up of a member of staff has every attribute (NOT YET SEEN IN GAME)
 
 The owner on 0.54: "Staff pop ups should show all staff attributes". The card on FM's own pages and on Staff offers had them all. The one on Responsibilities, which is older, asked FM for one kind by the job: a scout had no coaching attributes, a coach no "Analysing Data".

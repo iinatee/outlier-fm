@@ -50,7 +50,7 @@ internal static partial class MatchDay
         try
         {
             if (p.Root?.panel == null) return false;
-            Gone(); var s = p.Host.style; p.Host.RemoveFromHierarchy(); p.Host.pickingMode = PickingMode.Position;
+            Gone(); Kept(p.Host, false); var s = p.Host.style; p.Host.RemoveFromHierarchy(); p.Host.pickingMode = PickingMode.Position;
             s.left = (float)System.Math.Round((p.Root.layout.width - p.W * p.K) / 2); s.top = (float)System.Math.Round((p.Root.layout.height - p.H * p.K) / 2);
             if (p.Behind is { } b) { b.RemoveFromHierarchy(); Behind(b, 0, 0, p.Root); p.Root.hierarchy.Add(b); } p.Root.hierarchy.Add(p.Host); _staying = (p.Host, p.Behind, p.View, new Vector2(p.W, p.H), p.K, Time.realtimeSinceStartup); return true;
         }

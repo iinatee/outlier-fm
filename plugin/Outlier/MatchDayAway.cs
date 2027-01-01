@@ -17,7 +17,7 @@ namespace Outlier;
 // Whatever fails, it goes as before. Log: "matchday: ... leaves", "pagepicture: back on".
 internal static partial class MatchDay
 {
-    private sealed class Going { public VisualElement Host, Behind; public ClubView View; public bool Window; public float At; public int Frames; public double From = -1; }
+    private sealed class Going { public VisualElement Host, Behind; public ClubView View; public bool Window; public string Name = ""; public float At; public int Frames; public double From = -1; }
     private static Going _going;
     private static (VisualElement Panel, float At)? _shut;        // FM's panel, out of sight until FM has taken it off
 
@@ -79,9 +79,16 @@ internal static partial class MatchDay
     private static void Lift(Page p, float now)
     {
         var root = p.Panel.panel.visualTree; var at = p.Host.worldBound; var all = root.worldBound; if (!(at.width > 1) || float.IsNaN(at.x + at.y)) throw new InvalidOperationException("it has no place");
-        Left(); if (p.Behind is { } b) { b.RemoveFromHierarchy(); Behind(b, 0, 0, root); root.hierarchy.Add(b); }
-        Raise(p.Host, root, at.x - all.x, at.y - all.y, at.width, at.height); _going = new Going { Host = p.Host, Behind = p.Behind, View = p.View, Window = p.Window, At = now }; p.View = null; Through(p.Host);
+        Left(); Kept(p.Host, true); if (p.Behind is { } b) { b.RemoveFromHierarchy(); Behind(b, 0, 0, root); root.hierarchy.Add(b); }
+        Raise(p.Host, root, at.x - all.x, at.y - all.y, at.width, at.height); _going = new Going { Host = p.Host, Behind = p.Behind, View = p.View, Window = p.Window, Name = Name(p), At = now }; p.View = null; Through(p.Host);
     }
+    // FM's screen as a whole has no font, its panels have: what goes from one onto the other keeps the one it is drawn in, or its words are gone (an overlay of empty boxes, 1 Jan 2027)
+    private static void Kept(VisualElement e, bool all)
+    {
+        try { Tip.Font(e, e); } catch { }
+        if (all) for (int i = e.hierarchy.childCount - 1; i >= 0; i--) if (e.hierarchy[i] is { } c) Lettered(c);
+    }
+    private static void Lettered(VisualElement e) { if (e.TryCast<TextElement>() != null) Tip.Font(e, e); for (int i = e.hierarchy.childCount - 1; i >= 0; i--) Lettered(e.hierarchy[i]); }
     private static void Raise(VisualElement host, VisualElement root, float x, float y, float w, float h)
     {
         host.RemoveFromHierarchy(); var s = host.style; s.position = Position.Absolute; s.right = s.bottom = StyleKeyword.Auto; s.left = x; s.top = y; s.width = w; s.height = h; root.hierarchy.Add(host);
@@ -93,14 +100,16 @@ internal static partial class MatchDay
     private static void Alone()
     {
         if (_staying is not { } w) return; _staying = null;
-        try { _going = new Going { Host = w.Host, Behind = w.Behind, View = w.View, Window = true, At = Time.realtimeSinceStartup }; Through(w.Host); Beat.Wake(); } catch { Left(); }
+        try { _going = new Going { Host = w.Host, Behind = w.Behind, View = w.View, Window = true, Name = "a window no other followed", At = Time.realtimeSinceStartup }; Through(w.Host); Beat.Wake(); } catch { Left(); }
     }
 
     // Once a beat: FM's panel is as FM had it once it is off, or where FM leaves it on the screen after all
     private static void Away(float now)
     {
         if (_shut is { } s && (s.Panel.panel == null || now - s.At > AwayRule.Late)) { if (s.Panel.panel != null) { Note("FM left its panel where it was: shown again"); if (_p is { } p && p.Panel.Pointer == s.Panel.Pointer && p.Away) { Shown(); Leave("not closed"); } } Shown(); }
-        if (_going is { From: >= 0 } g && AwayRule.Seen(Beat.Clock - g.From, Display.Pace) <= 0) Left();
+        if (_going is not { } g) return;
+        float since = now - g.At; bool over = AwayRule.Over(since); if (!over && !(g.From >= 0 && AwayRule.Seen(Beat.Clock - g.From, Display.Pace) <= 0)) return;
+        if (over || _notes < 300) Out.Line($"matchday: {g.Name}: gone {since * 1000:0} ms after FM closed it{(over ? ", at the limit" : "")}"); Left();
     }
     private static void Shown()
     {
@@ -110,10 +119,11 @@ internal static partial class MatchDay
     {
         if (_going is not { } g) return; _going = null;
         try { g.View?.Dispose(); } catch { }
-        try { g.Behind?.RemoveFromHierarchy(); g.Host.RemoveFromHierarchy(); } catch { }
+        try { g.Behind?.RemoveFromHierarchy(); } catch { }
+        try { g.Host.RemoveFromHierarchy(); } catch { }
     }
 
-    // In every frame
+    // In every frame, a beat or not (Probe.Moves)
     private static void Goes()
     {
         if (_going is not { } g) return; g.Frames++;
