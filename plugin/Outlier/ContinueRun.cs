@@ -97,7 +97,7 @@ internal static partial class ContinueCard
         _own.F.Notes.Clear(); _own.F.NotesN = 0; _own.F.Scores.Clear();
         _opened = ""; _byHand = false; _home = false; _runs++; _longest = 0; _inCall = 0; _calledAt = 0;
         long at = System.Diagnostics.Stopwatch.GetTimestamp(); int was = _view.Made;
-        _up = true; _closeAt = 0;
+        _up = true; _closeAt = 0; _upAt = Time.realtimeSinceStartup; _own.F.Unread = Menus.Ours?.Unread ?? -1;
         Paint();
         _view.Pump(60);                                             // whole from the first frame
         _host.style.display = DisplayStyle.Flex; _host.pickingMode = PickingMode.Position; _host.BringToFront();

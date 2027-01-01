@@ -156,7 +156,7 @@ internal static partial class HomeSite
         try { _host?.RemoveFromHierarchy(); } catch { }
         try { if (_grid != null) GiveBack(); } catch { }
         _grid = _host = _plain = _found = _mail = null; _page = null;
-        _w = _h = 0; _built = -1; _goneAt = -1f; _shown = false; _linkAt = 0;
+        _w = _h = 0; _built = -1; _goneAt = -1f; _shown = false; _linkAt = 0; _again = -1; _told = "";
     }
 
     // FM's own page
@@ -362,7 +362,7 @@ internal static partial class HomeSite
         if (_grid.panel == null) return;
         var home = Holder(_grid);
         if (home != null) home.style.overflow = StyleKeyword.Null;
-        foreach (var t in Tiles(_grid)) t.style.display = StyleKeyword.Null;
+        foreach (var t in Tiles(_grid)) { t.style.display = StyleKeyword.Null; t.style.opacity = StyleKeyword.Null; }
         var g = _tiled;
         _grid = null;                                   // not placed by us any more
         if (g != null) RowFill.Place(g);
@@ -440,7 +440,8 @@ internal static partial class HomeSite
             if (_olds++ < 12) Note($"it was read on another day ({day}; now {DayWatch.Date}): read again");
         }
         // told as the Continue card comes up: read once it is down, with the day over
-        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || ContinueCard.Homing || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
+        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || ContinueCard.Homing || now - _staleAt > 20f && !ContinueCard.On) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
+        Along(now);
         if (now >= _look)
         {
             _look = now - _since < Settling ? now + 0.05f : now + Every;
@@ -460,8 +461,9 @@ internal static partial class HomeSite
             else if (now - _since > TeamBy) { Leave("no club of yours known: FM's page shown"); return; }
             else return;
         }
+        if (_again >= 0) { Paint(now); return; }
         var on = _next ?? _r;
-        if (!on.A.Empty) on.A.Pump(Idle.ForPage());
+        if (!on.A.Empty) on.A.Pump(Idle.ForPage(ContinueCard.On ? 1 : 6));
         Follow(on, now);
         if (on.Nation) { Leave("a nation's team: FM's page shown"); return; }
         if (on == _r && now - _r.From > TeamBy && !_r.GamesIn && !_r.F.Us.Team.Is)
@@ -472,12 +474,37 @@ internal static partial class HomeSite
         }
         if (_r.F.Us.Team.Is) _voids = 0;
         More(on, now);
-        if (_next is { Final: true }) { _r.End(); _r = _next; _next = null; _built = -1; }
+        if (_next is { Final: true }) { _r.End(); _r = _next; _next = null; _built = -1; if (_along) _r.A.End(); }
         Paint(now);
     }
 
+    // On a holiday the game goes on for weeks behind the Continue pop-up, and this page beside it stood on the day it began (the owner on
+    // 0.55). Each day it is read again, a millisecond a frame. What it has open is let go first, and stays so: FM works a value out anew only
+    // once nobody has it open. Read once more when the card is down, as ever
+    private static void Along(float now)
+    {
+        bool on = ContinueCard.Long(now) && ClubStage.Showing(_host);
+        if (on != _along) { _along = on; if (on) _days = 0; else { _again = -1; _told = ""; _built = -1; if (News(_grid) is { } back) back.style.opacity = StyleKeyword.Null; if (_days > 0) Note($"read {_days} times while the game went on"); } }
+        if (!on || _r == null) return;
+        if (_again >= 0)
+        {
+            if (Beat.Count < _again) return;
+            _again = -1; Forget(); _known = null; _next?.End(); _next = Start(now); _days++;
+            return;
+        }
+        var day = ContinueCard.Day;
+        if (_next != null || !_r.Final || day.Year <= 0 || _r.F.Today.Equals(day) || now - _r.From < 3f || ContinueCard.Reads) return;
+        _stale = true; _staleAt = now; _r.A.End(); _again = Beat.Count + 3;
+    }
+    private static bool _along; private static int _again = -1, _days; private static string _told = "";
+
     private static void Paint(float now)
     {
+        // FM's news tile stands still as well: the pop-up's news over it for as long
+        var stories = _along ? ContinueCard.Stories : null;
+        if (stories is not { Count: > 0 } || !HomePlan.HasNews(_design)) stories = null;
+        string told = stories == null ? "" : string.Join("|", stories.Select(s => s.Title + s.Age));
+        if (told != _told) { _told = told; _built = -1; if (News(_grid) is { } tile) { if (stories != null) tile.style.opacity = 0f; else tile.style.opacity = StyleKeyword.Null; } }
         // what was known at the last look is drawn until the new answers are in
         bool early = !_r.Final && _known != null;
         if (_built < 0 && !_r.Final && !early && now - _r.From < (_r.OppAsked && _r.A.AllIn ? 0.05f : FirstAt)) return;
@@ -487,7 +514,7 @@ internal static partial class HomeSite
             _built = version; _drawnAt = now; _painted = Theme.Version;
             HomeFacts f;
             if (early) { f = _known; Shown(f); Extra(f, _r); } else { Whole(_r); Extra(_r.F, _r); f = _r.F; if (_r.Final && !_stale) { _known = f; StartKeep.Keep(f); } }
-            _page.Show(HomePlan.Build(f, _design, _w, _h));
+            _page.Show(HomePlan.Build(f, _design, _w, _h, stories));
         }
         bool done = _page.Pump(_shown ? 1.5 : 12);
         if (!done || _shown) return;
