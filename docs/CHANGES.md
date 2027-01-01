@@ -8,7 +8,7 @@ The owner on 0.57.0: "Highlighted attributes don't update when the training role
 
 - After a role (in or out of possession) or an individual focus is chosen, in the row or in the panel, the player's details are read again at once and three more times in four seconds, as FM takes a moment to have the new one. So are the traits that suit and the progress report. The same when FM changes the role by itself, as with Ask Assistant to assign all.
 - FM's tactic was never asked which attributes count out of possession: its question needs "boolean" beside it. It is sent now; whether FM then names them is not known, and our own reading stays for when it doesn't.
-- Log: "training: attributes read for", "training: the role out of possession". The code before it: 774ad63.
+- Log: "training: ... ms after the choice: attributes read for", "training: the role out of possession". The code before it: 774ad63.
 
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 

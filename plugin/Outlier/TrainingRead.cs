@@ -406,7 +406,7 @@ internal static partial class TrainingRead
             case TrainingPeople.Drop.Oop: Put("oop", man.Oop, s => man.Oop = s); break; case TrainingPeople.Drop.Intensity: Put("intensity", man.Intensity, s => man.Intensity = s); break; default: return;
         }
         if (_picks++ < 12) Out.Line($"training: chosen for {which}: {(words == "" ? "FM's drop-down says the same as before" : words)}"); _anew.Clear(); _anew.AddRange(new[] { now + 0.3f, now + 1f, now + 2.2f });
-        if (which is "role" or "oop" or "focus") { if (which == "role" && man.OffersIn) TraitRule.Suggest(man.Offers, man); Anew(man.Id, now); }
+        if (which is "role" or "oop" or "focus") { if (which == "role" && man.OffersIn) TraitRule.Suggest(man.Offers, man); _roleAt = (man.Id, now); Anew(man.Id, now); }
     }
     // What hangs on a role or a focus is read again: which attributes are lit, the traits that suit, the progress FM reports for the role (0.57.0: they stayed those of the role before). A few
     // times, as FM takes a moment to have the new one
@@ -476,7 +476,7 @@ internal static partial class TrainingRead
 
     // The one looked at on Individual Training
     private static readonly string[] Groups_ = { "Goalkeeping", "TechnicalGoalkeeping", "Technical", "Mental", "Physical", "SetPieces" };
-    private static int _lit, _ip;
+    private static int _lit, _ip; private static (string Id, float At) _roleAt;      // whose role or focus was chosen last, for the log: each reading after it says what it found
     private static bool Detail(Part p, string id)
     {
         if (ManOf(id) is not { Src: TypedValue src }) return false; var a = p.A; a.At = At(); var all = Groups_.Select(g => new TrainAttrs { Name = g switch { "TechnicalGoalkeeping" => "Technical", "SetPieces" => "Set Pieces", _ => g } }).ToArray(); var pros = new List<string>(); var cons = new List<string>(); string words = "", glad = ""; bool keeper = false;
@@ -522,9 +522,9 @@ internal static partial class TrainingRead
             if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = Taught(id, no < 0 ? "" : trait); m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
             // (in the first moments after a choice FM still has the role from before)
-            string oop = ownName != "" && Before(id + "oop", ownName) ? m.Oop : ownName; if (_picks > 0 && _ip++ < 12) Out.Line($"training: attributes read for '{m.Role}', FM's number {number}: {use.SelectMany(g => g.All).Count(x => x.Mark is 2 or 5)} key, {use.SelectMany(g => g.All).Count(x => x.Mark is 1 or 4)} preferable");
+            string oop = ownName != "" && Before(id + "oop", ownName) ? m.Oop : ownName; bool after = _roleAt.Id == id && Time.realtimeSinceStartup - _roleAt.At < 8f; if (after && _ip++ < 40) Out.Line($"training: {(Time.realtimeSinceStartup - _roleAt.At) * 1000:0} ms after the choice: attributes read for '{m.Role}', FM's number {number}: {use.SelectMany(g => g.All).Count(x => x.Mark is 2 or 5)} key, {use.SelectMany(g => g.All).Count(x => x.Mark is 1 or 4)} preferable");
             bool fms = oop == ownName && use.SelectMany(g => g.All).Count(x => lit.ContainsKey(x.Name)) >= 3; var marks = fms ? lit : OopRule.Marks(oop); foreach (var x in use.SelectMany(g => g.All)) x.Oop = marks.GetValueOrDefault(x.Name); m.OopOurs = !fms && marks.Count > 0;
-            if (oop is not ("" or "None") && _lit++ < 12) Out.Line($"training: the role out of possession '{oop}', FM's number {OopRule.Number(oop)}: {(fms ? $"FM names {lit.Count} attributes, asked with {litBy}: {string.Join(", ", lit.Select(q => q.Key + " " + q.Value))}" : $"FM names {lit.Count} attributes{(tactic == null ? " (no tactic)" : "")}, {marks.Count} lit by our own reading")}");
+            if (oop is not ("" or "None") && (after ? _ip <= 40 : _lit++ < 6)) Out.Line($"training: the role out of possession '{oop}', FM's number {OopRule.Number(oop)}: {(fms ? $"FM names {lit.Count} attributes, asked with {litBy}: {string.Join(", ", lit.Select(q => q.Key + " " + q.Value))}" : $"FM names {lit.Count} attributes{(tactic == null ? " (no tactic)" : "")}, {marks.Count} lit by our own reading")}");
             m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words; if (m.OffersIn) TraitRule.Suggest(m.Offers, m);
         };
         return true;
