@@ -60,6 +60,7 @@ internal sealed class Bx
     // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
     // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
     public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;
+    public bool Whole;                         // its height is so many rows: it comes to rest at a row, so that none is cut at its top or foot (RowRest)
     // Where the list is to stand, once for each new Turn (0: it stays where it is): someone comes to the page for one of its rows
     public float To; public int Turn;
     public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip

@@ -133,6 +133,7 @@ internal static partial class ContinueCard
         switch (_at)
         {
             case At.Coming:
+                CrewPages.DayGoes();
                 if (_alpha < 1) Alpha(Math.Min(1f, _alpha + dt / InDur)); else _whole++;
                 long at = System.Diagnostics.Stopwatch.GetTimestamp();
                 bool all; _let += Fm.LetAnswered(3, out all);
@@ -169,6 +170,7 @@ internal static partial class ContinueCard
     }
 
     internal static bool Comes => _at == At.Coming;              // pressed, and FM doesn't have it yet
+    internal static bool Pressed => _at is At.Coming or At.Called;      // Continue is pressed, and FM has no card up for it yet
     internal static bool Moving => _at is At.Coming or At.Card && _alpha < 1 || _at == At.Going;
     // The panel coming and going, in a frame between two beats. What follows on it is for the next beat
     internal static void Between()
