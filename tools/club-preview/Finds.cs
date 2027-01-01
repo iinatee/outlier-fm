@@ -65,7 +65,7 @@ internal static class Finds
     {
         var full = Full(); var many = Many(160);
         yield return ("find-full", full, View()); yield return ("find-many", many, View("ST")); yield return ("find-keeper", full, View("GK")); yield return ("find-sparse", Sparse(), View("ST", more: q => { q.Leagues.Clear(); q.Picked.Clear(); })); yield return ("find-empty", new Recruiting(), View());
-        yield return ("find-all", many, View("DC", more: q => { q.Cuts = Cut.None; q.Want = Want.Future; q.W = new[] { 0, 1, 2, 3, 3 }; q.Way = Way.Loan; }));
+        yield return ("find-all", many, View("DC", more: q => { q.Cuts = Cut.None; q.Want = Want.Future; q.W = new[] { 0, 1, 2, 3, 3 }; q.Way = DealWay.Loan; }));
         foreach (string open in new[] { "leagues", "way", "in", "out" }) yield return ("find-open-" + open, full, View(more: q => q.Open = open));
         var few = Full(); foreach (var n in few.Needs) { n.Read = false; n.Targets.RemoveRange(Math.Min(2, n.Targets.Count), Math.Max(0, n.Targets.Count - 2)); foreach (var p in n.Targets) { p.More.In = false; p.More.Known = double.NaN; p.More.At.Clear(); } } few.Crowds.Clear(); few.Told = Told.None; yield return ("find-few", few, View());
         var cols = View("DM"); foreach (string k in new[] { "club", "ends", "a:pace", "nation" }) cols.Cols.Turn(FindPlan.OfFind, k); cols.Pick = new ColPick { Open = true, X = 900, Y = 230, Col = "club", Group = "Contract" }; yield return ("find-cols", many, cols);

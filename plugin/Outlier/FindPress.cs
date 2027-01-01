@@ -26,7 +26,7 @@ internal static class FindPress
                 q.W = q.W.ToArray(); q.W[n] = (q.W[n] + 1) % 4; if (q.W.Sum() == 0) q.W[n] = 1; return kept;      // something has to count
             case "src": if (n is not (1 or 2 or 4 or 8)) return Did.None; q.From ^= (Src)n; return kept;
             case "cut": if (n is not (1 or 2 or 4 or 8 or 16)) return Did.None; q.Cuts ^= (Cut)n; return kept;
-            case "way": if (n is < 0 or > 2) return Did.None; q.Way = (Way)n; q.Open = ""; return kept;
+            case "way": if (n is < 0 or > 2) return Did.None; q.Way = (DealWay)n; q.Open = ""; return kept;
             case "role":
             {
                 int c = of.IndexOf(':'); if (c < 0 || !long.TryParse(of.Substring(c + 1), out long mask) || v.Pos == "") return Did.None; q.Roles.TryGetValue(v.Pos, out var r);

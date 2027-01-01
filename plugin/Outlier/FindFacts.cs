@@ -13,7 +13,7 @@ internal enum Want : byte { Now, Future, Cover }
 [Flags] internal enum Src : byte { None = 0, Scouts = 1, Shortlist = 2, Leagues = 4, Free = 8, All = 15 }
 // Who is left out
 [Flags] internal enum Cut : byte { None = 0, Price = 1, Hurt = 2, Permit = 4, Joins = 8, Turned = 16, All = 31 }
-internal enum Way : byte { Any, Buy, Loan }
+internal enum DealWay : byte { Any, Buy, Loan }
 // What FM was found to answer of a player: what it doesn't isn't on the page at all
 [Flags] internal enum Told { None = 0, Attributes = 1, Known = 2, Missed = 4, Back = 8, Permit = 16, Joins = 32, Person = 64, Status = 128, Pros = 256 }
 
@@ -42,7 +42,7 @@ internal sealed class FindView
 {
     public string Tab = "find";                                    // find, compare, scouts
     public Want Want; public int[] W = FindRule.Weights(Want.Now);
-    public Src From = Src.All; public Cut Cuts = Cut.All; public Way Way;
+    public Src From = Src.All; public Cut Cuts = Cut.All; public DealWay Way;
     public readonly List<string> With = new();                     // in Compare, up to three
     public int Mine;                                               // which of ours is first there
     public readonly HashSet<string> Turned = new(), Settled = new();      // turned down; reports decided on
@@ -70,7 +70,7 @@ internal sealed class FindView
                 case "want": if (i is >= 0 and <= 2) Want = (Want)i; break;
                 case "from": From = (Src)i & Src.All; break;
                 case "cut": Cuts = (Cut)i & Cut.All; break;
-                case "way": if (i is >= 0 and <= 2) Way = (Way)i; break;
+                case "way": if (i is >= 0 and <= 2) Way = (DealWay)i; break;
             }
         }
     }

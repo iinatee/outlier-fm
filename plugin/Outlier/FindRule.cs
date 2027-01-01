@@ -22,7 +22,7 @@ internal static class FindRule
     internal static readonly (Want Want, string Name)[] Wants = { (Want.Now, "First team now"), (Want.Future, "For the future"), (Want.Cover, "Cover") };
     internal static int[] Weights(Want w) => w switch { Want.Future => new[] { 1, 1, 1, 3, 2 }, Want.Cover => new[] { 2, 2, 1, 0, 3 }, _ => new[] { 3, 3, 2, 0, 1 } };
     internal static readonly (Src Of, string Name)[] Sources = { (Src.Scouts, "Your scouts"), (Src.Shortlist, "Your shortlist"), (Src.Leagues, "Leagues you picked"), (Src.Free, "Free agents") };
-    internal static readonly (Way Of, string Name)[] Ways = { (Way.Any, "Buy or loan"), (Way.Buy, "Buy"), (Way.Loan, "Loan") };
+    internal static readonly (DealWay Of, string Name)[] Ways = { (DealWay.Any, "Buy or loan"), (DealWay.Buy, "Buy"), (DealWay.Loan, "Loan") };
 
     // ---- the role ------------------------------------------------------------------------------------------------------------------------
 
@@ -131,9 +131,9 @@ internal static class FindRule
     internal static Cut Outs(Prospect p, FindView v, Purse m, Told told)
     {
         Cut c = Cut.None; var d = p.More;
-        bool lent = v.Way == Way.Loan || v.Way == Way.Any && d.ForLoan;
-        if (v.Way != Way.Loan && !lent && !double.IsNaN(m.Transfer) && Fee(p) > Math.Max(0, m.Transfer)) c |= Cut.Price;
-        if (v.Way == Way.Loan && !double.IsNaN(m.Wages) && p.Wage > Math.Max(0, m.Wages)) c |= Cut.Price;
+        bool lent = v.Way == DealWay.Loan || v.Way == DealWay.Any && d.ForLoan;
+        if (v.Way != DealWay.Loan && !lent && !double.IsNaN(m.Transfer) && Fee(p) > Math.Max(0, m.Transfer)) c |= Cut.Price;
+        if (v.Way == DealWay.Loan && !double.IsNaN(m.Wages) && p.Wage > Math.Max(0, m.Wages)) c |= Cut.Price;
         if (d.Back > LongOut || (told & Told.Back) == 0 && p.Injured) c |= Cut.Hurt;
         if (d.Allowed < 0) c |= Cut.Permit;
         if (d.Joins < 0) c |= Cut.Joins;
@@ -141,9 +141,9 @@ internal static class FindRule
         return c;
     }
     // What can be left out, as far as FM answers it
-    internal static IEnumerable<(Cut Of, string Name)> Cuts(Told told, Way way)
+    internal static IEnumerable<(Cut Of, string Name)> Cuts(Told told, DealWay way)
     {
-        yield return (Cut.Price, way == Way.Loan ? "Wage over what you have left" : "Over your transfer budget");
+        yield return (Cut.Price, way == DealWay.Loan ? "Wage over what you have left" : "Over your transfer budget");
         yield return (Cut.Hurt, (told & Told.Back) != 0 ? "Out injured for over 2 months" : "Injured now");
         if ((told & Told.Permit) != 0) yield return (Cut.Permit, "Work permit unlikely");
         if ((told & Told.Joins) != 0) yield return (Cut.Joins, "Not interested in joining you");
@@ -191,7 +191,7 @@ internal static class FindRule
             case 3: return p.Could.Known ? Of100(p.Could.Value * 19 + 4 - Math.Max(0, (double.IsNaN(p.Age) ? 21 : p.Age) - 21) * 6) : null;
             default:
                 double? wage = double.IsNaN(p.Wage) || double.IsNaN(m.Wages) ? null : m.Wages <= 0 ? 0 : Of100(100 - p.Wage / m.Wages * 52);
-                if (v.Way == Way.Loan) return wage;
+                if (v.Way == DealWay.Loan) return wage;
                 if (Unsold(p)) return 5;
                 double f = Fee(p);
                 double? fee = double.IsNaN(f) || double.IsNaN(m.Transfer) ? null : m.Transfer <= 0 ? f <= 0 ? 100 : 0 : Of100(100 - f / m.Transfer * 52);
@@ -227,9 +227,9 @@ internal static class FindRule
         public int Out(Cut c)
         {
             int n = In.Count(x => (x.Out & c) != 0);
-            return c == Cut.Price && Whole && V.Way != Way.Loan ? n - In.Count(x => (x.Out & c) != 0 && (x.P.By & By.Data) != 0) + Crowd.Over : n;
+            return c == Cut.Price && Whole && V.Way != DealWay.Loan ? n - In.Count(x => (x.Out & c) != 0 && (x.P.By & By.Data) != 0) + Crowd.Over : n;
         }
-        public int Remain { get { var l = Left.Count; if (!Whole) return l; int known = In.Count(c => (c.P.By & By.Data) != 0), over = (V.Cuts & Cut.Price) != 0 && V.Way != Way.Loan ? Crowd.Over - In.Count(c => (c.P.By & By.Data) != 0 && (c.Out & Cut.Price) != 0) : 0; return l + Math.Max(0, Crowd.All - known - Math.Max(0, over)); } }
+        public int Remain { get { var l = Left.Count; if (!Whole) return l; int known = In.Count(c => (c.P.By & By.Data) != 0), over = (V.Cuts & Cut.Price) != 0 && V.Way != DealWay.Loan ? Crowd.Over - In.Count(c => (c.P.By & By.Data) != 0 && (c.Out & Cut.Price) != 0) : 0; return l + Math.Max(0, Crowd.All - known - Math.Max(0, over)); } }
         public int Better => Left.Count(c => c.Better);
     }
 
@@ -303,7 +303,7 @@ internal static class FindRule
     private static void Deal(Seek s, Prospect p, Case c, List<(double, string)> good, List<(double, string)> bad)
     {
         var (v, m, d) = (s.V, s.F.Purse, p.More); double fee = Fee(p);
-        if (v.Way != Way.Loan)
+        if (v.Way != DealWay.Loan)
         {
             if (p.Free || fee <= 0) good.Add((4, "No transfer fee"));
             else if (Unsold(p)) bad.Add((8, "Not for sale"));
@@ -315,9 +315,9 @@ internal static class FindRule
             int left = RecruitRule.Gap(s.F.Today, p.End);
             if (!p.Free && left <= 14) good.Add((4, $"Contract ends in {RecruitRule.MonthYear(p.End)}"));
         }
-        if (!double.IsNaN(m.Wages) && p.Wage > Math.Max(0, m.Wages)) bad.Add((v.Way == Way.Loan ? 9 : 5, m.Wages > 0 ? $"Wage is {Cash(p.Wage - m.Wages, m.Sign)} {m.Per}".TrimEnd() + " more than you have left" : "No wage budget left"));
+        if (!double.IsNaN(m.Wages) && p.Wage > Math.Max(0, m.Wages)) bad.Add((v.Way == DealWay.Loan ? 9 : 5, m.Wages > 0 ? $"Wage is {Cash(p.Wage - m.Wages, m.Sign)} {m.Per}".TrimEnd() + " more than you have left" : "No wage budget left"));
         if (d.ForSale) good.Add((7, "On the transfer list"));
-        if (d.ForLoan && v.Way != Way.Buy) good.Add((v.Way == Way.Loan ? 8 : 5, "Available on loan"));
+        if (d.ForLoan && v.Way != DealWay.Buy) good.Add((v.Way == DealWay.Loan ? 8 : 5, "Available on loan"));
         if (d.Joins > 0) good.Add((3, "Would like to join you")); else if (d.Joins < 0) bad.Add((10, "Not interested in joining you"));
         else if (d.Joins == null && d.In && (s.F.Told & Told.Joins) != 0) c.Unknown.Add("whether they\u2019d join");
         if (d.Allowed < 0) bad.Add((9, "Work permit unlikely"));

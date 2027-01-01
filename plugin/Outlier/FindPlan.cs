@@ -138,7 +138,7 @@ internal static partial class FindPlan
     // Hover icon and name, one size
     private static void Name(Bx b, float x, float mid, float w, Prospect p, float size, Recruiting f) { while (size > 13 && Full(Fit(p.P.Name, w - FaceIcon - 5, size, true), size, true) > w - FaceIcon - 5) size--; Who(b, x, mid, w, p.P, 0, size, true, White, Facts(p, f.Purse.Sign)); }
     private static void ClubOf(Bx b, float x, float mid, float w, Prospect p) { if (p.Free || !p.Club.Is) T(b, x, mid - 9.5f, w, p.Free ? "Free agent" : "Club not known", 13.5f, Soft); else ClubAt(b, x, mid, w, p.Club, Soft); }
-    private static bool Dear(Prospect p, Recruiting f, FindView v) => v.Way != Way.Loan && !p.Ours && !double.IsNaN(f.Purse.Transfer) && FindRule.Fee(p) > Math.Max(0, f.Purse.Transfer);
+    private static bool Dear(Prospect p, Recruiting f, FindView v) => v.Way != DealWay.Loan && !p.Ours && !double.IsNaN(f.Purse.Transfer) && FindRule.Fee(p) > Math.Max(0, f.Purse.Transfer);
     private static string Worth(Prospect p) => p.Free ? "Free" : p.ValueText;
     private static string Pay(Prospect p, Recruiting f, bool per = false) => double.IsNaN(p.Wage) ? "" : OfferFigures.Short(p.Wage, f.Purse.Sign) + (per && f.Purse.Per != "" ? " " + f.Purse.Per : "");
     private static uint RoleInk(double v) => Scale.Attr((float)v);

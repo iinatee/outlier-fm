@@ -75,7 +75,7 @@ internal static partial class FindPlan
         foreach (var c in gone)
         {
             var b = t.Add(new Bx { X = Pad, Y = RowsY + lo, W = inner, H = GoneH }); const float m = GoneH / 2 - 1; T(b, RowPad, m - 11, RingW - 8, c.Total.ToString(Inv), 15.5f, Scale.Band(c.Total), true); float bx = RowPad + RingW + ColGap; b.Add(new Bx { X = bx, Y = m - 15, W = 30, H = 30, Face = c.P.P }); Name(b, bx + 58, m, 270, c.P, 14.5f, f);
-            if (c.P.Now.Known) Stars(b, bx + 340, m, c.P.Now, c.P.Could); string why2 = string.Join(", ", words.Where(x => (c.Out & q.Cuts & x.Of) != 0).Select((x, i) => i == 0 ? x.Name : x.Name.ToLowerInvariant())); if (c.Out == Cut.Price && q.Way != Way.Loan) why2 = $"{FindRule.Cash(FindRule.Fee(c.P) - Math.Max(0, f.Purse.Transfer), f.Purse.Sign)} over your transfer budget";
+            if (c.P.Now.Known) Stars(b, bx + 340, m, c.P.Now, c.P.Could); string why2 = string.Join(", ", words.Where(x => (c.Out & q.Cuts & x.Of) != 0).Select((x, i) => i == 0 ? x.Name : x.Name.ToLowerInvariant())); if (c.Out == Cut.Price && q.Way != DealWay.Loan) why2 = $"{FindRule.Cash(FindRule.Fee(c.P) - Math.Max(0, f.Purse.Transfer), f.Purse.Sign)} over your transfer budget";
             T(b, bx + 440, m - 10, inner - RowPad - bx - 440, Brief2(why2, inner - RowPad - bx - 440, 14), 14, Soft, false, 1); b.Add(new Bx { Y = GoneH - 1, W = inner, H = 1, Fill = Olr.Lifted }); lo += GoneH;
         }
     }

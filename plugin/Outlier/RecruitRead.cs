@@ -455,7 +455,7 @@ internal sealed class RecruitRead
         // the first of every position by what is looked for now, and one or two by each of the other purposes: more of them once the page
         // is read further (FindRead)
         foreach (var (_, l) in FindRead.Everybody(F))
-            foreach (var w in FindRule.Top(l, _view.W, F.Purse, (_view.Cuts & Cut.Price) == 0 || _view.Way == Way.Loan, RecruitRule.MostData, 2))
+            foreach (var w in FindRule.Top(l, _view.W, F.Purse, (_view.Cuts & Cut.Price) == 0 || _view.Way == DealWay.Loan, RecruitRule.MostData, 2))
                 if ((w.Tag as RecruitStore.Man)?.Src is { } src) Find(src, By.Data);
     }
 

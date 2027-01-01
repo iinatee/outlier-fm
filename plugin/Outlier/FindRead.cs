@@ -178,7 +178,7 @@ internal static class FindRead
         foreach (var p in FindPlan.With(f, v.Find)) if (here) Want(p, keys);
         foreach (var c in s.Left.OrderByDescending(c => c.Total).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).Take(most)) Want(c.P, keys);
         if (!all.TryGetValue(n.At.Key, out var crowd) || (v.Find.From & Src.Leagues) == 0) return;
-        bool dear = (v.Find.Cuts & Cut.Price) == 0 || v.Find.Way == Way.Loan; int by = HashCode.Combine(_crowdAt, string.Join(",", v.Find.W), dear, here);
+        bool dear = (v.Find.Cuts & Cut.Price) == 0 || v.Find.Way == DealWay.Loan; int by = HashCode.Combine(_crowdAt, string.Join(",", v.Find.W), dear, here);
         if (Topped.TryGetValue(n.At.Key, out int was) && was == by) return; Topped[n.At.Key] = by;
         HashSet<string> ids = null;
         foreach (var w in FindRule.Top(crowd, v.Find.W, f.Purse, dear, here ? Best : Ahead / 2, here ? Others : 2))

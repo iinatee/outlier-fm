@@ -113,8 +113,8 @@ public class FindRuleTests
     [Fact]
     public void What_FM_does_not_answer_is_no_reason_to_leave_anyone_out()
     {
-        Assert.Equal(new[] { Cut.Price, Cut.Hurt, Cut.Turned }, FindRule.Cuts(Told.None, Way.Any).Select(c => c.Of));
-        Assert.Equal(5, FindRule.Cuts(Told.Joins | Told.Permit | Told.Back, Way.Any).Count());
+        Assert.Equal(new[] { Cut.Price, Cut.Hurt, Cut.Turned }, FindRule.Cuts(Told.None, DealWay.Any).Select(c => c.Of));
+        Assert.Equal(5, FindRule.Cuts(Told.Joins | Told.Permit | Told.Back, DealWay.Any).Count());
         // without the days until fit, someone injured now
         var p = P("A B", 3); p.Injured = true; Assert.Equal(Cut.Hurt, Of(p, null, f => f.Told = Told.None).Out);
         Assert.DoesNotContain("whether they\u2019d join", Of(p, null, f => f.Told = Told.None).Unknown);
@@ -124,10 +124,10 @@ public class FindRuleTests
     public void A_loan_goes_by_the_wage()
     {
         var p = P("A B", 3, lo: 50e6, wage: 20e3);
-        Assert.Equal(Cut.Price, Of(p).Out); Assert.Equal(Cut.None, Of(p, v => v.Way = Way.Loan).Out);
-        p.More.ForLoan = true; Assert.Equal(Cut.None, Of(p).Out); Assert.Equal(Cut.Price, Of(p, v => v.Way = Way.Buy).Out);
-        Assert.Contains("Available on loan", Of(p, v => v.Way = Way.Loan).For);
-        p.Wage = 120e3; Assert.Equal(Cut.Price, Of(p, v => v.Way = Way.Loan).Out);
+        Assert.Equal(Cut.Price, Of(p).Out); Assert.Equal(Cut.None, Of(p, v => v.Way = DealWay.Loan).Out);
+        p.More.ForLoan = true; Assert.Equal(Cut.None, Of(p).Out); Assert.Equal(Cut.Price, Of(p, v => v.Way = DealWay.Buy).Out);
+        Assert.Contains("Available on loan", Of(p, v => v.Way = DealWay.Loan).For);
+        p.Wage = 120e3; Assert.Equal(Cut.Price, Of(p, v => v.Way = DealWay.Loan).Out);
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public class FindRuleTests
     [Fact]
     public void The_choice_is_kept()
     {
-        var v = new FindView { Want = Want.Cover, W = new[] { 0, 1, 2, 3, 0 }, From = Src.Free, Cuts = Cut.None, Way = Way.Loan };
+        var v = new FindView { Want = Want.Cover, W = new[] { 0, 1, 2, 3, 0 }, From = Src.Free, Cuts = Cut.None, Way = DealWay.Loan };
         var w = new FindView(); w.Take(v.Keep());
         Assert.Equal(v.Keep(), w.Keep());
         foreach (var s in new[] { "", null, "w=9,9,9,9,9;want=7;way=-1", "nonsense" }) { var x = new FindView(); x.Take(s); Assert.Equal(new FindView().Keep(), x.Keep()); }
