@@ -1609,7 +1609,7 @@ internal static class Expand
         {
             int idx = _pendingTab;
             _pendingTab = -1;
-            if (idx == CompStats.HubTab) CompStats.HubShow();
+            if (HubOwn.Is(idx)) HubOwn.Show(idx);
             else if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = now + 0.5f; }
         }
         if (_tabWant >= 0 && now >= _tabCheckAt)
@@ -1629,8 +1629,8 @@ internal static class Expand
     {
         if (_switch == null || _elsewhere) return;
         if (_tile != null || _card != null) { _pendingTab = idx; _closeAsked = true; return; }
-        if (idx == CompStats.HubTab) { CompStats.HubShow(); return; }      // 0.18: Outlier's own part, over the one FM has open
-        CompStats.HubLeave(idx != ShownIndex());
+        if (HubOwn.Is(idx)) { HubOwn.Show(idx); return; }      // 0.18: Outlier's own part, over the one FM has open
+        HubOwn.Leave(idx != ShownIndex());
         if (idx == ShownIndex()) return;
         if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = Time.realtimeSinceStartup + 0.5f; }
     }

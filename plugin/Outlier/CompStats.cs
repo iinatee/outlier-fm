@@ -196,7 +196,13 @@ internal static class CompStats
     private static Reading _ahead;
 
     internal static bool HubCan => Wanted;
+    // Each club's share of the ball in our league, where that has been read since the last Continue: FM's graphs don't have it (SeasonKeep)
+    internal static Dictionary<string, double> Shares()
+    {
+        var r = Seen.LastOrDefault(q => q.F.Settled && !q.Old && Same(q.Comp, ClubOurs.Comp)); if (r == null) return null; var o = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); foreach (var t in r.F.Teams) if (t.Who.Is && t.V.TryGetValue("poss", out double v) && v > 0) o[t.Who.Name] = v; return o.Count >= 4 ? o : null;
+    }
     internal static bool HubOn => _want;
+    internal static bool HubLies => _lying;
 
     internal static void HubShow()
     {
@@ -220,7 +226,8 @@ internal static class CompStats
     {
         if (_lying == on) return;
         _lying = on;
-        try { if (_under?.panel != null || on) _under.style.display = on ? DisplayStyle.None : StyleKeyword.Null; } catch { }
+        try { if (on || _under?.panel != null && !OverTime.HubLies) _under.style.display = on ? DisplayStyle.None : StyleKeyword.Null; } catch { }
+        if (on) OverTime.HubTurned();      // it stood until this one was there
         try { _over.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) Fade.In(_over, 0.12f); } catch { }
     }
     // The Data Hub has gone, or its head was made anew
@@ -256,7 +263,7 @@ internal static class CompStats
     private static void HubTick(float now)
     {
         if (_want && _leaveAt >= 0f && now - _leaveAt > Turn) HubHide();
-        bool there = HubHeader.Place(out var host, out var under);
+        bool there = HubHeader.Place(HubTab, out var host, out var under);
         if (!there) { _hubSeen = -1f; if (_want && _over == null && now - Hub.OpenedAt > 3f) HubHide(); }
         if (!Wanted) { if (_want) HubHide(); return; }
         if (there && !_want) { Ahead(now); return; }
