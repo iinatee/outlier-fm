@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: An agent who comes with an offer for a player is shown in Outlier's window (NOT YET SEEN IN GAME)
+
+The owner on 0.54.0, 14:03: "When an agent has an offer to present for a player, the interaction screen reverts to FMs own". Plugin only, no new hook, the look approved for agent talks.
+
+- **Why it was FM's.** Ask an agent about a player, and FM opens its window for short talks on the player. An agent who comes by himself has it opened on himself, and the player is the talk's subject (`conversation.ConversationSubject`, which FM's own header says "[surname]'s agent" with). Outlier took anybody who is no player for a member of staff, whose talks are left to FM. Found in FM's page; no log has such a talk yet.
+- **Now** the window is the agent's, and the player beside him, his club, value, contract and report are those of the subject. If FM doesn't name one within 0.6 s the talk is shown without him.
+- **The same happened in any talk with an agent who named no demands after an answer**: FM's own window came after 0.6 s. It says no more than Outlier's, so the talk goes on, with "No demands are currently available". Answers still wait for FM to have said so: 0.6 s, and 0.3 s for an offer. Demands FM does name are on the page before anything can be pressed, and those that come later hold a press back for their first 0.15 s. FM's own window comes only when it doesn't answer at all.
+- Still FM's own: board, staff and club vision meetings, and short talks with staff or a journalist.
+- Code: `MeetRule.With`, `MeetRule.Told`, `MatchDay.Sure`, `MatchDay.Demanded`. Log: "matchday: Agent: he comes with an offer", "it goes on". Tests: `MeetingTests`. Previews: meeting-agent-offer, meeting-agent-offer-bare. The code before it: c90e6ec.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.

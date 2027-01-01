@@ -52,6 +52,13 @@ internal static class Meetings
         if (!later) { f.Question = "What can I do for you?"; f.Says.AddRange(new[] { G("Very Interested", ask), G("Interested", "We're keen on signing Dani Garc\u00eda and would like to know more about what the demands would be."), G("Slightly Interested", "We're looking at a few players right now, but we'd be keen to know if Dani Garc\u00eda is interested in joining us and what the demands might be."), G("Curious", "Dani Garc\u00eda has come up on our radar and we were wondering if he might be available and would have any interest in joining our club?") }); return r; }
         f.Question = "He'd be interested in the move. This is what he would be looking for."; f.Says.AddRange(new[] { G("Positive", "That sounds reasonable. We'll be in touch with his club."), G("Negative", "That's more than we had in mind. Thanks for your time.") }); r.Past.AddRange(new[] { (Agent, "What can I do for you?", false), (Boss, ask, true) }); foreach (string s in new[] { "Regular Starter", "Wage of about \u00a38K p/w", "Contract until 2028", "Agent fee of about \u00a325K" }) r.Wants.Add(P(s, null)); return r;
     }
+    // An agent who comes with a player himself (owner 1 Jan 2027, 14:03); bare: FM doesn't say who the player is
+    static MeetFacts Offer(bool bare)
+    {
+        var r = Agents(false); var f = r.Day; f.Question = "I represent Dani Garc\u00eda, and he's available for the right offer. I think he'd be a good fit for your squad. Would you be interested?"; f.Says.Clear();
+        f.Says.AddRange(new[] { G("Interested", "He's a player we like. Let us look into it and we'll be in touch."), G("Curious", "We'd need to know more about him before we could say."), G("Not Interested", "Thanks for thinking of us, but he's not what we need right now.") });
+        if (bare) { r.Man = new MeetMan(); f.Paper = ""; } return r;
+    }
     static MeetFacts Chat(bool over)
     {
         var r = Man(); r.Kind = MeetKind.Chat; var f = r.Day; f.AskerSaid = "Pleased"; f.AskerLevel = 7; f.Says.Clear(); f.Question = "What did you want to talk about?"; f.Says.AddRange(new[] { G("Praise", "You've been excellent in training this week. Keep it going.", "I wanted to say well done for your display on Saturday."), G("Criticise", "I expect more from you than I saw on Saturday.") }); f.More.Add(new Say { Text = "Nothing for now", Path = "exit:0" });
@@ -87,7 +94,7 @@ internal static class Meetings
         var more = Team(); more.Day.Open = "more"; more.Day.More.Add(new Say { Text = "Tell them it's up to them", Path = "more:0" }); yield return P("more", more);
         var many = Team(); foreach (var q in Team().In.Take(16)) many.In.Add(new Sat { P = q.P, Plays = q.Plays, Mood = q.Mood, Level = q.Level, Standing = q.Standing, Glad = q.Glad }); many.Day.Table.Clear(); many.Room.NoTable = true; many.Day.Last.Clear(); many.Day.Question = ""; many.Day.Asker = Boss; many.Day.Paper = ""; many.Day.AskerSaid = ""; many.Past.Clear(); yield return P("many", many);
         var end = Team(); end.Day.Done = true; end.Day.Question = ""; end.Day.Says.Clear(); end.Day.More.Clear(); end.Ended.Add(("Notable highlights", Enumerable.Range(1, 9).Select(i => ($"Player {i} feels that you listened to what he had to say and looks forward to the next few matches with more confidence than before the meeting", "")).ToList())); end.Ended.Add(("Player targets", new() { ("Martin \u00d8degaard: Score or assist in the next three matches", "3 matches left") })); yield return P("end", end);
-        yield return P("agent-eze", Eze(MeetKind.Agent)); yield return P("chat-eze", Eze(MeetKind.Chat)); yield return P("agent", Agents(false)); yield return P("agent-later", Agents(true)); yield return P("chat", Chat(false)); yield return P("chat-over", Chat(true));
+        yield return P("agent-eze", Eze(MeetKind.Agent)); yield return P("chat-eze", Eze(MeetKind.Chat)); yield return P("agent", Agents(false)); yield return P("agent-offer", Offer(false)); yield return P("agent-offer-bare", Offer(true)); yield return P("agent-later", Agents(true)); yield return P("chat", Chat(false)); yield return P("chat-over", Chat(true));
         var much = Agents(true); for (int i = 0; i < 3; i++) much.Wants.AddRange(much.Wants.Take(4).ToList()); much.Man.Report = much.Man.Report.Replace("compile", "watch him and compile"); much.Day.Says.AddRange(Agents(false).Day.Says); yield return P("agent-much", much);
     }
 }
