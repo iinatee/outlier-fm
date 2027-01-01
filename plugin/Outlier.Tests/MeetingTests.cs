@@ -148,6 +148,13 @@ public class MeetingTests
     // and an offer isn't answered before it is known whom it is about, unless FM doesn't say
     [Fact]
     public void AnOfferWaitsForThePlayersName() { Assert.False(MeetRule.Told(false, true, false, false, true, false, 0.5f)); Assert.True(MeetRule.Told(false, false, false, false, true, false, 0.6f)); }
+    // What a club would pay is shown if FM has it (owner 1 Jan 2027, 18:18), and lines without a sum change nothing
+    [Fact]
+    public void ASumFMHasOfAnOfferIsShown()
+    {
+        Assert.True(MeetRule.Sum("around \u00a3105M")); Assert.False(MeetRule.Sum("Barcelona are interested")); Assert.False(MeetRule.Sum(null));
+        var t = Page("meeting-agent-offer-sum").Kids.Single(k => k.Key == "wants"); Assert.Contains(All(t), q => q.Text?.Contains("\u00a3105M") == true); Assert.DoesNotContain(All(t), q => q.Text == "No demands are currently available");
+    }
     [Theory]
     [InlineData("meeting-agent-offer")][InlineData("meeting-agent-offer-bare")]
     public void AnOfferHasItsAnswersAndSaysThatNothingIsAskedFor(string page)

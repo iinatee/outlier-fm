@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: What a club would pay, in an agent's talk, if FM has it (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0, of an agent who said that a club "would be willing to make an offer": "Better, but I can't see the offer value? Unless a quirk of the agent interaction." Plugin only, no new hook.
+
+- **FM has no sum for it that it shows.** Its own window for such a talk has the agent, what is said and the answers, and nothing of an amount; a club that is interested is kept with its name and a reason, and FM's own list of them has none either. The bid comes after the club has been invited to propose a deal.
+- **One list is unknown**: FM has lines of an agent's feedback on clubs (`Player.AgentOfferToClubsInfo`), which none of its pages looked at shows. They are read now. With a sum in them they stand in place of "No demands are currently available", under "Agent feedback". Log: "his feedback on clubs".
+- Tests: `MeetingTests`. Preview: meeting-agent-offer-sum. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

@@ -34,7 +34,7 @@ internal sealed class MeetFacts
     public MeetKind Kind; public readonly RoomFacts Room; public DayFacts Day => Room.Day;
     public MeetMan Man = new(); public (int Year, int Month, int Day) Today;
     public List<Sat> In = new(); public List<(Named By, string Said, bool Mine)> Past = new(); public List<Rival> Squad = new();
-    public string Sort = "", Bond = "", Sum = ""; public List<Named> Wants = new(); public bool Wanted;       // an agent's influence and what he thinks of you; Sum: FM's word on how a short talk went
+    public string Sort = "", Bond = "", Sum = ""; public List<Named> Wants = new(); public bool Wanted; public List<string> Fed = new();       // an agent's influence and what he thinks of you; Sum: FM's word on how a short talk went
     public readonly List<(string Head, List<(string Said, string Right)> L)> Ended = new();
     public MeetFacts() : this(new RoomFacts()) { }
     public MeetFacts(RoomFacts room) { Room = room; Day.Meets = Day.Room = true; }
@@ -55,6 +55,8 @@ internal static class MeetRule
     // An agent who comes by himself is the person it is with, so that one is no player (owner 1 Jan 2027, 14:03)
     internal enum Who { Unknown, Player, Agent, Else }
     internal static Who With(bool? plays, bool? agent, string speaks, string him) => plays == false ? agent switch { true => Who.Agent, false => Who.Else, _ => Who.Unknown } : plays == null ? Who.Unknown : agent == true ? Who.Agent : speaks == "" || him == "" ? Who.Unknown : speaks == him ? Who.Player : agent == false ? Who.Else : Who.Unknown;
+    // A sum of money in a line of FM's
+    internal static bool Sum(string s) => s != null && s.IndexOfAny(new[] { '\u00a3', '\u20ac', '$' }) >= 0 && s.Any(char.IsDigit);
     // FM says an agent asks for nothing, after an answer, for this long: so it is; and where he came with an offer himself
     internal const float Names = 0.6f, Offered = 0.3f;
     // Whether an agent may be answered: what he asks for is on the page (heard); before anything was said he may have asked for nothing yet (answered: FM says so); it is over; or
@@ -318,7 +320,9 @@ internal static partial class MatchGrid
     private static float Asked(MeetFacts r, float w) => HeadH + 12 + r.Wants.Where(q => q.Is).Sum(q => ReportPlan.High(ReportPlan.Lines(q.Name, Body, w - 38), Body) + 14);
     private static void Demands(Bx page, MeetFacts r, float x, float y, float a, float b)
     {
-        var l = r.Wants.Where(q => q.Is).ToList(); var t = Panel(page, "wants", x, y, a, b, "Player demands", l.Count > 0 ? l.Count.ToString(Inv) : null); if (l.Count == 0) { if (r.Wanted || r.Day.Settled) Nothing(t, a, b, "No demands are currently available"); return; }
+        // he asks for nothing, and FM has said what a club would pay: that, under FM's own name for it
+        var l = r.Wants.Where(q => q.Is).ToList(); bool fed = l.Count == 0 && r.Fed.Any(MeetRule.Sum); if (fed) l = r.Fed.Where(s => s != "").Select(s => new Named { Name = s, Raw = s }).ToList();
+        var t = Panel(page, "wants", x, y, a, b, fed ? "Agent feedback" : "Player demands", l.Count > 0 && !fed ? l.Count.ToString(Inv) : null); if (l.Count == 0) { if (r.Wanted || r.Day.Settled) Nothing(t, a, b, "No demands are currently available"); return; }
         float w = a - 2, ih = b - 2 - HeadH - 6; float High(string s) => ReportPlan.High(ReportPlan.Lines(s, Body, w - 38), Body) + 12; float all = l.Sum(q => High(q.Name)), air = Math.Clamp((ih - all) / l.Count, 0, 8), at = 0; var into = t.Add(new Bx { Y = HeadH + 2, W = w, H = ih, Scrolls = all > ih, Sig = "wants" });
         foreach (var q in l) { float rh = High(q.Name) + air; if (at > 0) Hr(into, 12, at, w - 24); into.Add(new Bx { X = 12, Y = at, W = w - 26, H = rh, Text = q.Name, Size = Body, Wrap = true, Mid = true, Ink = White }); at += rh; }
     }
