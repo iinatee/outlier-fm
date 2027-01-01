@@ -58,6 +58,13 @@ internal static class EditorPlan
         return o.Select((g, i) => (g, i)).OrderBy(x => Place(x.g)).ThenBy(x => x.i).Select(x => x.g).ToList();
     }
 
+    // Which of FM's places for sections is the open one: the one that shows best (EditorPage.Seen, at least so well), of those that show alike the one we have, then one in the page FM
+    // announced, then the last, which lies on top. None: -1
+    internal static int Open(List<(int Seen, bool InPage, bool Ours)> all, int least)
+    {
+        int at = -1; for (int i = 0; i < all.Count; i++) { var x = all[i]; if (x.Seen >= Math.Max(1, least) && (at < 0 || (x.Seen, x.Ours, x.InPage).CompareTo((all[at].Seen, all[at].Ours, all[at].InPage)) >= 0)) at = i; } return at;
+    }
+
     internal static EdChoice Find(List<EdGroup> all, string key) => all.SelectMany(g => g.All).FirstOrDefault(c => c.Key == key);
     internal static int Choices(List<EdGroup> all) => all.Sum(g => g.All.Count);
     // The choice that says the same after FM has said its sections anew: the one in the same group with the same name

@@ -60,7 +60,7 @@ internal static class EditorPage
         _all = new(); _groups = new(); _version = -1; _chosen = null; _drawn = false; _again = 0; _sections = 0; Wordless.Clear(); WordsAsk?.End(); WordsAsk = null; _part = -1;
     }
     private static void Lead(bool on) { _led = on; try { foreach (var e in new[] { _page, _tabs }) if (e != null) { if (on) e.AddToClassList(Led); else e.RemoveFromClassList(Led); } } catch { } try { if (_box != null) _box.style.display = on ? DisplayStyle.Flex : StyleKeyword.Null; } catch { } }
-    private static void Drop() { Lead(false); Show(true); EndRead(); try { _view?.Dispose(); } catch { } _view = null; _page = _box = _tabs = _names = null; _timing = false; _w = 0; }
+    private static void Drop() { Lead(false); Show(true); EndRead(); try { _view?.Dispose(); } catch { } _view = null; _page = _box = _tabs = _names = null; _timing = false; _w = 0; _lostAt = _findAt = 0; _lostTold = _fewTold = false; }
     private static void ToFm(string why) { Note(why + ": FM's own tabs stay"); var p = _page; Drop(); _left = p; }
     internal static void NewSave() { try { Drop(); } catch { } Was.Clear(); _left = _root = _menu = _report = null; _broken = false; _faults = 0; }
 
@@ -77,7 +77,7 @@ internal static class EditorPage
             if (_timing) Timed(now); if (_part >= 0) Parted(now);
             if (now < _next) return; _next = now + Every;
             if (_box?.panel == null) { _box = _page.Q("OlrEditorPanel", (string)null); if (_box == null) { if (now - _at > GiveUp) ToFm("the page is not as Outlier makes it"); return; } }
-            Find(); if (_tabs == null) return; if (_ask == null) { Read(now); return; } Made(now); if (_led) { Kept(now); Lines(now); Picture(); }
+            Find(now); if (_tabs == null || _page == null) return; if (_ask == null) { Read(now); return; } Made(now); if (_led) { Kept(now); Lines(now); Picture(); }
         }
         catch (Exception e)
         {
@@ -85,15 +85,44 @@ internal static class EditorPage
         }
     }
 
-    // FM's page of sections that is open: each tab of the editor has its own
-    private static void Find()
+    // FM's page of sections that is open: each tab of the editor has its own. 0.58.0 went by the styles of everything above it (ClubStage.Showing) and only looked in the page that
+    // was announced: on a club it found none in 12 s, and said nothing. Now it is the one that shows best (Seen), in whichever of FM's editor pages it stands. Each way out says why.
+    private static void Find(float now)
     {
-        if (_tabs != null && ClubStage.Showing(_tabs)) return; VisualElement open = null;
-        var all = UQueryExtensions.Query(_page, "OlrEditorTabs", (string)null).ToList(); for (int i = 0; i < all.Count && open == null; i++) if (ClubStage.Showing(all[i])) open = all[i];      // (no function of ours given to FM for it: this is looked at 20 times a second)
-        if (open == null || _tabs != null && open.Pointer == _tabs.Pointer) return;
-        bool turned = _tabs != null; if (turned) { Lead(false); Show(true); EndRead(); } _tabs = open; _names = open.Q("SecondTabBindVariables", (string)null);
+        if (_tabs != null && Seen(_tabs) == 3) { _lostAt = 0; return; } if (_lostAt == 0) { _lostAt = now; _findAt = 0; } if (now < _findAt) return; if (_tabs != null && !Stands(_page)) { _findAt = now + 0.2f; return; }      // the page was left, and FM or PageKeep has it aside
+        float since = now - _lostAt; bool wide = since > 0.6f && _root?.panel != null; _findAt = now + (since < 0.6f ? 0.05f : since < 5f ? 0.3f : since < 15f ? 1f : 4f);      // at once in the announced page, then in all of them, less often the longer it takes
+        var all = UQueryExtensions.Query(wide ? _root : _page, "OlrEditorTabs", (string)null).ToList(); var seen = new List<(int, bool, bool)>(); for (int i = 0; i < all.Count; i++) seen.Add((Seen(all[i]), In(all[i], _page), _tabs != null && all[i].Pointer == _tabs.Pointer));
+        int at = EditorPlan.Open(seen, since > 0.6f ? 1 : 3); if (at < 0) { if (since > GiveUp && !_lostTold && _tabs == null) { _lostTold = true; Lost(all); } return; }
+        var open = all[at]; if (_tabs != null && open.Pointer == _tabs.Pointer) return;
+        if (!In(open, _page)) { VisualElement page = open; while (page != null && page.name != Panel) page = page.hierarchy.parent; if (page == null) { if (!_lostTold) { _lostTold = true; Note("the tabs on the screen are in no page of the editor"); } return; } Note("the page on the screen is another than the one FM announced"); float was = _at; Drop(); _page = page; _at = was; _box = _page.Q("OlrEditorPanel", (string)null); if (_box == null) return; }
+        bool turned = _tabs != null; if (turned) { Lead(false); Show(true); EndRead(); } _tabs = open; _names = open.Q("SecondTabBindVariables", (string)null); _lostAt = 0;
+        if (!ClubStage.Showing(open) && _oddly++ < 3) Note("the tabs are on the screen though " + Hides(open));
         _kits = false; for (var a = open; a != null && a.Pointer != _page.Pointer; a = a.hierarchy.parent) if (a.ClassListContains(Kits)) _kits = true;
         if (turned) { _pressed = Time.realtimeSinceStartup; _first = true; } _what = _kits ? "Kit Details" : "a page of sections"; _timing = false;
+    }
+    private static float _lostAt, _findAt; private static bool _lostTold; private static int _oddly;
+
+    private static bool Stands(VisualElement e)
+    {
+        if (e?.panel == null) return false; var r = e.worldBound; if (!(r.width > 400 && r.height > 40)) return false; var all = e.panel.visualTree.worldBound;      // (false for NaN too: not laid out yet)
+        return r.center.x > all.xMin && r.center.x < all.xMax && r.yMin < all.yMax && r.yMax > all.yMin;      // a page that is kept stands beside the screen (PageKeep)
+    }
+    // 3: on the screen and nothing above it hidden. 2: nothing hidden up to its page. 1: it has a size on the screen, though something in the page says hidden (a tab that was left can keep its size). 0: no
+    private static int Seen(VisualElement e)
+    {
+        if (!Stands(e)) return 0; if (ClubStage.Showing(e)) return 3; for (var a = e; a != null; a = a.hierarchy.parent) { if (a.resolvedStyle.display == DisplayStyle.None) return 1; if (a.name == Panel) return 2; } return 1;
+    }
+    private static bool In(VisualElement e, VisualElement page) { for (var a = e; a != null; a = a.hierarchy.parent) if (a.Pointer == page.Pointer) return true; return false; }
+    private static string Hides(VisualElement e)
+    {
+        for (var a = e; a != null; a = a.hierarchy.parent) { string who = $"{Fm.Cls(a)} #{a.name}"; if (a.resolvedStyle.display == DisplayStyle.None) return who + " above them is hidden"; if (PageKeep.Away(a)) return who + " above them is a page that is kept aside"; }
+        return "nothing above them is hidden";
+    }
+    private static void Lost(Il2CppSystem.Collections.Generic.List<VisualElement> all)
+    {
+        int pages = 0; try { pages = UQueryExtensions.Query(_root ?? _page, Panel, (string)null).ToList().Count; } catch { }
+        var said = new List<string>(); for (int i = 0; i < all.Count && i < 4; i++) { var r = all[i].worldBound; said.Add($"{r.width:0} x {r.height:0} at {r.x:0}, {r.y:0}{(In(all[i], _page) ? "" : " in another page")}, {Hides(all[i])}"); }
+        Note($"no section of the page is on the screen after {GiveUp} s, FM's own tabs stay until one is: {pages} pages of the editor, {all.Count} places for sections{(said.Count == 0 ? "" : ": " + string.Join("; ", said))}");
     }
 
     // ---- what FM's sections are ----------------------------------------------------------------------------------------------------------------------------
@@ -110,8 +139,11 @@ internal static class EditorPage
 
     private static void Sections(Il2CppSystem.Collections.IList l)
     {
-        var a = _ask; if (a == null) return; var o = new List<EdSection>(); for (int i = 0, n = Math.Min(Fm.N(l), 24); i < n; i++) if (Fm.AsTyped(l[i]) is { } t) o.Add(Section(a, t, 0)); if (o.Count == 0) return; _all = o; _sections++; _readAt = Time.realtimeSinceStartup; _version = -1;
+        var a = _ask; if (a == null) return; var o = new List<EdSection>(); if (_all.Count > 0 && Fm.N(l) == _all.Count && Same(l)) return;      // the same ones said once more
+         for (int i = 0, n = Math.Min(Fm.N(l), 24); i < n; i++) if (Fm.AsTyped(l[i]) is { } t) o.Add(Section(a, t, 0)); if (o.Count == 0) return; _all = o; if (_sections++ == 0) _readAt = Time.realtimeSinceStartup; _version = -1;
     }
+
+    private static bool Same(Il2CppSystem.Collections.IList l) { for (int i = 0; i < _all.Count; i++) { var was = (_all[i].Ref as TypedValue)?.Get(); var now = Fm.AsTyped(l[i])?.Get(); if (was == null || now == null || was.Pointer != now.Pointer) return false; } return true; }
 
     private static EdSection Section(ClubAsk a, TypedValue v, int depth)
     {
@@ -131,9 +163,9 @@ internal static class EditorPage
     {
         if (_sections == 0) { if (now - _readAt > GiveUp) ToFm("FM did not say which sections there are"); return; }
         if (!_ask.Settled(now, false, Enough) && !_led && now - _readAt < Enough) return;
-        float w = _tabs.hierarchy.parent == null ? 0 : _box.hierarchy.parent.contentRect.width; if (float.IsNaN(w) || w < 400) return;
+        float w = _tabs.hierarchy.parent == null ? 0 : _box.hierarchy.parent.contentRect.width; if (float.IsNaN(w) || w < 400) { Few(now, $"its place is {w:0} wide"); return; }
         bool wide = Math.Abs(w - _w) > 1; if (_version == _ask.Version && !wide && _view != null) return; _version = _ask.Version; _w = w;
-        var was = _groups; _groups = EditorPlan.Groups(_all, _kits); if (EditorPlan.Choices(_groups) < 2) { if (_led) Lead(false); if (now - _readAt > Enough) { _view?.Dispose(); _view = null; _box.style.display = StyleKeyword.Null; } return; }
+        var was = _groups; _groups = EditorPlan.Groups(_all, _kits); if (EditorPlan.Choices(_groups) < 2) { if (_led) Lead(false); if (now - _readAt > Enough) { _view?.Dispose(); _view = null; _box.style.display = StyleKeyword.Null; } Few(now, $"{_all.Count} sections and {EditorPlan.Choices(_groups)} choices, which needs none"); return; }
         var on = _chosen == null ? null : EditorPlan.Again(was, _groups, _chosen); bool first = _chosen == null;
         if (on == null) { string left = Was.TryGetValue(Page(), out var x) ? x : null; on = _groups.SelectMany(g => g.All.Select(c => (g, c))).Where(q => Said(q.g, q.c) == left).Select(q => q.c).FirstOrDefault() ?? _groups[0].All[0]; }
         bool other = !first && EditorPlan.Find(was, _chosen) is { } o && Ref(o) != Ref(on); _chosen = on.Key;
@@ -142,6 +174,7 @@ internal static class EditorPage
         if (first) { if (!Open(on, true)) return; Lead(true); Note($"{_groups.Count} groups, {EditorPlan.Choices(_groups)} choices, {(now - _readAt) * 1000:0} ms after FM said its sections: {string.Join("; ", _groups.Select(g => $"{g.Name}: {string.Join(", ", g.All.Select(c => c.Count >= 0 ? $"{c.Name} {c.Count}" : c.Name))}"))}"); }
         else if (other) Open(on, false);                                    // FM gave its sections anew: the one chosen is another thing of FM's now
     }
+    private static bool _fewTold; private static void Few(float now, string why) { if (_fewTold || now - _readAt < GiveUp) return; _fewTold = true; Note($"no panel after {GiveUp} s, FM's own tabs stay: {why}"); }
     private static string Said(EdGroup g, EdChoice c) => g.Name + "/" + c.Name;
     private static string Page() => (_kits ? "kits" : "page") + ":" + string.Join(",", _all.Select(s => s.Name));
     private static IntPtr Ref(EdChoice c) { try { return c.Shows.Count > 0 && (c.Shows[0].Ref as TypedValue)?.Get() is { } o ? o.Pointer : IntPtr.Zero; } catch { return IntPtr.Zero; } }
