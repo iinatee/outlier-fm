@@ -133,7 +133,7 @@ internal static partial class ContinueCard
         switch (_at)
         {
             case At.Coming:
-                CrewPages.DayGoes();
+                CrewPages.DayGoes(); SeasonKeep.DayGoes();
                 if (_alpha < 1) Alpha(Math.Min(1f, _alpha + dt / InDur)); else _whole++;
                 long at = System.Diagnostics.Stopwatch.GetTimestamp();
                 bool all; _let += Fm.LetAnswered(3, out all);

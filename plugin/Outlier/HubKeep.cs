@@ -199,7 +199,7 @@ internal static class HubKeep
         if (_switch == null || _switch.Pointer != sw.Pointer) { Forget(); _switch = sw; _since = 0f; int open = Expand.TabOnScreen(); if (open >= 0) Opened.Add(open); }
         if (Opened.Contains(Ready[0]) && Opened.Contains(Ready[1]) || !Settings.On("GraphOrder")) return;
         float now = Time.realtimeSinceStartup;
-        if (!sw.areAncestorsAndSelfDisplayed || Expand.TileOpen || CompStats.HubOn || MatchMode.Live || ContinueCard.On || ProcTime.Up) { _since = 0f; return; }
+        if (!sw.areAncestorsAndSelfDisplayed || Expand.TileOpen || HubOwn.On || MatchMode.Live || ContinueCard.On || ProcTime.Up) { _since = 0f; return; }
         if (_since == 0f) _since = now + Settle;
         var m = Mouse.current;
         if (m != null)

@@ -29,6 +29,7 @@ internal sealed class ClubScaleRule
     internal ClubScaleRule(int clubs) { _clubs = new Dictionary<string, double>[Math.Max(0, clubs)]; for (int i = 0; i < _clubs.Length; i++) _clubs[i] = new(); }
 
     internal int Clubs => _clubs.Length;
+    internal IReadOnlyDictionary<string, double> Of(int club) => _clubs[club];
     internal int Known => _clubs.Count(c => c.Count > 0);
     internal IEnumerable<string> Measures => _clubs.SelectMany(c => c.Keys).Distinct();
     internal int Has(string measure) => _clubs.Count(c => c.ContainsKey(measure));

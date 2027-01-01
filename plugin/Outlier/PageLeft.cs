@@ -34,7 +34,7 @@ internal sealed class PageLeft
     internal static PageLeft Of(VisualElement page)
     {
         var o = new PageLeft();
-        if (page.name == Hub) o._hub = CompStats.HubOn ? CompStats.HubTab : Expand.TabOnScreen();
+        if (page.name == Hub) o._hub = HubOwn.On ? HubOwn.Tab : Expand.TabOnScreen();
         else
             foreach (string name in new[] { "selectedTabIndex", "selectedFormationSubTabIndex" })
                 if (o._tab < 0 && Tab(page, name) is { } k && Number(k) is { } n && n >= 0) { o._tab = n; o._name = name; }
@@ -60,7 +60,7 @@ internal sealed class PageLeft
         return true;
     }
     // The Data Hub's comes by itself
-    internal bool TabThere => _hub <= 0 || (_hub == CompStats.HubTab ? CompStats.HubOn : Expand.TabOnScreen() == _hub);
+    internal bool TabThere => _hub <= 0 || (HubOwn.Is(_hub) ? HubOwn.On && HubOwn.Tab == _hub : Expand.TabOnScreen() == _hub);
 
     // Its lists. False: not all of them are long enough yet. far: one that is shorter now goes to its end
     internal bool PutLists(VisualElement page, bool far = false)
