@@ -65,7 +65,14 @@ internal static class Scale
     private const string AttrLook = "gradient", PctLook = "gradient";
     // After 0.53.0, a third for training's ratings (owner 29 Dec 2026 19:04: "Training ratings need more of a gradient. You'd usually praise someone with
     // 8.00+"; 19:12: "Make training rating colours adjustable"), in hundredths, three tenths apart: training has nothing to do with the league's averages.
-    private static readonly int[] TrainFrom = { 0, 620, 650, 680, 710, 740, 770, 800 };
+    // After 0.55.0 (owner 1 Jan 2027: "Should be a clearer difference between 8.00 and 8.8+"): the last colour is kept for 8.80 and more, and the two at the top are far apart in every set.
+    private static readonly int[] TrainFrom = { 0, 620, 650, 690, 730, 770, 800, 880 };
+    private static readonly int[] TrainFromOld = { 0, 620, 650, 680, 710, 740, 770, 800 };   // until 0.55.0: a line saved then that was never changed is read as today's
+    // training's own two colours at the top, by set: the sets' own are as good as alike there
+    private static readonly Dictionary<string, (uint Good, uint Best)> TrainTop = new()
+    {
+        ["clear"] = (0x18A050, 0x3DFFA0), ["gradient"] = (0x35A04A, 0x3DFFA0), ["best"] = (0x4FA868, 0x3DFFA0), ["cb"] = (0x3C8CF0, 0x5CF4FF), ["one"] = (0x5FA890, 0xC8FFEF), ["medals"] = (0xD9A21E, 0xFFF0B0), ["old"] = (0xB98F1E, 0xFFE34D),
+    };
 
     internal static readonly Ramp Attributes, Percentiles, Training;
     internal static readonly Ramp[] All;
@@ -85,7 +92,7 @@ internal static class Scale
         private readonly uint[] _now = new uint[Steps];
 
         private readonly int _by, _top;              // how far one press moves a limit, and the highest the last step can begin at
-        private readonly bool _apart;                // hundredths, and the last step's colour is never the one before's (Of)
+        private readonly bool _apart;                // hundredths, and the last two steps have colours of their own (Of)
 
         internal Ramp(int first, int[] from, string[] names, string look, int[] was = null, int by = 1, int top = 0)
         {
@@ -118,8 +125,8 @@ internal static class Scale
 
         // step's colour as the skin has it, and as the plugin uses it (see Issue)
         internal uint Plain(int step) => _own[step] >= 0 ? Swatches[_own[step]] : Of(Base, step);
-        // a set with one colour for its last two steps ("Four colours"): in training that colour is kept for the ones to praise
-        internal uint Of(Preset p, int step) => p.Rgb[_apart && step == Steps - 2 && p.Rgb[step] == p.Rgb[step + 1] ? step - 1 : step];
+        // the two at the top of training's have colours of their own in every set
+        internal uint Of(Preset p, int step) => _apart && step >= Steps - 2 && TrainTop.TryGetValue(p.Key, out var t) ? step == Steps - 1 ? t.Best : t.Good : p.Rgb[step];
         internal uint At(int step) => _now[Math.Clamp(step, 0, Steps - 1)];
         internal uint Verdict(int band) => At(Base.Bands[band]);
 
@@ -163,6 +170,7 @@ internal static class Scale
             bool ok = n.Length == Steps - 1; int last = _key[0];
             if (ok) foreach (int v in n) { ok &= v > last && v <= _top; last = v; }
             if (!ok) { if (Moved) Limits(); return string.IsNullOrWhiteSpace(text); }
+            if (_apart && _was != null && n.AsSpan().SequenceEqual(_was.AsSpan(1))) { if (Moved) Limits(); return true; }
             if (n.AsSpan().SequenceEqual(From.AsSpan(1))) return true;
             n.CopyTo(From, 1); Named(); return true;
         }
@@ -209,7 +217,7 @@ internal static class Scale
         foreach (uint c in Fixed) _stepOf[c] = -1;
         Attributes = new Ramp(0, AttrFrom, new[] { "1\u20134", "5\u20137", "8\u20139", "10\u201311", "12\u201313", "14\u201315", "16\u201319", "20" }, AttrLook);
         Percentiles = new Ramp(Steps, PctFrom, new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, PctLook, PctFromOld);
-        Training = new Ramp(2 * Steps, TrainFrom, null, PctLook, by: 5, top: 1000);
+        Training = new Ramp(2 * Steps, TrainFrom, null, PctLook, TrainFromOld, by: 5, top: 1000);
         All = new[] { Attributes, Percentiles, Training };
     }
 

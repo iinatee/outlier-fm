@@ -309,21 +309,24 @@ internal static class TrainingPlan
     private static Bx Plans(TrainFacts f, TrainLook l, List<TrainWeek> weeks, Geo g, float w, float h, string key)
     {
         int i = weeks.FindIndex(q => q.Key == key); if (i < 0) return null; var week = weeks[i]; var page = Cover(w, h); const float cw = 190, rh = 28; float fx = g.X + 1 + 10;
-        var groups = f.Plans; var on = PlansOn(f, l, week); int n = Math.Max(groups.Count, on?.All.Count ?? 1); bool bare = l.Files == 0;
-        float mx = g.X + WeekW + 2, foot = bare ? 66 : 40, mh = Math.Min(h - 24, Math.Max(n, 3) * rh + 12 + foot);
+        var groups = f.Plans; var on = PlansOn(f, l, week); int n = Math.Max(groups.Count, on?.All.Count ?? 1); bool bare = l.Files == 0, said = !bare && l.Word != "";
+        float mx = g.X + WeekW + 2, foot = bare || said ? 66 : 40, mh = Math.Min(h - 24, Math.Max(n, 3) * rh + 12 + foot);
         // as wide as the longest name of any group, so that no name is cut and going from group to group moves nothing
-        float pw = groups.SelectMany(q => q.All).Select(p => Wide(p.Name, 13, true) + 30 + (p.Recommended ? 106 : 0)).Append(270).Max(); pw = (float)Math.Ceiling(Math.Min(pw, w - mx - cw - 26)); float mw = cw + pw + 14, my = Math.Clamp(g.RowY(i) + 4, 6, Math.Max(6, h - mh - 6)); page.Add(new Bx { X = fx - 1, Y = g.RowY(i) + 5, W = WeekW - 18, H = Math.Min(42, g.RowH - 60) + 2, Edge = White, Round = 5 }); var b = Sheet_(page, mx, my, mw, mh);
+        float pw = groups.SelectMany(q => q.All).Select(p => Wide(p.Name, 13, true) + 30 + (p.Recommended || l.Came.Count > 0 ? 106 : 0)).Append(270).Max(); pw = (float)Math.Ceiling(Math.Min(pw, w - mx - cw - 26)); float mw = cw + pw + 14, my = Math.Clamp(g.RowY(i) + 4, 6, Math.Max(6, h - mh - 6)); page.Add(new Bx { X = fx - 1, Y = g.RowY(i) + 5, W = WeekW - 18, H = Math.Min(42, g.RowH - 60) + 2, Edge = White, Round = 5 }); var b = Sheet_(page, mx, my, mw, mh);
         if (groups.Count == 0) { T(b, 14, 12, 300, "Reading the schedules\u2026", 13, Mute); return page; }
         for (int k = 0; k < groups.Count; k++) { bool mine = groups[k] == on; var r = b.Add(new Bx { X = 5, Y = 6 + k * rh, W = cw - 6, H = rh - 2, Round = 4, Fill = mine ? Olr.Picked : null, Do = "kinds:" + groups[k].Name, Lit = !mine }); T(r, 9, 3.5f, cw - 24, Fitted(groups[k].Name, cw - 26), 13, mine ? White : Txt, mine); }
         b.Add(new Bx { X = cw + 2, Y = 6, W = 1, H = mh - foot - 12, Fill = Olr.Edge }); var list = b.Add(new Bx { X = cw + 6, Y = 6, W = pw + 2, H = mh - foot - 14, Scrolls = true, Sig = "plans " + on?.Name });
         if (on != null && on.All.Count == 0) T(list, 8, 4, pw - 16, on.In ? "No schedules here" : "Reading\u2026", 13, Mute);
-        for (int k = 0; on != null && k < on.All.Count; k++)
+        // what was just loaded comes first, and says so; each keeps the number it has with FM
+        var order = on == null ? new List<int>() : Enumerable.Range(0, on.All.Count).OrderBy(k => New(k) ? 0 : 1).ToList(); bool New(int k) => l.Came.Contains((on.Name, on.All[k].Name));
+        for (int at = 0; at < order.Count; at++)
         {
-            var p = on.All[k]; bool mine = p.Name == week.Name && on.Name == week.Category; var r = list.Add(new Bx { X = 0, Y = k * rh, W = pw - 6, H = rh - 2, Round = 4, Fill = mine ? Olr.Picked : null, Do = mine ? "menu:stay" : $"use:{key}:{k}", Lit = !mine, TipTitle = p.Name, Tip = Told(p) });
-            float nw = pw - 24 - (p.Recommended ? 110 : 0); T(r, 9, 3.5f, nw, Fitted(p.Name, nw), 13, mine ? White : Txt, mine); if (p.Recommended) T(r, pw - 6 - 116, 4, 108, "Recommended", 12, Olr.GoodText, false, 1);
+            int k = order[at]; var p = on.All[k]; bool fresh = New(k); bool mine = p.Name == week.Name && on.Name == week.Category; var r = list.Add(new Bx { X = 0, Y = at * rh, W = pw - 6, H = rh - 2, Round = 4, Fill = mine ? Olr.Picked : null, Do = mine ? "menu:stay" : $"use:{key}:{k}", Lit = !mine, TipTitle = p.Name, Tip = Told(p) });
+            float nw = pw - 24 - (p.Recommended || fresh ? 110 : 0); T(r, 9, 3.5f, nw, Fitted(p.Name, nw), 13, mine ? White : Txt, mine); if (p.Recommended || fresh) T(r, pw - 6 - 116, 4, 108, fresh ? "New" : "Recommended", 12, Olr.GoodText, false, 1);
         }
         if (bare) { T(b, 10, mh - 63, mw - 134, "No files yet in Football Manager 27\\schedules", 12.5f, Soft); RecruitDraw.Button(b, mw - 118, mh - 65, 108, "Open Folder", "folder", h: 24); }
-        float half = (mw - 26) / 2; var load = RecruitDraw.Button(b, 8, mh - 38, half, "Import Schedule", "import", h: 29); load.TipTitle = "Import Schedule"; load.Tip = new() { ("", "Pick a downloaded file, then press Save Schedule. It is listed here with your custom schedules.") };
+        if (said) T(b, 10, mh - 61, mw - 20, l.Word, 12.5f, l.Came.Count > 0 ? Olr.GoodText : Soft);
+        float half = (mw - 26) / 2; var load = RecruitDraw.Button(b, 8, mh - 38, half, "Import Schedule", "import", h: 29); load.TipTitle = "Import Schedule"; load.Tip = new() { ("", "Pick a downloaded file and press Load. It joins your custom schedules, and this list opens again with it at the top.") };
         RecruitDraw.Button(b, 16 + half, mh - 38, half, "Create Custom Schedule", "own", h: 29); return page;
     }
     private static List<(string, string)> Told(TrainPlan p)

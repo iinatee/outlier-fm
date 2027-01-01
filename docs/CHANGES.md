@@ -120,6 +120,26 @@ The owner on 0.55.0, with four pictures: "Ain't great. The screens feel really f
 - Only FM shows: how long a page takes with all its sections made at once, what its sections hold, scrolling.
 - Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
 
+## 1 Jan 2027: The Traits tab fills its space: recommended traits, and every trait with one press (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can we make use of the empty space rather than the horrible actions pop up. I'd like a 'recommended traits' option.", and on the drawing: "Build it as drawn". Plugin only, no new hook.
+
+- **Recommended for the role**: up to four, each with the attributes it lives on. Which they are is Outlier's own reading (`TraitRule`), not FM's: the trait fits the training role in possession, those attributes are no weakness of the player, and it doesn't go against a trait already there. A tooltip says whose reading it is. It goes by the English names of roles and traits; in another language nothing is recommended, the rest works.
+- **Current traits**, each with "Unlearn", and **all traits** in FM's own groups, each with "Train". The one in training says "Learning" or "Unlearning", with "Stop" where FM offers that.
+- "Trait Training" above opens this tab, no menu of FM's. "Actions" stays for rest, reports and the like.
+- **How**: FM's action `PersonTrainingNewPreferredMove` is read with its entries, as FM's menu reads it, and the entry pressed is sent on with `PluginContextActionsModule.HandleActionEvent`. Entries FM has switched off have no button. Where FM gives none at all, FM's own list stands there.
+- Off with `[Views] Training`. Log: "training: traits:". Tests: `TraitTests`. The code before it: ef71096.
+
+## 1 Jan 2027: Training: import, one pop-up on praise, 8.80 apart from 8.00, attributes lit for either role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Nothing actually imports.", "Still two pop ups", "Should be a clearer difference between 8.00 and 8.8+", "The highlighted attributes should be the attributes relevant to the player's selected training role, adjustable between IP/OOP." Plugin only, no new hook.
+
+- **Import Schedule works in the week's menu.** FM's Load puts a schedule file straight among the club's own schedules and says nothing unless it fails. Outlier opened FM's page for a custom schedule first and waited there for a change that never shows. Now FM's window of files opens over the Overview; once it is gone the week's menu comes back, with the new schedule first and marked "New", or "No schedule was added". Files are found in FM's folder "schedules" only, not in "training".
+- **Praise and Criticise** have FM's own hover only. Outlier's is gone.
+- **Training ratings**: the steps start at 6.20, 6.50, 6.90, 7.30, 7.70, 8.00 and 8.80 (the last was 8.00), and the top two differ in lightness as well as colour, in every set of colours. Limits somebody set in Preferences stay; those that were only the old standard become the new.
+- **Lit attributes**: "IP" and "OOP" beside the tabs choose which training role they are lit for. FM is asked with the role out of possession as the `rolemask` as well.
+- Off with `[Views] Training`. Log: "training:". Tests: `TrainingTests`, `RatingsTests`, `PrefPlanTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
