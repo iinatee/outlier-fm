@@ -134,15 +134,10 @@ internal static partial class CompTablePlan
         float nameX = own?.Find(q => q.C.Key == First_).X ?? c.Name, nameW = own?.Find(q => q.C.Key == First_).W ?? c.NameW; if (v != null) Hears(top, v, 0, -1);
         Head(16, 40, "Pos", -1); if (own != null) { OwnHeads(top, own); goto rows; }
         if (v != null) OwnGrounds(top, t, c, w);
-        Head(c.Name, 100, "Team", -1);
-        if (t.Nations) Head(c.Nation, 70, "Nation", -1);
-        foreach (var (x, s) in new[] { (c.Pld, "Pld"), (c.W, "W"), (c.D, "D"), (c.L, "L"), (c.For, "For"), (c.Ag, "Ag"), (c.Gd + 4, "GD"), (c.Pts, "Pts") }) Head(x - 4, c.Step + 4, s);
-        if (t.Form) Head(c.Form, 60, "Form", -1);
-        if (t.Data) foreach (var (x, s) in new[] { (c.Xg, "xG"), (c.Xga, "xG against"), (c.Xgd, "xG diff."), (c.Ball, "Possession") }) Head(x - 30, 86, s);
+        foreach (var (k, x, gw, said) in Stand(t, c, w)) { float more = k is "xg" or "xga" or "xgd" or "ball" ? 5 : 0; Head(x - more, gw + 2 * more, said, 0); }
         bool near = t.Near && !t.Data;
         if (near)
         {
-            Head(c.Last, 100, "Last match", -1); Head(c.Next, 100, "Next match", -1);
             foreach (float x in new[] { c.Last, c.Next }) top.Add(new Bx { X = x - 14, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
         }
     rows:
@@ -171,7 +166,7 @@ internal static partial class CompTablePlan
         Club(b, c.Name, mid, c.NameW, r.Team, Math.Min(z + 1, row * 0.7f), r.Ours);
         if (r.Fate != "") At(b, c.Fate, mid, 28, r.Fate, 12, Soft, true, 1);
         if (t.Nations) Country(b, r, c.Nation, mid, row, z);
-        void Cell(float x, float w, string s, uint ink, bool bold = false, float size = 0) { if (s != "") At(b, x, mid, w, s, size > 0 ? size : z, ink, bold, 1); }
+        void Cell(float x, float w, string s, uint ink, bool bold = false, float size = 0) { if (s != "") At(b, x, mid, w, s, size > 0 ? size : z, ink, bold, 0); }
         Cell(c.Pld, c.Step, r.Played, Num); Cell(c.W, c.Step, r.Won, Num); Cell(c.D, c.Step, r.Drawn, Num); Cell(c.L, c.Step, r.Lost, Num); Cell(c.For, c.Step, r.For, Num); Cell(c.Ag, c.Step, r.Against, Num);
         Cell(c.Gd, c.Step + 4, Signed(r.Diff), r.Diff is "" or "0" ? Soft : r.Diff[0] == '-' ? Down : Up);
         Cell(c.Pts, c.Step, r.Points, White, true, Math.Min(z + 2, row * 0.72f));

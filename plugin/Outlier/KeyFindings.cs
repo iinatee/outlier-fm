@@ -1347,7 +1347,7 @@ internal static class KeyFindings
                 ChipButton(sets[i], "By area", now, () => ByArea(true), Keep); ChipButton(sets[i], "Key figures", !now, () => ByArea(false), Keep);
             }
             float w = contentW - 2f * SectionPad; PinnedHead at = null;
-            var area = new SquadArea(w, () => at == null || _sv == null ? 0f : _sv.worldBound.y - at.Table.worldBound.y);
+            var area = new SquadArea(w, () => at == null || _sv == null ? 0f : _sv.worldBound.y - at.Table.worldBound.y, () => _sv);
             panel.Add(area.Root); at = new PinnedHead { Table = area.Root, Bar = area.Bar };
             area.Bar.style.position = Position.Absolute; area.Bar.style.backgroundColor = Ground; area.Bar.style.display = DisplayStyle.None;
             _areaNext?.End(); _areaNext = area; _areaPinNext = at;

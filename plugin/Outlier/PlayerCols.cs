@@ -61,6 +61,7 @@ internal static class PlayerCols
         (Keeping, "Aerial Reach:Aer|Command of Area:Cmd|Communication:Com|Eccentricity:Ecc|Handling:Han|Kicking:Kic|One on Ones:1v1|Punching:Pun|Reflexes:Ref|Rushing Out:TRO|Throwing:Thr"),
     };
     // An attribute of ours by FM's name for it, which spells some of them another way ("Off The Ball"); null: none of them
+    internal static string Foot(string fm) { int at = (fm ?? "").IndexOf("footed", StringComparison.OrdinalIgnoreCase); return at > 1 && at + 6 == fm.Length ? fm.Substring(0, at).TrimEnd(' ', '-') : fm ?? ""; }
     internal static string Like(string fm)
     {
         static string Bare(string x) => new string((x ?? "").Where(char.IsLetter).ToArray()).ToLowerInvariant();
@@ -91,7 +92,7 @@ internal static class PlayerCols
         .ToArray();
 
     // Figures stand at the right of their column in a list whose own do
-    internal static readonly ListCol[] Right = All.Select(c => c.As is ColAs.Number or ColAs.Two or ColAs.Percent or ColAs.Attribute or ColAs.Money or ColAs.Range or ColAs.Sharp or ColAs.Score or ColAs.Stat or ColAs.Sum or ColAs.Height ? c.At(1) : c).ToArray();
+    internal static readonly ListCol[] Right = All.Select(c => c.As is ColAs.Number or ColAs.Two or ColAs.Percent or ColAs.Attribute or ColAs.Money or ColAs.Range or ColAs.Sharp or ColAs.Score or ColAs.Stat or ColAs.Sum or ColAs.Height or ColAs.Date ? c.At(1) : c).ToArray();
 
     // The groups in the menu's order
     internal static readonly string[] Groups = { Player, Ability, Form, Contract, Training, Technical, Mental, Physical, Keeping, Attack, Create, Defend, Keep, Other };
@@ -119,6 +120,7 @@ internal static class PlayerCols
             case ColAs.Clubs: return Say(OwnRule.Clubs(s == "" && !double.IsNaN(n) ? F("0") : s), n);
             case ColAs.Missed: { var q = OwnRule.Missed(s); return Say(q, OwnRule.Figure(q.Text.Replace("%", ""))); }
             case ColAs.Height: return n is >= 120 and <= 230 ? new() { Text = F("0") + " cm", Num = n } : new() { Text = s, Num = Tall(s) };
+            case ColAs.Text when c.Key == "foot": return new() { Text = Foot(s) };      // (the heading says what it is of; "Right-Footed" was cut off under it)
             case ColAs.Text when c.Key == "risk": return double.IsNaN(n) ? new() { Text = s } : new() { Text = TrainingRule.Risk(n), Num = n < 0 ? double.NaN : n };
             case ColAs.Text when c.Key == "apps": { float g = ScoreRule.Games(s); return new() { Text = s, Num = float.IsNaN(g) ? double.NaN : g }; }
             default: return new() { Text = s };
@@ -144,9 +146,9 @@ internal static class PlayerCols
     // in: FM has been asked and has had its time: a dash then, and nothing before
     internal static void Cell(Bx row, ListCol c, float x, float mid, float w, ColVal v, bool known)
     {
-        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", 13, Sheet.Mute, false, c.Align); return; }
-        if (v.Stars.Known) { row.Add(new Bx { X = x, Y = mid - 8, W = 72, H = 16, Stars = v.Stars }); return; }
-        float size = Sheet.Wide(v.Text, 13) <= w ? 13 : Sheet.Wide(v.Text, 12) <= w ? 12 : 11; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Align);
+        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", 13, Sheet.Mute, false, c.Stands); return; }
+        if (v.Stars.Known) { row.Add(new Bx { X = x + Math.Max(0, (w - 72) / 2), Y = mid - 8, W = 72, H = 16, Stars = v.Stars }); return; }
+        float size = Sheet.Wide(v.Text, 13) <= w ? 13 : Sheet.Wide(v.Text, 12) <= w ? 12 : 11; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Stands);
         if (s != v.Text) { t.TipTitle = c.Name; t.Tip = new() { ("", v.Text) }; }
     }
 }

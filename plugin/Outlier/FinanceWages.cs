@@ -1276,7 +1276,7 @@ internal static partial class FinanceWages
         double sh = !double.IsNaN(d.Wage) && total > 0 ? d.Wage / total : double.NaN;
         foreach (var (c, _, w) in _people)
         {
-            bool right = c.Align > 0;
+            bool right = c.Align > 0; void Figure(string s, Color ink, bool bold = false) { var l = CellText(r, w, true, s, ink, bold); l.parent.style.justifyContent = Justify.Center; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
             switch (c.Key)
             {
                 case "name":
@@ -1286,19 +1286,19 @@ internal static partial class FinanceWages
                     Fill(NameLink(nc, p.Raw, d.Name, TextSz, White, true));
                     break;
                 case "position": CellText(r, w, right, PosOf(p) is { Length: > 0 } pos ? pos : "-", Body); break;
-                case "age": CellText(r, w, right, float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), Body); break;
+                case "age": Figure(float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), Body); break;
                 case "playing": CellText(r, w, right, d.Type != "" ? d.Type : "-", Body); break;
-                case "wage": CellText(r, w, right, WageTable.Short(d.Wage, _pSym), double.IsNaN(d.Wage) ? Muted : White, true); break;
+                case "wage": Figure(WageTable.Short(d.Wage, _pSym), double.IsNaN(d.Wage) ? Muted : White, true); break;
                 case "part":
-                    if (!double.IsNaN(sh)) BarCell(r, w, top > 0 ? d.Wage / top : 0, col, 1f, WageTable.Pct(sh), 46, Body); else CellText(r, w, true, "-", Muted);
+                    if (!double.IsNaN(sh)) BarCell(r, w, top > 0 ? d.Wage / top : 0, col, 1f, WageTable.Pct(sh), 46, Body); else Figure("-", Muted);
                     break;
                 case "advised": AdvisedCell(r, w, WageTable.OfAdvised(d.Wage, AdvisedFor(d.Type))); break;
-                case "expires": CellText(r, w, right, p.Ends != "" ? p.Ends : "-", p.Leaving ? Gold : Body, p.Leaving); break;
+                case "expires": Figure(p.Ends != "" ? p.Ends : "-", p.Leaving ? Gold : Body, p.Leaving); break;
                 case "left":
                     double yl = WageTable.YearsLeft(WageTable.Day(p.Ends), _today);
-                    CellText(r, w, right, double.IsNaN(yl) ? "-" : yl.ToString("0.0", CultureInfo.InvariantCulture), Body);
+                    Figure(double.IsNaN(yl) ? "-" : yl.ToString("0.0", CultureInfo.InvariantCulture), Body);
                     break;
-                default: ColumnHost.Value(Cell(r, w, right), Extra.Of(p.No, c.Key), Extra.Known(p.No, c.Key), w - 14, TextSz, Body, Muted); break;
+                default: var xc = Cell(r, w, right); if (right) xc.style.justifyContent = Justify.Center; ColumnHost.Value(xc, Extra.Of(p.No, c.Key), Extra.Known(p.No, c.Key), w - 14, TextSz, Body, Muted); break;
             }
         }
         // the row's tip inside the list's view only, and not over the icon (FM's player card is there)

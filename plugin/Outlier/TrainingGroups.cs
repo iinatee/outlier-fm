@@ -154,7 +154,7 @@ internal static class TrainingGroups
             const float mid = 25; foreach (var c in cols) switch (c.C.Key)
             {
                 case "name": r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c.W - 52, 50); break;
-                case "condition": { int k = ConditionOf(m.Condition); if (k >= 0) T(r, c.X, mid - 9.5f, c.W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true); else T(r, c.X, mid - 9.5f, 40, "-", 13, Mute); break; }
+                case "condition": { int k = ConditionOf(m.Condition); if (k >= 0) T(r, c.X, mid - 9.5f, c.W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true, 0); else T(r, c.X, mid - 9.5f, c.W, "-", 13, Mute, false, 0); break; }
                 case "risk": T(r, c.X, mid - 9.5f, c.W, m.Injury == "" ? "-" : m.Injury, 13); break;
                 case "load": T(r, c.X, mid - 9.5f, c.W, m.Words == "" ? "-" : m.Words, 13); break;
                 case "intensity":      // without the names of his choices FM's own list of them is there

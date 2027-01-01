@@ -52,7 +52,8 @@ internal static class BxMend
 
     // The same list, in the same place and as long; what its rows say is looked at row by row
     internal static bool List(Bx a, Bx b) => a.Row != null && b.Row != null && a.Sig == b.Sig && a.Rows == b.Rows && a.RowH == b.RowH && a.X == b.X && a.Y == b.Y && a.W == b.W && a.H == b.H;
-    internal static bool Row(Bx a, Bx b, List<Op> ops) => a.X == b.X && a.Y == b.Y && a.W == b.W && a.H == b.H && Self(a) == Self(b) && Kids(a, b, true, ops);
+    // A tile or a row that stays up. What is put into it needs its box: without that the new heading went to the page itself, and the page was lost (0.56.0)
+    internal static bool Whole(Bx a, Bx b, List<Op> ops) { if (a.Made == null || a.X != b.X || a.Y != b.Y || a.W != b.W || a.H != b.H || Self(a) != Self(b)) return false; Take(a, b, false); return Kids(a, b, true, ops); }
 
     private static void Take(Bx o, Bx n, bool deep) { n.Made = o.Made; n.Part = o.Part; n.Apart = o.Apart; if (deep && n.Kids != null) for (int i = 0; i < n.Kids.Count; i++) Take(o.Kids[i], n.Kids[i], true); }
 

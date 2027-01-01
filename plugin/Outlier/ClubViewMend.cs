@@ -22,8 +22,8 @@ internal sealed partial class ClubView
     {
         int at = _mending.FindIndex(m => m.T.Key == b.Key); if (at >= 0) { if (_mending[at].Sig == sig) { Turn(_mending[at].T, b, true); return true; } Undo(_mending[at]); _mending.RemoveAt(at); }
         if (!b.Mends || _making.Exists(m => m.Key == b.Key) || !_shown.TryGetValue(b.Key, out var t) || t.Sig == sig || t.Src is not { Mends: true } was || t.Lazy.Count != 1 || b.Kids?.Exists(k => k.Scrolls) != true) return false;
-        if (!t.Sig.StartsWith(Theme.Version + "[", StringComparison.Ordinal) || was.X != b.X || was.Y != b.Y || was.W != b.W || was.H != b.H || BxMend.Self(was) != BxMend.Self(b)) return false;
-        var m = new Mend { T = t, To = b, Sig = sig }; if (!BxMend.Kids(was, b, true, m.Ops)) return false;
+        if (!t.Sig.StartsWith(Theme.Version + "[", StringComparison.Ordinal)) return false;
+        var m = new Mend { T = t, To = b, Sig = sig }; if (!BxMend.Whole(was, b, m.Ops)) return false;
         Later_(m, 0); _mending.Add(m); Turn(t, b, true); return true;
     }
     private static void Later_(Mend m, int from) { for (int i = from; i < m.Ops.Count; i++) if (m.Ops[i].What == BxMend.Kind.Add) m.Adds.Enqueue(m.Ops[i]); }
@@ -33,27 +33,36 @@ internal sealed partial class ClubView
         BlackBox.Made(_part);
         while (_mending.Count > 0)
         {
-            var m = _mending[0]; var t = m.T; var l = t.Lazy[0]; var list = m.To.Kids.Find(k => k.Scrolls);
-            while (true)
-            {
-                if (m.Adds.Count > 0)
-                {
-                    var op = m.Adds.Dequeue(); var into = (VisualElement)op.In.Made; if (op.Now.Apart) Put(t, into, op.Now); else Make(t, into, op.Now); m.New.Add(op.Now);
-                    var e = (VisualElement)op.Now.Made; e.style.display = DisplayStyle.None; if (op.After?.Made is VisualElement under) e.PlaceInFront(under); else e.SendToBack();
-                }
-                else if (m.Row + 1 < l.Next)
-                {
-                    int i = ++m.Row, from = m.Ops.Count; var was = i < l.Done.Count ? l.Done[i] : null; var now = list.Row(i); now.Mends = true;
-                    if (was == null || !BxMend.Row(was, now, m.Ops)) { Undo(m); _mending.RemoveAt(0); Anew(m.To, m.Sig); goto next; }
-                    now.Made = was.Made; m.Rows.Add(now); Later_(m, from);
-                }
-                else break;
-                if (Stopwatch.GetTimestamp() >= until) return false;
-            }
-            Commit(m, l, list); _mending.RemoveAt(0);
-        next:;
+            var m = _mending[0];
+            // whatever goes wrong here costs the list a making anew, never the page
+            try { if (!Mend1(m, until)) return false; _mending.Remove(m); }
+            catch (Exception e) { if (_faults++ < 5) Out.Line($"{_part}: {m.T.Key} could not be changed in place, made anew: {Hover.FirstLine(e.Message)}"); _mending.Remove(m); try { Undo(m); } catch { } Anew(m.To, m.Sig); }
         }
         return true;
+    }
+    private static int _faults;
+
+    // False: no more time in this frame
+    private bool Mend1(Mend m, long until)
+    {
+        var t = m.T; var l = t.Lazy[0]; var list = m.To.Kids.Find(k => k.Scrolls);
+        while (true)
+        {
+            if (m.Adds.Count > 0)
+            {
+                var op = m.Adds.Dequeue(); var into = (VisualElement)op.In.Made; m.New.Add(op.Now); if (op.Now.Apart) Put(t, into, op.Now); else Make(t, into, op.Now);
+                var e = (VisualElement)op.Now.Made; e.style.display = DisplayStyle.None; if (op.After?.Made is VisualElement under) e.PlaceInFront(under); else e.SendToBack();
+            }
+            else if (m.Row + 1 < l.Next)
+            {
+                int i = ++m.Row, from = m.Ops.Count; var was = i < l.Done.Count ? l.Done[i] : null; var now = list.Row(i); now.Mends = true;
+                if (was == null || !BxMend.Whole(was, now, m.Ops)) { Undo(m); Anew(m.To, m.Sig); return true; }
+                m.Rows.Add(now); Later_(m, from);
+            }
+            else break;
+            if (Stopwatch.GetTimestamp() >= until) return false;
+        }
+        Commit(m, l, list); return true;
     }
 
     private void Commit(Mend m, Later l, Bx list)
@@ -65,7 +74,7 @@ internal sealed partial class ClubView
             var e = (VisualElement)op.Was.Made;
             if (op.What == BxMend.Kind.Remove) { if (op.Was.Part is Tile q) { t.Parts.Remove(q); Drop(q); } else e.RemoveFromHierarchy(); continue; }
             var s = e.style; if (op.Was.X != op.Now.X) s.left = op.Now.X; if (op.Was.Y != op.Now.Y) s.top = op.Now.Y; if (op.What == BxMend.Kind.Move) continue;
-            if (op.Was.W != op.Now.W) s.width = op.Now.W; if (op.Was.H != op.Now.H) s.height = op.Now.H; if (op.Now.Act != null) foreach (var (_, b) in _buttons) if (b.Is(e)) { b.Size(op.Now.W, op.Now.H); break; }
+            if (op.Was.W != op.Now.W) s.width = op.Now.W; if (op.Was.H != op.Now.H) s.height = op.Now.H; if (op.Now.Act != null) (t.Buttons.Find(b => b.Is(e)) ?? t.Parts.Select(q => q.Buttons.Find(b => b.Is(e))).FirstOrDefault(b => b != null))?.Size(op.Now.W, op.Now.H);
         }
         l.List = list; l.Done.Clear(); l.Done.AddRange(m.Rows); t.Src = m.To; t.Sig = m.Sig;
     }

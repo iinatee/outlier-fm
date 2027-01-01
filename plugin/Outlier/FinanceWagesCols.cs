@@ -28,8 +28,8 @@ internal static partial class FinanceWages
         Cols.Button(head, Keep); var h = _heads = Row(_left); h.style.height = HeadH; h.style.alignItems = Align.FlexEnd; h.style.flexShrink = 0; h.style.borderBottomWidth = 1; h.style.borderBottomColor = Line;
         foreach (var (c, _, w) in _people)
         {
-            bool right = c.Align > 0; var cell = Cell(h, w, right); cell.style.alignItems = Align.FlexEnd; cell.style.paddingBottom = 6; cell.pickingMode = PickingMode.Position;
-            var l = ColLbl(cell, c.Key == "wage" && !OwnCols.Asked(c) && Per != "" ? "Basic " + Per : c.Heading); l.style.unityTextAlign = right ? TextAnchor.LowerRight : TextAnchor.LowerLeft; string key = c.Key;
+            const bool right = true; var cell = Cell(h, w, right); cell.style.justifyContent = Justify.Center; cell.style.alignItems = Align.FlexEnd; cell.style.paddingBottom = 6; cell.pickingMode = PickingMode.Position;
+            var l = ColLbl(cell, c.Key == "wage" && !OwnCols.Asked(c) && Per != "" ? "Basic " + Per : c.Heading); l.style.unityTextAlign = TextAnchor.LowerCenter; string key = c.Key;
             if (_sort == key) { l.style.color = White; l.style.unityFontStyleAndWeight = FontStyle.Bold; }
             ColumnDrag.Ground(cell, _sort == key); Cols.Acts[key] = () => { if (_sort != key) { _sort = key; _back = false; } else if (_back) { _sort = ""; _back = false; } else _back = true; _redraw = true; };
             { var of = c; Tip.Add(cell, (_, __) => ColumnHost.Told(of, of.Key == "name", Calm)); }

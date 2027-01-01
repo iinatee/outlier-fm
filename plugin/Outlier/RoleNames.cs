@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Outlier;
 
@@ -48,6 +49,8 @@ internal static class RoleNames
         return o;
     }
 
+    // FM's number of the role with this picture, nought where there is none
+    internal static long Number(bool with, string picture) => (with ? With : Without).FirstOrDefault(r => r.Value == picture).Key;
     internal static IReadOnlyCollection<string> All(bool with) => (with ? With : Without).Values;
 
     // The picture of this role, or null: not known, or no role
