@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: A data score for everyone found, on Targets and Scouting (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "data scores seem bugged still - some just aren't showing". Plugin only, no new hook.
+
+- **Cause.** A player found by the scouts, a focus or the shortlist had a score only if the Player Database list had read that league in this session, or after a click on him or her. In the owner's log 51 players were found and 16 of them came from the data list; the others had a dash until they were clicked.
+- **Everyone found is read now**, league by league, the league of the chosen player first. Before the pages are opened this runs in quiet moments, a millisecond a frame; while one of them is on the screen as much as for a hover card. A score stays on the page until a newer one is there, also after a Continue.
+- **No empty place without a reason.** Under 300 league minutes there is no score, as on every screen of Outlier's; the minutes played stand there instead ("140 min"), and the mouse says why. Three dots: the league is being read. A dash: FM has no match figures.
+- **Scouting's reports have the data score** among their standard columns. At the least width the other columns give way for it.
+- A list on the screen doesn't change its order while scores come in; it is put in order once the page is left.
+- `OtherLeagues` has a second pace: a league nobody on the screen waits for is read in quiet moments only.
+- Code: `RecruitScores`, `RecruitRule.ScoreCell` and `NextLeague`, `RecruitPages.Scores`, `OtherLeagues.For(seen)`. Log: "recruit: data scores of". Off with `[Views] Recruitment`. Tests: `RecruitRuleTests`, `ColumnTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

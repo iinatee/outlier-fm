@@ -262,6 +262,36 @@ internal static class RecruitRule
 
     // ---- beside ours ------------------------------------------------------------------------------------------------------------------
 
+    // Why there is no data score yet (Prospect.NoData)
+    internal const string Reading = "Being read", NoLeague = "No figures for the league";
+
+    // What stands for the data score, and why where it is none. After 0.55 (owner 1 Jan 2027: "data scores seem bugged still - some
+    // just aren't showing"): an empty place looks like a fault, so it has the minutes played, or says that it comes
+    internal static (string Text, string Why) ScoreCell(Prospect p)
+    {
+        if (p.HasData) return (p.Score.ToString(Inv), "");
+        if (p.NoData == Reading) return ("\u2026", "The players of this league are being read.");
+        if (!double.IsNaN(p.Mins) && p.Mins >= 0 && p.Mins < ScoreMinutes)
+        {
+            int m = (int)p.Mins;
+            return ($"{m} min", $"{(m == 0 ? "No league minutes" : m == 1 ? "1 league minute" : $"{m} league minutes")} this season. A data score needs {ScoreMinutes}.");
+        }
+        return ("-", p.NoData == NoLeague ? "FM has no match figures for this league." : "FM has no match figures for this player.");
+    }
+    internal const int ScoreMinutes = 300;      // League.MinMinutes
+    private static string NoScore(Prospect p) => p.NoData == Reading ? "Being read" : !double.IsNaN(p.Mins) && p.Mins >= 0 && p.Mins < ScoreMinutes ? $"{(int)p.Mins} league minutes, {ScoreMinutes} needed" : "No match figures";
+
+    // Whose league is read next for the scores: the one chosen, then those of the position on the page, then where we need someone most.
+    // league: null for who waits for nothing, "" for who FM names no league of. Null: nobody waits
+    internal static string NextLeague(Recruiting f, string sel, string pos, Func<Prospect, string> league)
+    {
+        var l = new List<Prospect>();
+        if (sel != "" && f.Found.Find(p => p.Id == sel) is { } one) l.Add(one);
+        if (f.Of(pos) is { } n) l.AddRange(n.Targets);
+        foreach (var q in f.Needs) l.AddRange(q.Targets);
+        return l.Concat(f.Found).Select(league).FirstOrDefault(s => s != null);
+    }
+
     internal sealed class Standing { public bool ByStars; public float At; public readonly List<float> Ours = new(); public int Place, Of; public double Best = double.NaN; }
 
     // stars: by FM's stars; else by the data score. null: one side has none
@@ -292,7 +322,7 @@ internal static class RecruitRule
 
         var ours = n.Own.Where(o => !o.LoanOut).ToList();
         var data = Among(n, p, false);
-        if (!p.HasData) Add("Data score", p.NoData != "" ? p.NoData : "No match figures", "", Tone.None);
+        if (!p.HasData) Add("Data score", NoScore(p), "", Tone.None).Tip.Add(("", ScoreCell(p).Why));
         else
         {
             var x = Quality(p.Score, ours.Where(o => o.HasData).Select(o => (double)o.Score).ToList(), p.League, "", false);

@@ -249,8 +249,8 @@ public class ColumnTests
     [Theory] [InlineData(1980)] [InlineData(2061)] [InlineData(2400)]
     public void The_targets_stand_as_they_did_until_something_is_chosen(float w)
     {
-        var v = new RecruitView(); var at = TargetsPlan.Placed(v, w); var old = RecruitDraw.Columns(w - 28 - 366 - 478 - 24 - 26 - 8, 8, 222, 92, 30, -1, 88, 40, 46, 142, 108, 56, 41); Assert.Equal(old.Length, at.Count);
-        for (int i = 0; i < old.Length; i++) { Assert.InRange(at[i].X - old[i].X, -1.1f, 1.1f); Assert.InRange(at[i].W - old[i].W, -1.1f, 1.1f); }
+        var v = new RecruitView(); var at = TargetsPlan.Placed(v, w); var old = RecruitDraw.Columns(w - 28 - 366 - 478 - 24 - 26 - 8, 8, 222, 92, 30, -1, 88, 50, 46, 142, 108, 56, 41); Assert.Equal(old.Length, at.Count);      // the score 10 wider since 0.55: minutes stand there where there is none
+        for (int i = 0; i < old.Length; i++) { float most = w < 2000 ? 11 : 1.1f; Assert.InRange(at[i].X - old[i].X, -most, most); Assert.InRange(at[i].W - old[i].W, -most, most); }
     }
 
     [Fact]
@@ -287,8 +287,9 @@ public class ColumnTests
         void Same((float X, float W)[] old, List<ColAt> at) { Assert.Equal(old.Length, at.Count); for (int i = 0; i < old.Length; i++) { Assert.InRange(at[i].X - old[i].X, -1.1f, 1.1f); Assert.InRange(at[i].W - old[i].W, -1.1f, 1.1f); } }
         foreach (bool days in new[] { true, false })
         {
-            var f = Recruits.Full(); if (!days) foreach (var p in f.Found) p.Days = -1; float iw = w - 28 - 400 - 486 - 24 - 26; float[] set = { 44, 58, 216, 32, -1, 88, 142, 60 }; bool among = iw - 8 - 70 - set.Where(v => v > 0).Sum() - (days ? 106 : 0) - 158 >= 170;
-            Same(RecruitDraw.Columns(iw - 8, 10, set.Take(6).Concat(among ? new[] { 148f } : new float[0]).Concat(set.Skip(6)).Concat(days ? new[] { 96f } : new float[0]).ToArray()), ScoutingPlan.Placed(f, new RecruitView(), w));
+            var f = Recruits.Full(); if (!days) foreach (var p in f.Found) p.Days = -1; float iw = w - 28 - 400 - 486 - 24 - 26; float[] set = { 44, 58, 216, 32, -1, 88, 54, 142, 60 }; bool among = iw - 8 - 80 - set.Where(v => v > 0).Sum() - (days ? 106 : 0) - 158 >= 170;
+            if (w < 2000) { var at = ScoutingPlan.Placed(f, new RecruitView(), w); Assert.Equal(set.Length + (days ? 1 : 0), at.Count); Assert.InRange(at[^1].X + at[^1].W, iw - 14, iw - 7); Assert.All(at, c => Assert.True(c.W >= c.C.Least - 0.1f)); continue; }      // with the score since 0.55 the others give way, none under its least
+            Same(RecruitDraw.Columns(iw - 8, 10, set.Take(7).Concat(among ? new[] { 148f } : new float[0]).Concat(set.Skip(7)).Concat(days ? new[] { 96f } : new float[0]).ToArray()), ScoutingPlan.Placed(f, new RecruitView(), w));
         }
         var l = new TrainLook(); var t = Trainings.Facts(); TrainingGroups.Intensity(t, l, w, 860); float pw = w - 28 - 12 - l.Rules, seg = l.Levels; bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 60, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 48; var now = TrainingPeople.Placed(l, TrainingPeople.OfIntensity, w);
         Assert.Equal(new[] { "name", "position", "condition" }.Concat(risk ? new[] { "risk" } : new string[0]).Concat(load ? new[] { "load" } : new string[0]).Append("intensity"), now.Select(c => c.C.Key)); if (risk && load) Same(RecruitDraw.Columns(pw - 24, 12, -1, 130, 76, 96, 88, seg), now);

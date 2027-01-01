@@ -163,9 +163,9 @@ internal static class RecruitPages
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
         V.Pos = V.Sel = V.Offer = V.Show = ""; V.From = By.None; V.Against = 0; V.ByStars = false; V.Sort = V.SortOf = ""; V.Pick.Open = V.PickOf.Open = false; Cols.NewSave();
-        RecruitOffers.NewSave(); When.Clear(); _nobody = new Recruiting();
+        RecruitOffers.NewSave(); RecruitScores.NewSave(); When.Clear(); _nobody = new Recruiting();
     }
-    internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; Figs.Clear(); RecruitOffers.Stale(); }
+    internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; RecruitOffers.Stale(); }
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
 
@@ -181,6 +181,7 @@ internal static class RecruitPages
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
             Chosen(now);
+            Scores(now);
             Columns(now);
         }
         catch (Exception e) { Fail(at, e); }
@@ -268,8 +269,8 @@ internal static class RecruitPages
 
     private static void EndReads()
     {
-        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); Fm.Release(SelLeague); RecruitOffers.End();
-        _own = _next = null; _watch = _sel = null; _selP = null; _fig = null;
+        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); RecruitScores.End(); RecruitOffers.End();
+        _own = _next = null; _watch = _sel = null; _selP = null;
     }
 
     private static void Reads(float now)
@@ -342,9 +343,8 @@ internal static class RecruitPages
         _own?.End();
         _own = r;
         if (_staleAt < r.From) _stale = false;
-        bool some = false;
-        foreach (var p in r.F.Found) if (!p.HasData && Figs.TryGetValue(p.Id, out var g)) { g.To(p); some = true; }
-        if (some) RecruitRule.Share(r.F);
+        if (RecruitScores.Fill(r.F)) RecruitRule.Share(r.F);
+        _unsorted = false;
         RecruitOffers.Put(r.F);
         _change++;
         Watch(now);
@@ -405,19 +405,7 @@ internal static class RecruitPages
 
     private static ClubAsk _sel;
     private static Prospect _selP;
-    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> SelLeague = new();
-    private static OtherLeagues.Whose _whose;
-    private static float[] _fig;                       // figures being read; null: none are
-    private static float _figAt;
     private static int _selSeen;
-    private static readonly Dictionary<string, Fig> Figs = new();
-
-    // The figures of a player of a league that isn't in the data list: read once he or she is chosen, kept until the next Continue
-    private sealed class Fig
-    {
-        public int Score, Peers; public int[] Pct, W; public float[] Vals; public string League = "", Group = ""; public double Mins;
-        public void To(Prospect p) { p.Score = Score; p.Peers = Peers; p.Pct = Pct; p.W = W; p.Vals = Vals; p.League = League; p.Group = Group; p.Mins = Mins; p.NoData = ""; }
-    }
 
     private static void Chosen(float now)
     {
@@ -426,48 +414,30 @@ internal static class RecruitPages
         var p = V.Sel == "" ? null : f.Found.Find(x => x.Id == V.Sel);
         if (!ReferenceEquals(p, _selP))
         {
-            _sel?.End(); _sel = null; Fm.Release(SelLeague); _fig = null; _whose = null; _selP = p; _selSeen = 0;
+            _sel?.End(); _sel = null; _selP = p; _selSeen = 0;
             if (p?.P.Ref is not Il2CppSystem.Object o || Fm.AsTyped(o) is not { } src) return;
             _sel = new ClubAsk("recruit chosen") { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
             RecruitRead.Live(_sel, src, p);
-            if (!p.HasData && p.NoData == "" && League.Ready)
-            {
-                var row = _fig = new float[League.Fields.Length]; _figAt = now;
-                Array.Fill(row, float.NaN);
-                League.Asks(row, (at, what) => _sel.Ask(src, what, v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }, false));
-                _whose = OtherLeagues.Ask(src, SelLeague);
-                p.NoData = "Reading\u2026"; _change++;
-            }
             _sel.Pump(Idle.ForPage(3));
             return;
         }
         if (_sel == null) return;
         if (!_sel.Empty) { _sel.Pump(Idle.ForPage(2)); return; }
-        if (_fig != null) Figure(p, now);
-        else if (_sel.Version != _selSeen) _change++;
+        if (_sel.Version != _selSeen) _change++;
         _selSeen = _sel.Version;
     }
 
-    private static void Figure(Prospect p, float now)
+    // The data scores of everyone found, whatever league they play in (RecruitScores). The order of a list that is on the screen
+    // doesn't change under the mouse: it is put right once the page is left.
+    private static bool _unsorted;
+    private static void Scores(float now)
     {
-        int nm = League.Measures.Length;
-        void None(string why) { p.NoData = why; _fig = null; _change++; }
-        if (!ScoreRule.Had(_fig) && now - _figAt < 4f) return;
-        if (float.IsNaN(_fig[nm]) || float.IsNaN(_fig[nm + 1])) { None("No match figures"); return; }
-        var v = League.Trusted(_fig);
-        var t = Hover.Template(v);
-        float mins = v[nm + 1];
-        if (t == null || !(mins >= League.MinMinutes)) { None(mins > 0 ? "Too few minutes" : "No match figures"); return; }
-        var pool = OtherLeagues.For(_whose, t);
-        if (pool == null) { if (now - _figAt > 12f) None("No figures for the league"); return; }
-        if (League.Score(t, v, null, pool) is not { } s) { None("No match figures"); return; }
-        var g = Figs[p.Id] = new Fig
-        {
-            Score = s.score, Peers = pool.Count(t.Short), W = t.W, Vals = v, League = pool.League, Group = t.Short, Mins = mins,
-            Pct = Enumerable.Range(0, nm).Select(i => League.Pct(t, i, v[i], pool) ?? -1).ToArray(),
-        };
-        g.To(p);
-        _fig = null; _change++;
+        var f = _own?.F;
+        bool shown = Targets.Seen && !Targets.Stage.Away || Scouting.Seen && !Scouting.Stage.Away;
+        if (RecruitScores.Step(f, now, shown, V.Sel, V.Pos)) { _change++; _unsorted = true; }
+        if (!_unsorted || shown || f == null) return;
+        _unsorted = false;
+        RecruitRule.Share(f); _change++;
     }
 
     // ---- clicks --------------------------------------------------------------------------------------------------------------------------

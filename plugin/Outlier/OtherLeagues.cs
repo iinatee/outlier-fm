@@ -40,6 +40,7 @@ internal static class OtherLeagues
         public PeerPool Pool;
         public bool Indexed;
         public float FailedAt = -1000f;
+        public bool Waits;                      // something on the screen waits for it: not only in quiet moments
         public readonly List<(TypedValue P, float[] Row)> Players = new();   // the row holds position and minutes until the figures are read
     }
 
@@ -74,8 +75,18 @@ internal static class OtherLeagues
         return w;
     }
 
+    internal static int Reads;      // our league was read (again): what was worked out from the others before is of the last one
+
+    // The league FM names for the player, the best place's answer; null: none yet
+    internal static string Named(Whose w)
+    {
+        int at = Array.FindIndex(w.Names, n => n != null);
+        return at < 0 || at != _best && Time.realtimeSinceStartup - w.At < 0.3f ? null : w.Names[at];
+    }
+
     // Who the player is ranked against. Null: their league is being read, ask again in a moment.
-    internal static PeerPool For(Whose w, League.Template t)
+    // seen: false for a player who isn't on the screen (RecruitScores): read in quiet moments only, and never our league for want of room or time
+    internal static PeerPool For(Whose w, League.Template t, bool seen = true)
     {
         if (w == null || t == null || string.IsNullOrEmpty(League.Home.League)) return League.Home;
         float now = Time.realtimeSinceStartup;
@@ -85,13 +96,15 @@ internal static class OtherLeagues
         if (at < 0 || PeerPool.Same(w.Names[at], League.Home.League) || GivenUp(w.Names[at])) return League.Home;
         if (!Leagues.TryGetValue(w.Names[at], out var l))
         {
-            if (MatchMode.Live) return League.Home;
-            if (!Room()) return League.Home;
+            if (MatchMode.Live) return seen ? League.Home : null;
+            if (!Room()) return seen ? League.Home : null;
             Met[w.Names[at]] = w.Player;
             Leagues[w.Names[at]] = l = new Other { Name = w.Names[at], Called = w.Names[at], Path = Paths[at], From = w.Player, Pool = new PeerPool(w.Names[at], false) };
         }
         if (l.Pool.Has(t.Short)) return l.Pool.Count(t.Short) >= Guards.TooFewPeers ? l.Pool : League.Home;
+        if (MatchMode.Live && !seen) return null;
         if (MatchMode.Live || now - l.FailedAt < 60f) return League.Home;
+        l.Waits |= seen;
         if (_job != l || !_jobTs.Contains(t))
         {
             Wanted.RemoveAll(x => x.L == l && x.T == t);
@@ -154,6 +167,7 @@ internal static class OtherLeagues
     internal static void Stale()
     {
         End();
+        Reads++;
         Whole.Clear();
         Leagues.Clear();
         Fails.Clear();
@@ -168,12 +182,12 @@ internal static class OtherLeagues
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static int _gen, _issued, _answered, _seen, _teams;
     private static float _last, _began;
-    private static bool _ahead;                 // the job is a whole league for the list, no player on screen waits for it
     private static bool _figures, _moved;       // _moved: the player it was met with is in another league by now
 
     private static void End()
     {
         _gen++;   // answers still on their way are dropped
+        if (_job != null) _job.Waits = false;
         Asks.Clear();
         Fm.Release(Handles);
         _job = null; _jobTs.Clear();
@@ -203,15 +217,14 @@ internal static class OtherLeagues
     {
         if (_job == null)
         {
-            _job = Wanted.Count > 0 ? Wanted[0].L : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && RecruitPlan.TryAgain(FailsOf(l.Name), now - l.FailedAt));
-            if (_job == null || Wanted.Count == 0 && (MatchMode.Live || !Awaited && !Calm.MayRead("whole leagues"))) { _job = null; return; }
-            _ahead = Wanted.Count == 0;
+            _job = Wanted.Count > 0 ? (Wanted.Find(x => x.L.Waits).L ?? Wanted[0].L) : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && RecruitPlan.TryAgain(FailsOf(l.Name), now - l.FailedAt));
+            if (_job == null || !_job.Waits && (MatchMode.Live || !Awaited && !Calm.MayRead("whole leagues"))) { _job = null; return; }
             _began = _last = now; _issued = _answered = _seen = 0;
             if (_job.Indexed) Figures(); else Index();
         }
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * FrameMs / 1000.0);
         // read ahead, nobody waiting: in quiet moments, out of the background reads' own millisecond (twenty leagues take a while)
-        if (_ahead && !Awaited && Wanted.Count == 0 && Asks.Count > 0 && (MatchMode.Live || !Calm.MayRead("whole leagues") || !Idle.Take(now, out until))) { _last = now; return; }
+        if (!_job.Waits && !Awaited && !Wanted.Exists(x => x.L.Waits) && Asks.Count > 0 && (MatchMode.Live || !Calm.MayRead("whole leagues") || !Idle.Take(now, out until))) { _last = now; return; }
         while (Asks.Count > 0 && Stopwatch.GetTimestamp() < until) Asks.Dequeue()();
         if (Asks.Count > 0) { _last = now; return; }
         if (_answered != _seen) { _seen = _answered; _last = now; }
