@@ -27,6 +27,16 @@ The owner on 0.57.0: "Highlighted attributes don't update when the training role
 - FM's tactic was never asked which attributes count out of possession: its question needs "boolean" beside it. It is sent now; whether FM then names them is not known, and our own reading stays for when it doesn't.
 - Log: "training: ... ms after the choice: attributes read for", "training: the role out of possession". The code before it: 774ad63.
 
+## 1 Jan 2027: Responsibilities: Confirm on Overview was the wrong one (NOT YET SEEN IN GAME)
+
+The owner, on 0.57: "I think some staff delegations don't work; in my Palace save, I've delegated cup competition press conferences to my assistant manager yet the screen always pops up."
+
+- **Found.** FM keeps changes of responsibility apart until Confirm is pressed (an edit session with Undo, Redo, Reset and Confirm), for every row and on both tabs. Its page sends a command of its own for that (`EventFmxResponsibilitySettingsChangeConfirm`), set in the buttons where they stand in Delegation. Overview, where FM has no buttons, got the plain template from Outlier, whose Confirm is another command (`EventFmxConfirmTeamSettings`, which FM uses for advice and reports). Overview is the tab the page opens on. What FM's game does with that one for a responsibility can't be read from the screens' files, so this is the likely cause and not a proven one.
+- **Fix.** Overview has Delegation's very buttons, with what FM sets in them. The patch stops if that command isn't among them.
+- **"Changes not confirmed" was easy to miss**: now "Not in force until you press Confirm", in white.
+- **Not the cause:** the press conference page. It only draws over the one FM opens, and the log shows FM itself asking for the press conference (its Continue at state 3) before anything of ours is there.
+- Log: "staffduties: FM waits for Confirm", "nothing waits for Confirm any more", "left with changes that were not confirmed", and who has each responsibility of Media (you or staff, no names).
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.

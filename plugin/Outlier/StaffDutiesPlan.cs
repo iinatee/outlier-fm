@@ -67,6 +67,9 @@ internal static class StaffDutiesPlan
     {
         if (!areas.Any(a => a.All.Any())) return; var n = areas.SelectMany(a => a.All).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.Count()); foreach (var p in staff) p.Count = n.TryGetValue(p.Key, out int k) ? k : 0;
     }
+    // For the log: which of an area are yours and which the staff's (owner 1 Jan 2027: press conferences for cup matches, given to the assistant, came up all the same)
+    internal static string Mine(List<DutyArea> areas, int at) => at < 0 || at >= areas.Count ? "nothing" : $"{areas[at].Name}: " + string.Join("; ", areas[at].Groups.SelectMany(g => g.All.Select(d => $"{g.Name} / {d.Name} = {(d.You ? "you" : d.No == "" ? "nobody" : "staff")}")));
+
     // FM gave the name as a link to their profile
     internal static bool Opens(Named n) => n.Ref != null && n.Raw?.Contains('\x02') == true;
     internal static string KeyOf(string name, string id) => name + "|" + id;
