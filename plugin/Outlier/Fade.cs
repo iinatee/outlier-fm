@@ -210,6 +210,7 @@ internal static class Fade
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
+        try { EditorPage.Opened(element); } catch { }      // after 0.57.0
         NewsSite.Opened(element);        // after 0.50: its pictures belong to it
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21

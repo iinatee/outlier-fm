@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: The in-game editor with a panel like the Data Hub's (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Kit details takes too long to load. Tabs were fine, just make them nicer to use. Have a similar menu/panel selection as the data hub team analysis?", then "Build it as drawn". A new part of the plugin, and the editor's templates and sheet. Off: outlier.cfg, [Views] EditorPanel = false, then FM's own tabs are there.
+
+- **A panel over every page of the editor**: its sections by group, how many lines each list has, the open one lit. One press opens one section, also those FM has behind a second and third row of buttons (a club's finances and transfer clauses). With only one section on a page there is no panel.
+- **Only what is open is made.** 0.56.0 and 0.57.0 made every section of a page at once, and a club's kits with a picture of the whole kit on each of its lines. Each kit's parts are in the panel now: a press shows that part alone, its style at the left and its fields beside it. The five small pictures are gone.
+- **A page of attributes stays together**: ability and attributes, hidden attributes and positions (or staff roles) beside each other, the rows 2 lower so that a player's fit without scrolling.
+- **Lines without words** under Conditional Fees and Sell On Clauses: FM leaves their name empty. What FM says of the line otherwise stands there, else its first fields ("Appearances: 20, Fee: £500K"), else the list's name and a number. The log says which it was.
+- **How long it takes is in the log**: "editor: Home Kit: Shirt: stands 180 ms after the press, 456 elements, longest frame 31 ms".
+- How it works: FM's page shows the section that stands in a name of its own (`field`), which its tabs fill. The panel fills it with the section chosen, in FM's own kind only, and a part of a kit is chosen as FM's own button does. Fields, lists and buttons, and what they write into the game, are FM's. Any fault, or a page that isn't as expected: FM's tabs stay.
+- In 16:9 "Move To Other Team On Loan..." stands in one line.
+- Files: `EditorPlan`, `EditorPage`, `ingameeditor.py`, `ingameeditor.uss`. Log: "editor:". Tests: `EditorTests`, `tests/test_ingameeditor.py`. Pictures of the panel: `tools/club-preview`, "editor".
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.
