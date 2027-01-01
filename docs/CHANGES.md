@@ -2,6 +2,24 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
+
+The owner's test of 0.55.0. Plugin only, no new hook.
+
+"I noticed that the tactics screen in particular bugged when loading a team that had been changed prior to a match in the 'team selection screen'."
+
+- **It was Outlier's picture of Tactics.** A page that was open before comes with the picture of how it was left, until FM has made it anew. For Tactics that was the line-up from before Team Selection and the match: in the log of 31 December it stood for 0.71 s after one match and for 1.06 s after three, with the new players on the way under it and no click going through. Only News' pictures went with the days. Now a picture of Tactics goes with each Continue, and where the team may have been changed: Team Selection was open, a match was played, or something let go of a kept Tactics (`PagePictureRule.Old`, `PagePicture.Changed`). One of Squad goes with Team Selection and a match, as it says who is picked. The page before stays until the new one is whole then, as for a page never seen.
+- **Players no longer slide as the page opens.** FM lays the pitch out two or three times on its way, and the markers glided from one to the other, by 2 to 6 dots. They glide where a role is changed, or where somebody comes, goes or is moved on a pitch that stays as it is (`PlaceRule.Glides`).
+- **Team Selection is there about 0.2 s sooner.** What Outlier reads ahead for its box of weak spots, 240 questions to FM, went out while FM filled the page, which so never counted as full and stood out of sight to the last moment it may (0.87 and 0.96 s in the log). They wait for the page now, 1.5 s at most (`TeamGapsPlan.Starts`).
+
+"Works, but it should bring you back to the same place in the list - outlier screens should do this throughout."
+
+- **Individual Training** went to the chosen player at every visit, over the place that had just been put back. It does now only for a player it is opened for, and where it isn't known how it was left (`TrainingPages.Stands`).
+- **Every other list, Outlier's and FM's** (`PagePlaces`): how a page is left is noted as the next one is asked for, under FM's number for that visit, which Back keeps, and under what the page is about. The page that comes, by Back, the list on the left, a tab or a link, is put back before it is seen. Then it is looked after until somebody scrolls or presses something, 12 s at most, for lists that are made again as more is read. Before, that was done only where a picture of the page was kept, and with what the picture knew: not for pages of which it can't be told what they are about, and from before the last scrolling where a tooltip lay over the page.
+- News and the fixtures start at the top again once the game has gone on, and Messages always does: what is new is there. A page that is opened for something in it goes to that.
+- A list of Outlier's needs nothing for this but to be a ScrollView with the same name at each visit.
+- `[Views] ListPlaces` switches it off. Log: "places:". Tests: `PagePlacesRuleTests`, `PagePictureTests`, `PlaceRuleTests`, `TeamGapsTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
