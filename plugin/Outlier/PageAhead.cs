@@ -139,7 +139,7 @@ internal static partial class PageKeep
         foreach (var plan in Known.Values)
         {
             string name = plan.Page.Name;
-            if (!_rule.Wants(name, PagePicture.Day, now) || Kept.Exists(k => k.Of.Page == plan.Page) || Returns(plan.Page) || Rail.OpenPage() is var open && (open == 0 || open == plan.Page.Uid) || Here(plan)) continue;
+            if (!_rule.Wants(name, PagePicture.Day, now) || Kept.Exists(k => k.Of.Page == plan.Page) || LeadsBack(plan.Page) || Rail.OpenPage() is var open && (open == 0 || open == plan.Page.Uid) || Here(plan)) continue;
             _rule.Begins(name, PagePicture.Day);
             _making = new Making { Of = plan, At = now, Stepped = now, K = new One { Of = plan.Of, Fresh = true, Room = Room, Since = now } };
             Beat.Wake();
@@ -148,7 +148,7 @@ internal static partial class PageKeep
     }
 
     // Does Back lead to a visit of it from today? It was let go for something that was changed since, and FM makes that visit again. One from before a Continue is hardly ever gone back to
-    private static bool Returns(PageKeepRule.Page page)
+    private static bool LeadsBack(PageKeepRule.Page page)
     {
         var list = Rail.History.Of?.m_history; int at = Rail.History.At - 1; if (list == null || at < 0 || at >= list.Count) return false;
         var node = list[at]; return node.PanelID == page.Uid && Owns.TryGetValue(node.Identifier, out var own) && own.At > _standsAt;
