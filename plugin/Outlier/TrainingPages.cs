@@ -146,8 +146,8 @@ internal static class TrainingPages
         if (Up(Development) || shown != null && TrainingPeople.Reports(L, shown)) { if (Up(Development)) Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
         if (Up(Mentoring))
         {
-            Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
-            if (others.Count > 0 && TrainingRead.In("kin") && !MentorWrite.Busy) { string k = "sway:" + MentorRule.Key(others); Want(k); L.Swayed = TrainingRead.In(k) || !TrainingRead.Reading(k); } else if (others.Count > 0) L.Swayed = TrainingRead.In("sway:" + MentorRule.Key(others));
+            Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var pairs = f.Groups.Where(g => g.Ids.Count(x => x != "") > 1).Select(g => string.Join("\t", g.Ids)).ToList(); if (pairs.Count > 0 && TrainingRead.In("groups")) Want("pull:" + string.Join("\n", pairs)); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
+            if (others.Count > 0 && TrainingRead.In("kin")) { string k = "sway:" + MentorRule.Key(others); Want(k); L.Swayed = TrainingRead.In(k) || !TrainingRead.Reading(k); } else if (others.Count > 0) L.Swayed = TrainingRead.In("sway:" + MentorRule.Key(others));
         } if (Up(Intensity) && f.Men.Count > 0) Want("levels"); if (Up(Coaches)) Want("coaches");
         // the one who is looked at first
         IEnumerable<TrainMan> Front() { var men = shown == TrainingPeople.OfIntensity ? TrainingPeople.InOrder(f, L, shown) : TrainingPeople.Men(f, L, shown); var on = TrainingPeople.Chosen(men, L.Man); return on == null ? men : men.Prepend(on).Concat(f.Men).Distinct(); }

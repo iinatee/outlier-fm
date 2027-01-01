@@ -12,6 +12,27 @@ The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets
 - **Reset** beside "Columns" while a list isn't as it comes. The menu's own says "Reset columns".
 - **The stutter**: a new column made the whole list again, and with it about 150 of FM's own buttons (praise, focus, roles), once for the column and again for each answer. The three Training lists now keep what is up: what moved is moved, and only the new cells are made (`BxMend`, `ClubViewMend`). If anything but that is other, the list is made as before.
 - Log: "columns:". Tests: `BxMendTests`, `ColumnTests`. Back to the standard columns everywhere: delete `BepInEx/config/outlier-columns.txt`. The code before it: d40dc0f.
+## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
+
+- **Four parts of the team**: goalkeepers; defenders (centre-backs, full-backs, wing-backs); midfielders (holding, central, attacking); attackers (wingers, strikers). They are FM's own: the numbers of dots in its graphs fit these and no other split (82 defenders, 65 midfielders, 62 attackers, beside 84, 69 and 61 in Outlier's read).
+- **Player Analytics** has FM's own dots again, which are just these players ("TACKLING - MIDFIELDERS"). They are there at once, with nothing to wait for.
+- **Why 0.55's figures differed from FM's** (tackles attempted 1.22 for 1.5, headers 6.77 for 8.12, possession lost 10.72 for 12.19): FM's graphs count the league's games, Outlier's read counts all competitions. All of one player's FM figures are whole numbers of actions in 421 minutes, all of Outlier's in 781. With FM's dots they are FM's figures again.
+- **Key Findings**: the players' pizzas, and the squad table's percentiles, strengths and weaknesses, are among the player's part of the team, and the lines over them say so. These figures are still of all competitions. Which measures a row shows and the data score still follow the exact position.
+- The log line of a finding's figures ("FM's/ours") had ours on both sides; now FM's are kept before ours take their place.
+- Code: `GroupRule` (the parts), `GroupPeers` (the pool), `KeyFindings`. `Everyone` and `EveryoneRule` are gone. Log: "grouppeers:". Tests: `GroupRuleTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Mentoring takes players again, and leaves nothing behind (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, 15:45: "Doesn't work, it lets you initially add a player, but then removes them. Then the screen reverts to FM's." Plugin only, no new hook.
+
+- **Why FM refused.** FM's editor can only be confirmed with exactly three players (its Confirm asks for a count of 3). Outlier told FM of a group as soon as it had one. Now a group stays on the page, marked "Not in FM yet", until the third player is in, and only then is FM told. A player taken out of a full group ends that group in FM; the other two stay on the page. What isn't full is gone when the save is loaded anew.
+- **The empty groups left behind.** Each of the three tries had FM make a group, and nothing deleted it. Outlier also left out groups without players, so it gave the same name again and counted them out of the five. They are shown now, can be filled and have Delete. Where FM doesn't take a change, everything is put back as it was before the press: a group made for it is deleted, one that had to go first is made again.
+- **"-" for every influence, and no personality outside the groups.** They were asked for but not waited for, and the asks were taken back in the same frame. They are waited for now (influence at most 1.2 s), and what comes later is taken too.
+- The players are sent as FM's own list for the group gives them, where it has them. Groups that go do so first, and are seen to be gone before their players are used again.
+- NOT PROVEN: that FM takes a full group this way, and which of two players the influence speaks of.
+- Code: `MentorRule.ForFm`, `Drafts`, `With`, `Steps`; `MentorWrite`; `TrainingRead.Pulls`, `Sways`, `AllKin`. Log: "mentoring:". Tests: `MentorTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 

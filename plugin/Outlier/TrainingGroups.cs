@@ -37,7 +37,7 @@ internal static class TrainingGroups
     private static void Row(Bx t, TrainFacts f, TrainLook l, int i, float y, float w, float h, (int Group, int Place)? at)
     {
         const float head = 150; var g = i < f.Groups.Count ? f.Groups[i] : null; int n = g?.Ids.Count(s => s != "") ?? 0; if (i > 0) Hair(t, 0, y, w, 0.12f); bool next = f.GroupsIn && i == f.Groups.Count;
-        T(t, 16, y + 13, head - 22, TrainingPlan.Fitted(MentorRule.Short(g?.Name ?? "", i), (head - 24) / 1.06f, 15), 15, g == null && !next ? Soft : Txt, true); T(t, 16, y + 35, head - 20, !f.GroupsIn ? "" : n >= 3 ? "3 players" : n > 0 ? $"Needs {3 - n} more" : "Empty", 12, n is > 0 and < 3 ? Olr.Amber : Soft);
+        T(t, 16, y + 13, head - 22, TrainingPlan.Fitted(MentorRule.Short(g?.Name ?? "", i), (head - 24) / 1.06f, 15), 15, g == null && !next ? Soft : Txt, true); T(t, 16, y + 35, head - 20, !f.GroupsIn ? "" : n >= 3 ? "3 players" : n > 0 ? $"Needs {3 - n} more" : "Empty", 12, n is > 0 and < 3 ? Olr.Amber : Soft); if (g?.Draft == true) T(t, 16, y + 53, head - 20, "Not in FM yet", 12, Mute);
         if (g != null) RecruitDraw.Button(t, 16, y + h - 38, 64, "Delete", "drop:" + g.Id, h: 25); float cw = (float)Math.Floor((w - head - 9) / 3);
         for (int k = 0; k < 3; k++)
         {
