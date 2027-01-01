@@ -142,7 +142,7 @@ internal static partial class MatchGrid
     {
         var g = f.Grid; string mine = s.Home ? "hteam" : "ateam"; int side = s.Home ? 0 : 1;
         if (g.Menu == "own" || g.Menu == mine) { if (ShapeAt(s, "own", w, h) is not { } o) return null; return Lists(w, h, o.X + o.W - 190, o.Y + 36, 180, Sets.Select(q => q.Name).Append(RolesName).ToList(), g.Roles ? Sets.Length : g.Set[side], $"set:{side}:"); }
-        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, OrderTop, c.W, OrderRow(h)); return Lists(w, h, c.X + bx, c.Y + by + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh, SetRule.Loads(i, f.Set[i])); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
+        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, OrderTop, c.W, OrderRow(h)); return Lists(w, h, c.X + 1 + bx, c.Y + 1 + by + bh + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh, SetRule.Loads(i, f.Set[i])); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
         return Lists(w, h, c.X + 1 + x, c.Y + 1 + y + fh, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh, SetRule.Loads(i, f.Set[i]));
     }
 }

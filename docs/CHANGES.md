@@ -10,6 +10,14 @@ Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew ea
 - `tests/test_hooks.py`: what a hook calls has to stand once in its class, over all its files.
 - What was seen of page changes and of talks in 0.56.0 was seen without kept pages.
 
+## 1 Jan 2027: Match day after 0.56.0: club name on the same dot, instruction lists under their field (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0. Plugin only, no new hook.
+
+- **Club name** ("The name still moves slightly upwards when graphs are opened."): the opened graph had the same numbers as the team's panel, but FM rounds every box to the screen's dots within its parent, and its height by where it lies. The graph has more boxes in each other than the panel, so badge and name came out up to two dots off, and while it opened they went to and fro by one. Now it is laid out from the match page's own corner, its layers without a dot of their own (`Bx.Flush`), its box on whole dots all the way (`PageScale.Dot`). Worked out from the code and FM's way of rounding, not measured in FM. As handed over, the line that shows the graph stood behind a comment, so no graph would have opened; put right as it was taken in, and `tests/test_comments.py` looks for code behind a comment.
+- **Instruction lists** ("Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."): on Tactics in a match the list lay over its own field, so a second press chose something. It opens under the field now, and over it only where the screen ends; never on it. A second press on the arrow closes it. The instructions beside the match did so already; outside a match there is no list, every choice is on the page.
+- Tests: `ClubHeadTests`, `MatchGridTests.AnInstructionsListOpensUnderItsFieldAndNeverOverIt`. The code before it: 8693bb61.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

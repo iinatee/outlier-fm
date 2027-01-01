@@ -556,6 +556,25 @@ public class MatchGridTests
     [InlineData("Passing Directness", "Shorter", 0)] [InlineData("Defensive Line", "Much Higher", 0)] [InlineData("Time Wasting", "More Often", 0)] [InlineData("Attacking Transition", "Counter-Attack", 0)]
     public void AnInstructionsArrowSaysWhatItDoesToTheIntensity(string name, string said, int way) => Assert.Equal(way, SetRule.Load(name, said));
 
+    // Owner 1 Jan 2027, of 0.56.0: "Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."
+    [Theory, InlineData(1704, 733), InlineData(1697, 668), InlineData(1216, 700)]
+    public void AnInstructionsListOpensUnderItsFieldAndNeverOverIt(float w, float h)
+    {
+        for (int i = 0; i < SetRule.All.Length; i++)
+        {
+            var f = Late(); var s = MatchGrids.Tactic(f); f.Grid.Menu = $"ins:{i}"; Look(MatchGrid.ShapePage(s, f, w, h), h, SetRule.All[i].Name + " in Tactics");
+            f.Grid.HideLeft = false; f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, sw, sh) = MatchGrid.SideAt(f, true, 2258, 750); Look(MatchGrid.SidePage(f, true, sw, sh), sh, SetRule.All[i].Name + " beside the match");
+            void Look(Bx page, float high, string what)
+            {
+                // an outline moves what is in a box by its own one unit
+                (float X, float Y, float W, float H)? Find(Bx b, float x, float y, string act) { if (b.Do == act) return (x, y, b.W, b.H); float e = b.Edge != null ? 1 : 0; foreach (var k in b.Kids ?? new()) if (Find(k, x + e + k.X, y + e + k.Y, act) is { } at) return at; return null; }
+                var field = Find(page, 0, 0, $"ins:{i}").Value; var list = Find(page, 0, 0, "menu:stay").Value; bool under = list.Y >= field.Y + field.H, over = list.Y + list.H <= field.Y;
+                Check(under || over, $"{what}: the list {list} lies on its field {field}"); Check(under || field.Y + field.H + list.H + 6 > high, $"{what}: there is room under it"); Check(Math.Abs(list.X - field.X) <= 1.5f, $"{what}: list at {list.X}, field at {field.X}");
+            }
+        }
+        Said();
+    }
+
     [Fact]
     public void EveryChoiceOfAnOpenListSaysWhatItDoesToTheIntensity()
     {
