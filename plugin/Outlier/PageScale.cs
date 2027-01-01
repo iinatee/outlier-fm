@@ -14,6 +14,9 @@ internal static class PageScale
     internal const float Least = 0.75f;        // smaller than this isn't read any more: FM's page is shown
     internal const float Read = 11;            // letters are kept at this where there is room
 
+    // Where FM puts what is to stand at v: on a whole dot of the screen, dots to a unit (1.524 at 3440 by 1440)
+    internal static float Dot(float v, float dots) => (float)(Math.Floor((double)v * dots + 0.5) / dots);
+
     // The room the page is laid out in, and how large it is drawn. False: too small for it
     internal static bool Fit(float w, float h, float minW, float minH, out float pw, out float ph, out float k)
     {

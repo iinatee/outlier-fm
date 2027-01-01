@@ -200,7 +200,9 @@ internal static class SearchGroups
         if (_rulesN < 0) Note("FM doesn't say which attributes the search has");
         var g = _rulesN > 0 ? GroupStore.Find(Rules.Says(), _match) : null;
         if (g != null && g.ToRead().Count == 0) g = null;         // FM's own answer is right
-        if (g != null && g.Rules.FirstOrDefault(r => AttributeGroups.Ask(r.Name) == null) is { } odd) { Note($"{odd.Name} can't be asked of a player"); g = null; }
+        // one that isn't known by its name counts as met: FM found the player with it
+        var odd = g?.Rules.Where(r => r.On && AttributeGroups.Ask(r.Name) == null).Select(r => r.Name).ToHashSet();
+        if (odd?.Count > 0 && g.ToRead().All(r => odd.Contains(r.Name))) g = null;
         string key = g?.Keep();
         if (key == _key && _is is not Is.Ready) return;
         bool other = key != _key;
@@ -208,13 +210,15 @@ internal static class SearchGroups
         if (g == null) { Back(); if (_is != Is.Numbers) _is = Is.Done; return; }
         if (other)
         {
-            if (g.Rules.Count != Attr.Count || !g.Rules.All(r => Attr.ContainsKey(r.Name)))
+            if (odd.Count > 0) Note($"{string.Join(", ", odd)} can't be asked of a player: taken as FM has it");
+            var read = g.Rules.Where(r => r.On && !odd.Contains(r.Name)).ToList();
+            if (read.Count != Attr.Count || !read.All(r => Attr.ContainsKey(r.Name)))
             {
                 Attr.Clear(); Men.Clear();
-                foreach (var r in g.Rules) Attr[r.Name] = (Attr.Count, AttributeGroups.Ask(r.Name));
+                foreach (var r in read) Attr[r.Name] = (Attr.Count, AttributeGroups.Ask(r.Name));
             }
             foreach (var m in Men.Values) { m.Fits = null; m.Done = m.Whole = m.Again = false; }
-            _need = g.ToRead().Select(r => (r, Attr[r.Name].At, Attr[r.Name].Ask)).ToList(); _test = new(g, name => Attr[name].At);
+            _need = g.ToRead().Where(r => !odd.Contains(r.Name)).Select(r => (r, Attr[r.Name].At, Attr[r.Name].Ask)).ToList(); _test = new(g, name => Attr.TryGetValue(name, out var a) ? a.At : -1);
         }
         if (_is != Is.Numbers) Begin(now);
     }
@@ -228,7 +232,7 @@ internal static class SearchGroups
         Judge(Idle.ForPage(3), now);                              // a short list is there with this frame, or the next
     }
 
-    private static (double, double) Value(Man m, string name) { int i = Attr[name].At; return (m.Low[i], m.High[i]); }
+    private static (double, double) Value(Man m, string name) => Attr.TryGetValue(name, out var a) ? (m.Low[a.At], m.High[a.At]) : (double.NaN, double.NaN);
 
     private static void Judge(long until, float now)
     {
@@ -277,7 +281,7 @@ internal static class SearchGroups
     private static void Step(Man m, float now)
     {
         int gen = ++m.Gen; m.Open = 1; m.Nothing = false;
-        foreach (var (r, i, ask) in m.Whole ? _g.Rules.Where(r => r.On).Select(r => (r, Attr[r.Name].At, Attr[r.Name].Ask)) : _need)
+        foreach (var (r, i, ask) in m.Whole ? _g.Rules.Where(r => Attr.ContainsKey(r.Name)).Select(r => (r, Attr[r.Name].At, Attr[r.Name].Ask)) : _need)
         {
             bool low = AttributeGroups.LowFirst(r); double first = low ? m.Low[i] : m.High[i];
             if (m.Whole || double.IsNaN(first)) One(m, i, ask, low, gen);
@@ -348,7 +352,7 @@ internal static class SearchGroups
     private static void Give(float now)
     {
         if (now - _since > 5f) { _since = now; _times = 0; }
-        if (++_times > Most) { Leave("FM gives it anew all the time"); return; }
+        if (now - Expand.Pressed > GiveAgain.After && ++_times > Most) { Leave("FM gives it anew all the time"); return; }
         if (_times > 3 && !_plain && now - Expand.LastClickAt > 1f) { _plain = true; Note("the table asks FM for its list after each of ours: given past that", true); }
         var list = EditSearchOwn.Of(_fm, _keep);
         if (_plain) Fm.ListOnly(_table, list); else _table.SetList(list);

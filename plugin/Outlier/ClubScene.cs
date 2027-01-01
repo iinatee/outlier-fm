@@ -78,6 +78,7 @@ internal sealed class Bx
     public bool Pop;                           // with Fade: it grows to its size as it comes, a little past it and back
     public bool Counts; public float[] Steps;  // with Fade: a tile whose number (the text with Steps) goes up by one at each of these times (seconds) until it is what the text says
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
+    public float? Flush;                       // a layer within a tile (0: of a page of its own): what is in it lands on the very dot it would land on as the tile's own, outline and rounding included (Zoom)
     public List<Bx> Kids;
 
     internal Bx About(string glow, string of) { Glow = glow; Of = From = of; return this; }
@@ -88,13 +89,21 @@ internal sealed class Bx
     internal Bx Zoom(float k)
     {
         GripY *= k; GripH *= k; if (Grips != null) Grips = Grips.ConvertAll(g => g with { X = g.X * k, W = g.W * k });
-        if (k == 1) return this;
+        if (k == 1) return Flushed();
         X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k; To *= k;
         if (Draw is { } d) Draw = p => d(new Lens(p, k));
         Pie?.Zoom(k);
         if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }
         if (Row is { } r) Row = i => r(i).Zoom(k);
         if (Kids != null) foreach (var b in Kids) b.Zoom(k);
+        return Flushed(false);
+    }
+    // FM rounds every box's place within its parent to a whole dot, the parent's outline (one unit at any size) included, and its size by where it lies on the screen. So a layer stands
+    // where its tile stands, and the outline goes to what is in it
+    private Bx Flushed(bool deep = true)
+    {
+        if (deep && Kids != null) foreach (var b in Kids) b.Flushed();
+        if (Flush is { } at) { Flush = null; X += at; Y += at; W += 2; H += 2; if (Kids != null) foreach (var b in Kids) { b.X++; b.Y++; } }
         return this;
     }
 

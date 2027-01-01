@@ -213,6 +213,8 @@ internal static class Expand
     // 0.7.86 (L2): when the last left click came (realtimeSinceStartup; -100 before the first): the census looks for a
     // changed screen soon after it
     internal static float LastClickAt => _downAt;
+    // the same, and now while the button is held: a button that is held goes on doing what it does
+    internal static float Pressed => UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.isPressed ? Time.realtimeSinceStartup : _downAt;
     private static int _skipped;
     private static readonly HashSet<IntPtr> ClickRoots = new();
     private static readonly Dictionary<IntPtr, (VisualElement Grid, VisualElement Tile)> Clicks = new();

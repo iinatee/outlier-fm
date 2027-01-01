@@ -246,4 +246,45 @@ public class AttributeGroupsTests
             }
         }
     }
+
+    [Theory]
+    [InlineData("Match -2 / 0", -2, 0)]
+    [InlineData("-1 / 1", -1, 1)]
+    [InlineData("\u22121 / 1", -1, 1)]
+    [InlineData("0 / 2", 0, 2)]
+    [InlineData("12-16", 12, 16)]
+    [InlineData("12 - 16", 12, 16)]
+    public void A_number_of_FMs_under_nothing_is_seen_as_one(string words, int need, int of) => Assert.Equal((need, of), MatchOf(words));
+
+    [Theory]
+    [InlineData(-2, 0, false, null)]      // nothing to match
+    [InlineData(-1, 1, true, 1)]          // the first attribute after all were taken away
+    [InlineData(-1, 3, true, 3)]          // several at once: all of them, as FM has it for a new search
+    [InlineData(0, 2, false, 1)]          // "2 / 4" with two taken away
+    [InlineData(1, 3, false, null)]
+    [InlineData(3, 4, true, null)]
+    public void FM_is_never_asked_for_none_of_the_attributes(int need, int of, bool fromNone, int? want) => Assert.Equal(want, Mended(need, of, fromNone));
+
+    [Fact]
+    public void Every_attribute_FM_offers_is_known_and_its_headings_are_not()
+    {
+        // as they stand on Edit Search (the picture of 0.56.0)
+        foreach (string n in ("Crossing|Dribbling|Finishing|First Touch|Heading|Long Shots|Marking|Passing|Tackling|Technique|Aggression|Anticipation|Bravery|Composure|Concentration|Decisions|Determination|Flair|Leadership|Off The Ball|Positioning|Teamwork|Vision|Work Rate|"
+            + "Acceleration|Agility|Balance|Jumping Reach|Natural Fitness|Pace|Stamina|Strength|Corners|Free Kick Taking|Long Throws|Penalty Taking|Aerial Reach|Command Of Area|Communication|Eccentricity|Handling|Kicking|One On Ones|Punching (Tendency)|Reflexes|Rushing Out (Tendency)|Throwing").Split('|'))
+            Assert.NotNull(Ask(n));
+        foreach (string n in new[] { "Technical", "Mental", "Physical", "Goalkeeping", "Set Pieces" }) Assert.Null(Ask(n));
+    }
+
+    [Fact]
+    public void One_that_cant_be_read_counts_as_met()
+    {
+        var g = new AttributeGroups(); g.Set(new[] { new Rule("Pace", Way.AtLeast, 15), new Rule("Sprinting", Way.AtLeast, 15) });
+        var test = new Test(g, n => n == "Pace" ? 0 : -1);
+        g.Put("Sprinting", 1); g.More(); g.Put("Pace", 2);        // one of one, twice: FM's answer is right as it is
+        Assert.Empty(g.ToRead()); Assert.True(test.Fits(new double[] { 3 }, new double[] { 3 }, End.Low));
+        g.Set(new[] { new Rule("Pace", Way.AtLeast, 15), new Rule("Sprinting", Way.AtLeast, 15), new Rule("Flair", Way.AtLeast, 15), new Rule("Vision", Way.AtLeast, 15) });
+        g.Put("Flair", 1); g.Put("Vision", 2); test = new Test(g, n => Array.IndexOf(new[] { "Pace", "Flair", "Vision" }, n));
+        Assert.Equal(4, g.ToRead().Count);                       // Sprinting or Flair, and Pace or Vision
+        Assert.True(test.Fits(new double[] { 15, 3, 3 }, new double[] { 15, 3, 3 }, End.Low)); Assert.False(test.Fits(new double[] { 3, 15, 3 }, new double[] { 3, 15, 3 }, End.Low));
+    }
 }

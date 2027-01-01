@@ -22,7 +22,7 @@ namespace Outlier;
 //  * The picture is copied out of FM's own (PageShot; 0.40 had none, for a reason told there).
 //  * Taken in the press that leaves a page, as it is then; and before that once it stands still and as the mouse comes to the list, for where something lies over it then.
 //  * Which page it is: FM's number of it and what FM was asked to show in it, a club, a player, a league (MarkPages.Asks). FM is asked for every page the same way, by the
-//    list, the tabs along the top and the links on a page (PanelManager.OnOpenPanelEvent, HomeTurn's hook), and knows its own again on the way back
+//    list and the tabs along the top (PanelManager.OnOpenPanelEvent, HomeTurn's hook; not by a name on a page: Begins), and knows its own again on the way back
 //    (PanelHistoryManager). What a page is about can't always be told; then there is no picture of it, but for the rows of the list: those are your own club's.
 //  * From the list it comes as the mouse goes down. Before Back FM waits 0.2 s; it comes at once there too.
 //  * The page under it is put back to the tab and the place in its lists it was left at (PageLeft).
@@ -61,7 +61,7 @@ internal static class PagePicture
     private sealed class Pic
     {
         public string Key, Name; public uint Uid; public RenderTexture Of; public (int X, int Y, int W, int H) At; public int ScreenW, ScreenH, Colours; public float Taken, Used;
-        public byte[] Was; public PageLeft Left; public int Day, Team;
+        public byte[] Was; public PageLeft Left; public bool Old; public int Day, Team;      // Old: the page was scrolled after it was taken
         public RenderTexture Bar; public (int X, int Y, int W, int H) BarAt; public string Title = "";      // the bar's part of it, and what it calls the page
     }
     // One of FM's pages that are open. Key: what tells it from every other, null: not known, no picture
@@ -189,8 +189,26 @@ internal static class PagePicture
     // How its lists stand as it is left, whatever lies over it at that moment (after 0.55.0)
     private static void Places(VisualElement top)
     {
-        if (top == null || Of(top) is not { } page || PagePlaces.Leaves(top, page.Key, page.Number) is not { } left) return;
-        if (page.Key != null && Pics.Find(p => p.Key == page.Key) is { } pic) pic.Left = left;
+        if (top == null || Of(top) is not { } page) return;
+        _placed = top.Pointer; _placedAt = Now;
+        if (PagePlaces.Leaves(top, page.Key, page.Number) is not { } left) return;
+        if (page.Key != null && Pics.Find(p => p.Key == page.Key) is { } pic) { pic.Old = pic.Old || !left.Same(pic.Left); pic.Left = left; }
+    }
+    private static IntPtr _placed; private static float _placedAt = -100f;
+
+    // PageStay, as FM begins on a page, whoever wanted it: the one on the screen is left now. After 0.56.0 (owner 1 Jan 2027, of Back to Individual Training: "Same place highlighted, not same place
+    // scrolled. Needs to be smoother."): a name on a page is a link, and FM opens what it leads to itself (PanelManager.Open), as Outlier does with MarkPages.Show. Neither comes by Asked. So how a page
+    // was left by one of its own names was never noted, and it came back at its beginning, under a picture of whenever it had been taken last
+    internal static void Begins(VisualElement next)
+    {
+        if (_broken || next == null || Resting || !Layers()) return;
+        try
+        {
+            float now = Now; if (Top(next) is not { } top || top.Pointer == _placed && now - _placedAt < 1f) return;      // Asked was told of it
+            if (top.TryCast<Panel>() is not { } left || (int)left.CurrentState != 3) return;      // a main screen that FM makes first, with this one to come over it: not one that was seen
+            Places(top); if (On) Leave(top, now);
+        }
+        catch (Exception x) { Fail(x); }
     }
     // What is known of a page that has just come, by FM's own number for the visit
     internal static (string Key, uint Number) About(VisualElement page)
@@ -215,8 +233,8 @@ internal static class PagePicture
     private static Pic Kept(string key)
     {
         if (key == null || Pics.Find(p => p.Key == key) is not { } pic) return null;
-        if (Fits(pic) && !NewsSite.Old(pic.Name, pic.Day, _day) && !PagePictureRule.Old(pic.Name, pic.Day, _day, pic.Team, _team)) return pic;
-        Free(pic); return null;
+        if (!pic.Old && Fits(pic) && !NewsSite.Old(pic.Name, pic.Day, _day) && !PagePictureRule.Old(pic.Name, pic.Day, _day, pic.Team, _team)) return pic;
+        if (pic != _up) Free(pic); return null;
     }
 
     // The page that is left, as it is now: what is on the screen in this moment is the last thing that was seen of it
@@ -594,7 +612,7 @@ internal static class PagePicture
             var top = Top();
             if (top == null) { _still = now; return; }
             if (top.Pointer != _top) { _top = top.Pointer; _still = now; _fresh = -1f; _comes = false; return; }
-            if (Of(top) is not { } page || !PagePictureRule.Due(now - _still, _fresh < 0f ? -1f : now - _fresh, _comes)) return;
+            if (Of(top) is not { } page || !PagePictureRule.Due(now - _still, _fresh < 0f ? -1f : now - _fresh, _comes) && !PagePictureRule.Scrolled(_wheel, _fresh, now)) return;
             if (page.Key == null && !page.Asked) Look(page);
             if (page.Key == null || Covered() || RailFold.Open) return;     // not with the open list over it
             _comes = false; _fresh = now;
@@ -602,6 +620,10 @@ internal static class PagePicture
         }
         catch (Exception x) { Fail(x); }
     }
+
+    // In every frame: was something scrolled? The picture of the page is of before that then
+    internal static void Frame() { try { if (UnityEngine.InputSystem.Mouse.current is { } m && m.scroll.ReadValue().y != 0f) _wheel = Now; } catch { } }
+    private static float _wheel = -100f;
 
     // A page that came without being asked for as all others are, out of a bookmark: by what FM has noted of it for its Back button
     private static void Look(Page page)
@@ -628,6 +650,7 @@ internal static class PagePicture
             Known[page.Number] = page.Key;
         }
         if (!PageShot.Proven) BlackBox.Made("pagepicture");          // once they are, a crash after one is something else's
+        if (Pics.Find(p => p.Key == page.Key) is { } old) old.Old = false;      // it is taken anew
         var pic = Kept(page.Key);
         if (pic == null)
         {
@@ -640,7 +663,7 @@ internal static class PagePicture
         pic.Was = PageShot.Take(screen, d, pic.Of); pic.Name = page.Name; pic.Day = _day; pic.Team = _team; pic.Taken = _tookAt = now; _lately = pic;
         if (pic.Bar == null || !Rail.MouseOnStrip) Bar(pic, screen);       // not with the tab lit that is just being pressed
         if (PageShot.Off is { } why) { _broken = true; Clear("no good"); Note("off for this session: " + why); return; }
-        try { pic.Left = PageLeft.Of(element); } catch (Exception x) { pic.Left = null; Unlike("how a page was left can't be read: " + Hover.FirstLine(x.Message)); }
+        pic.Old = false; try { pic.Left = PageLeft.Of(element); } catch (Exception x) { pic.Left = null; Unlike("how a page was left can't be read: " + Hover.FirstLine(x.Message)); }
         if (pic.Left?.Strays(page.Key) == true) { Free(pic); return; }
         if (_takes++ < 40) Note($"{page.Key}: a picture of #{page.Name}{(pic.Left is { Any: true } l ? $" ({l.Said})" : "")} in {(Now - began) * 1000:0.0} ms; {Pics.Count} kept");
     }

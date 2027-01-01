@@ -94,8 +94,8 @@ internal sealed class SearchRules
         return s.StartsWith("SI.", StringComparison.Ordinal) || s.StartsWith("Il2Cpp", StringComparison.Ordinal) ? "" : s;
     }
 
-    // "2 / 4" of a choice of FM's "Match", or its figure. null: neither
-    internal static int? Match(TypedValue v) => (AttributeGroups.MatchOf(Words(v)) is { } n ? n.Need : Fm.Num(v) is { } d && d is > 0 and < 100 ? (int)d : null);
+    // "2 / 4" of a choice of FM's "Match", or its figure. null: neither, or under 1 (EditSearchMatch)
+    internal static int? Match(TypedValue v) => (AttributeGroups.MatchOf(Words(v)) is { } n ? n.Need > 0 ? n.Need : null : Fm.Num(v) is { } d && d is > 0 and < 100 ? (int)d : null);
 }
 
 // The groups of searches, kept in BepInEx's config folder: outlier-search-groups.txt, a line a search, the newest first. FM keeps its searches

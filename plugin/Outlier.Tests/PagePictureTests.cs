@@ -163,6 +163,14 @@ public class PagePictureTests
         Assert.InRange(a[^1].At, PagePictureRule.Idle, PagePictureRule.Idle + 2 * F);
     }
 
+    // After 0.56.0: as the page has been scrolled and stands, and only then
+    [Theory]
+    [InlineData(10f, 8f, 10.05f, false)]     // it still moves
+    [InlineData(10f, 8f, 10.2f, true)]
+    [InlineData(10f, 10.2f, 12f, false)]     // taken since
+    [InlineData(10f, -1f, 12f, false)]       // none was taken yet: as ever
+    public void One_more_as_the_page_was_scrolled(float wheel, float taken, float now, bool due) => Assert.Equal(due, PagePictureRule.Scrolled(wheel, taken, now));
+
     [Fact]
     public void One_is_taken_once_the_page_has_come_to_rest_and_again_as_the_mouse_comes_to_the_list()
     {
