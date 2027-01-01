@@ -44,6 +44,7 @@ internal static class PageKeep
     private sealed class One { public Panel P; public IntPtr At; public uint Number; public Own Of; public Info Info; public string Over; public float Since, None; public (int, int, int, bool) Room; }
 
     private static readonly List<One> Kept = new();
+    internal static int Count => Kept.Count + Going.Count;
     // One that is being taken apart, a step at a time
     private sealed class Leaving { public One K; public string Why; public int Step, Faults; public float At; public double Ms, Most; public PanelManager Pm; public VisualElement Root; }
     private static readonly List<Leaving> Going = new();
@@ -490,6 +491,7 @@ internal static class PageKeep
         {
             if (_more && ContinueCard.Comes) { }                                                              // DayGoes, in a moment
             else if (PageKeepRule.Hurries(_more, State())) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
+            else if (MatchDay.InTalk && now - Going[0].At < PageKeepRule.Lingers) { }                          // 30 to 40 ms at a time: not while talks are clicked through
             else if (Going[0] is { } l && (PageKeepRule.MayGo(_more, Calm, now - _touched, now - l.At) || _more && l.Step == 1 && Twice(l.K.P))) Step(l);
         }
         if (Kept.Count == 0 && _back == null) return;

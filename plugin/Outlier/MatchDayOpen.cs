@@ -11,6 +11,8 @@ namespace Outlier;
 // the club's name pushing the title aside; the faces 78 to 270 ms after that. A window moved with FM's own opening besides, a frame behind it.
 //  * FM's panel, its bar and ours in it, is out of sight until all of that is there (OpeningRule), and then fades in once. What was on the screen stays until then.
 //  * An agent's window that FM opens anew after an answer: the old one stays, and the new one goes on in it (Takes).
+//  * A window of its own doesn't wait for FM's, whose opening takes 250 ms (owner 1 Jan 2027, on 0.55: "Stuttery and make you feel like the game is going to crash"; in his logs 39 of
+//    39 stood ready, unseen, until that was over, 0.2 s each): it lies over everything as soon as its words are there, and goes into FM's panel once that stands (Loosed, Lands).
 //  * Whatever fails, it is on the screen after OpeningRule.Cap; a page left to FM comes at once.
 // Log: "matchday: ... on the screen".
 internal static partial class MatchDay
@@ -24,7 +26,7 @@ internal static partial class MatchDay
     {
         // (between two windows of one talk there is nothing to fade: the one before is as it was)
         // (nor under a picture of what was on the screen: that one fades away over it)
-        p.Held = Fade.Hold(p.Panel, () => Open(p), OpeningRule.Cap, _staying != null || PagePicture.Entering(p.Panel) ? 0.001f : OpeningRule.FadeIn, true);
+        p.Held = Fade.Hold(p.Panel, () => Open(p), OpeningRule.Cap, p.Window || _staying != null || PagePicture.Entering(p.Panel) ? 0.001f : OpeningRule.FadeIn, true);
         if (!p.Held && _notes < 300) Note($"{Name(p)}: FM's panel has an opacity of its own: not held");
     }
     // A panel of FM's for a talk that has the whole screen; and is that one ours? (PageStay)
@@ -36,8 +38,8 @@ internal static partial class MatchDay
     {
         float now = Time.realtimeSinceStartup; bool gone = _p != p;
         if (!gone && !p.Shown) return false;
-        bool ready = OpeningRule.Ready(gone, p.Shown, p.Bared is not { At: >= 0 } b || b.Drawn, gone || p.Took || Faces.All(p.Host), gone || Rests(p), now - p.ShownAt);
-        if (ready && !gone && _notes < 300) Note($"{Name(p)}: on the screen {(now - p.From) * 1000:0} ms after FM's, {(now - p.ShownAt) * 1000:0} ms after its words");
+        bool ready = OpeningRule.Ready(gone, p.Shown, p.Bared is not { At: >= 0 } b || b.Drawn, gone || p.Loose || Faces.All(p.Host), gone || Rests(p), now - p.ShownAt);
+        if (ready && !gone && !p.Loose && _notes < 300) Note($"{Name(p)}: on the screen {(now - p.From) * 1000:0} ms after FM's, {(now - p.ShownAt) * 1000:0} ms after its words");
         return ready;
     }
     // FM moves a window as it opens
@@ -46,7 +48,7 @@ internal static partial class MatchDay
     // The window goes, and FM may open the next one in its place: it stays on the screen as a picture of itself
     private static bool Stays(Page p)
     {
-        if (p.Host == null || _r is not { } r || !OpeningRule.Stays(p.Window, p.Shown, p.Shutting, r.Now.Done, Time.realtimeSinceStartup - p.PressedAt) || Coming && !p.Took) return false;
+        if (p.Host == null || _r is not { } r || !OpeningRule.Stays(p.Window, p.Shown, p.Shutting, r.Now.Done, Time.realtimeSinceStartup - p.PressedAt) || Coming && !p.Loose) return false;
         try
         {
             if (p.Root?.panel == null) return false;
@@ -62,6 +64,22 @@ internal static partial class MatchDay
     {
         if (!p.Window || _staying is not { View: { } view } w || System.Math.Abs(w.K - k) > 0.002f || w.Host?.panel == null) return false;
         _staying = null; p.Host = w.Host; p.Behind = w.Behind; p.View = view; p.W = w.Size.x; p.H = w.Size.y; p.K = k; p.Top = 0; p.Took = p.Loose = p.Framed = true; return true;
+    }
+    // A window's first one: over everything as well, unseen until it is made
+    private static void Loosed(Page p)
+    {
+        var root = p.Root; p.Behind = Behind(); p.Loose = p.ComesIn = true; p.At = new Vector2(float.MinValue, 0); Seen(p, 0);
+        Behind(p.Behind, 0, 0, root); root.hierarchy.Add(p.Behind); root.hierarchy.Add(p.Host); Centred(p);
+    }
+    private static void Seen(Page p, float a) { p.Host.style.opacity = a; if (p.ComesIn && p.Behind != null) p.Behind.style.opacity = a; }
+
+    // How long each frame was for a while after something, in the log: a freeze that isn't ours can only be told from what FM did then
+    private static (string Of, float Till, System.Collections.Generic.List<int> Ms)? _after; private static int _timed;
+    private static void Times(Page p, string when) { if (_after != null || _timed >= 60) return; _timed++; _after = ($"{Name(p)}: frames {when}", Time.realtimeSinceStartup + 0.45f, new()); }
+    internal static void Timed()
+    {
+        if (_after is not { } t) return; t.Ms.Add((int)(Time.unscaledDeltaTime * 1000 + 0.5f)); if (Time.realtimeSinceStartup < t.Till) return; _after = null;
+        int most = 0; foreach (int ms in t.Ms) most = System.Math.Max(most, ms); if (most >= 40) Out.Line($"matchday: {t.Of}: {string.Join(" ", t.Ms)}; {PageKeep.Count} pages kept");
     }
     private static void Lands(Page p)
     {

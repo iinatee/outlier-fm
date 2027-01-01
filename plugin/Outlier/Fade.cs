@@ -360,6 +360,9 @@ internal static class Fade
         return true;
     }
 
+    // ... and how long its fade is to take, known only later
+    public static void Paced(VisualElement el, float dur) { foreach (var r in Runs) if (r.El.Pointer == el.Pointer && r.Ready != null) r.Dur = Enabled ? dur : 0.001f; }
+
     // After 0.50.0: something on a page that is on show already comes in where it belongs, at its own pace. It isn't part of what the page is waited for (There)
     public static bool HoldLater(VisualElement el, Func<bool> ready, float cap, float dur)
     {
