@@ -25,7 +25,7 @@ internal static class SaveLoad
         ("Loans", _ => Loans.NewSave()), ("Staff", _ => Staff.NewSave()), ("Youth", _ => Youth.NewSave()), ("Contracts", _ => Contracts.NewSave()),
         ("TransferHistory", _ => TransferHistory.NewSave()),
         ("ClubOurs", _ => ClubOurs.NewSave()), ("TeamHeat", _ => TeamHeat.NewSave()), ("LastMatchOpen", _ => LastMatchOpen.NewSave()), ("LastMatchMen", _ => LastMatchMen.NewSave()), ("ClubPage", _ => ClubPage.NewSave()),
-        ("ClubHistory", _ => ClubHistory.NewSave()), ("SaveCheck", _ => SaveCheck.NewSave()), ("RecruitPages", _ => RecruitPages.NewSave()), ("TrainingPages", _ => TrainingPages.NewSave()), ("FeedbackPage", _ => FeedbackPage.NewSave()),
+        ("ClubHistory", _ => ClubHistory.NewSave()), ("SaveCheck", _ => SaveCheck.NewSave()), ("RecruitPages", _ => RecruitPages.NewSave()), ("TrainingPages", _ => TrainingPages.NewSave()), ("PlannerPages", _ => PlannerPages.NewSave()), ("FeedbackPage", _ => FeedbackPage.NewSave()),
         ("ManagerPage", _ => ManagerPage.NewSave()), ("RecruitData", _ => RecruitData.NewSave()), ("FinanceWages", _ => FinanceWages.NewSave()), ("Negotiation", _ => Negotiation.NewSave()),
         ("Menus", _ => Menus.NewSave()), ("CompPage", _ => CompPage.NewSave()), ("TacticCheck", _ => TacticCheck.NewSave()), ("TacticStars", _ => TacticStars.NewSave()),
         ("OppReport", _ => OppReport.NewSave()), ("CompSite", _ => CompSite.NewSave()), ("CompTable", _ => CompTable.NewSave()), ("CompStats", _ => CompStats.NewSave()), ("OverTime", _ => OverTime.NewSave()),

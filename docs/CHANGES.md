@@ -100,6 +100,21 @@ The owner: "Can you add a data hub option to filter for periods of time, to for 
 - NOT PROVEN: how far back FM lists matches, its day of the yearly reset, minutes worked out from substitutions, which figures a past match answers, the time of it all in a long career; that an end can be dragged without the match under it being pressed.
 - Log: "seasonkeep:", "overtime:". Tests: `SeasonBookTests`, `OverTests`, `BarTabsRuleTests`. Pictures: `tools/club-preview`, "over". The code before it: 774ad63.
 
+## 1 Jan 2027: Squad Planner as Outlier's page (NOT YET SEEN IN GAME)
+
+The owner: "Can the squad planner UI be overhauled to be more fluid and intuitive also? It could be more fun and beneficial to use I feel", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] SquadPlannerPage = false. Current Best XI and Contracts are as they were.
+
+- **Pitch.** Every place of the tactic by itself, with its players in order, how good each is there in that season, and a gold border where somebody is missing. The gaps of all three seasons stand on their tabs. A gap's Find Players opens the recruitment page.
+- **Players are dragged** from any place to any other, in and out of the plan, and between seasons. While one is carried every place says how good they would be there, the best in green, and a line shows where they would go. Whoever changed places moves there.
+- **Beside the pitch** the chosen place in all three seasons, its players to put in order or take out, and who could be added: the squad, the shortlist, or what FM's assistant suggests. Create a Focus and Offer to Clubs are FM's own buttons.
+- **All Seasons** has the three plans beside one another, **List** everybody in one list with a choice of columns, and how those who are picked do in their roles.
+- **Undo** takes back every change, also a copied plan and the assistant's.
+- "Low ability" (the first choice has two and a half stars or fewer), "No cover" and "Nobody for this place" are our reading. A player whose contract is over before a season begins doesn't count for it.
+- **How FM is told** (`PlannerWrite`): FM's orders don't say for which season, tactic and position they are; FM takes them from its own page, which stands under ours. So that page is turned there first, nothing is sent unless it looks there, all three seasons are read again after every change, and what came out differently is put back once. Twice refused: FM's own page opens at the next change.
+- **Nothing stays open with FM** (`PlannerRead`): each part is let go once it is answered, and all of it as the page is left. Log: "planner page: left (...)" with the numbers.
+- `Fm.Hold` and `Fm.Live` (a value of FM's that can be written) are the same as in the mentoring fix; `Fm.Found` is where `Fm.Context` found its answer.
+- Files: `PlannerRule`, `PlannerPlan`, `PlannerList`, `PlannerRead`, `PlannerWrite`, `PlannerPages`. Tests: `PlannerTests`. Pictures: `tools/club-preview`, "planner". The code before it: 774ad63.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.

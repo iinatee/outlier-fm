@@ -213,7 +213,7 @@ internal static class Fade
         // 0.48.1: the pages known by their name before those a watch waits for (ClubWatch): it holds any page about a club for a moment, and none after it was asked
         // (0.48.0: Staff Offers never came up)
         bool club = false;
-        try { club = !proc && (MatchPast.Holds(element) || MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || CrewPages.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club = !proc && (MatchPast.Holds(element) || MatchDay.Opened(element) || PressPage.Opened(element) || PlannerPages.Opened(element) || StaffOffers.Opened(element) || CrewPages.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, Swift ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
@@ -544,7 +544,7 @@ internal static class Fade
     // After 0.51.0: a page of Outlier's own lies over all of this one and is drawn: what FM still does under it is seen by nobody
     internal static bool Ours(VisualElement page)
     {
-        try { return page != null && (RecruitPages.Fills(page) || TrainingPages.Fills(page)); } catch { return false; }
+        try { return page != null && (RecruitPages.Fills(page) || TrainingPages.Fills(page) || PlannerPages.Fills(page)); } catch { return false; }
     }
 
     // One frame of a held screen: true while it stays out of sight

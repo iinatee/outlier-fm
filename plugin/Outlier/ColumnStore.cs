@@ -12,7 +12,7 @@ internal static class ColumnStore
 {
     private static string FilePath => Path.Combine(Paths.ConfigPath, "outlier-columns.txt");
     // every list there is: a line of another stays in the file as it is
-    private static readonly string[] Lists = new[] { TrainingPeople.OfIndividual.Id, TrainingPeople.OfDevelopment.Id, FindPlan.OfFind.Id, TrainingPeople.OfIntensity.Id, DataCols.OfData.Id, OwnCols.OfContracts.Id, OwnCols.OfWages.Id, OwnCols.DealsIn.Id, OwnCols.DealsSold.Id, OwnCols.DealsLoan.Id, CompTablePlan.OfTable.Id }.Concat(CompStatsRule.AllLists.Select(l => l.Id)).ToArray();
+    private static readonly string[] Lists = new[] { TrainingPeople.OfIndividual.Id, TrainingPeople.OfDevelopment.Id, FindPlan.OfFind.Id, TrainingPeople.OfIntensity.Id, DataCols.OfData.Id, OwnCols.OfContracts.Id, OwnCols.OfWages.Id, OwnCols.DealsIn.Id, OwnCols.DealsSold.Id, OwnCols.DealsLoan.Id, CompTablePlan.OfTable.Id, PlannerPlan.OfPlan.Id, PlannerPlan.OfForm.Id }.Concat(CompStatsRule.AllLists.Select(l => l.Id)).ToArray();
     // In a file written since Individual Training comes with the OOP role in the place of Intensity (after 0.54.0): what it says of the two was chosen knowing that
     private const string Since = "# 2";
     private static ColumnBook _book; private static int _notes; private static void Note(string s) { if (_notes++ < 12) Out.Line("columns: " + s); }
