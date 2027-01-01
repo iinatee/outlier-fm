@@ -212,7 +212,7 @@ internal static class TrainingPages
         bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
         if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy && !Cols.Busy || now - s.DrawnAt > 0.25f))
         {
-            long t0 = Stopwatch.GetTimestamp(); L.Undo = s == Mentoring ? MentorWrite.Undos : TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = TrainingWrite.Said; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
+            long t0 = Stopwatch.GetTimestamp(); L.Undo = s == Mentoring ? MentorWrite.Undos : TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = TrainingWrite.Said; L.Refused = MentorWrite.Refused; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
             s.Stage.View.Show(s.Build(f, L, s.Stage.W, s.Stage.H)); s.Built = stamp == -1 ? 0 : stamp; s.DrawnAt = now; s.Spent += Us(t0);
         }
         long t1 = Stopwatch.GetTimestamp(); bool done = s.Stage.View.Pump(!s.Shown || pressed ? 12 : 2.5); if (!s.Shown) s.Spent += Us(t1); if (!done || s.Shown) return; s.Shown = true; _faults = 0;
@@ -288,6 +288,7 @@ internal static class TrainingPages
                     if (L.Cols.Version != was) ColumnStore.Save(list); break;
                 }
                 case "assign": TrainingWrite.Everyone(); break;
+                case "editor": L.Place = ""; MentorWrite.Failed = 0; MentorWrite.Refused = false; _away = s; s.Stage.ToFm(s.Back); break;      // (what FM didn't save, in its own editor)
                 case "focus": L.Man = of; L.Turn++; _goes = Time.realtimeSinceStartup; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
                 case "place": L.Place = of == L.Place ? "" : of; L.Held = MentorRule.At(L.Place) is { } to && to.Group < f.Groups.Count ? f.Groups[to.Group].Ids[to.Place] : ""; if (L.Only == "young") L.Only = ""; break;

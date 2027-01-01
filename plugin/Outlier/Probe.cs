@@ -553,6 +553,26 @@ internal static class Fm
         return (BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, cb), cb);
     }
 
+    // Something of FM's on a node of our own, so that what it has can be written as well as read, as FM's own elements do. A Request is no good for that: it is answered
+    // once and then let go, and the key it gives back is that of the thing asked about, not of what was asked (27.2.1, BindingUtils.Request: RequestBuilder.Root). Left with Leave.
+    public static Bindings.Key Hold(Bindings.Key under, TypedValue what)
+    {
+        var key = Child(under.IsValid() ? under : Bindings.RootKey, "olrheld", Bindings.NodeFlags.Temporary);
+        if (key.IsValid()) B.Set(ref key, what, Bindings.SetFlags.Default);
+        return key;
+    }
+
+    // What the thing on such a node says under a name, now and whenever it changes, until it is released. The key is that of the named value itself
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Live(Bindings.Key node, string name, Action<TypedValue> sink)
+    {
+        var ask = new Asked { Sink = sink };
+        Action<Bindings.Key, TypedValue> act = (_, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"live {name}: sink error {e.Message}"); } };
+        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = ask;
+        var span = Span(name);
+        return (B.Bind(ref node, ref span, ask.Owner, cb), cb);
+    }
+
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
     // CreateUniqueChild, tells nodes of one name apart by two digits, 00 to FF, and once those 256 stand under one parent it gives
     // none, without a word (27.2.1). A place (below) never goes by itself, so from 0.10.17 to 0.13.0 every ask that needs a name
@@ -694,8 +714,8 @@ internal static class Fm
     {
         while (GoneEarly.Count > 20000) GoneEarly.Dequeue();
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
-        Clear();
         for (int n = 0; n < 300 && ToRelease.Count > 0; n++) LetOne();
+        if (ToRelease.Count == 0) Clear();      // a place goes once nothing is open on it any more
     }
     private static void LetOne()
     {
