@@ -3,7 +3,7 @@
 
 /* Tabs: words with a line under the open one. FM's own look of these has three classes, so this has four */
 .olr-ige-tabs .buttongroup__button.buttongroup__button.buttongroup__button {
-    height: auto;
+    height: 42px;
     margin: 0 28px 0 0;
     padding: 3px 0 0 0;
     border-width: 0 0 3px 0;
@@ -12,6 +12,8 @@
     background-color: rgba(255, 255, 255, 0);
     align-items: center;
 }
+
+.olr-ige-pages .buttongroup__button.buttongroup__button.buttongroup__button.buttongroup__button { height: 54px; }
 
 .olr-ige-tabs .buttongroup__button .sitext.sitext.sitext {
     font-size: 17px;
@@ -24,20 +26,75 @@
 .olr-ige-tabs .buttongroup__button--active .sitext.sitext.sitext.sitext,
 .olr-ige-tabs .tab-button-segmented-selected .sitext.sitext.sitext.sitext { color: var(--olr-text); }
 
-/* Four lists in a line, under the three cards of a player's attributes */
-.olr-ige-small .olr-ige-picked,
-.olr-ige-small .olr-ige-slim { width: 370px; }
+/* The cards: as much wider than their line as there is between two, and a little so that three of them always fit. Where they share what a line
+   has left they end with it */
+.olr-ige-cards { margin-right: -16px; }
+.olr-ige-small { margin-right: -8px; }
 
-/* A record with more than a few fields has them beside each other, and so has the chosen part of a kit */
-.olr-ige-wide .olr-ige-fields,
-.olr-ige-kits .olr-ige-fields {
+/* A record's fields: under each other. With more than a few, and in the chosen part of a kit, beside each other. FM's own class has the rows of
+   such a list beside each other, so one that doesn't say how they stand is wrong */
+.olr-ige-fields.olr-ige-fields {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.olr-ige-wide .olr-ige-fields.olr-ige-fields,
+.olr-ige-kits .olr-ige-fields.olr-ige-fields {
     flex-direction: row;
     flex-wrap: wrap;
     margin-right: -54px;
 }
 
+.olr-ige-field { min-height: 42px; }
 .olr-ige-wide .olr-ige-field,
-.olr-ige-kits .olr-ige-field { margin-right: 54px; }
+.olr-ige-kits .olr-ige-field { margin-right: 52px; }
+.olr-ige-number { width: 84px; }
+
+/* A part of a card is one column, however many fields it has */
+.olr-ige-parts .olr-ige-wide .olr-ige-fields.olr-ige-fields {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    margin-right: 0;
+}
+
+.olr-ige-parts .olr-ige-wide .olr-ige-field { margin-right: 0; }
+
+/* A page of attributes: groups beside each other, which share what the card has left (21:9); four lists in a line under them (21:9); and the many roles
+   of a staff member as one more column of figures */
+.olr-ige-columns.olr-ige-columns {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.olr-ige-beside .olr-ige-columns.olr-ige-columns {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    margin-right: -24px;
+}
+
+.olr-ige-beside .olr-ige-columns > .wrapped-object-list-item.wrapped-object-list-item.wrapped-object-list-item { flex-grow: 1; }
+
+.olr-ige-beside .olr-ige-column { margin-right: 24px; }
+.olr-ige-small > .wrapped-object-list-item.wrapped-object-list-item.wrapped-object-list-item { flex-grow: 1; }
+
+.olr-ige-four .olr-ige-picked,
+.olr-ige-four .olr-ige-slim { width: 370px; }
+
+.olr-ige-small .olr-ige-long .olr-ige-fields.olr-ige-fields {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: 243px;
+    margin-right: 0;
+}
+
+.olr-ige-small .olr-ige-long .olr-ige-field {
+    min-height: 30px;
+    margin-right: 0;
+}
+
+.olr-ige-small .olr-ige-long .olr-ige-number { width: 42px; }
+.olr-ige-small .olr-ige-long .olr-ige-hint { display: none; }
 
 /* A list on a card: no circle before a line, the chosen one lit, some five lines before it scrolls */
 .olr-ige-rows { max-height: 182px; }
@@ -50,6 +107,8 @@
 
 .olr-ige-rows .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active { background-color: var(--olr-action); }
 .olr-ige-chosen { display: none; }
+.olr-ige-picked { min-height: 232px; }
+.olr-ige-parts .olr-ige-picked { min-height: 130px; }
 
 /* The parts of a kit: the list at the left, the chosen one's name and fields at its right, Add and Clear in the line of the kits */
 .olr-ige-kits .olr-ige-picked { flex-direction: row; }

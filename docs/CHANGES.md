@@ -88,6 +88,17 @@ The owner on 0.56.0. Plugin only, no new hook.
 - NOT PROVEN: how the last bit of scrolling feels.
 - Code: `LastMatchMen`, `LastMatch.Page`, `SquadArea.Rest`, `SquadAreaPlan.Settle`. Tests: `LastMatchMenTests`, `tests/test_lastmatch.py`. The code before it: 8693bb6.
 
+## 1 Jan 2027: The in-game editor laid out as it was drawn (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "This is worse and not like the drawing." Names of attributes ran down the page letter by letter over each other, cards that belong beside each other stood under each other, fields stood in two columns for three. Every page of the editor, 21:9 and 16:9. Templates and one sheet.
+
+- **Why.** The pages were checked in a browser, which doesn't have FM's rule for its lists: `.wrapped-object-list` puts rows beside each other and wraps them, each as wide as what is in it. An attribute's name takes a share of the width of its row, and a share of nothing is nothing. And what fitted to the last unit went on in a second line. Now every list says its direction, every row has a width, and a line has a few units to spare. Laid out again with the layout engine Unity uses: 0.56.0 shows the same faults there, this doesn't.
+- **Attributes** stand in columns under the name of their group, the two ability figures in one line above; Reputation and Hidden Attributes in one card beside them; a staff member's fourteen roles as one narrow column of figures. At 16:9 three columns, a fourth group under the first.
+- **Finances and Transfer Clauses** have parts of their own in FM (General, Other Income, Debt and Loans; five kinds of clause), which were a third row of buttons. They stand beside each other under their names, so both are cards as wide as the page. Add and Clear end with their list.
+- **How far a number may go** is "0 to 20" everywhere; amounts said "number#1 to number#2".
+- **The tabs** are as high as their strip, so the line under the open one lies on its edge.
+- One more of FM's unused templates is ours: `EditSessionClubRow` (`builder/taken.py`). Tests: `tests/test_ingameeditor.py`. Style budget 344,700 bytes, 1,748 selectors. The code before it: 8693bb6. Off: `AS_FM` in `builder/ingameeditor.py`.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.
