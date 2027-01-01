@@ -35,10 +35,12 @@ internal static class Display
         // the main pages at the left (owner 28 Dec 2026 15:22: "an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9")
         Side = new("SideList", "auto", ("auto", "By the screen"), ("expanded", "Expanded"), ("collapsed", "Collapsed")),
         // what the dugout says over the play (owner 29 Dec 2026 01:10: "Implement a setting to turn off dugout popups"); MatchNow.Quieted
-        Dugout = new("DugoutPopUps", "on", ("on", "On"), ("off", "Off"));
+        Dugout = new("DugoutPopUps", "on", ("on", "On"), ("off", "Off")),
+        // the frame of a player's picture on the Tactics pitch (owner 1 Jan 2027: "an option to change it to a rectangle to fit this commonly used style"); PitchFrame
+        Frame = new("PitchPictures", "circle", ("circle", "Circle"), ("rectangle", "Rectangle"));
     // Whether that list is whole. Until it is chosen: at 21:9 it is, at 16:9 (narrow) it is a strip of icons
     internal static bool SideWhole(bool narrow) => Side.Is("expanded") || Side.Is("auto") && !narrow;
-    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics, Side, Dugout };
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics, Side, Dugout, Frame };
 
     // ---- frames a second (owner 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
     // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz

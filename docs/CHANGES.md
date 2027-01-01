@@ -36,6 +36,14 @@ The owner on 0.55.0: "data scores seem bugged still - some just aren't showing".
 - `OtherLeagues` has a second pace: a league nobody on the screen waits for is read in quiet moments only.
 - Code: `RecruitScores`, `RecruitRule.ScoreCell` and `NextLeague`, `RecruitPages.Scores`, `OtherLeagues.For(seen)`. Log: "recruit: data scores of". Off with `[Views] Recruitment`. Tests: `RecruitRuleTests`, `ColumnTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: Player pictures on the Tactics pitch: a larger circle, or a rectangle (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Better. The circle framing the player could be slightly larger and an option to change it to a rectangle to fit this commonly used style", with a picture of 250 x 250 whose player stands on a light card of 179 x 222 with round corners and nothing round it. In a circle the card's edges show inside the frame. Gameworld bundle and plugin, no new hook.
+
+- **The circle** is 38 wide instead of 34 (`pitch.py`), which is all FM's rows allow: it starts where the box of the row above ends. The pencil, the card and the injury mark stay where they were; the mark out of ten in a match is 1 further right.
+- **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
+- The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

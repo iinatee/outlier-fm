@@ -297,6 +297,7 @@ internal static class Settings
             One(Display.Graphics, "How finely a match is drawn; lighter: half of FM's anti-aliasing and soft shadows worked out at half the size"),
             One(Display.Side, "The main pages at the left: the whole list, or a strip of icons that opens while the mouse is on it; auto: whole at 21:9, a strip at 16:9"),
             One(Display.Dugout, "The dugout's advice popping up over the play during a match; off: it is read in the Dugout panel"),
+            One(Display.Frame, "The frame of a player's picture on the Tactics pitch; rectangle: upright with rounded corners, for pictures that are cut that way themselves"),
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];

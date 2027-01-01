@@ -18,7 +18,7 @@ namespace Outlier;
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
 // clear), "scale:pct" (attr, training), "list" (the scale on show, back to standard), "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
-// "motion:off", "side:collapsed", "dugout:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
+// "motion:off", "frame:rectangle", "side:collapsed", "dugout:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
 internal static class PrefPlan
 {
     internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.",
@@ -79,7 +79,7 @@ internal static class PrefPlan
         float bh = h - Help - 6, x = ListW + Across, cw = Whole((w - x - Across - Side) / 2), right = w - Side - cw;
         Pages(page.Add(new Bx { Key = "pages", W = ListW, H = bh, Sig = Now }), bh, s);
         if (s.Page == List) Screens(page, x, w - x - Side, bh, s);
-        else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); var r = new Column(page, s, right, cw); Example(r, "example", 6, Display.RowOf(Row - 4), s, false); Side_(r, s); r.Next("match", "Match", Row).Choose(Dugout, DugoutHelp, Display.Dugout, "dugout"); }
+        else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); var r = new Column(page, s, right, cw); Example(r, "example", 6, Display.RowOf(Row - 4), s, false); Side_(r, s); r.Next("frame", "Tactics pitch", Row).Choose("Player pictures", "Rectangle suits pictures that are cut as an upright card.", Display.Frame, "frame"); r.Next("match", "Match", Row).Choose(Dugout, DugoutHelp, Display.Dugout, "dugout"); }
         else if (s.Page == Rating) { Sets(new Column(page, s, x, cw), s); Limits(new Column(page, s, right, cw), s); }
         else if (s.Page == Layout)
         {
