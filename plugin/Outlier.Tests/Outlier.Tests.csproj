@@ -111,6 +111,7 @@
     <Compile Include="../Outlier/AttributeGroups.cs" Link="Plugin/AttributeGroups.cs" />
     <Compile Include="../Outlier/EditSearchRule.cs" Link="Plugin/EditSearchRule.cs" />
     <Compile Include="../Outlier/GiveAgain.cs" Link="Plugin/GiveAgain.cs" />
+    <Compile Include="../Outlier/StillRule.cs" Link="Plugin/StillRule.cs" />
     <Compile Include="../Outlier/FmSearch.cs" Link="Plugin/FmSearch.cs" />
     <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />

@@ -61,6 +61,8 @@ internal static class EditSearchGroups
     private static float _scroll = -1f; private static bool _end;       // where the list stood before it was given anew; a group that was just added is at its end
 
     internal static bool On => _on;
+    internal static bool Asks => _menu != null;                  // its small list of numbers is open
+    internal static string Order { get; private set; } = "";     // of the rows, for EditSearchStill
     private static void Log(string s, bool always = false) { if (_lines++ < 30 || always) EditSearch.Tell("groups: " + s); }
 
     // FM's own list of the attributes, whether it or ours stands there
@@ -170,7 +172,13 @@ internal static class EditSearchGroups
     // ---- each look ----
 
     // each frame: what was pressed stands in its place with this one
-    internal static void Tick() { if (_on && _again) Round(); }
+    internal static void Tick()
+    {
+        if (!_on) return;
+        if (_again) Round();
+        if (!_on || !EditSearchStill.Settling) return;
+        try { Dress(); if (_scroll >= 0f) Scrolled(); } catch (Exception e) { Leave(Settings.FirstLine(e.Message)); }
+    }
 
     internal static void Look(float now)
     {
@@ -312,7 +320,7 @@ internal static class EditSearchGroups
         var groups = new int[n];
         for (int i = 0; i < n; i++) groups[i] = NameOf.TryGetValue(Key(_fms[i]), out string name) ? _g.GroupOf(name) : AttributeGroups.Must;      // one that is new is a must
         _order = AttributeGroups.Order(groups, _g.Any);
-        string what = _fms.Pointer + ":" + string.Join(",", _order.Select(o => o.Group + "/" + o.Row));
+        Order = string.Join(",", _order.Select(o => o.Group + "/" + o.Row)); string what = _fms.Pointer + ":" + Order;
         if (n == 0) { if (_ours != null) { _list.SetList(_fms); _ours = null; _given = ""; } return; }
         if (what == _given) { Dress(); return; }
         if (!_gives.More(now, Expand.Pressed))
@@ -321,7 +329,7 @@ internal static class EditSearchGroups
             Leave($"FM gives its list anew all the time, the last press was {now - Expand.Pressed:0.0} s ago: {_gives.Rest}"); _rests = true;
             return;
         }
-        float scroll = Scroll?.scrollOffset.y ?? 0f;
+        float scroll = EditSearchStill.Stands(_list) ?? Scroll?.scrollOffset.y ?? 0f;      // as it was before FM's came
         // a heading has the row of what stands under it
         var show = new int[_order.Count];
         for (int i = show.Length - 1; i >= 0; i--) show[i] = _order[i].Row >= 0 ? _order[i].Row : i + 1 < show.Length ? show[i + 1] : 0;

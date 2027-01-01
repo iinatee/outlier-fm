@@ -100,7 +100,7 @@ internal static class EditSearch
         EditSearchPanel.Drop();
         try { _cover?.RemoveFromHierarchy(); } catch { }
         Fm.Release(GroupHandles); Fm.Release(GroupNames); Fm.Release(SetHandles); Forget(); GroupAsks.Clear(); Array.Clear(Said);
-        EditSearchPitch.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
+        EditSearchPitch.Drop(); EditSearchStill.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
         _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
@@ -123,6 +123,8 @@ internal static class EditSearch
             _awake += Math.Clamp(now - _tick, 0f, Every); _tick = now;
             if (Asks.Count > 0 || Lines.Count > 0 || GroupAsks.Count > 0) Asking();
             EditSearchPanel.Tick(now); EditSearchGroups.Tick();
+            if (EditSearchStill.Settling) { EditSearchOwn.Tick(); Amounts(); None(now); }
+            EditSearchStill.Tick(now);
             if (now < _next && !EditSearchPitch.Changed) return;
             _next = now + (now - _at < 1f ? 0f : Every);
             Look(now);
@@ -152,13 +154,7 @@ internal static class EditSearch
             if (blank == f.Was) continue;
             f.Was = blank; f.Any.style.visibility = blank == 1 ? Visibility.Visible : Visibility.Hidden;
         }
-        foreach (var l in new[] { _conditions, _attributes })
-        {
-            if (l == null) continue;
-            int n = Count(l), none = n == 0 && stood || n == -1 && now - _at > 1f ? 1 : 0;      // -1: FM gave the list nothing, which can also mean not yet
-            if (none == l.Was) continue;
-            l.Was = none; l.None.style.visibility = none == 1 ? Visibility.Visible : Visibility.Hidden;
-        }
+        None(now);
         if (_conditions != null && stood && InAll is var set && set != _set) { _set = set; SetNow(); }
         if (_before >= 0) Pressed();
         if (_off || _add == null || !stood) return;
@@ -174,6 +170,19 @@ internal static class EditSearch
             else if (GroupNames.Count > 0 && Groups == Said.Length) Fm.Release(GroupNames);
         }
         catch (Exception e) { Again("it can't be read: " + Settings.FirstLine(e.Message)); }      // the pitch and the fields go on
+    }
+
+    // "None yet" in a half
+    private static void None(float now)
+    {
+        bool stood = now - _at > After;
+        foreach (var l in new[] { _conditions, _attributes })
+        {
+            if (l == null) continue;
+            int n = Count(l), none = n == 0 && stood || n == -1 && now - _at > 1f ? 1 : 0;      // -1: FM gave the list nothing, which can also mean not yet
+            if (none == l.Was) continue;
+            l.Was = none; l.None.style.visibility = none == 1 ? Visibility.Visible : Visibility.Hidden;
+        }
     }
 
     private static int Groups => Said.Count(g => g is { Left: 0 });      // those of FM's groups whose names are all here
@@ -208,7 +217,7 @@ internal static class EditSearch
         }
         bool both = _conditions != null && _attributes != null;
         _conditions ??= One("OlrConditions", "conditions-list"); _attributes ??= One("OlrAttributes", "attributes-list");
-        if (!both && _conditions != null && _attributes != null) { EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchMatch.Begin(_page, _attributes.Of); EditSearchGroups.Begin(_page, _attributes.Of); }
+        if (!both && _conditions != null && _attributes != null) { EditSearchStill.Begin(_page, _conditions.Of, _attributes.Of); EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchMatch.Begin(_page, _attributes.Of); EditSearchGroups.Begin(_page, _attributes.Of); }
         if (_add?.panel == null) _add = _page.Q("add-condition-variables", (string)null) is { } place ? First(place, 0) : null;
         if (_add != null) EditSearchPanel.Find(_page);
         if (_looked && !(Whole && !_shown)) return;
@@ -254,7 +263,7 @@ internal static class EditSearch
     }
 
     // the first words of a half: its title
-    private static TextElement Title(VisualElement e, int depth)
+    internal static TextElement Title(VisualElement e, int depth)
     {
         if (e == null) return null;
         if (e.TryCast<TextElement>() is { } t) return t;

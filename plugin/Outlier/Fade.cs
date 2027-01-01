@@ -99,6 +99,15 @@ internal static class Fade
         }
     }
 
+    // One of them lies over that part of the screen, and isn't a tooltip (EditSearchStill)
+    internal static bool MenuOver(Rect at)
+    {
+        if (Up.Count == 0) return false;
+        IntPtr tip = IntPtr.Zero; try { tip = Tooltip.Visuals.s_floatingElement?.Pointer ?? IntPtr.Zero; } catch { }
+        foreach (var f in Up) try { if (f.Pointer != tip && f.IsVisible && f.ContentContainer is { } c && c.panel != null && c.worldBound.Overlaps(at)) return true; } catch { }
+        return false;
+    }
+
     // What opens from FM's bar over a match stays as far from the side of the screen as the bar does: Shouts and Tweaks (owner 26 and 27 Dec 2026: "don't need to touch the side of the
     // screen", "Both still touch"). FM centres a menu under its button and then keeps it within its Root, a layer over the whole screen, less that layer's padding (FloatingElement.
     // ComputeLimits, ClampToLimits). So the layer gets the padding, and FM does the rest. ExcludeLeftPadding: the layer writes its own padding with every size it gets, but for that.

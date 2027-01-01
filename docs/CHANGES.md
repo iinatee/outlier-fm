@@ -22,6 +22,19 @@ The owner, on 0.57.0: "Some cut off attribute names. Could be cleaner I think."
 - **Questions to FM.** FM is asked about the staff once after a career is loaded, and from then on only while one of the pages is on the screen. Half a second after the page is left, and as Continue is pressed, everything still open is let go. Before, about 2,300 questions went to FM after every day, and about 5,600 more for the league in a career where a page had been opened. At the two slow Continues of 0.57.0's log the staff had been read to the end, so this isn't shown to be their cause.
 - Files: `CrewTeamPlan`, `CrewPlan`, `CrewPages`, `CrewRead`, `ContinueRun`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`, `tests/test_crew.py`.
 
+## 1 Jan 2027: Edit Search after 0.57.0: a change is seen in one step, and long conditions have room (NOT YET SEEN IN GAME)
+
+The owner on 0.57.0, of the conditions: "Really glitchy when selecting conditions. Should feel smoother." Plugin only, no new hook, no new style rule. Off: outlier.cfg, [Views] SteadyConditions = false.
+
+- **The cause.** FM brings both lists of a search anew with every change of any rule and fills every row of both again: names first, then the boxes, each when it is answered. Outlier's own list (conditions without the attributes, attributes in their groups) came right after FM's. So one condition emptied all rows and brought them back in two or three steps. The word before the first condition turned from "Where" to "And/Or" and back each time (in the log of 0.57.0), attributes with "Or" went and came, amounts took their width up to half a second later, and the list went back to its top.
+- **Now it is seen once.** In the frame a list comes the rows, their title and the line under the attributes are covered with a picture of themselves as they were in the frame before, and it goes when every row has its name and nothing in them has changed for two frames. That is about a tenth of a second at 60 frames, a third at the most when FM leaves a name out. Everything of Outlier's in the rows is put right under it. A change while it lasts is part of the same step.
+- **The mouse** goes through to the rows, but not when there are more or fewer of them now or another order: a second press on a bin would have taken the next condition away.
+- **The list stays where it was scrolled to**, and shows a condition that was just added.
+- **The first word** stays as FM last said it until FM has answered again.
+- **A long condition** ("Assistant manager's opinion of this player's best tactical role (In possession)") took three lines and was cut at the top and the foot of its row. A name has one line, or two in slightly smaller letters; what doesn't fit then is said shorter ("Assistant manager: best tactical role (In possession)"), with the whole name under the mouse. All 363 names fit in both shapes by FM's letters as they were measured on the owner's picture.
+- NOT PROVEN: how many frames FM takes for a row (the log says it: "editsearch: still: conditions: 5 rows stood still for 7 frames"). While a + is held so fast that the rows are never whole they stand still for 2.5 s, then are seen as FM fills them. Without pictures in a session (`PageShot`) nothing changes from 0.57.0 but the word, the names and the scrolling.
+- Files: `StillRule`, `EditSearchStill`, `EditSearchOwn`. Tests: `StillRuleTests`, `EditSearchRuleTests`. In the stand-in for FM adding, removing and moving a condition showed three changes before this and one now. The code before it: 774ad632.
+
 ## 1 Jan 2027: Key Findings has its squad data again (NOT YET SEEN IN GAME)
 
 The owner on 0.57.0: "I now can't scroll to squad data". Plugin only, no new hook.
