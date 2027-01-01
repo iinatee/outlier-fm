@@ -110,6 +110,10 @@ internal sealed class PagePictureRule
     // has just come to the list, and nothing was taken for that
     public static bool Due(float still, float taken, bool comes) => taken < 0f ? still >= Still || comes && still >= StillIn : comes && still >= StillIn && taken >= Again;
 
+    // And once more as the page has been scrolled and stands (after 0.56.0): over a name there is a card half a second later, and with that over it the press that leaves the page takes none
+    public const float Rolled = 0.12f;
+    public static bool Scrolled(float wheel, float taken, float now) => taken >= 0f && wheel > taken && now - wheel >= Rolled;
+
     // ---- whose page it is ------------------------------------------------------------------------------------------------------------------
 
     // The rows of the list (navigation.py) and FM's name for the page each opens. By these, not by which was pressed last: quickly through the list, the page of one

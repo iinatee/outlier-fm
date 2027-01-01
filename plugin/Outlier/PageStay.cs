@@ -77,6 +77,7 @@ internal static class PageStay
     {
         if ((int)__0 != Binding || __instance == null || PageKeep.Readies(__instance)) return;      // after 0.55.0: one made ready beside the screen (PageAhead), which Comes tells of once it is opened
         TabLists.Begins(__instance);
+        if ((int)__instance.CurrentState != Active && (__instance.hierarchy.parent?.name is "MenuBody" or "ReportBody" or "Report" || MatchDay.Whole(__instance.name))) PagePicture.Begins(__instance);      // after 0.56.0
         try { if (MatchDay.Whole(__instance.name) && (int)__instance.CurrentState != Active) { HomeTurn.Talks(); if (MatchDay.Comes(__instance.name) && PagePicture.Enters(__instance)) { Let(); return; } } }
         catch (Exception x) { Note("a talk's way in: " + Hover.FirstLine(x.Message)); }
         if (_broken) return;

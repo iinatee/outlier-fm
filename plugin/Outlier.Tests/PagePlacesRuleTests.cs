@@ -84,11 +84,49 @@ public class PagePlacesRuleTests
         Assert.Contains("L.Still = ", Source("TrainingPages.cs")); Assert.Contains("l.Turns", Source("TrainingPeople.cs")); Assert.DoesNotContain("l.Turn,", Source("TrainingPeople.cs"));
     }
 
+    // The owner on 0.56.0: "Same place highlighted, not same place scrolled." In the log every visit by Back said "put back" and no word of a list: a name on a page is a link, and FM opens what it
+    // leads to without a word to PanelManager.OnOpenPanelEvent, the only place it was noted in
+    [Fact]
+    public void A_page_that_is_left_by_a_name_on_it_is_noted_as_FM_begins_on_the_next()
+    {
+        string stay = Source("PageStay.cs"); int begins = stay.IndexOf("private static void Begins(", StringComparison.Ordinal), tells = stay.IndexOf("PagePicture.Begins(__instance)", StringComparison.Ordinal), broken = stay.IndexOf("if (_broken) return;", begins, StringComparison.Ordinal);
+        Assert.True(begins > 0 && tells > begins && tells < broken);      // also where the page that is left isn't held
+        string s = Source("PagePicture.cs"); int at = s.IndexOf("internal static void Begins(", StringComparison.Ordinal);
+        s = s[at..s.IndexOf("catch (Exception x)", at, StringComparison.Ordinal)];
+        Assert.Contains("Top(next)", s); Assert.Contains("Places(top);", s);
+        Assert.Contains("CurrentState != 3", s);      // Training is made under Individual Training, and is at its beginning still: that is not how it was left
+    }
+
+    [Fact]
+    public void A_picture_from_before_the_scrolling_is_not_shown()
+    {
+        (string, int) a = ("/olr-list men", 0), b = ("/olr-list traits", 0);
+        bool Same((string, int)[] l, float[] at, (string, int)[] m, float[] was) => PagePlacesRule.Same(l, at, m, was);
+        Assert.True(Same(new[] { a }, new[] { 300f }, new[] { a }, new[] { 301f }));
+        Assert.False(Same(new[] { a }, new[] { 300f }, new[] { a }, new[] { 240f }));
+        Assert.False(Same(new[] { a }, new[] { 300f }, Array.Empty<(string, int)>(), Array.Empty<float>()));      // it stood at its beginning
+        Assert.False(Same(Array.Empty<(string, int)>(), Array.Empty<float>(), new[] { a }, new[] { 300f }));
+        Assert.True(Same(new[] { a, b }, new[] { 300f, 20f }, new[] { b, a }, new[] { 20f, 300f }));
+        Assert.Contains("!pic.Old && Fits(pic)", Source("PagePicture.cs"));
+    }
+
+    // Its rows are made as far as it is to be scrolled before the page is shown
+    [Theory]
+    [InlineData("/unity-content-and-vertical-scroll-container/olr-list men individual name/olr-view", "olr-list men individual name", true)]
+    [InlineData("/unity-content-and-vertical-scroll-container/olr-list men individual name", "olr-list men individual name", true)]
+    [InlineData("/unity-content-and-vertical-scroll-container/olr-list men individual name", "olr-list men individual", false)]
+    [InlineData("/Body", "", false)]
+    public void Which_list_a_place_is(string place, string list, bool its)
+    {
+        Assert.Equal(its, PagePlacesRule.In(place, list));
+        Assert.Contains("PagePlaces.Ahead(sv.name)", Source("ClubView.cs"));
+    }
+
     [Fact]
     public void It_is_told_of_every_way_off_a_page_and_of_every_page_that_comes()
     {
         string s = Source("PagePicture.cs");
-        Assert.Equal(3, s.Split(" Places(top);").Length + s.Split(" Places(Top());").Length - 2);      // the list, whatever else FM is asked to open, Back
+        Assert.Equal(4, s.Split(" Places(top);").Length + s.Split(" Places(Top());").Length - 2);      // the list, whatever else FM is asked to open, Back, and what FM opens unasked
         Assert.Contains("PagePlaces.Came(", s); Assert.Contains("PagePlaces.Through(top)", s);
         Assert.Contains("PagePlaces.NewSave()", Source("SaveLoad.cs"));
     }

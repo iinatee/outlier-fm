@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Outlier;
 
@@ -43,6 +44,20 @@ internal sealed class PagePlacesRule
                 return;
         }
     }
+
+    // Two ways a page's lists were left: to the eye the same?
+    internal const float Near = 2f;
+    internal static bool Same(IReadOnlyList<(string Place, int Number)> a, IReadOnlyList<float> atA, IReadOnlyList<(string Place, int Number)> b, IReadOnlyList<float> atB)
+    {
+        bool Has(IReadOnlyList<(string, int)> of, IReadOnlyList<float> at, IReadOnlyList<(string, int)> to, IReadOnlyList<float> then)
+        {
+            for (int i = 0; i < of.Count; i++) { float was = 0f; for (int k = 0; k < to.Count; k++) if (to[k].Equals(of[i])) was = then[k]; if (Math.Abs(at[i] - was) > Near) return false; }
+            return true;
+        }
+        return Has(a, atA, b, atB) && Has(b, atB, a, atA);      // one that isn't named stood at its beginning
+    }
+    // Is this place the list of that name? (PageLeft.Lists: the names a list stands in, from the inside out)
+    internal static bool In(string place, string list) => !string.IsNullOrEmpty(list) && ((place ?? "") + "/").Contains("/" + list + "/", StringComparison.Ordinal);
 
     // Is what was kept of a page's lists good for this visit? back: FM's Back goes to that very visit. FM opens the fixtures at the next match, and News has other stories, once the game has gone on;
     // and what is new among the messages is at the top
