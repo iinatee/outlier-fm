@@ -250,7 +250,7 @@ internal static class Fade
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
-        try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
+        try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Scouting
         try { TrainingPages.Turned(__instance, index); } catch { }   // 0.49: Training > Overview
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
         try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of

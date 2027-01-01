@@ -9,20 +9,22 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
-// Scouting and Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
+// 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"). Since
+// the version after 0.55 two pages: Find Players with Compare and Scouts, in the place of Targets and Scouting (owner 1 Jan 2027: "I can't
+// understand why scouting and targets are two separate things", 16:31 "Build it as drawn"; the row Scouting of the side list), and
+// Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
 // 0.10.23 (owner 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
-//  * One reading serves all three. It is made once the career has loaded and again after a Continue, in quiet moments, a
+//  * One reading serves both. It is made once the career has loaded and again after a Continue, in quiet moments, a
 //    millisecond a frame: a page opens with everything on it. It is made again when something it says has changed in FM (a focus, the
 //    shortlist, the leagues of the data list: RecruitWhen), before a page is opened; a tile that says something else is made again.
 //  * The transfer offers and the budgets are read on their own, in a few frames (0.13, RecruitOffers).
 //  * A page opened before there is a reading fills as FM answers.
-//  * Targets is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
+//  * Scouting is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
 //  * Where a page doesn't fit (RecruitDraw.Fits), for a national team, or on a fault, FM's is shown.
 //
-// Read only. [Views] Recruitment.
+// Read only, but for what FM's own buttons do. [Views] Recruitment.
 internal static class RecruitPages
 {
     private const float Enough = 1.2f, HoldCap = 1.8f, FindCard = 1.5f, OldAfter = 10f;
@@ -180,7 +182,7 @@ internal static class RecruitPages
             Reads(now);
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
-            var f = _own?.F; bool shown = Shown(now);
+            var f = _own?.F; bool shown = Shown();
             Chosen(f, now, shown);
             Scores(f, now, shown);
             if (FindRead.Step(f, V, now, shown, HashCode.Combine(_change, RecruitStore.Version))) _change++;
@@ -231,7 +233,7 @@ internal static class RecruitPages
         if (s.Stage.Away || FmButton.Going(now)) return;          // (a button of FM's that was pressed is never taken away before FM has sent it on)
         var r = _own ?? _next;
         int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version, s != Deals ? HashCode.Combine(Cols.Version, RecruitStore.Version, RecruitStore.Waiting) : 0);
-        if (!s.Seen && now >= _rushUntil && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
+        if (!s.Seen && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
         if (!s.Shown && Awaits(s, r, now - s.At)) return;
         if (s.Built != stamp && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || r == _own || now - s.DrawnAt > 0.25f))
         {
@@ -241,7 +243,7 @@ internal static class RecruitPages
             s.Spent += Us(t0);
         }
         long t1 = Stopwatch.GetTimestamp();
-        bool done = s.Stage.View.Pump(!s.Shown || now < _rushUntil ? 12 : s.Seen ? 2.5 : 0.8);
+        bool done = s.Stage.View.Pump(!s.Shown ? 12 : s.Seen ? 2.5 : 0.8);
         if (!s.Shown) s.Spent += Us(t1);
         if (!done || s.Shown) return;
         s.Shown = true; _faults = 0;
@@ -250,7 +252,6 @@ internal static class RecruitPages
         static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
     }
     private static Recruiting _nobody = new();         // for as long as there is no reading
-    private static float _rushUntil;
 
     // A page that would be drawn, and then again a moment later with what FM is about to say, is kept back for that moment
     private static bool Awaits(Slot s, RecruitRead r, float since)
@@ -305,7 +306,7 @@ internal static class RecruitPages
     private static bool _quick, _more;                 // the reading under way is for a page that waits for it; it has what the data list has got since
     private static bool Better => _next != null ? _more : When.Behind && !RecruitStore.Waiting;      // than what is on the pages, in a moment
     private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
-    private static bool Shown(float now) => Find.Seen && !Find.Stage.Away || Reports.Seen && !Reports.Stage.Away;
+    private static bool Shown() => Find.Seen && !Find.Stage.Away || Reports.Seen && !Reports.Stage.Away;
     // For the leagues picked (RecruitStore): they are read ahead for this page too, and at a page's pace while it is open
     internal static bool FindUp => !_broken && (Up(Find) || Up(Reports));
     internal static bool Leagues => Wanted && (V.Find.From & Src.Leagues) != 0;
@@ -477,7 +478,7 @@ internal static class RecruitPages
             {
                 case "fm": s.Stage.ToFm(s.Back); return;
                 case "go":
-                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Targets" => Rail.Press("RecruitmentButton"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
+                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
                     return;
                 case "act":                                               // FM makes no button for it here: its own page then
                     if (!Rail.PressTab(of == RecruitDraw.Do.Range.ToString(Sheet.Inv) ? "Scouting Range" : "Recruitment Focus", -1)) Note("no way to FM's page for it in the tabs");
@@ -504,6 +505,13 @@ internal static class RecruitPages
             _change++;
         }
         catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
+    }
+
+    // A way in from another page: this part of it, and nothing left open from the last visit
+    internal static bool Open(string tab)
+    {
+        if (!_broken && V.Find.Tab != tab) { V.Find.Tab = tab; V.Find.Open = ""; V.Pick.Open = false; _change++; }
+        return Rail.Press("RecruitmentButton");
     }
 
     // What is chosen on Find Players, kept between sessions (Settings)

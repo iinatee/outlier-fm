@@ -202,7 +202,7 @@ internal static class FindRead
     private static void Begin(Recruiting f, Man m, float now, long until)
     {
         var p = m.P;
-        if (m.Src == null && (p.P.Ref is not Il2CppSystem.Object o || (m.Src = Fm.AsTyped(o)) == null)) { p.More.In = true; return; }
+        if (m.Src == null && (p.P.Ref is not Il2CppSystem.Object o || (m.Src = Fm.AsTyped(o)) == null)) { p.More.In = true; _men++; return; }      // (counted: the list is looked at once more, and is whole without this one)
         _at ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true);
         var a = m.A = new ClubAsk("find player") { At = _at }; var d = m.D; var src = m.Src;
         Open.Add(m); _men++;
@@ -290,7 +290,8 @@ internal static class FindRead
         _roleAt = _roleStage = now; _stage = 1; _next = new(); _tactic = null; var a = _r = new ClubAsk("find roles");
         a.At = Names(("inpossession", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
         // FM's own list of those you aren't interested in, which its player menu puts them on
-        a.List(ClubOurs.Human, "NotInterestedList", rows => { foreach (var r in rows) a.Ask(r, "Name", x => { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)), id = Faces.Id(raw, s) ?? ""; if (id == "") return; _private.Add(s); if (!q.Back.Contains(id) && q.Fms.Add(id)) _news = true; }, false); }, false, null, 120);
+        _refused = null; _refusedOf = q;
+        a.List(ClubOurs.Human, "NotInterestedList", rows => { var l = _refused = new HashSet<string>(); foreach (var r in rows) a.Ask(r, "Name", x => { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)), id = Faces.Id(raw, s) ?? ""; if (id == "") return; _private.Add(s); l.Add(id); }, false); }, false, null, 120);
         a.Ask(ClubOurs.Team, "Tactic", v =>
         {
             if (_tactic != null || v.Get() == null) return;
@@ -324,7 +325,7 @@ internal static class FindRead
         switch (_stage)
         {
             case 1:
-                _asks += _r.Count; _r.End(); _r = null; if (_private.Count > 0) { Out.AddPrivate(_private.Distinct().ToList()); _private.Clear(); }
+                _asks += _r.Count; _r.End(); _r = null; Refused(); if (_private.Count > 0) { Out.AddPrivate(_private.Distinct().ToList()); _private.Clear(); }
                 if (_next.Count(s => s.Slot >= 0 && s.Where[0] + s.Where[1] != 0) < 8) { if (_seats.Count == 0) Note($"the tactic's places didn't come ({_next.Count}): roles by position only"); _seats.Add(new Seat()); if (_seats.Count > 1) _seats.RemoveAt(1); return; }
                 _seats.Clear(); _seats.AddRange(_next); _stage = 2; _r = new ClubAsk("find roles") { At = Names() };
                 // what else can be played in each of our positions: asked of the first place in it
@@ -342,6 +343,16 @@ internal static class FindRead
                 Say(f, with); return;
         }
     }
+    // FM's list as it is now: who was taken off it there is looked at again here
+    private static HashSet<string> _refused; private static FindView _refusedOf;
+    private static void Refused()
+    {
+        if (_refused == null || _refusedOf == null) return;
+        var q = _refusedOf; q.Back.IntersectWith(_refused); _refused.ExceptWith(q.Back);
+        if (!q.Fms.SetEquals(_refused)) { q.Fms.Clear(); q.Fms.UnionWith(_refused); _news = true; }
+        _refused = null;
+    }
+
     private static string _said = "";
     private static void Say(Recruiting f, int with)
     {

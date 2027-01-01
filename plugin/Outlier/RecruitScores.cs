@@ -17,7 +17,7 @@ namespace Outlier;
 //  2. then league by league (RecruitRule.NextLeague: the one chosen first) the players' figures and, from OtherLeagues, whom they
 //     are ranked against. One league at a time: OtherLeagues keeps only so many that are in no list.
 //
-// In quiet moments a millisecond a frame; while Targets or Scouting is on the screen as much as a hover card's own read.
+// In quiet moments a millisecond a frame; while Find Players is on the screen as much as a hover card's own read.
 // A score is kept for the save and stays on the page until a newer one is there: it is read anew once our league was.
 internal static class RecruitScores
 {
@@ -67,7 +67,7 @@ internal static class RecruitScores
         return some;
     }
 
-    // Each frame. shown: Targets or Scouting is on the screen. True: there is something new to draw
+    // Each frame. shown: Find Players is on the screen. True: there is something new to draw
     internal static bool Step(Recruiting f, float now, bool shown, string sel, string pos)
     {
         float dt = Math.Min(now - _last, 0.1f); _last = now;

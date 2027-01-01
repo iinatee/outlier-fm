@@ -81,7 +81,7 @@ internal static class Probe
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
             Run("training", PTrainingPages, t);   // 0.49: Training's pages
-            Run("recruit", PRecruitPages, t);   // 0.10.22: Targets, Scouting and Deals
+            Run("recruit", PRecruitPages, t);   // 0.10.22: Scouting (Find Players) and Transfers
             Run("feedback", PFeedback, t);   // 0.12: Club Vision > Performance Feedback
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
             Run("oppreport", POppReport, t);   // after 0.11: that Overview as one page of Outlier's

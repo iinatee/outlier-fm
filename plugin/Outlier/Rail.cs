@@ -15,7 +15,7 @@ namespace Outlier;
 //    which makes the bar one row high and starts every page right of the list. Matches, team selection and full-screen
 //    pages have other title bars: there the class goes and FM's pages take the whole width again.
 //  * Squad opens on First Team (it opens on FM's overview tiles otherwise). FM has a setting for this (its start pages); a
-//    choice made there wins. For FM's old Recruitment tab that setting no longer counts (0.10.22): its page is Targets, and
+//    choice made there wins. For FM's old Recruitment tab that setting no longer counts (0.10.22): its page is Scouting, and
 //    the pages it could be set to are rows of the list themselves.
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
 //  * Messages: how many are unread, in a small red pill (0.10.23). The only figure beside a row: the grey ones (players, next match,

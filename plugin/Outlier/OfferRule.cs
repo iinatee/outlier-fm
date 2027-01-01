@@ -368,7 +368,7 @@ internal abstract class AnswerDesk
     internal abstract bool Pressed(float now, FmAct act, bool can, bool going, int held);      // it went to FM. True: the page says so from now on
 }
 
-// When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was
+// When the reading behind Find Players is made again. Until 0.13 it was made again once a page was opened and the one there was
 // old: The owner 23 Dec 04:45 "targets is slow to load" was 42 players from before more leagues were ticked, and 69 in their place 3.4 s
 // later. Now it is made again when what it comes from has changed, before a page is opened.
 internal sealed class RecruitWhen

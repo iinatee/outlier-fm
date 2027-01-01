@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// The recruitment pages (Targets, Scouting, Deals; the owner 22 Dec 2026 22:28 "a complete recruitment overhaul",
+// The recruitment pages (Find Players, Transfers; the owner 22 Dec 2026 22:28 "a complete recruitment overhaul",
 // 22:44 "Build it as drawn"): what is known, free of Unity and FM types. RecruitRead.cs fills it from FM, RecruitRule.cs says
 // what follows from it, and the three plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
 //

@@ -68,34 +68,6 @@ public class RecruitRuleTests
     }
 
     [Fact]
-    public void WorthSaysWhatIsKnownAndNothingElse()
-    {
-        var f = Recruits.Full(); var dm = f.Of("DM");
-        var rows = RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today);
-        Assert.Equal(new[] { "Data score", "Ability", "Price", "Wage", "Contract", "Minutes", "Age" }, rows.Select(r => r.Label));
-        Assert.Equal("76, best of 4", rows[0].Fact); Assert.Equal("Better", rows[0].Word);
-        Assert.Equal("Needs report", rows[1].Word);
-        Assert.Equal("\u00a36.83M over", rows[2].Word); Assert.Equal(DealRule.Tone.Bad, rows[2].Tone);
-        Assert.Equal("To June 2035", rows[4].Fact); Assert.Equal("Some time left", rows[4].Word);
-        // the budget as FM's Finances say it
-        f.Purse.Transfer = 151599410;
-        Assert.Contains(("Transfer budget", "\u00a3151M"), RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today)[2].Tip);
-        var bare = Recruits.Sparse(); bare.Found[0].Mins = double.NaN;
-        rows = RecruitRule.Worth(bare.Of("ST"), bare.Found[0], bare.Purse, bare.Today);
-        Assert.All(rows.Where(r => r.Label != "Ability"), r => Assert.Equal(DealRule.Tone.None, r.Tone));
-    }
-
-    [Theory]
-    [InlineData("Not for sale", "Not for sale")] [InlineData("", "Value not known")] [InlineData("-", "Value not known")]
-    public void APriceThatIsNoAmountIsFmsOwnWord(string fm, string said)
-    {
-        var f = Recruits.Full(); var dm = f.Of("DM"); var p = dm.Targets.First(t => t.Score == 76);
-        p.Lo = p.Hi = double.NaN; p.ValueText = fm;
-        var r = RecruitRule.Worth(dm, p, f.Purse, f.Today).First(x => x.Label == "Price");
-        Assert.Equal((said, "", DealRule.Tone.None), (r.Fact, r.Word, r.Tone));
-    }
-
-    [Fact]
     public void DealsGoThroughFourStages()
     {
         Assert.Equal(0, RecruitRule.Stage("Waiting for a response from the club")); Assert.Equal(1, RecruitRule.Stage("Offer accepted"));

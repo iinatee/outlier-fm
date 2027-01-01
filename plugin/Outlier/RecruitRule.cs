@@ -8,7 +8,7 @@ namespace Outlier;
 
 // What follows from the facts of the recruitment pages: which positions need someone and why, who is a target, how a target
 // stands beside ours, what a contract means for the seasons to come, what to sort out. No Unity or FM types (tests:
-// RecruitRuleTests). Judgements of a deal are DealRule's, so that Targets and the talks page say the same of a player.
+// RecruitRuleTests). Judgements of a deal are DealRule's, so that Find Players and the talks page say the same of a player.
 internal static class RecruitRule
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -297,82 +297,6 @@ internal static class RecruitRule
         return s;
     }
     internal static Standing Among(Need n, Prospect p) => Among(n, p, false) ?? Among(n, p, true);
-
-    internal sealed class Row { public string Label = "", Fact = "", Word = ""; public Tone Tone; public Standing Strip; public List<(string, string)> Tip = new(); }
-
-    // "Is It Worth It?"
-    internal static List<Row> Worth(Need n, Prospect p, Purse purse, (int Year, int Month, int Day) today)
-    {
-        var l = new List<Row>();
-        Row Add(string label, string fact, string word, Tone tone, Standing strip = null) { var r = new Row { Label = label, Fact = fact, Word = word, Tone = tone, Strip = strip }; l.Add(r); return r; }
-        static string Place(Standing s) => s.Place == 1 ? $"best of {s.Of}" : $"{OfferFigures.Nth(s.Place)} of {s.Of}";
-        static (string, Tone) Beside(Line x, bool later) => x.Tone switch
-        {
-            Tone.Great or Tone.Good => ("Better", x.Tone), Tone.Fair => ("Similar", Tone.Fair), Tone.None => ("", Tone.None), _ => (later ? "Worse now" : "Worse", x.Tone),
-        };
-
-        var ours = n.Own.Where(o => !o.LoanOut).ToList();
-        var data = Among(n, p, false);
-        if (!p.HasData) Add("Data score", NoScore(p), "", Tone.None).Tip.Add(("", ScoreCell(p).Why));
-        else
-        {
-            var x = Quality(p.Score, ours.Where(o => o.HasData).Select(o => (double)o.Score).ToList(), p.League, "", false);
-            var (w, t) = Beside(x, false);
-            var r = Add("Data score", data == null ? p.Score.ToString(Inv) : $"{p.Score}, {Place(data)}", data == null ? "" : w, data == null ? Tone.None : t, data);
-            if (p.League != "") r.Tip.Add(("Against", $"{p.Peers} players of the position in {p.League}"));
-        }
-        var stars = Among(n, p, true);
-        if (!p.Now.Known) Add("Ability", p.Scouted ? "Being scouted" : "Not scouted yet", p.Scouted ? "" : "Needs report", p.Scouted ? Tone.None : Tone.Fair);
-        else
-        {
-            double room = p.Could.Known ? p.Could.Value - p.Now.Value : double.NaN;
-            var (w, t) = Beside(Ability(p.Now.Value, ours.Select(o => o.Now.Value).ToList(), false), room >= 1);
-            var r = Add("Ability", StarText(p.Now.Value) + (double.IsNaN(room) ? "" : room >= 0.5 ? $", could be {p.Could.Value.ToString("0.#", Inv)}" : ", no potential left"), stars == null ? "" : w, stars == null ? Tone.None : t, stars);
-            if (stars != null) r.Tip.Add(("Compared with yours", Place(stars)));
-        }
-        if (double.IsNaN(p.Value)) Add("Price", Unpriced(p), "", Tone.None);
-        else
-        {
-            double low = double.IsNaN(p.Lo) ? p.Hi : p.Lo, over = low - purse.Transfer;
-            string fact = p.ValueText != "" ? p.ValueText : Money(p.Value, purse.Sign);
-            if (double.IsNaN(purse.Transfer)) Add("Price", fact, "", Tone.None);
-            else Add("Price", fact, over <= 0 ? "In budget" : $"{Money(over, purse.Sign)} over", over <= 0 ? Tone.Good : Tone.Bad).Tip.Add(("Transfer budget", Money(purse.Transfer, purse.Sign)));
-        }
-        if (double.IsNaN(p.Wage)) Add("Wage", "Not known", "", Tone.None);
-        else
-        {
-            var paid = ours.Where(o => !double.IsNaN(o.Wage)).Select(o => o.Wage).ToList();
-            var x = WageNow(p.Wage, paid, purse.Sign, false);
-            int at = paid.Count(v => v > p.Wage + 0.5) + 1;
-            string fact = OfferFigures.Short(p.Wage, purse.Sign) + (purse.Per != "" ? " " + purse.Per : "") + (paid.Count > 0 ? $", {(at == 1 ? "highest" : OfferFigures.Nth(at) + " highest")} of {paid.Count + 1}" : "");
-            bool too = !double.IsNaN(purse.Wages) && p.Wage > purse.Wages;
-            Add("Wage", fact, too ? "Too high" : x.Word, too ? Tone.Bad : x.Tone).Tip.AddRange(x.Tip);
-        }
-        int left = Gap(today, p.End);
-        if (p.End.Year == 0) Add("Contract", "Not known", "", Tone.None);
-        else Add("Contract", $"To {MonthYear(p.End)}", left <= 12 ? "Ends soon" : left <= 24 ? "Some time left" : "Long", left <= 12 ? Tone.Good : left <= 24 ? Tone.Fair : Tone.Weak);
-        if (double.IsNaN(p.Mins)) Add("Minutes", "Not known", "", Tone.None);
-        else Add("Minutes", $"{Sheet.N(p.Mins)} this season", p.Mins >= 600 ? "Regular" : p.Mins > 0 ? "Occasional" : "No minutes", p.Mins >= 600 ? Tone.Good : p.Mins > 0 ? Tone.Fair : Tone.Weak);
-        var age = Age(p.Age, p.Group != "" ? p.Group : n.At.Group, p.Could.Known && p.Now.Known ? p.Could.Value - p.Now.Value : double.NaN, false);
-        Add("Age", age.Fact, age.Word, age.Tone);
-        return l;
-    }
-
-    // What would improve us at a position with nobody in sight
-    internal static List<(string Label, string Fact, string Why)> Wanting(Need n, Purse purse)
-    {
-        var l = new List<(string, string, string)>();
-        var here = Here(n);
-        if (here.Count > 0 && !double.IsNaN(here[0].Now.Value)) l.Add(("Ability", $"{StarText(Math.Min(5, here[0].Now.Value + 0.5))} or more", $"{here[0].Last} has {here[0].Now.Value.ToString("0.#", Inv)}"));
-        var best = here.Where(o => o.HasData).OrderByDescending(o => o.Score).FirstOrDefault();
-        if (best != null) l.Add(("Data score", $"{Math.Min(99, best.Score + 1)} or more", $"{best.Last} has {best.Score}"));
-        var (from, to) = Peak(n.At.Group);
-        l.Add(("Age", $"Under {from} for the future, {from} to {to} for now", "Peak age for this position"));
-        if (!double.IsNaN(purse.Transfer)) l.Add(purse.Transfer > 0 ? ("Price", $"Up to {Money(purse.Transfer, purse.Sign)}", "Your transfer budget") : ("Price", "Free transfer or loan", "No transfer budget left"));
-        if (!double.IsNaN(purse.Wages)) l.Add(purse.Wages > 0 ? ("Wage", $"Up to {Money(purse.Wages, purse.Sign)} {purse.Per}".Trim(), "Wage budget left")
-            : ("Wage", "None, until wages are freed", purse.Wages < 0 ? $"{Money(-purse.Wages, purse.Sign)} {purse.Per} over budget".Replace("  ", " ") : "No wage budget left"));
-        return l;
-    }
 
     // What a scout is doing: the focuses FM says the scout is on, else those that name the scout and aren't finished. Free is said only
     // where FM has answered: 2 at work, 1 on a focus that hasn't begun, 0 free, -1 not known
