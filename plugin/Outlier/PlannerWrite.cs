@@ -11,18 +11,20 @@ namespace Outlier;
 
 // Changes of the Squad Planner's plan, passed on to FM. The page shows them at once; FM is told after it, a list at a time, and its plans are read again: what FM says then is what stands there.
 //
-// FM's orders to Team.Manager.SquadPlanner (27.2.1, read in FM's code): MovePlayer takes a player out of a list and puts them in at an index, AddPlayer puts one of the drop-down's rows last,
+// FM's orders to Team.Manager.SquadPlanner (27.2.1, read in FM's code): MovePlayer takes a player out of a list and puts them in at an index, AddPlayer puts the player with a number (Value) last,
 // RemovePlayer takes a player out, and two more copy a season's plan and let the assistant suggest. None says which season, tactic and position it is for: FM takes them from the first ask for
 // CurrentPlan that is open, which is its own page's under ours. So the season and the position are set as that page sets them (Fm.Hold, Fm.Live), it is made sure that the page looks there, and
-// only then the order goes. Where the page doesn't follow nothing is sent. Every change is checked against all three seasons, and put back once if something else came of it.
+// only then the order goes. Where the page doesn't follow nothing is sent.
+// The number is the player's own (DatabaseRecordReference.Index), which is all FM reads of the row that was picked in its drop-down; the drop-down itself is no list of players, but of the shortlist and
+// the club's teams with their players two levels down (0.58.0 looked for the player in the first level, and found nobody). Every change is checked against all three seasons, and put back once if something else came of it.
 internal static class PlannerWrite
 {
     private const uint Move = 68, Add = 69, Remove = 70, Suggest = 71, CopyPlan = 72, Player = 0x4C205842, Index = 0x6A466259, Value = 0x7074766C; private const float Gap = 0.1f, Each = 0.03f, Follow = 1.2f, Blind = 0.5f;
-    private enum At { Idle, Hold, Follow, Rows, Send, Gap, Check }
+    private enum At { Idle, Hold, Follow, Send, Gap, Check }
     private static At _at; private static float _from, _next; private static List<string>[][] _has, _want, _start; private static readonly Stack<List<string>[][]> Was = new();
-    private static List<PlannerRule.Step> _steps = new(); private static int _season, _list, _came, _looks, _sent; private static bool _back; private static ClubAsk _rows; private static Dictionary<int, TypedValue> _offered; private static List<(string Name, TypedValue Row)> _names = new();
+    private static List<PlannerRule.Step> _steps = new(); private static int _season, _list, _came, _looks, _sent; private static bool _back;
     // an order for a whole season: a copy to another one, or what the assistant suggests
-    private sealed class Whole { public int Season, To = -1; public object Row; } private static readonly Queue<Whole> Wholes = new(); private static Whole _whole; private static bool _asked;
+    private sealed class Whole { public int Season, To = -1, List = -1; public object Row; } private static readonly Queue<Whole> Wholes = new(); private static Whole _whole; private static bool _asked;
     internal static string Said = ""; private static float _saidAt; internal static int Failed, Version; internal static int Undos => Was.Count; internal static bool Busy => _at != At.Idle || _want != null || Wholes.Count > 0; internal static bool Ahead => Busy;
     private static int _notes; private static void Note(string s) { if (_notes++ < 60) Out.Line("planner page: " + s); }
     internal static PageLooks Where;                    // FM's page under ours: what it looks at (PlannerPages)
@@ -39,9 +41,10 @@ internal static class PlannerWrite
     internal static void Copy(int from, IEnumerable<int> to)
     {
         var f = PlannerRead.F; if (!f.PlansIn) return; var p = PlannerRule.Copy(f.Plans); var all = to.Where(t => t != from && !p[t].Zip(p[from]).All(q => q.First.SequenceEqual(q.Second))).ToList(); if (all.Count == 0) return;
-        bool quiet = !Busy; foreach (int t in all) p[t] = p[from].Select(l => l.ToList()).ToArray(); Want(p); if (quiet) foreach (int t in all) Wholes.Enqueue(new Whole { Season = from, To = t });      // what FM's own copy leaves to be done is done player by player
+        bool quiet = !Busy && f.Tactics.Count == 1; foreach (int t in all) p[t] = p[from].Select(l => l.ToList()).ToArray(); Want(p); if (quiet) foreach (int t in all) Wholes.Enqueue(new Whole { Season = from, To = t });      // FM's own copy takes the plans of every tactic along, which Undo couldn't take back: with more than one, and for what it leaves to be done, it is done player by player
     }
-    internal static void Ask(int season, int row) { var f = PlannerRead.F; if (Busy || row < 0 || row >= f.Asks.Count) return; Kept(f); _asked = true; _want = null; Wholes.Enqueue(new Whole { Season = season, Row = f.Asks[row].Row }); Say(""); }
+    // list: the place that is looked at, which is the one FM's first suggestion is for
+    internal static void Ask(int season, int row, int list) { var f = PlannerRead.F; if (Busy || row < 0 || row >= f.Asks.Count) return; Kept(f); _asked = true; _want = null; Wholes.Enqueue(new Whole { Season = season, Row = f.Asks[row].Row, List = list < f.Lists.Count ? list : -1 }); Say(""); }
     // Another tactic, or other positions in it: nothing that was to be done is still meant
     internal static void Others() { Was.Clear(); Stop(); }
     private static void Say(string s) { Said = s; _saidAt = Time.realtimeSinceStartup; Version++; }
@@ -59,14 +62,14 @@ internal static class PlannerWrite
         if (_held.IsValid()) return; int gen = ++_gen; _seasonIs = _maskIs = double.NaN; _held = Fm.Hold(default, PlannerRead.Planner); if (!_held.IsValid()) throw new InvalidOperationException("no place for the planner");
         _live.Add(Fm.Live(_held, "SquadPlanType", v => { if (gen == _gen) _seasonIs = ClubAsk.Number(v); })); _live.Add(Fm.Live(_held, "SelectedPositionMask", v => { if (gen == _gen) _maskIs = ClubAsk.Number(v); }));
     }
-    private static void Let() { _gen++; if (_held.IsValid()) Fm.Leave(_held); _held = default; Fm.Release(_live); _rows?.End(); _rows = null; _offered = null; }
-    internal static int OpenNow => _live.Count + (_rows?.Count ?? 0);
+    private static void Let() { _gen++; if (_held.IsValid()) Fm.Leave(_held); _held = default; Fm.Release(_live); }
+    internal static int OpenNow => _live.Count;
     private static void Look(int season, TypedValue mask) { var k = _live[0].Key; if (!k.IsValid()) throw new InvalidOperationException("no place for the season"); Fm.B.Set(ref k, TypedValue.Create(season), Bindings.SetFlags.Default); if (mask == null) return; k = _live[1].Key; if (!k.IsValid()) throw new InvalidOperationException("no place for the position"); Fm.B.Set(ref k, mask, Bindings.SetFlags.Default); }
 
     // ---- each frame ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     private static InteropReference As(TypedValue v) => v?.Get()?.TryCast<InteropReference>();
-    private static void Send(uint what, TypedValue with, string says) { var on = As(PlannerRead.Planner); var game = GameSubsystems.Get<GameInteropSubsystem>(); if (on == null || game == null) throw new InvalidOperationException("no planner to tell"); game.SendEvent(what, on, with); _sent++; if (_told++ < 40) Note("sent: " + says); } private static int _told;
+    private static void Send(uint what, TypedValue with, string says) { var on = As(PlannerRead.Planner); var game = GameSubsystems.Get<GameInteropSubsystem>(); if (on == null || game == null) throw new InvalidOperationException("no planner to tell"); game.SendEvent(what, on, with); _sent++; if (_told++ < 40) Note("sent: " + says); } private static int _told, _followed;
     private static void Go(At at, float now, float wait = 0f) { _at = at; _from = now; _next = now + wait; }
 
     internal static void Step(float now, long until)
@@ -77,7 +80,7 @@ internal static class PlannerWrite
             switch (_at)
             {
                 case At.Idle:
-                    _has ??= PlannerRule.Copy(PlannerRead.Said); if (Wholes.Count > 0) { _whole = Wholes.Dequeue(); _season = _whole.Season; _list = -1; Go(At.Hold, now); break; } _whole = null;
+                    _has ??= PlannerRule.Copy(PlannerRead.Said); if (Wholes.Count > 0) { _whole = Wholes.Dequeue(); _season = _whole.Season; _list = _whole.List; Go(At.Hold, now); break; } _whole = null;
                     if (_want == null) { Go(At.Check, now, 0.15f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break; } var all = PlannerRule.Steps(_has, _want);
                     if (all.Count == 0) { Go(At.Check, now, 0.15f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break; } (_season, _list) = (all[0].Season, all[0].List); _steps = all.TakeWhile(s => s.Season == _season && s.List == _list).ToList(); Go(At.Hold, now); break;
                 case At.Hold:
@@ -88,19 +91,15 @@ internal static class PlannerWrite
                     // where FM's page doesn't say, or says the position in another way than any list here does, what the planner itself says has to do
                     bool own = _seasonIs == _season && (_list < 0 || _maskIs == f.Lists[_list].Mask), other = w.Season == _season && (double.IsNaN(w.Tactic) || w.Tactic == f.Tactic) && !f.Lists.Exists(l => l.Mask == w.Mask); if (own && now - _from > Blind && (!seen || other)) there = true;
                     if (!there) { if (now - _from > Follow) { Note($"FM's page looks at season {w.Season}, position {w.Mask}, tactic {w.Tactic} (the planner at {_seasonIs}, {_maskIs}), not at {_season}, {(_list < 0 ? "any" : f.Lists[_list].Mask)}, {f.Tactic}: nothing sent"); Refused(f, now); } break; }
-                    if (_whole == null && !_steps.Exists(s => s.What == PlannerRule.Do.Add) || _whole is { Row: not null }) { Go(At.Send, now, 0.05f); break; }
-                    _offered = new(); _names = new(); var into = _offered; var named = _names; var a = _rows = new ClubAsk("squad planner rows") { Stays = true, At = PlannerRead.At(("squadplantype", TypedValue.Create(_season)), ("tacticindex", PlannerRead.Tactic(f.Tactic)), ("positionindex", _list < 0 ? null : f.Lists[_list].MaskOf as TypedValue)) };
-                    a.List(PlannerRead.Planner, _whole != null ? "CopyPlanDropdown" : "AddPlayerDropdown", rows => { foreach (var r in rows) a.Ask(r, "PropertyValue", v => { double n = ClubAsk.Number(v); int no = double.IsNaN(n) ? ClubAsk.Record(v).No : (int)n; if (no >= 0) into[no] = r; }); if (_whole == null) foreach (var r in rows) a.Text(r, "DisplayValue", s => named.Add((s, r)), false); }, most: 250); Go(At.Rows, now); break;
+                    if (_followed++ < 12) Note($"FM's page is at season {_season}, {(_list < 0 ? "any position" : f.Lists[_list].Mask)} after {(now - _from) * 1000:0} ms{(w.Season == _season && (_list < 0 || w.Mask == f.Lists[_list].Mask) ? "" : $" (it says {w.Season}, {w.Mask})")}"); Go(At.Send, now, 0.05f); break;
                 }
-                case At.Rows:
-                    if (!_rows.Empty) _rows.Pump(until); if (!_rows.Settled(now, now - _from > 0.8f, 1.5f)) break; _rows.End(); _rows = null; Go(At.Send, now, 0.03f); break;
                 case At.Send:
                     if (_whole != null)
                     {
-                        if (_whole.Row != null) Send(Suggest, (TypedValue)_whole.Row, $"the assistant's suggestion for season {_season}"); else if (_offered != null && _offered.TryGetValue(_whole.To, out var row)) Send(CopyPlan, row, $"season {_season} copied to {_whole.To}"); else Note($"FM has no copy to season {_whole.To} (it has {string.Join(", ", _offered?.Keys.ToArray() ?? Array.Empty<int>())}): player by player");
-                        _offered = null; if (Wholes.Count > 0) { Go(At.Idle, now, Gap); break; } _whole = null; Go(At.Check, now, 0.3f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break;
+                        if (_whole.Row != null) Send(Suggest, Of((Value, (TypedValue)_whole.Row)), $"the assistant's suggestion for season {_season}"); else Send(CopyPlan, Of((Value, TypedValue.Create(_whole.To))), $"season {_season} copied to {_whole.To}");
+                        if (Wholes.Count > 0) { Go(At.Idle, now, Gap); break; } _whole = null; Go(At.Check, now, 0.3f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break;
                     }
-                    if (_steps.Count == 0) { _offered = null; Go(At.Idle, now, Gap); break; } var s1 = _steps[0]; _steps.RemoveAt(0); Tell(f, s1); PlannerRule.Done(_has, s1); _next = now + Each; break;
+                    if (_steps.Count == 0) { Go(At.Idle, now, Gap); break; } var s1 = _steps[0]; _steps.RemoveAt(0); Tell(f, s1); PlannerRule.Done(_has, s1); _next = now + Each; break;
                 case At.Check:
                     if (PlannerRead.Came == _came) { if (now - _from < 8f) break; Note("FM's plans were not read again after a change"); Stop(); f.Plans = PlannerRule.Copy(PlannerRead.Said); Version++; break; }
                     Checked(f, now); break;
@@ -115,13 +114,7 @@ internal static class PlannerWrite
         switch (s.What)
         {
             case PlannerRule.Do.Remove: Send(Remove, who, $"a player out of {at}"); break; case PlannerRule.Do.Move: Send(Move, Of((Player, who), (Index, TypedValue.Create(s.To))), $"a player to {s.To + 1} of {at}"); break;
-            case PlannerRule.Do.Add:
-            {
-                // FM's row for the player is known by their number, where the numbers of the rows are those of players we know; else by the name, where one row has it
-                int no = ClubAsk.Record(who).No, known = f.Men.Values.Count(m => m.Src is TypedValue v && _offered?.ContainsKey(ClubAsk.Record(v).No) == true); bool sure = known >= 5; string name = f.Man(s.Man).P.Name; var by = name == "" ? new() : _names.Where(n => n.Name == name).ToList();
-                if (sure && _offered.TryGetValue(no, out var row)) Send(Add, row, $"a player added to {at}"); else if (by.Count == 1) Send(Add, by[0].Row, $"a player added to {at}, by name"); else if (sure) { Note($"not among the {_offered.Count} FM offers for {at}"); Send(Add, Of((Value, TypedValue.Create(no))), $"a player added to {at} by number"); }
-                else throw new InvalidOperationException($"no row for the player among the {_offered?.Count ?? 0} FM offers ({known} known)"); break;
-            }
+            case PlannerRule.Do.Add: { int no = ClubAsk.Record(who).No; if (no < 0) throw new InvalidOperationException("the player has no number"); Send(Add, Of((Value, TypedValue.Create(no))), $"a player added to {at}"); break; }
         }
     }
     private static TypedValue Of(params (uint Key, TypedValue Value)[] all) { var r = new DynamicReference(); foreach (var (k, v) in all) r.Add(k, v); return Fm.AsTyped(r); }

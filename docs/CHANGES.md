@@ -11,6 +11,18 @@ Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 
 - **Players stay where they are.** With nobody picked, two in one position (centre-backs, defensive midfielders) changed places at each reading: who came first followed from who was needed most, and that from who stood where. The places now have a steady order of their own.
 - Log: "find: 11 places, 0 with a player, 0 of them found among ours, 11 nobody is picked for". Files: `FindRead`, `RecruitRule`, `RecruitFacts`, `FindPlan`, `FindCase`, `FindTeam`. Tests: `RecruitRuleTests`, `FindPlanTests`. The code before it: 0777e2f6.
 
+## 1 Jan 2027: Squad Planner: players added stay in the plan (NOT YET SEEN IN GAME)
+
+Seen in 0.58.0: "Players aren't saved in the position and then it reverts back to FM's own." Log: "no row for the player among the 0 FM offers". Cause, read in FM's code: its Add drop-down isn't a list of players. Its rows are the shortlist and the club's teams, with the players two levels further down, and the page looked for the player in the first level only. So nothing was ever sent.
+
+- **Adding** sends the player's own number, which is all FM reads of a picked row. The drop-down isn't asked for any more, so an add is also up to 1.5 s quicker.
+- **Suggest** sends the number of the suggestion, and the place that is looked at, as FM's first suggestion is for that place.
+- **Copy** uses FM's own order only where there is one tactic, as FM copies the plans of every tactic along. Otherwise it is done player by player, so that Undo takes back all of it.
+- **The page stays** when FM refuses a change twice. It says so, and FM's page is one press away beside the words.
+- The plan of that save is empty in FM itself: in the second career of the same evening the players of the plan were read.
+- Log: "FM's page is at season ..., after ... ms", "sent: a player added to ...", "FM took N orders".
+- Files: `PlannerWrite`, `PlannerRead`, `PlannerPages`, `PlannerPlan`.
+
 ## 1 Jan 2027: Find Players in three steps, and every position by itself (NOT YET SEEN IN GAME)
 
 The owner, on 0.57.0: "This doesn't work. I think you need to show each position in the tactic rather than trying to clump positions together; CBs and DMs wouldn't necessarily share the same role and you're missing a position. I still don't understand how to use it? It's not very intuitive still.", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: as before, outlier.cfg, [Views] Recruitment = false.

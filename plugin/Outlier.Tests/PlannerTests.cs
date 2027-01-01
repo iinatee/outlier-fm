@@ -102,7 +102,7 @@ public class PlannerTests
     [Fact]
     public void Everything_that_can_be_pressed_is_known()
     {
-        var known = new HashSet<string> { "season", "mode", "menu", "undo", "tactic", "copy", "filter", "seat", "man", "find", "tray", "side", "from", "order", "add", "drop", "ask", "open", "list", "sort", "cols", "stay" };
+        var known = new HashSet<string> { "season", "mode", "menu", "undo", "tactic", "copy", "filter", "seat", "man", "find", "tray", "side", "from", "order", "add", "drop", "ask", "open", "list", "sort", "cols", "stay", "theirs" };
         var used = Planners.Pages().Concat(Planners.Pages(1495)).SelectMany(p => All(p.Item2)).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).ToHashSet(); Assert.Empty(used.Except(known)); Assert.Empty(known.Except(used).Except(new[] { "cols" }));
     }
 
