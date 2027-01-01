@@ -1,0 +1,159 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Xunit;
+
+namespace Outlier.Tests;
+
+public class PageAheadRuleTests
+{
+    private const string Squad = "TeamSquadReport";
+    private static string Here([CallerFilePath] string at = "") => Path.GetDirectoryName(at)!;
+    private static string Source(string file) => File.ReadAllText(Path.Combine(Here(), "..", "Outlier", file));
+
+    // ---- when ----
+
+    [Theory]
+    [InlineData(true, 1f, 2f, 3f, true)]
+    [InlineData(false, 9f, 9f, 9f, false)]           // something moves
+    [InlineData(true, 0.9f, 9f, 9f, false)]          // the mouse was just moved
+    [InlineData(true, 9f, 1.9f, 9f, false)]          // a page was just opened
+    [InlineData(true, 9f, 9f, 2.9f, false)]          // the game has just stopped: Home reads
+    public void Only_while_somebody_reads(bool calm, float still, float asked, float stands, bool may) => Assert.Equal(may, PageAheadRule.Quiet(calm, still, asked, stands));
+
+    // ---- which ----
+
+    [Fact]
+    public void A_page_nobody_has_opened_is_not_made()
+    {
+        var r = new PageAheadRule();
+        Assert.False(r.Wants(Squad, 0, 100f));
+        r.Visited(Squad, 0);
+        Assert.True(r.Wants(Squad, 0, 100f));
+        Assert.False(r.Wants("TacticalPlannerTool", 0, 100f));
+    }
+
+    [Fact]
+    public void One_that_was_not_opened_for_ten_days_is_not_made_any_more()
+    {
+        var r = new PageAheadRule();
+        r.Visited(Squad, 5);
+        Assert.True(r.Wants(Squad, 15, 100f));
+        Assert.False(r.Wants(Squad, 16, 100f));
+        r.Visited(Squad, 16);
+        Assert.True(r.Wants(Squad, 16, 100f));
+    }
+
+    // ---- how often ----
+
+    [Fact]
+    public void Three_times_a_day_at_most_and_after_a_change_not_at_once()
+    {
+        var r = new PageAheadRule(); float now = 100f;
+        r.Visited(Squad, 1);
+        for (int i = 0; i < PageAheadRule.ADay; i++)
+        {
+            Assert.True(r.Wants(Squad, 1, now));
+            r.Begins(Squad, 1); r.Went(Squad, now += 5f, itself: false, day: false);
+            Assert.False(r.Wants(Squad, 1, now + PageAheadRule.Again - 1f));
+            now += PageAheadRule.Again;
+        }
+        Assert.False(r.Wants(Squad, 1, now));
+        Assert.True(r.Wants(Squad, 2, now));
+    }
+
+    [Fact]
+    public void A_continue_is_no_reason_to_wait()
+    {
+        var r = new PageAheadRule();
+        r.Visited(Squad, 1); r.Begins(Squad, 1); r.Went(Squad, 100f, itself: false, day: true);
+        Assert.True(r.Wants(Squad, 2, 101f));
+    }
+
+    // It would be made and thrown away for the whole session
+    [Fact]
+    public void One_that_lets_itself_go_is_given_up_after_twice()
+    {
+        var r = new PageAheadRule();
+        r.Visited(Squad, 1);
+        r.Begins(Squad, 1); r.Went(Squad, 100f, itself: true, day: false);
+        Assert.False(r.Given(Squad)); Assert.True(r.Wants(Squad, 2, 200f));
+        r.Begins(Squad, 2); r.Went(Squad, 200f, itself: true, day: false);
+        Assert.True(r.Given(Squad)); Assert.False(r.Wants(Squad, 3, 900f));
+    }
+
+    // ---- what the game hears while one is made ----
+
+    // Nothing has been pressed for a second and more: what is heard in those frames the page says itself, and no kept page has to go for it. With the next press that is over
+    [Fact]
+    public void What_it_says_as_it_is_made_is_its_own()
+    {
+        var ear = new PageKeepRule.Ear();
+        ear.Asked(10, 1f, true); ear.Press(); ear.Press(); ear.Press();
+        ear.Alone(500, 60f);
+        Assert.False(ear.Pressed);
+        Assert.False(ear.Counts("SquadPlanner.SelectedPositionMask", false, 500, 60f));
+        Assert.False(ear.Counts("5A000001", true, 510, 60.2f));
+        ear.Press();
+        Assert.True(ear.Pressed);
+        Assert.True(ear.Counts("SquadPlanner.SelectedPositionMask", false, 520, 60.4f));
+    }
+    [Fact]
+    public void And_later_than_that_it_counts()
+    {
+        var ear = new PageKeepRule.Ear();
+        ear.Alone(500, 60f);
+        Assert.True(ear.Counts("5A000001", true, 900, 60f + PageKeepRule.Ear.Settles + 0.1f));
+    }
+
+    // ---- what it may not do ----
+
+    [Fact]
+    public void Squad_and_Tactics_only()
+        => Assert.Equal(new[] { "TeamSquadReport", "TacticalPlannerTool" }, PageKeepRule.Pages.Where(p => p.Ahead).Select(p => p.Name));
+
+    // Nothing in FM has been seen of it: whoever installs the version gets none of it unasked
+    [Fact]
+    public void It_is_on_trial()
+    {
+        string line = Assert.Single(Source("Settings.cs").Split('\n'), l => l.StartsWith("        new(\"PagesAhead\"", StringComparison.Ordinal));
+        Assert.Contains("Starts = false", line);
+    }
+
+    // Off, every part that was changed for it does what it did before
+    [Fact]
+    public void Off_nothing_is_planned_and_nothing_is_made()
+    {
+        string s = Source("PageAhead.cs");
+        Assert.Contains("if (!_ahead || !own.Page.Ahead) return;", s);
+        Assert.Contains("if (_ahead) try { Ahead(now); }", Source("PageKeep.cs"));
+        Assert.Single(s.Split('\n'), l => l.Contains("_making = new Making"));
+    }
+
+    // Pressed while one is being made: the page that was asked for doesn't share its frames with it
+    [Fact]
+    public void Another_page_that_is_asked_for_goes_first()
+    {
+        string pace = Source("RowPace.cs"); int tick = pace.IndexOf("internal static void Tick(float now)", StringComparison.Ordinal), waits = pace.IndexOf("if (PageKeep.Waits(w.Page))", StringComparison.Ordinal), frees = pace.IndexOf("w.Free = true;", StringComparison.Ordinal);
+        Assert.True(tick > 0 && tick < waits && waits < frees);
+        Assert.Contains("m.K.At == page && Fade.HoldsPage", Source("PageAhead.cs"));
+    }
+
+    // FM's loader calls whoever waits for a file, and there is nobody: the file is there already, as one hold on it is taken while the page is open
+    [Fact]
+    public void FM_s_description_of_the_page_is_held_before_it_is_asked_for()
+    {
+        string s = Source("PageAhead.cs"); int planned = s.IndexOf("private static void Planned(", StringComparison.Ordinal), known = s.IndexOf("Known[name] = plan", StringComparison.Ordinal), held = s.IndexOf("Holding[name] = Loads(", StringComparison.Ordinal);
+        Assert.True(planned > 0 && planned < held && held < known);
+        Assert.Contains("PanelID is not { } id || id.ID != own.Page.Uid", s[planned..held]);
+    }
+
+    // What FM hears of a page that opens, it hears as the page is shown, and not before: the history, the bar and the navigation would go to a page nobody opened
+    [Fact]
+    public void FM_is_told_nothing_of_a_page_that_is_only_made_ready()
+    {
+        string s = Source("PageAhead.cs");
+        foreach (string told in new[] { "m_onPanelOpening", "m_onPanelOpened", "m_onPanelReady", "OnPanelOpened", "OnBeforePanelIsAttached", "BlockAllInput(", "CloseInternal", ".Show(" }) Assert.DoesNotContain(told, s.Replace("UnblockAllInput(", ""));
+    }
+}

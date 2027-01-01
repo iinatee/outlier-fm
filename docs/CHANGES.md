@@ -77,6 +77,18 @@ The owner on 0.55.0: "Better. The circle framing the player could be slightly la
 - **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
 - The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
 
+## 1 Jan 2027: Squad and Tactics are made ready before you open them (NOT YET SEEN IN GAME, on trial, off unless switched on)
+
+The owner's test of 0.55.0, of Squad and Tactics: "Slight hitch as previously noted." Plugin only, no new hook.
+
+- **What was left of it.** A page that stays loaded is there at once, but it goes with every Continue and every change, and FM makes the next one. In the log of 0.55.0 Squad was whole after 0.41 to 0.59 s with one frame of 44 to 50 ms, and Tactics after 0.48 to 0.67 s with one of 100 to 106 ms. They can't stay over a Continue: FM doesn't work every open question out again when something has changed, so old figures could stay on them.
+- **Now that work is done at another time.** While the mouse and the keys rest, nothing moves and the game stands, both are made beside the screen, one after the other and a step at a time (`PageAhead`, `PageAheadRule`). From then on each is a page that is kept, with the same rules: it goes as soon as anything could make it wrong.
+- **Which and how often.** Only what was opened by its row in this session and in the last ten days of the game, three times a day at most, not within 12 s of a change, and not while Back leads to today's visit of it. A page that goes twice for what it says itself while it is made is left to FM for the session.
+- **FM hears of it only as it is opened.** Until then it is in none of FM's lists. Its row brings it as a page that FM has just made: the page before it stays until it is whole. Back never does: FM keeps how a page was left under the number of the visit.
+- **What it costs.** About 0.3 s of short frames for each page while you read, one of them as long as before (about 0.1 s for Tactics). With the mouse at rest there is nothing on the screen for it to hold up. A page that is asked for meanwhile goes first. Letting both go at Continue adds up to 0.1 s under Continue's panel.
+- **The switch:** `[Views] PagesAhead = true`, which needs `PagesKept`. Off, everything is as before. After any fault it is off for the session, and FM makes its pages.
+- Log: "pagekeep: #... is ready beforehand", "... was ready beforehand, by its row". Tests: `PageAheadRuleTests`, `PageKeepRuleTests`. The code before it: 7dbe9d4f.
+
 ## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
 
 The owner's test of 0.55.0. Plugin only, no new hook.

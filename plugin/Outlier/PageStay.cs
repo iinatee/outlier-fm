@@ -75,7 +75,7 @@ internal static class PageStay
     // PanelManager.Open: the new page is in its layer and out of sight, and is about to be filled. (A page that is filled anew was active before.)
     private static void Begins(Panel __instance, Panel.State __0)
     {
-        if ((int)__0 != Binding || __instance == null) return;
+        if ((int)__0 != Binding || __instance == null || PageKeep.Readies(__instance)) return;      // after 0.55.0: one made ready beside the screen (PageAhead), which Comes tells of once it is opened
         TabLists.Begins(__instance);
         try { if (MatchDay.Whole(__instance.name) && (int)__instance.CurrentState != Active) { HomeTurn.Talks(); if (MatchDay.Comes(__instance.name) && PagePicture.Enters(__instance)) { Let(); return; } } }
         catch (Exception x) { Note("a talk's way in: " + Hover.FirstLine(x.Message)); }
@@ -87,6 +87,13 @@ internal static class PageStay
             Coming(__instance, layer);
         }
         catch (Exception x) { Fail(x); }
+    }
+
+    // PageAhead, after 0.55.0: a page that is ready is opened now
+    internal static void Comes(Panel next, VisualElement layer)
+    {
+        TabLists.Begins(next);
+        if (!_broken) try { Coming(next, layer); } catch (Exception x) { Fail(x); }
     }
 
     private static void Coming(Panel next, VisualElement layer)
