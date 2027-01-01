@@ -109,7 +109,7 @@ internal static class EditSearchOwn
         try
         {
             if (_conditions.panel == null) return;
-            var list = _conditions.SourceData; var theirs = _attributes.SourceData;
+            var list = _conditions.SourceData; var theirs = EditSearchGroups.Fms(_attributes);
             if (list == null) { _fms = null; _shown = null; return; }
             if (_ours == null || list.Pointer != _ours.Pointer)
             {
@@ -256,27 +256,27 @@ internal static class EditSearchOwn
         _stale = false;
         if (now - _since > 5f) { _since = now; _given = 0; }
         if (++_given > Most) { Leave("FM's own list stays, FM gives it anew all the time"); return; }
-        _conditions.SetList(Of(show));
+        _conditions.SetList(Of(_fms, show));
         var taken = _conditions.SourceData;
         if (taken == null || Fm.N(taken) != show.Length) throw new InvalidOperationException("FM didn't take the list");
         _ours = taken; _shown = show;
     }
 
     // Those of FM's rules in a list of the kind FM's is
-    private static Il2CppSystem.Collections.IList Of(int[] show)
+    internal static Il2CppSystem.Collections.IList Of(Il2CppSystem.Collections.IList fms, IReadOnlyList<int> show)
     {
         try
         {
-            var like = Il2CppSystem.Activator.CreateInstance(_fms.Cast<Il2CppSystem.Object>().GetIl2CppType())?.TryCast<Il2CppSystem.Collections.IList>();
+            var like = Il2CppSystem.Activator.CreateInstance(fms.Cast<Il2CppSystem.Object>().GetIl2CppType())?.TryCast<Il2CppSystem.Collections.IList>();
             if (like is { IsFixedSize: false })
             {
-                foreach (int i in show) like.Add(_fms[i]);
-                if (Fm.N(like) == show.Length) return like;
+                foreach (int i in show) like.Add(fms[i]);
+                if (Fm.N(like) == show.Count) return like;
             }
         }
         catch { }
         var own = new Il2CppSystem.Collections.Generic.List<Il2CppSystem.Object>();
-        foreach (int i in show) own.Add(_fms[i]);
+        foreach (int i in show) own.Add(fms[i]);
         return own.Cast<Il2CppSystem.Collections.IList>();
     }
 

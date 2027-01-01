@@ -66,6 +66,7 @@
     <Compile Include="../Outlier/PageReveal.cs" Link="Plugin/PageReveal.cs" />
     <Compile Include="../Outlier/RowRule.cs" Link="Plugin/RowRule.cs" />
     <Compile Include="../Outlier/PageKeepRule.cs" Link="Plugin/PageKeepRule.cs" />
+    <Compile Include="../Outlier/PageAheadRule.cs" Link="Plugin/PageAheadRule.cs" />
     <Compile Include="../Outlier/Answers.cs" Link="Plugin/Answers.cs" />
     <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
     <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
@@ -107,6 +108,7 @@
     <Compile Include="../Outlier/ManagerPlan.cs" Link="Plugin/ManagerPlan.cs" />
     <Compile Include="../Outlier/TransferPlan.cs" Link="Plugin/TransferPlan.cs" />
     <Compile Include="../Outlier/RecruitPlan.cs" Link="Plugin/RecruitPlan.cs" />
+    <Compile Include="../Outlier/AttributeGroups.cs" Link="Plugin/AttributeGroups.cs" />
     <Compile Include="../Outlier/EditSearchRule.cs" Link="Plugin/EditSearchRule.cs" />
     <Compile Include="../Outlier/FmSearch.cs" Link="Plugin/FmSearch.cs" />
     <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
@@ -189,6 +191,7 @@
     <Compile Include="../Outlier/MatchNowPlan.cs" Link="Plugin/MatchNowPlan.cs" />
     <Compile Include="../Outlier/MatchNowBook.cs" Link="Plugin/MatchNowBook.cs" />
     <Compile Include="../Outlier/MatchBeat.cs" Link="Plugin/MatchBeat.cs" />
+    <Compile Include="../Outlier/GoalRule.cs" Link="Plugin/GoalRule.cs" />
     <Compile Include="../Outlier/MatchNowCard.cs" Link="Plugin/MatchNowCard.cs" />
     <Compile Include="../Outlier/MatchShapeFacts.cs" Link="Plugin/MatchShapeFacts.cs" />
     <Compile Include="../Outlier/MatchShapePlan.cs" Link="Plugin/MatchShapePlan.cs" />
@@ -217,6 +220,8 @@
     <Compile Include="../../tools/club-preview/Meetings.cs" Link="Preview/Meetings.cs" />
     <Compile Include="../../tools/club-preview/PressRooms.cs" Link="Preview/PressRooms.cs" />
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
+    <Compile Include="../Outlier/MatchGridDressing.cs" Link="Plugin/MatchGridDressing.cs" />
+    <Compile Include="../Outlier/MatchRoomArt.cs" Link="Plugin/MatchRoomArt.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
     <Compile Include="../Outlier/IntensityRule.cs" Link="Plugin/IntensityRule.cs" />

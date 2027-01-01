@@ -263,6 +263,7 @@ internal static class Fade
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
+        try { SearchGroups.Turned(__instance); } catch { }   // after 0.55: who doesn't fit the attribute groups of its search
         try
         {
             if (index >= 0 && index < __instance.hierarchy.childCount)
@@ -413,7 +414,7 @@ internal static class Fade
     }
 
     // After 0.41.0: is this page there, all of it that makes a page? Not while it is held or fades itself, nor while a large part of it is out of sight still: Outlier's page
-    // in FM's (Targets, a club's page). A table that fills late comes in where it belongs, and isn't waited for
+    // in FM's (Scouting, a club's page). A table that fills late comes in where it belongs, and isn't waited for
     internal static bool There(VisualElement page)
     {
         if (page == null) return false;
@@ -505,7 +506,7 @@ internal static class Fade
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
-        if (l == null || !Enabled || Adopt(l)) return;
+        if (l == null || !Enabled || PageKeep.Collects(l) || Adopt(l)) return;
         Early.Enqueue((l, Time.realtimeSinceStartup));
         while (Early.Count > 40) Early.Dequeue();
     }

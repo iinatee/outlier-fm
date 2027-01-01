@@ -13,7 +13,44 @@ The owner on 0.55.0: "I can't understand why scouting and targets are two separa
 - **Players of the picked leagues** are the best of everybody Player Database's leagues hold, no longer six a position. Free agents are those without a club among the players scouts, shortlist and offers bring: FM has no list of all of them.
 - **What FM is asked for** (`FindRead`): the roles of the tactic and their key attributes, then attributes, knowledge, injuries, work permit, interest and status of those at the top of each list, in quiet moments and a few milliseconds a frame. What FM doesn't answer isn't on the page, and the log says how many answered: "find:". FM's hidden ability figures are not used.
 - **Kept**: what is looked for (`outlier.cfg`, [Recruitment] Find), who was turned down, by career (`BepInEx/config/outlier-find.txt`), and the list's own columns. Columns of Targets and of the reports are not taken over.
-- Off: [Views] Recruitment, as before: FM's pages. Tests: `FindRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `ColumnTests`, `tests/test_navigation.py`. `TargetsPlan` and `ScoutingPlan` are gone. The code before it: 7f82cb12.
+- Off: [Views] Recruitment, as before: FM's pages. Tests: `FindRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `ColumnTests`, `tests/test_navigation.py`. `TargetsPlan` and `ScoutingPlan` are gone. The code before it: 543d240d.
+
+## 1 Jan 2027: The team talk in the dressing room (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Player reactions need to be clearer what the reaction is and in a standardised layout.", "I like the dressing room touch in the background and the reaction animation.", and on the drawing of 16:37: "Build as drawn". Before the match, at half-time and at full-time, 21:9 and 16:9. Plugin only, no new hook.
+
+- **The room** is drawn in the club's colours: kit on its pegs, benches, towels, bottles, boots, a bag. No picture file. A locker for each of the eleven, the talk in the middle, a board at each side (how you line up; form, or the match's figures from a break on), the bench along the foot.
+- **A reaction is one of five**, in the same place and as wide for everybody: Very positive, Positive, No reaction, Uneasy, Negative. FM's own words are under the mouse. A count of the five stands between the talk and the bench.
+- **They pop in one after the other**, in about a second and a half, and the count goes up with them; within 0.7 s for who clicks quickly. Nothing waits for it. `Bx.Pop`, `Bx.Steps`, run by `ClubView.Fades`, which runs every frame.
+- **Nothing is gone**: the panels that stood beside the talk (table, meetings, last matches, the opposition; from a break on momentum, figures, events and shots) come over the room with "Match facts". One by one: a press on a player's card.
+- After a press only what changed is made again, as before. The interview is as it was.
+- Least sure: whether FM's reactions come all in one reading (else they pop in in two goes), and what the room's drawing costs when the page opens.
+- `MatchGridDressing` (the page), `MatchRoomArt` (the picture). Tests: `MatchDayPlanTests`, `MatchBreakTests`. Pictures: `tools/club-preview`, "talk". Off with `MatchDayPages`, as before. The code before it: d74e4b1c.
+
+## 1 Jan 2027: Match day after 0.55.0: goalscorer, instructions, graph headings, hover, small formations (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0. Plugin only, no new hook.
+
+- **Who scored** ("Some goals have the wrong player called after they're scored. It'll commonly show the defender involved rather than the goalscorer.", "In the match highlight when the player popped up."): FM's pop-up takes its men from the line of commentary. When the players' own figures give the goal to another man of that side, he is put in, with who set it up; an own goal is left alone. Why FM names the defender is not proven. `GoalRule`, `GoalName`. Log: "goalname:".
+- **Team instructions** ("I think it's just not quite clear what is selected somehow?"): what is set is white everywhere, and every instruction has a scale of its choices along its foot with the chosen one lit. The arrows keep their colours. `MatchGrid.Steps`.
+- **Club name still** ("Club name move when opening a graph."): badge, name and bar stand in one place on the team's panel and on an opened graph, from one set of numbers.
+- **Player hover** at the bottom left of each man of the squad bar, beside morale.
+- **Small formations** ("Small formations need to be cleaner when positions are tight.", then "The clearer small formations don't look any better?"): each line stands straight and evenly over the width, wing-backs and defensive midfielders are one line, no plates behind names, one size, fainter pitch. With very long names a line of three or fewer moves up or down as a whole; who still has no room shows the shirt's number. `MatchGrid.Portraits`.
+- Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Attributes in groups on Edit Search: these, and any two of those three (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "I'd like to be able to say for example, "At least 15 finishing, and then any 2/3 of Long shots, First touch and Crossing at 15+"". The owner chose "Build it as drawn". Plugin only, no new hook, no new style rule.
+
+- **Edit Search, Attributes**: each row has a switch, Must or Any. The rows stand under "Must have, all of these" and "Any 2 of these 3", where the number is a small menu. "+ Another group" makes a second and a third group of that kind (the switch is then Must, A, B, C). The line under them says the search in words.
+- **FM has one number for all of it** ("Match 2 / 4") and no groups. It is asked for as many as all groups need together (Finishing and two of three: 3 of 4), by its own drop-down, which is out of sight. Whoever fits is in that answer. Then those who don't fit are taken out of the list in Player Database: here, who has the three others and no Finishing.
+- **Player Database**: FM's table gets the shorter list, and the number above it follows (its hover says how many FM found). Sorted by another heading it is shortened before it is drawn. Outlier's Data list goes by what the table has, so it follows too.
+- **Ranges** (a player who isn't known well, 12 to 16): where it depends on which end counts, FM's own way is told from the players it found; where that doesn't show, they stay. A player FM says nothing of stays too. Only what FM shows on a player's page is asked for, never what it hides.
+- **Saved searches**: FM keeps its searches without the groups. They are in `BepInEx/config/outlier-search-groups.txt`, and a search is known again by its attributes, their values and its "Match". Nothing is read or asked until groups were made once.
+- Only the search for players, and only with FM in English (the attributes are known by their names). Otherwise, and where FM doesn't take the list or the number: FM's own "Match" and list, the log says why.
+- NOT PROVEN: that FM answers for an attribute's comparison; that its "Match" can be set while it is out of sight; that its table keeps a list it is given (if it asks for its own again after each, the list goes past that).
+- The arrows from one player's page to the next go by FM's whole list.
+- Code: `AttributeGroups` (the rules), `EditSearchGroups` (the panel), `SearchRules` (what FM has, `GroupStore`), `SearchGroups` (the shorter list), `Fm.ListOnly`. Log: "editsearch: groups:", "searchgroups:". Off: [Views] AttributeGroups. Tests: `AttributeGroupsTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Columns moved by dragging, ready-made sets, a Reset button and no stutter (NOT YET SEEN IN GAME)
 
@@ -89,6 +126,18 @@ The owner on 0.55.0: "Better. The circle framing the player could be slightly la
 - **The circle** is 38 wide instead of 34 (`pitch.py`), which is all FM's rows allow: it starts where the box of the row above ends. The pencil, the card and the injury mark stay where they were; the mark out of ten in a match is 1 further right.
 - **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
 - The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
+
+## 1 Jan 2027: Squad and Tactics are made ready before you open them (NOT YET SEEN IN GAME, on trial, off unless switched on)
+
+The owner's test of 0.55.0, of Squad and Tactics: "Slight hitch as previously noted." Plugin only, no new hook.
+
+- **What was left of it.** A page that stays loaded is there at once, but it goes with every Continue and every change, and FM makes the next one. In the log of 0.55.0 Squad was whole after 0.41 to 0.59 s with one frame of 44 to 50 ms, and Tactics after 0.48 to 0.67 s with one of 100 to 106 ms. They can't stay over a Continue: FM doesn't work every open question out again when something has changed, so old figures could stay on them.
+- **Now that work is done at another time.** While the mouse and the keys rest, nothing moves and the game stands, both are made beside the screen, one after the other and a step at a time (`PageAhead`, `PageAheadRule`). From then on each is a page that is kept, with the same rules: it goes as soon as anything could make it wrong.
+- **Which and how often.** Only what was opened by its row in this session and in the last ten days of the game, three times a day at most, not within 12 s of a change, and not while Back leads to today's visit of it. A page that goes twice for what it says itself while it is made is left to FM for the session.
+- **FM hears of it only as it is opened.** Until then it is in none of FM's lists. Its row brings it as a page that FM has just made: the page before it stays until it is whole. Back never does: FM keeps how a page was left under the number of the visit.
+- **What it costs.** About 0.3 s of short frames for each page while you read, one of them as long as before (about 0.1 s for Tactics). With the mouse at rest there is nothing on the screen for it to hold up. A page that is asked for meanwhile goes first. Letting both go at Continue adds up to 0.1 s under Continue's panel.
+- **The switch:** `[Views] PagesAhead = true`, which needs `PagesKept`. Off, everything is as before. After any fault it is off for the session, and FM makes its pages.
+- Log: "pagekeep: #... is ready beforehand", "... was ready beforehand, by its row". Tests: `PageAheadRuleTests`, `PageKeepRuleTests`. The code before it: 7dbe9d4f.
 
 ## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
 

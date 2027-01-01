@@ -35,10 +35,11 @@ internal static partial class MatchGrid
     // still: the page's first look, which stands there at once; what comes later comes on over it
     internal static Bx Speak(DayFacts f, bool talk, float w, float h, bool still = false)
     {
+        if (talk) return Dressed(f, w, h, still);
         var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(talk, w); Middle(page, f, talk, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5));
         if (t.Facts && !f.Bare) { int n = page.Kids.Count; if (f.Report != null) Behind(page, f, talk, t, h); else Ahead(page, f, t, h); for (; n < page.Kids.Count; n++) Calm(page.Kids[n]); }
         if (t.People && !(f.Bare && f.Us.Eleven.Count == 0)) { People(page, f, talk, true, Cell(t, t.Px, h, 0, 0, 2, 3)); People(page, f, talk, false, Cell(t, t.Px, h, 0, 3, 2, 2)); }
-        if (talk) foreach (var b in page.Kids) b.Fade = !still && b.Key != "ground"; else Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
+        Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
     }
     // A player's page belongs to the match page and the reports: nothing here answers a press (the hover icons do their own)
     private static void Calm(Bx b) { b.Do = null; b.Lit = false; if (b.Kids != null) foreach (var k in b.Kids) Calm(k); }
@@ -49,16 +50,7 @@ internal static partial class MatchGrid
     private const float In = 16, TookH = 76, ActH = 30;
     private static void Middle(Bx page, DayFacts f, bool talk, (float X, float Y, float W, float H) at)
     {
-        var (x, y, w, h) = at; if (!talk) { Asked(page, f, x, y, w, h); return; } Panel(page, "ground", x, y, w, h, "Team talk", Listens(f)); x += 1; y += 1; w -= 2; h -= 2; float foot = h - 14 - ActH;
-        if (f.More.Count > 0) Action(page, f, x + w - In, y + foot);
-        Talked(page, f, x, y, w, foot);
-    }
-
-    // Who listens, in a line
-    internal static string Listens(DayFacts f)
-    {
-        string when = f.Score != "" ? f.Stage : f.Ready ? "Before the match" : ""; if (f.Groups.Length == 0) return when; int n = f.Us.Eleven.Concat(f.Us.Bench).Count(m => m.Picked); string g = f.Group >= 0 && f.Group < f.Groups.Length ? f.Groups[f.Group] : "";
-        string to = f.Alone ? n == 0 ? "no players selected" : n == 1 ? "1 player selected" : $"{n} players selected" : g.ToLowerInvariant(); return to == "" ? when : when == "" ? char.ToUpperInvariant(to[0]) + to[1..] : $"{when}, {to}";
+        var (x, y, w, h) = at; Asked(page, f, x, y, w, h);
     }
 
     private static string Ended(DayFacts f)
@@ -101,65 +93,34 @@ internal static partial class MatchGrid
 
     // One thing to say, as it was given: lit when it has been said, while the others step back, and out of reach from then on. Nothing of it is drawn again for that
     // (in an interview the next question comes in its place: lit is enough there, and its words have all of the room)
-    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk, bool lift = false, bool fresh = false)
+    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk, bool lift = false, bool fresh = false, (uint Fill, uint Edge)? club = null)
     {
-        bool dim = past && !said && !fresh, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); uint lit = lift ? Hover : Blue; var tone = said ? Olr.Text : Title;
-        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? lit : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        bool dim = past && !said && !fresh, best = s.Best && !past; const float air = 16; string word = said && talk && club == null ? "Your team talk" : ""; float side = Aside(s, talk, club != null); uint lit = club?.Fill ?? (lift ? Hover : Blue); var tone = said ? Olr.Text : Title;
+        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? lit : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? club?.Edge ?? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
         // under the words: lit over them it made them unreadable (run of 0.48.0)
         bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
         b.Add(new Bx { X = air, Y = top, W = room + 8, H = words, Text = s.Text, Size = z, Wrap = true, Mid = true, Ink = said ? White : dim || s.Off && !past ? Faint : Ink, Live = "t" + id }); if (sub > 0) T(b, air, top + words - 1, room, s.Sub, 12.5f, dim ? Faint : Grey).Live = "u" + id;
-        T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - Room("Your team talk", 13) - 18; b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, Olr.Text, 1, 1.8f) : _ => { } }); }
+        T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - (club != null ? 16 : Room("Your team talk", 13) + 18); b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, Olr.Text, 1, 1.8f) : _ => { } }); }
         // the assistant's: a mark of its own at the right, there from the start so that nothing is made anew when FM says whose it is (owner 25 Dec 2026: "Assistant's
         // choice should be slightly clearer")
         float cw = ChoiceW; var c = b.Add(new Bx { X = w - 2 - air - cw, Y = (h - 2) / 2 - 12, W = best ? cw : 0, H = best ? 24 : 0, Fill = Olr.Action, Round = Olr.Chip, Live = "c" + id }); var mark = T(c, 0, best ? 12 - 9.1f : 0, best ? cw : 0, best ? Choice : "", 13, White, true, 0); mark.Live = "a" + id; if (!best) mark.H = 0;
     }
     private const float SayAir = 16;
     // What stands at the right of it has its room from the start: the words don't move when it comes
-    private static float Aside(Say s, bool talk) => Math.Max(talk ? Room("Your team talk", 13) + 24 : 0, s.Best ? ChoiceW + 6 : 0);
+    private static float Aside(Say s, bool talk, bool tick = false) => Math.Max(tick ? 24 : talk ? Room("Your team talk", 13) + 24 : 0, s.Best ? ChoiceW + 6 : 0);
     private const string Choice = "Assistant\u2019s choice"; private static float ChoiceW => Wide(Choice, 13, true) + 20;
     private static float High(Say s, float w, float z, float least, bool talk) => Math.Max(least, ReportPlan.High(ReportPlan.Lines(s.Text, z, w - 2 * SayAir - Aside(s, talk) - 8), z) + (s.Sub != "" ? 18 : 0) + 14);
 
     // ---- the team talk --------------------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Talked(Bx page, DayFacts f, float x, float y, float w, float foot)
-    {
-        float iw = w - 2 * In, top = HeadH + 6; bool past = f.Said != "";
-        if (f.Groups.Length > 1)
-        {
-            var bar = page.Add(new Bx { Key = "groups", X = x + In, Y = y + top, W = iw, H = 34, Fill = Olr.Tile, Edge = Rim, Round = 6 }); float gw = (iw - 2) / f.Groups.Length, z = 14.5f; while (z > 10 && f.Groups.Any(g => Room(g, z) > gw - 10)) z -= 0.5f;
-            for (int i = 0; i < f.Groups.Length; i++)
-            {
-                bool on = i == f.Group, shut = i < f.Closed.Length && f.Closed[i]; var b = bar.Add(new Bx { X = i * gw, W = gw, H = 32, Round = i == 0 || i == f.Groups.Length - 1 ? 5 : 0, Fill = Blue, FillA = on ? 1 : 0, Live = "g" + i }); T(b, 0, 16 - z * 0.7f, gw, f.Groups[i], z, on ? White : shut ? Nought : Olr.Soft, false, 0).Live = "n" + i;
-                if (i > 0) bar.Add(new Bx { X = i * gw, W = 1, H = 32, Fill = Rim }); bool can = !on && !shut; b.Add(new Bx { W = can ? gw : 0, H = can ? 32 : 0, Do = "grp:" + i, Lit = true, Live = "h" + i });
-            }
-            top += 34 + 14;
-        }
-        const float gap = 8; float low = foot - 12 - TookH, room = low - 12 - top; var l = f.Says; float at = top;
-        if (l.Count == 0) { string none = Unsaid(f); if (none != "") T(page.Add(new Bx { Key = "says", X = x + In, Y = y + top, W = iw, H = 62 }), 0, 20, iw, none, 15, Soft); at += 62; }
-        else
-        {
-            float z = 15.5f, least = 62; float Sum() => l.Sum(s => High(s, iw, z, least, true)) + gap * (l.Count - 1); while (Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = Sum() > room;
-            var t = page.Add(new Bx { Key = "says", X = x + In, Y = y + top, W = iw, H = over ? room : Sum(), Scrolls = over, Sig = over ? "says" : null }); float put = 0, rw = over ? iw - 14 : iw;
-            for (int i = 0; i < l.Count; i++) { float sh = High(l[i], rw, z, least, true); Saying(t, l[i], i.ToString(Inv), 0, put, rw, sh, z, past && l[i].Text == f.Said, past, f.Done || f.Turning, true, fresh: f.Fresh); put += sh + gap; }
-            at += over ? room : Sum();
-        }
-        Taken(page, f, x + In, y + Math.Min(low, at + 14), iw);
-    }
-
     // Why there is nothing to say
     internal static string Unsaid(DayFacts f) =>
-        f.Done ? "All team talks given" : f.Alone && !f.Us.Eleven.Concat(f.Us.Bench).Any(m => m.Picked) ? "Select players in the lists on the right" : !f.Ready || !f.Settled || f.Turning ? "" : f.Group < 0 && f.Groups.Length > 0 ? "Select a group to talk to" : f.Groups.Length > 1 ? "No team talk left for this group" : "All team talks given";
+        f.Done ? "All team talks given" : f.Alone && !f.Us.Eleven.Concat(f.Us.Bench).Any(m => m.Picked) ? "Select the players to talk to" : !f.Ready || !f.Settled || f.Turning ? "" : f.Group < 0 && f.Groups.Length > 0 ? "Select a group to talk to" : f.Groups.Length > 1 ? "No team talk left for this group" : "All team talks given";
 
     // How all of them took it, in one bar
     private static readonly string[] Unmoved = { "", "-" };
     private static uint Toned(string said, int tone) => tone > 0 ? said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? Olr.Good : Scale.Attributes.At(5) : tone == -2 ? Uneasy : tone < 0 ? Badly : Olr.EdgeStrong;
-    private static void Taken(Bx page, DayFacts f, float x, float y, float w)
-    {
-        var men = f.Us.Eleven.Concat(f.Us.Bench).Where(m => !Unmoved.Contains(m.Took)).ToList(); if (men.Count == 0) return; var t = page.Add(new Bx { Key = "taken", X = x, Y = y, W = w, H = TookH }); Hr(t, 0, 0, w); Head(t, 8, w + 24, "Player reactions", DayRule.Sum(men)); foreach (var b in t.Kids.Skip(1)) b.X -= 12;
-        // each bar as long as its share, and never shorter than its words
-        const float gap = 3; float Least(string said, int n) => Room($"{n} {said}", 13) + 8; var l = Kinds(men, Least, w, gap, 6); var ws = Shares(l.Select(g => (float)g.N).ToList(), l.Select(g => Least(g.Said, g.N)).ToList(), w - gap * (l.Count - 1));
-        float at = 0; for (int i = 0; i < l.Count; i++) { t.Add(new Bx { X = at, Y = 42, W = ws[i], H = 8, Fill = Toned(l[i].Said, l[i].Tone), Round = 2 }); float nw = Room(l[i].N.ToString(Inv), 13); T(t, at, 55, nw, l[i].N.ToString(Inv), 13, White); T(t, at + nw + 3, 55, ws[i] - nw - 3, l[i].Said, 13, Soft); at += ws[i] + gap; }
-    }
+
     // How many took it which way, the best first, in FM's words. Where those don't fit beside one another the rarest of a kind are counted together, never with
     // another kind: first those who showed nothing (0.45.1: "14 Others" in green, thirteen of whom had shown nothing, stood outside its box)
     internal static List<(string Said, int N, int Tone)> Kinds(IReadOnlyList<DayMan> men, Func<string, int, float> least, float w, float gap, int most)

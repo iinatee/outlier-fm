@@ -30,7 +30,7 @@ internal sealed partial class ClubView
         public readonly List<Later> Lazy = new();
         public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
         public readonly List<Texture2D> Pics = new();                // its own pictures (Bx.Pic)
-        public float Slow, Late; public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
+        public float Slow, Late; public bool Pop, Counts; public TextElement Number; public float[] Steps; public int Full, Stands; public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
         public Bx Src; public readonly List<Tile> Parts = new();      // Src: what it was made from; Parts: those of its boxes that come and go on their own (Bx.Mends)
         public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
@@ -123,7 +123,7 @@ internal sealed partial class ClubView
     }
     private void Anew(Bx b, string sig)
     {
-        var t = new Tile { Sig = sig, Key = b.Key, Src = b, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Ground = b.Fill != null && b.FillA > 0.8f };
+        var t = new Tile { Sig = sig, Key = b.Key, Src = b, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Pop = b.Pop, Counts = b.Counts, Ground = b.Fill != null && b.FillA > 0.8f };
         t.Left.Enqueue((null, b));
         _making.Add((b.Key, t));
     }
@@ -263,6 +263,12 @@ internal sealed partial class ClubView
     private void Fade(Tile t, Tile old)
     {
         if (!Outlier.Fade.Enabled) { if (old != null) Drop(old); return; }
+        if (t.Counts)
+        {
+            // a number that goes up: it stands in the old one's place at once, and never below it
+            if (t.Number == null) { if (old != null) Drop(old); return; }
+            t.Stands = Math.Max(t.Full - t.Steps.Length, old is { Number: not null } ? Math.Min(t.Full, old.Stands) : 0); t.Number.text = t.Stands.ToString(System.Globalization.CultureInfo.InvariantCulture); if (old != null) Drop(old); _fading.Add((t, null, Beat.Clock)); if (!Fading.Contains(this)) Fading.Add(this); return;
+        }
         if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Beat.Clock)); if (!Fading.Contains(this)) Fading.Add(this);
     }
     // The pages with a tile that comes on: also in the frames between two beats
@@ -274,9 +280,16 @@ internal sealed partial class ClubView
         double now = Beat.Clock;
         for (int i = _fading.Count - 1; i >= 0; i--)
         {
-            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((float)((now - from - t.Late) / (t.Slow > 0 ? t.Slow : FadeFor)));
-            if (k >= 1) { _fading.RemoveAt(i); t.El.style.opacity = StyleKeyword.Null; if (old != null) Drop(old); continue; }
-            t.El.style.opacity = k; if (old != null && !t.Ground) old.El.style.opacity = Mathf.Clamp01(1 - 2 * k);
+            var (t, old, from) = _fading[i];
+            if (t.Counts)
+            {
+                float since = (float)(now - from); int went = 0; while (went < t.Steps.Length && t.Steps[went] <= since) went++; int n = Math.Max(t.Stands, t.Full - t.Steps.Length + went);
+                if (n != t.Stands) { t.Stands = n; t.Number.text = n.ToString(System.Globalization.CultureInfo.InvariantCulture); } if (went == t.Steps.Length) _fading.RemoveAt(i); continue;
+            }
+            float k = Mathf.Clamp01((float)((now - from - t.Late) / (t.Slow > 0 ? t.Slow : FadeFor)));
+            if (k >= 1) { _fading.RemoveAt(i); t.El.style.opacity = StyleKeyword.Null; if (t.Pop) t.El.style.scale = new StyleScale(StyleKeyword.Null); if (old != null) Drop(old); continue; }
+            if (t.Pop) { float g = PopRule.Size(k); t.El.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1))); t.El.style.opacity = Mathf.Clamp01(k * 2.5f); } else t.El.style.opacity = k;
+            if (old != null && !t.Ground) old.El.style.opacity = Mathf.Clamp01(1 - 2 * k);
         }
     }
 
@@ -323,6 +336,7 @@ internal sealed partial class ClubView
 
         if (b.Hand) { e.AddToClassList("HasSIClickable"); e.AddToClassList("sitext-hover-cursor"); }
 
+        if (b.Steps != null) { t.Number = e as TextElement ?? e.TryCast<TextElement>(); t.Steps = b.Steps; t.Full = t.Stands = int.TryParse(b.Text, out int full) ? full : 0; }
         if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink, Edge = b.Edge, EdgeA = b.EdgeA, Sig = b.Sig, Draw = b.Draw };
         if (b.Pic is { } dots) Dotted(t, e, dots);
         if (b.Plate && b.Text != null) Plate(e, b);
