@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 343_200,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 344_700,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -46,8 +46,9 @@ BUDGET = {
                                       # after 0.48.2: 0.1 KB for a contract's length, whole in its field;
                                       # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own;
                                       # after 0.50: the mark of the open page as an element that moves, 0.8 KB: how it looks, and FM's lit row and tab without theirs
+                                      # after 0.56.0: the in-game editor's lists say how their rows stand, 1.3 KB: FM's own class has them beside each other
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_730,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_748,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -71,7 +72,8 @@ BUDGET = {
                                       # attribute's number in its edit box, which has a colour of its own that keeps the row's out;
                                       # and 20 for the page list as a strip of icons (1.6 KB, until then 16:9's alone: MORE_169), all by classes
                                       # and ids that only that list and what holds the pages have,
-                                      # and 23 for the in-game editor as cards (1.7 KB: its tabs, and the kits' list, which is FM's one list in another shape), by classes only it has)
+                                      # and 23 for the in-game editor as cards (1.7 KB: its tabs, and the kits' list, which is FM's one list in another shape), by classes only it has,
+                                      # and 18 more after 0.56.0: how the rows of its lists stand, by how many there are, two of them on rows of FM's class inside its own)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
