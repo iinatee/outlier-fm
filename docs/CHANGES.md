@@ -2,6 +2,40 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
+
+- **Four parts of the team**: goalkeepers; defenders (centre-backs, full-backs, wing-backs); midfielders (holding, central, attacking); attackers (wingers, strikers). They are FM's own: the numbers of dots in its graphs fit these and no other split (82 defenders, 65 midfielders, 62 attackers, beside 84, 69 and 61 in Outlier's read).
+- **Player Analytics** has FM's own dots again, which are just these players ("TACKLING - MIDFIELDERS"). They are there at once, with nothing to wait for.
+- **Why 0.55's figures differed from FM's** (tackles attempted 1.22 for 1.5, headers 6.77 for 8.12, possession lost 10.72 for 12.19): FM's graphs count the league's games, Outlier's read counts all competitions. All of one player's FM figures are whole numbers of actions in 421 minutes, all of Outlier's in 781. With FM's dots they are FM's figures again.
+- **Key Findings**: the players' pizzas, and the squad table's percentiles, strengths and weaknesses, are among the player's part of the team, and the lines over them say so. These figures are still of all competitions. Which measures a row shows and the data score still follow the exact position.
+- The log line of a finding's figures ("FM's/ours") had ours on both sides; now FM's are kept before ours take their place.
+- Code: `GroupRule` (the parts), `GroupPeers` (the pool), `KeyFindings`. `Everyone` and `EveryoneRule` are gone. Log: "grouppeers:". Tests: `GroupRuleTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Mentoring takes players again, and leaves nothing behind (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, 15:45: "Doesn't work, it lets you initially add a player, but then removes them. Then the screen reverts to FM's." Plugin only, no new hook.
+
+- **Why FM refused.** FM's editor can only be confirmed with exactly three players (its Confirm asks for a count of 3). Outlier told FM of a group as soon as it had one. Now a group stays on the page, marked "Not in FM yet", until the third player is in, and only then is FM told. A player taken out of a full group ends that group in FM; the other two stay on the page. What isn't full is gone when the save is loaded anew.
+- **The empty groups left behind.** Each of the three tries had FM make a group, and nothing deleted it. Outlier also left out groups without players, so it gave the same name again and counted them out of the five. They are shown now, can be filled and have Delete. Where FM doesn't take a change, everything is put back as it was before the press: a group made for it is deleted, one that had to go first is made again.
+- **"-" for every influence, and no personality outside the groups.** They were asked for but not waited for, and the asks were taken back in the same frame. They are waited for now (influence at most 1.2 s), and what comes later is taken too.
+- The players are sent as FM's own list for the group gives them, where it has them. Groups that go do so first, and are seen to be gone before their players are used again.
+- NOT PROVEN: that FM takes a full group this way, and which of two players the influence speaks of.
+- Code: `MentorRule.ForFm`, `Drafts`, `With`, `Steps`; `MentorWrite`; `TrainingRead.Pulls`, `Sways`, `AllKin`. Log: "mentoring:". Tests: `MentorTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: A data score for everyone found, on Targets and Scouting (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "data scores seem bugged still - some just aren't showing". Plugin only, no new hook.
+
+- **Cause.** A player found by the scouts, a focus or the shortlist had a score only if the Player Database list had read that league in this session, or after a click on him or her. In the owner's log 51 players were found and 16 of them came from the data list; the others had a dash until they were clicked.
+- **Everyone found is read now**, league by league, the league of the chosen player first. Before the pages are opened this runs in quiet moments, a millisecond a frame; while one of them is on the screen as much as for a hover card. A score stays on the page until a newer one is there, also after a Continue.
+- **No empty place without a reason.** Under 300 league minutes there is no score, as on every screen of Outlier's; the minutes played stand there instead ("140 min"), and the mouse says why. Three dots: the league is being read. A dash: FM has no match figures.
+- **Scouting's reports have the data score** among their standard columns. At the least width the other columns give way for it.
+- A list on the screen doesn't change its order while scores come in; it is put in order once the page is left.
+- `OtherLeagues` has a second pace: a league nobody on the screen waits for is read in quiet moments only.
+- Code: `RecruitScores`, `RecruitRule.ScoreCell` and `NextLeague`, `RecruitPages.Scores`, `OtherLeagues.For(seen)`. Log: "recruit: data scores of". Off with `[Views] Recruitment`. Tests: `RecruitRuleTests`, `ColumnTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

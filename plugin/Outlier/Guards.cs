@@ -48,7 +48,9 @@ internal static class Guards
         string s = pos switch
         {
             "GK" => "goalkeepers", "CB" => "centre-backs", "FB" => "full-backs", "DM" => "holding mids", "CM" => "central mids",
-            "W" => "wingers", "AM" => "attacking mids", "ST" => "strikers", _ => "players",
+            "W" => "wingers", "AM" => "attacking mids", "ST" => "strikers",
+            "DEF" => "defenders", "MID" => "midfielders", "ATT" => "attackers",       // GroupRule
+            _ => "players",
         };
         return n == 1 ? s.Substring(0, s.Length - 1) : s;
     }

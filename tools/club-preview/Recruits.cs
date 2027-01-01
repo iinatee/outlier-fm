@@ -25,6 +25,7 @@ internal static class Recruits
             p.W = new int[18]; p.Pct = new int[18]; p.Vals = Enumerable.Range(0, 60).Select(i => 0.07f * ((seed + i) % 40)).ToArray(); p.Mins = 300 + seed * 37 % 900;
             for (int i = 0; i < 18; i++) { p.W[i] = Marks.Contains(i) && (i + seed) % 5 != 0 && i > 1 ? 1 + i % 3 : 0; p.Pct[i] = i == 14 ? -1 : Math.Clamp(score + (seed * 31 + i * 47) % 60 - 30, 0, 100); }
         }
+        else if (seed % 4 == 3 && !ours) p.NoData = RecruitRule.Reading; else p.Mins = seed % 4 == 2 ? 0 : 20 + seed * 53 % 279;      // no score: being read, or under 300 minutes
         return p;
     }
     private static Prospect T(int seed, int mask, By by, double age, double now, double could, int end, double wage, double lo, double hi, int score = -1, string grade = "", int days = -1)
