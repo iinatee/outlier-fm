@@ -22,6 +22,16 @@ The owner on 0.56.0, with pictures of "Match -2 / 0" and of four attributes unde
 - NOT PROVEN: that the forty times came from presses (the log doesn't say what was pressed; it now says how long ago the last one was). That FM's drop-down takes a number while it is out of sight. What the groups need of FM, as in the section on them below.
 - Log: "editsearch: match:", "editsearch: groups:", "editsearch: conditions:". Tests: `GiveAgainTests`, `AttributeGroupsTests`. In the stand-in for FM both lines of the log came as on 0.56.0 before this, and don't after it. The code before it: 8693bb61.
 
+## 1 Jan 2027: A column can be added in Training again, and headings stand in the middle (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "Adding a column brought back FM's screen, and now I can't add any columns at all - the selection button doesn't work." and "Can you centre the headings." Plugin only, no new hook.
+
+- **Adding a column** in Individual Training, Development, Intensity (and a row's changes in Find Players) put the new heading on the page itself instead of into the list: the tile's box wasn't handed on to what the list was to become, FM refused the place, and the page was given up. Every added column did it. `BxMend.Whole` hands the box on, for the tile and its rows alike.
+- **A fault like it can't take the page away any more**: the list is then made anew as a whole, and the log says so ("could not be changed in place"). FM's drop-downs in the rows also get the new width of their column, which only those still on their way from FM did.
+- **The Columns button**: a page given back to FM left its menu open unseen, so that the next press only closed it. It is closed with the page.
+- **Headings in the middle** in every list with columns of one's own: the three Training lists, Find Players, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table, the teams in Competition Analytics. Figures, stars, ratings and buttons stand in the middle under them; names, clubs and other words begin at the left as before, and a figure beside its bar stays beside it.
+- Tests: `BxMendTests` now changes each Training list twelve times in place, as the page does, and compares it with one made anew. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
 
 Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.

@@ -487,6 +487,7 @@ internal static partial class Contracts
     private const float NameW = 290, AgeW = 48, EndsW = 118, ShareW = 128, RowH = 30;
     private static Color Gold => Hex(0xFFD60A); private static Color Seg => Hex(Olr.Lifted); private static Color SegCarried => Hex(Olr.Bar); private static Color Accent => Hex(Olr.Accent);
 
+    private static VisualElement Mid(VisualElement cell) { cell.style.justifyContent = Justify.Center; cell.style.paddingLeft = cell.style.paddingRight = 0; return cell; }
     private static VisualElement Cell(VisualElement row, float w, bool right)
     {
         var c = new VisualElement();
@@ -503,7 +504,7 @@ internal static partial class Contracts
     private static void H(VisualElement row, string text, float w, bool right)
     {
         var c = Cell(row, w, right);
-        if (right) c.style.paddingRight = 8;
+        if (right) Mid(c);
         ColLbl(c, text);
     }
 
@@ -538,7 +539,7 @@ internal static partial class Contracts
                 continue;
             }
             var cell = Cell(_head, w, c.Align > 0); cell.style.height = 26; cell.pickingMode = PickingMode.Position;
-            if (c.Align > 0) cell.style.paddingRight = c.Key == "share" || !OwnCols.Asked(c) ? 8 : 0; else if (c.Key != "name" && Cols.Own) cell.style.paddingLeft = OwnCols.Pad;
+            Mid(cell);
             var l = ColLbl(cell, c.Heading); string key = c.Key; if (_sort == key) { l.style.color = Text; l.style.unityFontStyleAndWeight = FontStyle.Bold; }
             ColumnDrag.Ground(cell, _sort == key); Cols.Acts[key] = () => Sort(key);
             { var of = c; Tip.Add(cell, (_, __) => ColumnHost.Told(of, of.Key == "name", Accent)); }
@@ -567,7 +568,7 @@ internal static partial class Contracts
                     icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
                     Fill(NameLink(nc, p.Raw, d.Name, 12.5f, Text, true));
                     break;
-                case "age": Lbl(Cell(r, width, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8; break;
+                case "age": Lbl(Mid(Cell(r, width, true)), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft); break;
                 case "expires":
                     var ec = Cell(r, width, false); if (Cols.Own) ec.style.paddingLeft = OwnCols.Pad;
                     Lbl(ec, d.Ends != "" ? d.Ends : "-", 12, d.EndSeason == 0 ? Text : Soft);
@@ -575,7 +576,7 @@ internal static partial class Contracts
                 case "seasons": Seasons_(r, d, width); break;
                 case "share": Share_(r, d, width); break;
                 default:
-                    var xc = Cell(r, width, col.Align > 0); if (col.Align <= 0) xc.style.paddingLeft = OwnCols.Pad;
+                    var xc = Cell(r, width, col.Align > 0); if (col.Align <= 0) xc.style.paddingLeft = OwnCols.Pad; else Mid(xc);
                     ColumnHost.Value(xc, Extra.Of(Id(p), col.Key), Extra.Known(Id(p), col.Key), width - OwnCols.Pad - 2, 12, Soft, Muted);
                     break;
             }
@@ -613,6 +614,7 @@ internal static partial class Contracts
             if (endHere) { seg.style.borderTopRightRadius = 4; seg.style.borderBottomRightRadius = 4; }
             seg.pickingMode = PickingMode.Ignore;
             c.Add(seg);
+            if (!endHere) { seg.style.justifyContent = Justify.Center; seg.style.paddingRight = seg.style.paddingLeft = 0; }
             if (endHere)
             {
                 string chip = d.Renewed ? "RENEWED" : d.Leaving ? "LEAVING" : "ENDS";
@@ -684,8 +686,8 @@ internal static partial class Contracts
         void Value(VisualElement r, string text, Color col, bool bold = false)
         {
             var c = Cell(r, each, true);
-            c.style.paddingRight = 8;
-            Lbl(c, text, 12, col, bold).style.unityTextAlign = TextAnchor.MiddleRight;
+            Mid(c);
+            Lbl(c, text, 12, col, bold).style.unityTextAlign = TextAnchor.MiddleCenter;
         }
 
         var bill = FootRow("WAGE BILL");
