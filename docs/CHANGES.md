@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Match day after 0.55.0: goalscorer, instructions, graph headings, hover, small formations (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0. Plugin only, no new hook.
+
+- **Who scored** ("Some goals have the wrong player called after they're scored. It'll commonly show the defender involved rather than the goalscorer.", "In the match highlight when the player popped up."): FM's pop-up takes its men from the line of commentary. When the players' own figures give the goal to another man of that side, he is put in, with who set it up; an own goal is left alone. Why FM names the defender is not proven. `GoalRule`, `GoalName`. Log: "goalname:".
+- **Team instructions** ("I think it's just not quite clear what is selected somehow?"): what is set is white everywhere, and every instruction has a scale of its choices along its foot with the chosen one lit. The arrows keep their colours. `MatchGrid.Steps`.
+- **Club name still** ("Club name move when opening a graph."): badge, name and bar stand in one place on the team's panel and on an opened graph, from one set of numbers.
+- **Player hover** at the bottom left of each man of the squad bar, beside morale.
+- **Small formations** ("Small formations need to be cleaner when positions are tight.", then "The clearer small formations don't look any better?"): each line stands straight and evenly over the width, wing-backs and defensive midfielders are one line, no plates behind names, one size, fainter pitch. With very long names a line of three or fewer moves up or down as a whole; who still has no room shows the shirt's number. `MatchGrid.Portraits`.
+- Drawn only, not built: the team talk in a dressing room (`tools/club-preview/TalkRooms.cs`).
+- Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Columns moved by dragging, ready-made sets, a Reset button and no stutter (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets throughout. All columns should be slightly highlighted and show a hover cursor when actionable.", "Need a reset button." and "List stutters when adding columns." Plugin only, no new hook. In every list with columns of one's own: Individual Training, Development, Intensity, Targets, Scouting reports, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table and the teams in Competition Analytics.
