@@ -57,9 +57,16 @@ internal static partial class CompTablePlan
     // The same under the headings of the table as it comes
     private static void OwnGrounds(Bx top, TableFacts t, Columns c, float w)
     {
-        void G(string key, float x, float gw) => ColumnMenu.Ground(top, OfTable.Of(key), x, 4, gw, null, key == First_, false); G(First_, c.Name, c.NameW); if (t.Nations) G("nation", c.Nation - 4, 66);
-        foreach (var (k, x) in new[] { ("played", c.Pld), ("won", c.W), ("drawn", c.D), ("lost", c.L), ("for", c.For), ("against", c.Ag), ("diff", c.Gd + 4), ("points", c.Pts) }) G(k, x - 1, c.Step + 5); if (t.Form) G("form", c.Form - 4, 124);
-        if (t.Data) foreach (var (k, x) in new[] { ("xg", c.Xg), ("xga", c.Xga), ("xgd", c.Xgd), ("ball", c.Ball) }) G(k, x - 12, 72); else if (t.Near) { G("last", c.Last - 4, c.Next - 20 - c.Last); G("next", c.Next - 4, w - 10 - c.Next); }
+        foreach (var (key, x, gw, _) in Stand(t, c, w)) ColumnMenu.Ground(top, OfTable.Of(key), x, 4, gw, null, key == First_, false);
+    }
+    // Where the headings of the table as it comes stand, each over the middle of what is under it
+    private static IEnumerable<(string Key, float X, float W, string Said)> Stand(TableFacts t, Columns c, float w)
+    {
+        yield return (First_, c.Name, c.NameW, "Team"); if (t.Nations) yield return ("nation", c.Nation - 4, 66, "Nation");
+        foreach (var (k, x, s) in new[] { ("played", c.Pld, "Pld"), ("won", c.W, "W"), ("drawn", c.D, "D"), ("lost", c.L, "L"), ("for", c.For, "For"), ("against", c.Ag, "Ag"), ("diff", c.Gd + 2, "GD"), ("points", c.Pts, "Pts") }) yield return (k, x - 2, c.Step + 4, s);
+        if (t.Form) yield return ("form", c.Form - 4, 124, "Form");
+        if (t.Data) { float gw = Math.Min(76, c.Xgd - c.Xga - 3); foreach (var (k, x, s) in new[] { ("xg", c.Xg, "xG"), ("xga", c.Xga, "xG against"), ("xgd", c.Xgd, "xG diff."), ("ball", c.Ball, "Possession") }) yield return (k, x + 28 - gw / 2, gw, s); }
+        else if (t.Near) { yield return ("last", c.Last - 4, c.Next - 20 - c.Last, "Last match"); yield return ("next", c.Next - 4, w - 10 - c.Next, "Next match"); }
     }
     private static void OwnHeads(Bx top, List<ColAt> cols)
     {
@@ -80,7 +87,7 @@ internal static partial class CompTablePlan
 
     private static void OwnCells(Bx b, TableFacts t, CompRow r, List<ColAt> cols, float row, float z, float badge, int n, Dictionary<string, double[]> by)
     {
-        float mid = row / 2; void Cell(ColAt c, string s, uint ink, bool bold = false, float size = 0) { if (s != "") At(b, c.X, mid, c.W, s, size > 0 ? size : z, ink, bold, c.C.Align); }
+        float mid = row / 2; void Cell(ColAt c, string s, uint ink, bool bold = false, float size = 0) { if (s != "") At(b, c.X, mid, c.W, s, size > 0 ? size : z, ink, bold, c.C.Stands); }
         foreach (var c in cols)
         {
             if (Ranked(c.C.Key) is { } q) { double v = q.Of(r); Cell(c, q.Say(v), Heat(v, by[c.C.Key], q.Less), true); continue; }

@@ -135,13 +135,21 @@ internal static class CompStatsPlan
             void H(float hx, float hw, string s, sbyte al, string act, bool on, string unit = "", string key = null)
             {
                 var b = t.Add(new Bx { X = px + hx, Y = y0 + 2, W = hw, H = heads - 4, Do = act, Lit = act != null, Round = 4 }); if (key != null && takes) { b.X += 2; b.W -= 4; b.Fill = on ? Olr.Picked : White; b.FillA = on ? 1 : 0.06f; b.Hot = White; b.HotA = 0.16f; t.Grips.Add(new(key, s, px + hx, hw, act, false)); hw -= 4; }
+                if (key != null)
+                {
+                    // the heading in the middle of its ground, its unit under it, and the arrow beside the name it sorts by
+                    float nw = Wide(s, name, true) + 1, x0 = Math.Max(0, (b.W - nw) / 2); if (on) x0 = Math.Max(13, x0); float y = under ? 1 : 5, all = under || unit == "" ? nw : nw + Wide(unit, 13) + 3; if (!under) x0 = Math.Max(on ? 13 : 0, (b.W - all) / 2);
+                    b.Add(new Bx { X = x0, Y = y, W = Math.Min(nw, b.W - x0), H = 24, Text = s, Size = name, Ink = on ? White : Olr.Second, Bold = true });
+                    if (unit != "") b.Add(under ? new Bx { Y = 20, W = b.W, H = 20, Text = unit, Size = 13, Ink = on ? Txt : Mute, Align = 0 } : new Bx { X = x0 + nw + 1, Y = 5, W = Wide(unit, 13) + 2, H = 24, Text = unit, Size = 13, Ink = on ? Txt : Mute });
+                    if (on) { bool back = v.Back; b.Add(new Bx { X = x0 - 13, Y = y + 9, W = 10, H = 7, Sig = back ? "u" : "d", Draw = p => p.Path(back ? new float[] { 1, 6, 5, 1, 9, 6 } : new float[] { 1, 1, 5, 6, 9, 1 }, Best, 1, 1.8f) }); } return;
+                }
                 bool left = al < 0 && act != null; float at = left ? 18 : 0, size = left ? name : 14, tw = al < 0 ? Wide(s, size, true) + 1 : hw, ty = under && !left ? 11 : under && unit != "" ? 1 : 5;
                 b.Add(new Bx { X = at, Y = ty, W = Math.Min(tw, hw - at), H = 24, Text = s, Size = size, Ink = on ? White : left ? Olr.Second : Mute, Bold = left || on, Align = al });
                 if (unit != "") b.Add(new Bx { X = under ? at : at + tw + 1, Y = under ? 20 : 5, W = Wide(unit, 13) + 2, H = under ? 20 : 24, Text = unit, Size = 13, Ink = on ? Txt : Mute });
                 if (on && left) { bool up = v.Back; b.Add(new Bx { X = 4, Y = ty + 9, W = 10, H = 7, Sig = up ? "u" : "d", Draw = p => p.Path(up ? new float[] { 1, 6, 5, 1, 9, 6 } : new float[] { 1, 1, 5, 6, 9, 1 }, Best, 1, 1.8f) }); }
             }
             bool byTable = !cols.Any(c => c.Key == v.Sort);
-            H(i0, posW + 2, "#", 1, "sort:", false); H(nameX, nameW, "Team", -1, null, false); H(ptX, ptW, "Pts", 1, "sort:", byTable);
+            H(i0, posW + 2, "#", 1, "sort:", false); H(nameX, nameW, "Team", 0, null, false); H(ptX, ptW, "Pts", 0, "sort:", byTable);
             for (int c = 0; c < cols.Count; c++) H(XOf(c), WOf(c), cols[c].Name, -1, "sort:" + cols[c].Key, cols[c].Key == v.Sort, cols[c].Unit, cols[c].Key);
 
             for (int i = 0; i < per && k * per + i < rows.Count; i++)
@@ -154,7 +162,7 @@ internal static class CompStatsPlan
                 S(i0, posW, q.Pos > 0 ? q.Pos.ToString() : "-", 1, Txt, true, 15.5f);
                 b.Add(new Bx { X = posW + 10, Y = my - crest / 2, W = crest, H = crest, Badge = q.Who });
                 b.Add(new Bx { X = nameX - i0, Y = my - 12, W = nameW, H = 24, Text = TeamName(q.Who, nameW, 16, q.Ours), Size = 16, Ink = q.Ours ? UsInk : Txt, Bold = q.Ours, Link = q.Who });
-                S(ptX, ptW, N(q.Points), 1, White, true, 16);
+                S(ptX, ptW, N(q.Points), 0, White, true, 16);
                 for (int c = 0; c < cols.Count; c++)
                 {
                     var col = cols[c]; double val = col.Of(q); float cw = WOf(c), bx = XOf(c) + 18 - i0, bw = cw - 18 - numW - 6;

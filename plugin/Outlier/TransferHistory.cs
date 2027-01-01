@@ -777,7 +777,7 @@ internal static partial class TransferHistory
         foreach (var (c, w, of) in cols)
         {
             var cell = Cell(head, c, w, of);
-            cell.style.height = HeadH;
+            cell.style.height = HeadH; cell.style.justifyContent = Justify.Center; cell.style.paddingLeft = 0;
             bool on = c == by && (c != Col.More || of.Key == By.GetValueOrDefault(part));
             var l = Lbl(cell, Title(c, part, of), 12, on ? ClubC : Quiet); l.style.whiteSpace = WhiteSpace.NoWrap;
             string key = of?.Key ?? OwnCols.Key(c); var tells = of ?? OwnCols.Of(part).Of(key); Tip.Add(cell, (_, __) => ColumnHost.Told(tells, false, Hex(Olr.Accent)));
@@ -818,7 +818,7 @@ internal static partial class TransferHistory
     {
         var e = Row(row);
         e.style.width = w; e.style.flexShrink = 0; e.style.alignItems = Align.Center;
-        e.style.justifyContent = Right(c, of) ? Justify.FlexEnd : Justify.FlexStart;
+        e.style.justifyContent = Right(c, of) ? Justify.Center : Justify.FlexStart;
         if (c == Col.Position) e.style.paddingLeft = 18;   // clear of the age's right edge
         else if (of != null && !Right(c, of) && c != Col.Player) e.style.paddingLeft = OwnCols.Pad;      // what stands before it may be at its right edge
         e.style.overflow = Overflow.Hidden;

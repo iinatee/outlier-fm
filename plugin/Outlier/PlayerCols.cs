@@ -91,7 +91,7 @@ internal static class PlayerCols
         .ToArray();
 
     // Figures stand at the right of their column in a list whose own do
-    internal static readonly ListCol[] Right = All.Select(c => c.As is ColAs.Number or ColAs.Two or ColAs.Percent or ColAs.Attribute or ColAs.Money or ColAs.Range or ColAs.Sharp or ColAs.Score or ColAs.Stat or ColAs.Sum or ColAs.Height ? c.At(1) : c).ToArray();
+    internal static readonly ListCol[] Right = All.Select(c => c.As is ColAs.Number or ColAs.Two or ColAs.Percent or ColAs.Attribute or ColAs.Money or ColAs.Range or ColAs.Sharp or ColAs.Score or ColAs.Stat or ColAs.Sum or ColAs.Height or ColAs.Date ? c.At(1) : c).ToArray();
 
     // The groups in the menu's order
     internal static readonly string[] Groups = { Player, Ability, Form, Contract, Training, Technical, Mental, Physical, Keeping, Attack, Create, Defend, Keep, Other };
@@ -144,9 +144,9 @@ internal static class PlayerCols
     // in: FM has been asked and has had its time: a dash then, and nothing before
     internal static void Cell(Bx row, ListCol c, float x, float mid, float w, ColVal v, bool known)
     {
-        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", 13, Sheet.Mute, false, c.Align); return; }
-        if (v.Stars.Known) { row.Add(new Bx { X = x, Y = mid - 8, W = 72, H = 16, Stars = v.Stars }); return; }
-        float size = Sheet.Wide(v.Text, 13) <= w ? 13 : Sheet.Wide(v.Text, 12) <= w ? 12 : 11; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Align);
+        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", 13, Sheet.Mute, false, c.Stands); return; }
+        if (v.Stars.Known) { row.Add(new Bx { X = x + Math.Max(0, (w - 72) / 2), Y = mid - 8, W = 72, H = 16, Stars = v.Stars }); return; }
+        float size = Sheet.Wide(v.Text, 13) <= w ? 13 : Sheet.Wide(v.Text, 12) <= w ? 12 : 11; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Stands);
         if (s != v.Text) { t.TipTitle = c.Name; t.Tip = new() { ("", v.Text) }; }
     }
 }
