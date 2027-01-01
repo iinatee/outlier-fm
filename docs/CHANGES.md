@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Mentoring, drawn anew (NOT YET SEEN IN GAME)
+
+The owner, 14:03: "Mentoring screen overhaul"; the drawing, 14:09: "Build it as drawn". Plugin only, no new hook.
+
+- **Influence goes one way, and the page now says which.** FM has a value for each player of a group upon each other, six to a group. Since 0.49 the page read three of them and showed each as if it went both ways. Every player now says who influences them and how much.
+- **All five groups at once**, one under the other, with what a group still lacks. Beside them your players with age, personality, hierarchy and group; "Not in a group" and "21 and under" shorten the list.
+- **Changed on the page, without FM's editor.** A press on a place turns the list into the choice for it, those with the most influence on the group's others first. A player who is in another group moves. Remove from group, Delete, and Undo for each of them and for the assistant's own choice.
+- FM is told what its own editor tells it (the group opened, its players, its name) and asked again afterwards; only its answer counts. Where it hasn't done it the page goes back and says so, and after two such in a row the next press opens FM's own page.
+- NOT PROVEN: which of the two players FM's value speaks of (read from its template), that it gives one for players who share no group (without it the choice goes by hierarchy and shows no influence), and that a group can be changed while FM's editor isn't open.
+- Code: `MentorRule` (the rules, tested), `MentorWrite` (tells FM), `TrainingGroups.Mentoring`, `TrainingRead`. Log: "mentoring:", "training: influence". Off with Training's other pages: `[Views] Training = false`. Tests: `MentorTests`, `TrainingTests`. The code before it: c90e6ec.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.

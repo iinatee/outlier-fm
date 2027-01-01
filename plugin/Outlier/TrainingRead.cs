@@ -94,6 +94,8 @@ internal static class TrainingRead
             case "report": return Report(p, of);
             case "detail": return Detail(p, of);
             case "groups": Groups(p); return true;
+            case "kin": AllKin(p); return true;
+            case "sway": return Sways(p, of);
             case "levels": Levels(p); return true;
             case "coaches": Coaches(p); return true;
         }
@@ -327,7 +329,7 @@ internal static class TrainingRead
     }
     // FM's training rating: ten or a hundred
     private static double Mark(double n) => n > 10.01 ? n / (n > 100 ? 100 : 10) : n;
-    private static string Id(TrainMan m) => Faces.Id(m.P.Raw, m.P.Name) ?? m.P.Name;
+    private static string Id(TrainMan m) => Id(m.P);
 
     // ---- the players -----------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -386,6 +388,7 @@ internal static class TrainingRead
     private static readonly List<float> _anew = new(); private static readonly Dictionary<string, (string Was, float At)> _past = new();
     internal static void Picked(string own, string key, string words, float now)
     {
+        if (own == TrainingPeople.Tells.Groups) { MentorWrite.Assistant(now); return; }
         if (F.Men.Find(m => key.StartsWith(m.Id + " ", StringComparison.Ordinal)) is not { } man) return; string which = "";
         void Put(string of, string was, Action<string> set) { which = of; if (words == was || words == "") return; _past[man.Id + of] = (was, now); set(words); Version++; }
         // a trait, the weaker foot, or something of FM's Actions menu, where the choice comes some time after the press
@@ -500,24 +503,60 @@ internal static class TrainingRead
 
     // ---- mentoring, intensity, coaches ---------------------------------------------------------------------------------------------------------------------------------------
 
+    internal static string Number(TypedValue v) => ClubAsk.Number(v) is var n && double.IsNaN(n) ? ClubAsk.Str(v) : n.ToString("0");
+    private static string Id(Named p) => Faces.Id(p.Raw, p.Name) ?? p.Name;
+    internal static void Mentored() { Mentors(); Version++; }
+
     private static void Groups(Part p)
     {
-        var a = p.A; a.At = At(); var all = new List<TrainGroup>(); var good = new Dictionary<TrainGroup, bool>();
+        var a = p.A; a.At = At(); var all = new List<(TrainGroup G, Dictionary<int, MentorMan> Who)>();
         a.List(Team, "MentoringGroups", rows =>
         {
             all.Clear();
             foreach (var r in rows)
             {
-                var g = new TrainGroup { Src = r }; all.Add(g); a.Text(r, "Name", s => g.Name = s); a.Ask(r, "UniqueId", v => { g.IdValue = Fm.Rewrap(v); g.Id = ClubAsk.Number(v) is var n && double.IsNaN(n) ? ClubAsk.Str(v) : n.ToString("0"); }); a.Ask(r, "IsValid", v => good[g] = ClubAsk.Yes(v), false);
-                var who = new TypedValue[3]; var no = new TypedValue[3];
-                void Pulls() { for (int i = 0; i < 3; i++) { int k = i, q = (i + 1) % 3; if (no[k] == null || no[q] == null || g.Pull[k] != -1) continue; g.Pull[k] = -2; a.Num(Team, Tt + "MentoringGroupRelationshipScore", n => g.Pull[k] = (int)Math.Clamp(n, 0, 3), false, At(("mentoringgroupplayeroneid", no[k]), ("mentoringgroupplayertwoid", no[q]))); } }
-                void Take(int k, TypedValue v) { if (who[k] != null) return; who[k] = v; a.Named(v, "", g.Who[k]); a.Text(v, "FullContract.AgreedPlayingTime.DisplayValue", s => g.Status[k] = s, false); a.Ask(v, "UniqueID", x => { no[k] ??= Fm.Rewrap(x); Pulls(); }, false); a.Ask(v, "UniqueId", x => { no[k] ??= Fm.Rewrap(x); Pulls(); }, false); }
-                a.List(r, "Players", ones => { for (int i = 0; i < ones.Count && i < 3; i++) Take(i, ones[i]); }, most: 3);
+                var g = new TrainGroup { Src = Fm.Rewrap(r) }; var who = new Dictionary<int, MentorMan>(); all.Add((g, who)); a.Text(r, "Name", s => g.Name = s); a.Ask(r, "UniqueId", v => { g.IdValue = Fm.Rewrap(v); g.Id = Number(v); });
+                a.List(r, "Players", ones => { for (int i = 0; i < ones.Count && i < 3; i++) if (!who.ContainsKey(i)) { var m = who[i] = new MentorMan { Src = Fm.Rewrap(ones[i]) }; a.Named(ones[i], "", m.P); Kin(a, ones[i], m); a.Text(ones[i], "PositionCombinedString", s => m.Position = s, false); a.Num(ones[i], "Age", n => m.Age = n, false); } }, most: 3);
             }
         }, most: 40);
-        p.Put = () => { F.Groups = all.Where(g => g.Who.Any(w => w.Is)).ToList(); F.GroupsIn |= all.Count > 0 || a.AllIn; Mentors(); };
+        // how much each influences each of the others, once it is known who they are
+        bool Sways() { bool any = false; foreach (var (_, who) in all) foreach (var (i, m) in who) foreach (var (k, o) in who) if (i != k && m.No != null && o.No != null) { any = true; Sway(a, m, o); } return any; } p.More = Sways;
+        p.Put = () =>
+        {
+            foreach (var (g, who) in all) foreach (var (i, m) in who) if (m.P.Is) { g.Who[i] = m.P; Keep(g.Ids[i] = Id(m.P), m); }
+            F.Groups = all.Select(q => q.G).Where(g => g.Who.Any(w => w.Is)).ToList(); F.GroupsIn |= all.Count > 0 || a.AllIn; MentorWrite.Read(F); Mentors();
+        };
     }
-    private static void Mentors() { foreach (var m in F.Men) m.Mentor = F.Groups.Find(g => g.Who.Any(w => w.Is && w.Name == m.P.Name))?.Name ?? ""; }
+    // What FM says of a player as a mentor
+    private static void Kin(ClubAsk a, TypedValue r, MentorMan m)
+    {
+        a.Text(r, "Personality", s => m.Nature = s, false); a.Text(r, "HierarchyInfluenceCategoryString", s => m.Standing = s, false); a.Num(r, "HierarchyInfluenceCategory", n => m.Weight = Math.Clamp((int)n, 0, 3), false); a.Ask(r, "UniqueId", v => m.No ??= Fm.Rewrap(v));
+    }
+    private static void Keep(string id, MentorMan m)
+    {
+        if (F.Kin.TryGetValue(id, out var was) && was != m) { if (m.Nature == "") m.Nature = was.Nature; if (m.Standing == "") (m.Standing, m.Weight) = (was.Standing, was.Weight); m.No ??= was.No; if (m.Position == "") m.Position = was.Position; if (double.IsNaN(m.Age)) m.Age = was.Age; } F.Kin[id] = m;
+    }
+    // (FM's arrow from one to two gives the first as player one: taken as the influence of the first on the second. The log has who is who, to be held against their standing)
+    private static int _sways;
+    private static void Sway(ClubAsk a, MentorMan from, MentorMan on) => a.Num(Team, Tt + "MentoringGroupRelationshipScore", n =>
+    {
+        int k = (int)Math.Clamp(n, 0, 3); F.Sway[(Id(from.P), Id(on.P))] = k; if (_sways++ < 12) Note($"influence of one ({from.Standing}, {from.Age:0}) on another ({on.Standing}, {on.Age:0}): {k}");
+    }, false, At(("mentoringgroupplayeroneid", from.No as TypedValue), ("mentoringgroupplayertwoid", on.No as TypedValue)));
+
+    // The same of everyone in training
+    private static void AllKin(Part p)
+    {
+        var a = p.A; a.At = At(); var all = new List<(string Id, MentorMan M)>(); foreach (var q in F.Men) if (q.Src is TypedValue src) { var m = new MentorMan { P = q.P, Src = Fm.Rewrap(src), Position = q.Position, Age = q.Age }; all.Add((q.Id, m)); Kin(a, src, m); }
+        p.Put = () => { foreach (var (id, m) in all) Keep(id, m); };
+    }
+    // How everyone would do beside those already in a group: both ways
+    private static bool Sways(Part p, string of)
+    {
+        var others = of.Split('\t').Select(id => F.Kin.TryGetValue(id, out var m) ? m : null).Where(m => m?.No != null).ToList(); if (others.Count == 0) return false; var a = p.A; a.At = At(); int n = 0;
+        foreach (var q in F.Men) if (F.Kin.TryGetValue(q.Id, out var m) && m.No != null) foreach (var o in others) if (o != m && Id(o.P) != q.Id) { n += 2; Sway(a, m, o); Sway(a, o, m); }
+        if (n == 0) return false; float from = Time.realtimeSinceStartup; p.Waits = () => Time.realtimeSinceStartup - from < 1f && F.Men.Any(q => !others.Any(o => Id(o.P) == q.Id) && !F.Sway.ContainsKey((q.Id, Id(others[0].P)))); return true;
+    }
+    private static void Mentors() { foreach (var m in F.Men) m.Mentor = F.Groups.Find(g => g.Ids.Contains(m.Id) || g.Who.Any(w => w.Is && w.Name == m.P.Name))?.Name ?? ""; }
 
     private static void Levels(Part p)
     {

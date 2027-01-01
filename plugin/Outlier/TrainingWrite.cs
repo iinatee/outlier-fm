@@ -17,7 +17,7 @@ internal static class TrainingWrite
 {
     // FM's numbers of its events and of what goes with them
     private const uint Begin = 0x48E1D4D3, Select = 0x586E726A, Confirm = 0xE3F4EA7E, Commit = 0xF4DC5D1F, Cancel = 0xF4DC5D27, Schedule = 0x614F6E72, CopyWeek = 0x39626C4F, PasteWeek = 0x596E6120,
-        AssignAll = 0x72616169, PlayerLevel = 0x67787731, RangeLevel = 0x64393268, CoachOn = 0x43775941, CoachOff = 0x6C556F79, CoachAll = 0x324D4C4B, GroupOff = 0x3E;
+        AssignAll = 0x72616169, PlayerLevel = 0x67787731, RangeLevel = 0x64393268, CoachOn = 0x43775941, CoachOff = 0x6C556F79, CoachAll = 0x324D4C4B;
     private const uint Date = 1131498817, SlotNo = 1382758229, Type = 1330735726, Data = 1702257780, ByHuman = 1832409396, Whole = 1698255955;
 
     private static readonly Queue<(uint What, Func<InteropReference> To, Func<TypedValue> With, string Says)> Line = new();
@@ -45,6 +45,7 @@ internal static class TrainingWrite
     private static void Send(uint what, Func<InteropReference> to, Func<TypedValue> with, string says) => Line.Enqueue((what, to, with, says));
     private static InteropReference Calendar() => As(_calendar);
     private static InteropReference Training() => As(_training);
+    internal static TypedValue Team_ => _training;      // the team's training: what the mentoring groups are made and deleted by (MentorWrite)
 
     // ---- the calendar ----------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -94,7 +95,7 @@ internal static class TrainingWrite
         return Put(TrainingRule.Back(was == null ? c : TrainingRule.Since(was, w)), true);
     }
 
-    private static void Tell(string s) { Said = s; _saidAt = Time.realtimeSinceStartup; TrainingRead.Version++; }
+    internal static void Tell(string s) { Said = s; _saidAt = Time.realtimeSinceStartup; TrainingRead.Version++; }
 
     // ---- the players, the coaches ------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -115,7 +116,6 @@ internal static class TrainingWrite
     }
     internal static void Coach(TrainCell c) { if (MatchMode.Live || !c.Edit || c.Data is not TypedValue data) return; Send(c.On ? CoachOff : CoachOn, Training, () => data, c.On ? "a coach is taken off" : "a coach is put on"); c.On = !c.On; TrainingRead.Version++; After("coaches"); }
     internal static void Coaches() { if (MatchMode.Live) return; Send(CoachAll, Training, () => null, "the assistant assigns the coaches"); After("coaches", 1f); }
-    internal static void Drop(TrainGroup g) { if (MatchMode.Live || g.IdValue is not TypedValue id) return; Send(GroupOff, Training, () => id, "a mentoring group is deleted"); After("groups", 0.8f); }
     internal static bool Own() { if (MatchMode.Live || _own == null) return false; Send(0x43796537, () => As(_own), () => null, "a schedule of one's own"); return true; }
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------------------------------------------------
