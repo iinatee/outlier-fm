@@ -32,6 +32,14 @@ The owner on 0.56.0: "Adding a column brought back FM's screen, and now I can't 
 - **Headings in the middle** in every list with columns of one's own: the three Training lists, Find Players, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table, the teams in Competition Analytics. Figures, stars, ratings and buttons stand in the middle under them; names, clubs and other words begin at the left as before, and a figure beside its bar stays beside it.
 - Tests: `BxMendTests` now changes each Training list twelve times in place, as the page does, and compares it with one made anew. The code before it: 8693bb6.
 
+## 1 Jan 2027: What a club would pay, in an agent's talk, if FM has it (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0, of an agent who said that a club "would be willing to make an offer": "Better, but I can't see the offer value? Unless a quirk of the agent interaction." Plugin only, no new hook.
+
+- **FM has no sum for it that it shows.** Its own window for such a talk has the agent, what is said and the answers, and nothing of an amount; a club that is interested is kept with its name and a reason, and FM's own list of them has none either. The bid comes after the club has been invited to propose a deal.
+- **One list is unknown**: FM has lines of an agent's feedback on clubs (`Player.AgentOfferToClubsInfo`), which none of its pages looked at shows. They are read now. With a sum in them they stand in place of "No demands are currently available", under "Agent feedback". Log: "his feedback on clubs".
+- Tests: `MeetingTests`. Preview: meeting-agent-offer-sum. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
 
 Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.

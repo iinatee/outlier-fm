@@ -43,7 +43,7 @@ internal static partial class MatchDay
         public readonly MeetFacts F; public MeetFacts Before; public MeetRead(MeetFacts f) { F = f; }
         public readonly List<(Named By, string Said, bool Mine)> Lines = new(); public string Owed = "";           // Owed: what was pressed, until FM has gone on from there
         public bool Quick, Sure, Taken, Good, Need; public Spoken Of; public float OfAt, WantAt; public bool Answered, Heard, Twice;   // Quick: FM's window for short talks; Sure: whose it is is known; Of: for which words of his the demands are read
-        public TypedValue Who, Agent, With, Subject; public bool Offer, Bare; public bool? Plays; public bool Told; public float Looked;
+        public TypedValue Who, Agent, With, Subject; public bool Offer, Bare; public Spoken Fed; public bool? Plays; public bool Told; public float Looked;
         public List<Sat> In = new(), Beside = new(); public bool ShowsMood = true, ShowsRoom; public string Mood = "";
         public List<string> High = new(), Acts = new(); public List<(string Said, string Right)> Vows = new(), Aims = new(); public string Sum = "";
     }
@@ -182,12 +182,24 @@ internal static partial class MatchDay
     {
         var m = r.Meet; if (p.Meet != MeetKind.Agent) return true;
         if (m.Of != r.Now) { m.Of = r.Now; m.OfAt = now; m.WantAt = 0; m.Answered = m.Heard = m.Twice = false; m.Need = m.Owed != "" || m.Lines.Any(l => l.Mine) || _carried is { } c && r.From - c.At < 1.5f; }
+        if (m.Who != null && m.Fed != r.Now) { m.Fed = r.Now; Feeds(r); }
         if (m.Who != null && now >= m.WantAt && now - m.OfAt < 5 && (!m.Heard || !m.Twice && now - m.OfAt > 0.6f)) { if (m.Heard) m.Twice = true; m.WantAt = now + (m.Answered ? 0.15f : 0.4f); Wants(r); }
         float since = now - m.OfAt; if (MeetRule.Told(m.Heard, m.Answered, m.Need, r.Now.Done, m.Offer, m.F.Man.P.Is, since)) { if (!m.Heard && !r.Now.Done && (m.Need || !m.Answered) && !m.Bare) { m.Bare = true; Note($"{Name(p)}: {(m.Answered ? "FM says he asks for nothing" : "FM doesn't say what he asks for")}: it goes on"); } return true; }
         if (!m.Answered && since > 1.5f) { Leave("what the agent asks for was not answered"); return false; }
         // nothing can be pressed until it is on the screen
         if (p.Shown) { if (!r.F.Turning) { r.F.Turning = true; p.Light = true; } p.TurnTill = now + 0.1f; }
         return false;
+    }
+    // What the agent has told of the clubs the player could go to. The only place where FM could have what one of them would pay before it bids (owner 1 Jan 2027, 18:18, on 0.56:
+    // "I can't see the offer value?"): a club that is interested has a name and a reason with FM, and no sum
+    private static void Feeds(Reading r)
+    {
+        var m = r.Meet; var of = m.Fed; r.A.List(m.Who, "AgentOfferToClubsInfo", rows =>
+        {
+            var l = rows.Select(_ => "").ToArray();
+            for (int i = 0; i < l.Length; i++) { int k = i; r.A.Words(rows[k], "Name", s => { l[k] = s; if (m.Fed != of || l.Any(q => q == "")) return; m.F.Fed = l.ToList(); r.A.Version++; if (_notes < 300) Note($"Agent: FM has {l.Length} lines of his feedback on clubs, {l.Count(MeetRule.Sum)} with a sum"); }, false); }
+            if (l.Length == 0 && m.Fed == of) { m.F.Fed = new(); if (_notes < 300) Note("Agent: FM has none of his feedback on clubs"); }
+        }, false, null, 12);
     }
     private static void Wants(Reading r)
     {
