@@ -197,7 +197,7 @@ public class TrainingTests
         foreach (var (trait, says, learns) in new[] { ("", "None", "Trait Training"), ("Tries Killer Balls Often", "Tries Killer Balls Often", "Trait Training: Learning"), ("Plays One-Twos", "Plays One-Twos", "Trait Training: Unlearning") })
         {
             m.Trait = trait; var all = Of(); var acts = all.Where(b => b.Act != null && ReferenceEquals(b.Act.On, m.Src)).Select(b => b.Act).ToList(); Assert.Contains(all, b => b.Text == learns); Assert.Contains(all, b => b.Text == says);
-            Assert.Single(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
+            Assert.DoesNotContain(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Contains(all, b => b.Do == "tab:traits"); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
             Assert.All(acts.Where(a => a.Told != ""), a => Assert.StartsWith(m.Id + " ", a.Key));      // how a press is known to be about this player (TrainingRead.Picked)
             var listed = Of("traits"); foreach (string s in m.Traits.Append(trait == "" ? "Plays One-Twos" : trait)) Assert.Contains(listed, b => b.Text == s);
         }
@@ -232,6 +232,37 @@ public class TrainingTests
             foreach (var p in g.All) Assert.Contains(all, b => b.Text == p.Name);
             Assert.Single(all, b => b.Do == "import"); Assert.Single(all, b => b.Do == "own"); Assert.Equal(files == 0 ? 1 : 0, all.Count(b => b.Do == "folder")); Assert.DoesNotContain(all, b => b.Text?.Contains('\u2026') == true);
         }
+    }
+
+    // The owner, 1 Jan 2027: "The highlighted attributes should be the attributes relevant to the player's selected training role, adjustable between IP/OOP." And of praise: "Still two pop ups"
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void The_lit_attributes_are_those_of_the_role_chosen_with_or_without_the_ball(float w, float h)
+    {
+        var f = Trainings.Facts();
+        foreach (var m in f.Men.Take(6)) foreach (bool oop in new[] { false, true })
+        {
+            var all = All(TrainingPeople.Individual(f, new TrainLook { Man = m.Id, Oop = oop }, w, h)).ToList(); string role = oop ? m.Oop : m.Role;
+            Assert.Contains(all, b => b.TipTitle == "Key" && b.Tip[0].Item2 == "Key for " + role); var choice = Assert.Single(all, b => b.Do == (oop ? "lit:ip" : "lit:oop")); Assert.DoesNotContain(all, b => b.Do == (oop ? "lit:oop" : "lit:ip"));
+            Assert.Equal("Lights the attributes for " + (oop ? m.Role : m.Oop), choice.Tip[0].Item2); var legend = all.First(b => b.TipTitle == "Key"); Assert.True(all.Where(b => b.TipTitle is "In Possession" or "Out of Possession").All(b => b.X + b.W < legend.X), m.P.Name);
+            foreach (var a in m.Attrs.SelectMany(g => g.All)) { var row = all.Last(b => b.Kids?.Any(k => k.Text == a.Name) == true && b.Kids.Count > 1); Assert.Equal(a.Key(oop) || a.Prefers(oop), row.Kids[0].Text == null && row.Kids[0].W is 2 or 3 && row.Kids[0].X == 0); }
+            Assert.DoesNotContain(all, b => b.TipTitle is "Praise training" or "Criticise training");
+        }
+    }
+
+    // The owner, 1 Jan 2027, of 0.55: "Nothing actually imports." FM puts a loaded schedule straight among one's own and says nothing: the menu comes back with it at the top
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void An_imported_schedule_is_found_and_comes_first_in_the_menu(float w, float h)
+    {
+        List<TrainPlans> Of(params (string, string[])[] gs) => gs.Select(g => new TrainPlans { Name = g.Item1, In = true, All = g.Item2.Select(n => new TrainPlan { Name = n }).ToList() }).ToList();
+        var was = Of(("General", new[] { "A", "B" }), ("Custom", new[] { "One" }));
+        Assert.Equal(new[] { ("Custom", "Two") }, TrainingRule.Came(was, Of(("General", new[] { "A", "B" }), ("Custom", new[] { "One", "Two" })))); Assert.Empty(TrainingRule.Came(was, was)); Assert.Empty(TrainingRule.Came(null, was));
+        Assert.Equal(new[] { ("Custom", "One") }, TrainingRule.Came(was, Of(("General", new[] { "A", "B" }), ("Custom", new[] { "One", "One" })))); Assert.Equal(new[] { ("New", "X") }, TrainingRule.Came(was, was.Concat(Of(("New", new[] { "X" }))).ToList()));
+        var f = Trainings.Facts(); var g0 = f.Plans.OrderByDescending(g => g.All.Count).First(); int last = g0.All.Count - 1; var name = g0.All[last].Name; var came = new List<(string, string)> { (g0.Name, name) };
+        var all = All(TrainingPlan.Build(f, new TrainLook { Menu = "plan:" + f.Weeks[1].Key, Kinds = g0.Name, Files = 5, Came = came, Word = TrainingRule.CameWords(came) }, w, h)).ToList();
+        var rows = all.Where(b => b.Do?.StartsWith("use:") == true || b.Do == "menu:stay" && b.H == 26).ToList(); Assert.EndsWith(":" + last, rows[0].Do); Assert.Equal(0, rows[0].Y); Assert.Equal(g0.All.Count, rows.Select(r => r.Y).Distinct().Count());
+        Assert.Single(all, b => b.Text == "New"); Assert.Contains(all, b => b.Text == "Added. Click it to use it this week"); Assert.DoesNotContain(all, b => b.Text?.Contains('\u2026') == true);
     }
 
     [Fact]
@@ -309,7 +340,7 @@ public class TrainingTests
             try
             {
                 Display.Numbers.Choose(box ? "box" : "number"); var m = f.Men[i]; var one = TrainingPeople.Individual(f, new TrainLook { Man = m.Id }, w, h).Kids.Single(k => k.Key == "one"); Bx Head(string s) => one.Kids.Single(k => k.Text == s);
-                foreach (var g in m.Attrs) { float y = -1, x = Head(g.Name.ToUpperInvariant()).X; foreach (var a in g.All) { var r = one.Kids.Single(k => k.X == x && k.Y > Head(g.Name.ToUpperInvariant()).Y && k.Kids?.Exists(q => q.Text == a.Name) == true); Assert.True(r.Y > y && r.Y + r.H <= h - 24); y = r.Y; Assert.Equal(a.Key || a.Prefers, r.Kids[0].X == 0 && r.Kids[0].Fill != null && r.Kids[0].W <= 3); Assert.Contains(All(r), q => q.Text == a.Value.ToString("0")); } }
+                foreach (var g in m.Attrs) { float y = -1, x = Head(g.Name.ToUpperInvariant()).X; foreach (var a in g.All) { var r = one.Kids.Single(k => k.X == x && k.Y > Head(g.Name.ToUpperInvariant()).Y && k.Kids?.Exists(q => q.Text == a.Name) == true); Assert.True(r.Y > y && r.Y + r.H <= h - 24); y = r.Y; Assert.Equal(a.Key(false) || a.Prefers(false), r.Kids[0].X == 0 && r.Kids[0].Fill != null && r.Kids[0].W <= 3); Assert.Contains(All(r), q => q.Text == a.Value.ToString("0")); } }
                 Assert.True(Head("MENTAL").X > Head(i == 1 ? "GOALKEEPING" : "TECHNICAL").X && Head("PHYSICAL").X > Head("MENTAL").X); if (i == 1) Assert.Equal(Head("PHYSICAL").X, Head("TECHNICAL").X); else Assert.Equal(Head("TECHNICAL").X, Head("SET PIECES").X);
             }
             finally { Display.Numbers.Choose("number"); }

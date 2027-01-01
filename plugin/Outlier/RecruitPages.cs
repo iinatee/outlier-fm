@@ -9,20 +9,22 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
-// Scouting and Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
+// 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"). Since
+// the version after 0.55 two pages: Find Players with Compare and Scouts, in the place of Targets and Scouting (owner 1 Jan 2027: "I can't
+// understand why scouting and targets are two separate things", 16:31 "Build it as drawn"; the row Scouting of the side list), and
+// Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
 // 0.10.23 (owner 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
-//  * One reading serves all three. It is made once the career has loaded and again after a Continue, in quiet moments, a
+//  * One reading serves both. It is made once the career has loaded and again after a Continue, in quiet moments, a
 //    millisecond a frame: a page opens with everything on it. It is made again when something it says has changed in FM (a focus, the
 //    shortlist, the leagues of the data list: RecruitWhen), before a page is opened; a tile that says something else is made again.
 //  * The transfer offers and the budgets are read on their own, in a few frames (0.13, RecruitOffers).
 //  * A page opened before there is a reading fills as FM answers.
-//  * Targets is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
+//  * Scouting is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
 //  * Where a page doesn't fit (RecruitDraw.Fits), for a national team, or on a fault, FM's is shown.
 //
-// Read only. [Views] Recruitment.
+// Read only, but for what FM's own buttons do. [Views] Recruitment.
 internal static class RecruitPages
 {
     private const float Enough = 1.2f, HoldCap = 1.8f, FindCard = 1.5f, OldAfter = 10f;
@@ -40,10 +42,11 @@ internal static class RecruitPages
     }
 
     private static readonly RecruitView V = new() { Cols = ColumnStore.Book };
-    private static readonly Slot Targets = New("targets", "RecruitmentScreen", "Back to Targets", (f, w, h) => TargetsPlan.Build(f, V, w, h), true),
-        Scouting = New("scouting", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", (f, w, h) => ScoutingPlan.Build(f, V, w, h)),
+    // Find Players, in the place of FM's recruitment page (the row Scouting of the side list), and of its scout reports, where it opens on Scouts
+    private static readonly Slot Find = New("find players", "RecruitmentScreen", "Back to Scouting", (f, w, h) => Found(f, w, h), true),
+        Reports = New("scouts", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", (f, w, h) => Found(f, w, h)),
         Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Transfer Activity", (f, w, h) => DealsPlan.Build(f, V, w, h));
-    private static readonly Slot[] Slots_ = { Targets, Scouting, Deals };
+    private static readonly Slot[] Slots_ = { Find, Reports, Deals };
 
     private static Slot New(string key, string panel, string back, Func<Recruiting, float, float, Bx> build, bool keep = false)
     {
@@ -73,11 +76,11 @@ internal static class RecruitPages
     // A standing screen of FM's is not announced: a switch in it is turned as it is filled, before it is drawn
     internal static void Turned(VisualElement sw, int index)
     {
-        if (!Wanted || Targets.Page != null || Targets.Seen) return;
+        if (!Wanted || Find.Page != null || Find.Seen) return;
         if (index < 0 || index >= sw.hierarchy.childCount || sw.hierarchy[index].name is not ("FM" or "FMC")) return;
         int up = 0;
         for (var e = sw.hierarchy.parent; e != null && up < 12; e = e.hierarchy.parent, up++)
-            if (e.name == Targets.Panel) { Root(e); Notice(Targets, e, "filled"); return; }
+            if (e.name == Find.Panel) { Root(e); Notice(Find, e, "filled"); return; }
     }
 
     private static void Root(VisualElement e)
@@ -115,7 +118,6 @@ internal static class RecruitPages
     {
         if (now < _pollAt && now >= _movedUntil) return;
         _pollAt = now + 0.1f;
-        if (_tabNext != null && (now > _tabUntil || Rail.PressTab(_tabNext, -1))) _tabNext = null;
         if (_root?.panel == null) return;
         _menu ??= _root.Q("MenuBody", (string)null); _report ??= _root.Q("ReportBody", (string)null);
         foreach (var body in new[] { _menu, _report })
@@ -162,8 +164,8 @@ internal static class RecruitPages
         try { Off(); } catch { }
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
-        V.Pos = V.Sel = V.Offer = V.Show = ""; V.From = By.None; V.Against = 0; V.ByStars = false; V.Sort = V.SortOf = ""; V.Pick.Open = V.PickOf.Open = false; Cols.NewSave();
-        RecruitOffers.NewSave(); RecruitScores.NewSave(); When.Clear(); _nobody = new Recruiting();
+        V.Pos = V.Sel = V.Offer = V.Show = ""; V.Pick.Open = false; V.Find.NewSave(); Cols.NewSave(); _chosenOf = null; _resort = false;
+        RecruitOffers.NewSave(); RecruitScores.NewSave(); FindRead.NewSave(); When.Clear(); _nobody = new Recruiting();
     }
     internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; RecruitOffers.Stale(); }
 
@@ -180,9 +182,11 @@ internal static class RecruitPages
             Reads(now);
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
-            Chosen(now);
-            Scores(now);
-            Columns(now);
+            var f = _own?.F; bool shown = Shown();
+            Chosen(f, now, shown);
+            Scores(f, now, shown);
+            if (FindRead.Step(f, V, now, shown, HashCode.Combine(_change, RecruitStore.Version))) _change++;
+            Columns(f, now, shown);
         }
         catch (Exception e) { Fail(at, e); }
     }
@@ -214,9 +218,10 @@ internal static class RecruitPages
             if (seen && !s.Seen)
             {
                 if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; }           // back
+                if (s == Reports && V.Find.Tab != "scouts") { V.Find.Tab = "scouts"; V.Find.Open = ""; _change++; }
                 if (_own != null && RecruitWhen.Aged(now, _readAt) && _wantAt < 0) _wantAt = now + 0.6f;
             }
-            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (V.Pick.Open || V.PickOf.Open) { V.Pick.Open = V.PickOf.Open = false; _change++; } }
+            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (s != Deals && (V.Pick.Open || V.Find.Open != "")) { V.Pick.Open = false; V.Find.Open = ""; _change++; } }
             s.Seen = seen;
             if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
             if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
@@ -225,10 +230,10 @@ internal static class RecruitPages
                 s.Stage.W = w; s.Stage.H = h; s.Stage.K = k; s.Built = -1;
             }
         }
-        if (s.Stage.Away || s == Deals && FmButton.Going(now)) return;
+        if (s.Stage.Away || FmButton.Going(now)) return;          // (a button of FM's that was pressed is never taken away before FM has sent it on)
         var r = _own ?? _next;
-        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version, s != Deals ? Cols.Version : 0);
-        if (!s.Seen && now >= _rushUntil && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
+        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version, s != Deals ? HashCode.Combine(Cols.Version, RecruitStore.Version, RecruitStore.Waiting) : 0);
+        if (!s.Seen && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
         if (!s.Shown && Awaits(s, r, now - s.At)) return;
         if (s.Built != stamp && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || r == _own || now - s.DrawnAt > 0.25f))
         {
@@ -238,7 +243,7 @@ internal static class RecruitPages
             s.Spent += Us(t0);
         }
         long t1 = Stopwatch.GetTimestamp();
-        bool done = s.Stage.View.Pump(!s.Shown || now < _rushUntil ? 12 : s.Seen ? 2.5 : 0.8);
+        bool done = s.Stage.View.Pump(!s.Shown ? 12 : s.Seen ? 2.5 : 0.8);
         if (!s.Shown) s.Spent += Us(t1);
         if (!done || s.Shown) return;
         s.Shown = true; _faults = 0;
@@ -247,7 +252,6 @@ internal static class RecruitPages
         static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
     }
     private static Recruiting _nobody = new();         // for as long as there is no reading
-    private static float _rushUntil;
 
     // A page that would be drawn, and then again a moment later with what FM is about to say, is kept back for that moment
     private static bool Awaits(Slot s, RecruitRead r, float since)
@@ -269,7 +273,7 @@ internal static class RecruitPages
 
     private static void EndReads()
     {
-        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); RecruitScores.End(); RecruitOffers.End();
+        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); RecruitScores.End(); FindRead.End(); RecruitOffers.End();
         _own = _next = null; _watch = _sel = null; _selP = null;
     }
 
@@ -283,14 +287,14 @@ internal static class RecruitPages
         _own?.After(now);
         if (!RecruitStore.Broken) When.See(now, RecruitStore.Version, RecruitStore.Waiting);
         // a page of the list's players that is open, and waited for
-        bool waited = open && (_own == null || (Up(Targets) || Up(Scouting)) && Better);
+        bool waited = open && (_own == null || FindUp && Better);
         if (_next == null)
         {
             if (now < _retryAt || !Due(now, open)) return;
             // a page that is open is read for at once; else a quiet moment is waited for
             if (open && !waited && !Calm.MayRead("recruit") && !(_urgent && !_stale && now - _wantAt > 1.5f)) return;
             if (!(open ? ClubOurs.Now(now) : ClubOurs.Ready(now, "recruit")) || ClubOurs.Team == null || ClubOurs.Human == null) return;
-            _next = new RecruitRead(now);
+            _next = new RecruitRead(now, V.Find);
             _wantAt = -1f; _urgent = false; _more = When.Behind; When.Read();
             Offers();
             _quick = waited;
@@ -302,6 +306,10 @@ internal static class RecruitPages
     private static bool _quick, _more;                 // the reading under way is for a page that waits for it; it has what the data list has got since
     private static bool Better => _next != null ? _more : When.Behind && !RecruitStore.Waiting;      // than what is on the pages, in a moment
     private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
+    private static bool Shown() => Find.Seen && !Find.Stage.Away || Reports.Seen && !Reports.Stage.Away;
+    // For the leagues picked (RecruitStore): they are read ahead for this page too, and at a page's pace while it is open
+    internal static bool FindUp => !_broken && (Up(Find) || Up(Reports));
+    internal static bool Leagues => Wanted && (V.Find.From & Src.Leagues) != 0;
 
     // The offers and the budgets, into whatever the pages are drawn from
     private static void Offers()
@@ -343,8 +351,9 @@ internal static class RecruitPages
         _own?.End();
         _own = r;
         if (_staleAt < r.From) _stale = false;
-        if (RecruitScores.Fill(r.F)) RecruitRule.Share(r.F);
-        _unsorted = false;
+        bool more = FindRead.Fill(r.F);
+        if (RecruitScores.Fill(r.F) || more) RecruitRule.Share(r.F);
+        _resort = true;
         RecruitOffers.Put(r.F);
         _change++;
         Watch(now);
@@ -375,49 +384,64 @@ internal static class RecruitPages
         w.Pump(long.MaxValue);
     }
 
-    // ---- the columns of the lists on Targets and Scouting that FM has to be asked for (ColumnRead)
+    // ---- Find Players ------------------------------------------------------------------------------------------------------------------
+
+    private static Bx Found(Recruiting f, float w, float h)
+    {
+        var q = V.Find;
+        if (q.Open == "leagues") { q.Leagues = RecruitStore.Broken ? new() : RecruitStore.Choices(); q.Most = LeaguePick.Most; }
+        q.Picked.Clear(); if (!RecruitStore.Broken) foreach (string k in RecruitStore.Picked) q.Picked.Add(k);
+        q.Busy = !RecruitStore.Broken && RecruitStore.Waiting;
+        V.Of = Cols.Of; V.Known = Cols.Known;
+        return FindPlan.Build(f, V, w, h);
+    }
+
+    // The list as the page has it, and who is beside it: worked out again only when something has changed
+    private static List<Prospect> _list = new();
+    private static Prospect _beside;
+    private static object _listOf;
+    private static int _listAt = -1;
+    private static void Listed(Recruiting f)
+    {
+        if (ReferenceEquals(_listOf, f) && _listAt == _change) return;
+        _listOf = f; _listAt = _change;
+        var (_, l, sel) = FindPlan.Chosen(f, V);
+        _list = l.Select(c => c.P).ToList(); _beside = sel?.P;
+    }
+
+    // ---- the columns of the list that FM has to be asked for (ColumnRead)
 
     private static readonly ColumnRead Cols = new();
     private static ClubAsk.Place _colsAt;
     private static object _colsOf;
-    private static string _colsPos = "";
+    private static List<Prospect> _colsList;
     private static List<(string, string, TypedValue)> _colsRows = new();
-    private static void Columns(float now)
+    private static void Columns(Recruiting f, float now, bool shown)
     {
-        var f = _own?.F;
-        V.Of = Cols.Of; V.Known = Cols.Known;
-        var s = Targets.Seen && !Targets.Stage.Away ? Targets : Scouting.Seen && !Scouting.Stage.Away ? Scouting : null;
-        var cols = f == null || s == null ? null : V.Cols.Shown(s == Targets ? TargetsPlan.OfTargets : ScoutingPlan.OfReports).Where(TargetsPlan.Asked).ToList();
+        var cols = f == null || !shown || V.Find.Tab != "find" || f.Needs.Count == 0 ? null : V.Cols.Shown(FindPlan.OfFind).Where(RecruitCols.Asked).ToList();
         if (cols == null || cols.Count == 0) { if (Cols.Busy) Cols.End(); return; }
-        var n = f.Of(V.Pos) ?? f.Needs.FirstOrDefault();
-        if (n == null) return;
-        string pos = s == Targets ? n.At.Key : "";
-        if (!ReferenceEquals(_colsOf, f) || _colsPos != pos)
-        {
-            if (!ReferenceEquals(_colsOf, f)) _colsAt = null;
-            _colsOf = f; _colsPos = pos;
-            _colsRows = (s == Targets ? n.Targets.Concat(n.Own) : ScoutingPlan.Listed(f)).Where(p => p.Id != "").Select(p => (p.Id, p.P.Name, p.P.Ref is Il2CppSystem.Object o ? Fm.AsTyped(o) : null)).ToList();
-        }
+        Listed(f);
+        if (!ReferenceEquals(_colsOf, f)) { _colsOf = f; _colsAt = null; _colsList = null; }
+        if (!ReferenceEquals(_colsList, _list)) { _colsList = _list; _colsRows = _list.Where(p => p.Id != "").Select(p => (p.Id, p.P.Name, p.P.Ref is Il2CppSystem.Object o ? Fm.AsTyped(o) : null)).ToList(); }
         Cols.Want(_colsRows, f, cols, _colsAt ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true), now, Idle.ForPage(3));
     }
 
-    // ---- the player chosen on Targets ----------------------------------------------------------------------------------------------------
+    // ---- the player beside the list: what a button of FM's changes of him or her shows at once
 
     private static ClubAsk _sel;
     private static Prospect _selP;
     private static int _selSeen;
 
-    private static void Chosen(float now)
+    private static void Chosen(Recruiting f, float now, bool shown)
     {
-        var f = _own?.F;
-        if (f == null || !Targets.Seen || Targets.Stage.Away) return;
-        var p = V.Sel == "" ? null : f.Found.Find(x => x.Id == V.Sel);
-        if (!ReferenceEquals(p, _selP))
+        if (f == null || !shown || !f.Done || f.Needs.Count == 0 || FmButton.Going(now)) return;
+        Listed(f);
+        if (!ReferenceEquals(_beside, _chosenOf))
         {
-            _sel?.End(); _sel = null; _selP = p; _selSeen = 0;
-            if (p?.P.Ref is not Il2CppSystem.Object o || Fm.AsTyped(o) is not { } src) return;
+            _sel?.End(); _sel = null; _chosenOf = _selP = _beside; _selSeen = 0;
+            if (_selP?.P.Ref is not Il2CppSystem.Object o || Fm.AsTyped(o) is not { } src) return;
             _sel = new ClubAsk("recruit chosen") { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
-            RecruitRead.Live(_sel, src, p);
+            RecruitRead.Live(_sel, src, _selP);
             _sel.Pump(Idle.ForPage(3));
             return;
         }
@@ -426,18 +450,19 @@ internal static class RecruitPages
         if (_sel.Version != _selSeen) _change++;
         _selSeen = _sel.Version;
     }
+    private static Prospect _chosenOf;
 
-    // The data scores of everyone found, whatever league they play in (RecruitScores). The order of a list that is on the screen
-    // doesn't change under the mouse: it is put right once the page is left.
-    private static bool _unsorted;
-    private static void Scores(float now)
+    // The data scores of everyone found, whatever league they play in (RecruitScores). The order of the list doesn't change under the
+    // mouse, nor while the page of one of its players is looked at: it is made anew once the page has been away for a while.
+    private const float Forgotten = 20f;
+    private static bool _resort;
+    private static float _shownAt = -100f;
+    private static void Scores(Recruiting f, float now, bool shown)
     {
-        var f = _own?.F;
-        bool shown = Targets.Seen && !Targets.Stage.Away || Scouting.Seen && !Scouting.Stage.Away;
-        if (RecruitScores.Step(f, now, shown, V.Sel, V.Pos)) { _change++; _unsorted = true; }
-        if (!_unsorted || shown || f == null) return;
-        _unsorted = false;
-        RecruitRule.Share(f); _change++;
+        if (shown) _shownAt = now;
+        if (RecruitScores.Step(f, now, shown, V.Sel, V.Pos)) { _change++; _resort = true; }
+        if (!_resort || shown || f == null || now - _shownAt < Forgotten) return;
+        _resort = false; V.Find.OrderOf = ""; _change++;
     }
 
     // ---- clicks --------------------------------------------------------------------------------------------------------------------------
@@ -453,50 +478,45 @@ internal static class RecruitPages
             {
                 case "fm": s.Stage.ToFm(s.Back); return;
                 case "go":
-                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Targets" => Rail.Press("RecruitmentButton"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
+                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
                     return;
                 case "act":                                               // FM makes no button for it here: its own page then
-                    bool range = of == RecruitDraw.Do.Range.ToString(Sheet.Inv);
-                    if (Rail.PressTab(_tabNext = range ? "Scouting Range" : "Recruitment Focus", -1)) { _tabNext = null; return; }
-                    _tabUntil = Time.realtimeSinceStartup + 2f;
-                    if (!Rail.Press("OlrScoutingButton")) { _tabNext = null; Note("no way to Scouting in the page list"); }
+                    if (!Rail.PressTab(of == RecruitDraw.Do.Range.ToString(Sheet.Inv) ? "Scouting Range" : "Recruitment Focus", -1)) Note("no way to FM's page for it in the tabs");
                     return;
-                case "pos": case "need": Position(of); break;
-                case "sel": V.Sel = of; V.Against = 0; break;
-                case "judge":
-                    var who = f?.Found.Find(p => p.Id == of);
-                    if (who == null) return;
-                    Position(f.NeedOf(who)?.At.Key ?? ""); V.Sel = of;
-                    break;
-                case "sort": if (s == Scouting) V.SortOf = of; else V.Sort = of; break;
                 case "cols":
-                    if (s == Deals || s == Scouting && f == null) return;
-                    var list = s == Scouting ? ScoutingPlan.OfReports : TargetsPlan.OfTargets;
+                    if (s == Deals || f == null) return;
                     int was = V.Cols.Version;
-                    if (!ColumnMenu.Press(of, V.Cols, list, s == Scouting ? V.PickOf : V.Pick, x => s == Scouting ? ScoutingPlan.ColumnAt(f, V, s.Stage.W, x) : TargetsPlan.ColumnAt(V, s.Stage.W, x))) return;
-                    if (V.Cols.Version != was) ColumnStore.Save(list);
+                    if (!ColumnMenu.Press(of, V.Cols, FindPlan.OfFind, V.Pick, x => FindPlan.ColumnAt(V, s.Stage.W, x))) return;
+                    V.Find.Open = "";
+                    if (V.Cols.Version != was) ColumnStore.Save(FindPlan.OfFind);
                     break;
-                case "from": V.From = int.TryParse(of, out int by) ? (By)by : By.None; break;
-                case "next": V.Against++; break;
-                case "by": V.ByStars = of == "stars"; break;
                 case "offer": if (V.Offer == of) return; V.Offer = of; break;
                 case "show": if (V.Show == of) return; V.Show = of; break;
-                default: return;
+                default:
+                    if (s == Deals || f == null) return;
+                    var did = FindPress.Do(V, verb, of);
+                    if (did == FindPress.Did.None) return;
+                    if (did.HasFlag(FindPress.Did.Keep)) try { Store?.Invoke(V.Find.Keep()); } catch { }
+                    if (did.HasFlag(FindPress.Did.Turned)) FindRead.Keep(V.Find);
+                    if (did.HasFlag(FindPress.Did.League)) RecruitStore.Pick(of);
+                    if (did.HasFlag(FindPress.Did.Quick) && LeaguePick.Quicks(RecruitStore.Choices()).FirstOrDefault(k => k.Text == of) is { } quick) RecruitStore.Pick(LeaguePick.After(quick, RecruitStore.Picked, RecruitStore.Home), true);
+                    break;
             }
             _change++;
-            if (verb is "need" or "judge")
-            {
-                _rushUntil = Time.realtimeSinceStartup + 0.6f;          // made before FM shows it
-                if (!Rail.Press("RecruitmentButton")) Note("no way to Targets in the page list");
-            }
         }
         catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
 
-    private static string _tabNext;                         // a tab of a main page FM is still opening
-    private static float _tabUntil;
+    // A way in from another page: this part of it, and nothing left open from the last visit
+    internal static bool Open(string tab)
+    {
+        if (!_broken && V.Find.Tab != tab) { V.Find.Tab = tab; V.Find.Open = ""; V.Pick.Open = false; _change++; }
+        return Rail.Press("RecruitmentButton");
+    }
 
-    private static void Position(string key) { V.Pos = key; V.Sel = ""; V.From = By.None; V.Against = 0; }
+    // What is chosen on Find Players, kept between sessions (Settings)
+    internal static Action<string> Store;
+    internal static void Kept(string s) => V.Find.Take(s);
 
     internal static Recruiting Ours => _own?.F ?? _nobody;      // for the list's tooltips (RailRead)
 }

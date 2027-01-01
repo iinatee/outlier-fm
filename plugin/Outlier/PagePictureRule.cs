@@ -118,7 +118,7 @@ internal sealed class PagePictureRule
     {
         ("PortalButton", "PortalScreen"), ("OlrMessagesButton", "PortalMessagesTool"), ("OlrFixturesButton", "CalendarToolFixturesTab"), ("OlrCompetitionsButton", "CompetitionsOverviewTool"),
         ("OlrNewsButton", "NewsHomeSite"), ("SquadButton", "TeamSquadReport"), ("ClubTacticsButton", "TacticalPlannerTool"), ("TrainingButton", "TrainingScreen"), ("OlrDataHubButton", "Data Hub"),
-        ("OlrYouthButton", "SquadYouthSetupReport"), ("RecruitmentButton", "RecruitmentScreen"), ("OlrPlayersButton", "PlayerSearchReport"), ("OlrScoutingButton", "RecruitmentPlayerRecommendationsCard"),
+        ("OlrYouthButton", "SquadYouthSetupReport"), ("RecruitmentButton", "RecruitmentScreen"), ("OlrPlayersButton", "PlayerSearchReport"),
         ("OlrPlannerButton", "RecruitmentSquadPlannerReport"), ("OlrTransfersButton", "RecruitmentTransferActivityTool"), ("ClubButton", "ClubScreen"), ("OlrFinancesButton", "ClubFinancesCard"),
         ("OlrStaffButton", "ClubAllStaffTool"), ("OlrCareerButton", "MyCareerMyProfileCard"),
     };

@@ -15,12 +15,13 @@ internal static class PageKeepRule
     // more, everywhere here: [Views] MorePagesKept is on. Off, everything is as it was in 0.53.0, whose run showed Squad and Tactics kept, and nothing old on them. On, with what came after that
     // run and has not been seen in FM: two more pages, fewer things that let one go, and another moment for taking it apart (MayGo).
 
-    // The row of the list that opens it, FM's name for it, FM's number and the layer it stands in. New: only with more. Of all that is left those two took FM longest (50 to 103 ms in one frame)
-    internal sealed record Page(string Row, string Name, uint Uid, string Layer, bool New = false);
+    // The row of the list that opens it, FM's name for it, FM's number and the layer it stands in. New: only with more. Of all that is left those two took FM longest (50 to 103 ms in one frame).
+    // Ahead: made ready beforehand, with [Views] PagesAhead (PageAheadRule)
+    internal sealed record Page(string Row, string Name, uint Uid, string Layer, bool New = false, bool Ahead = false);
     internal static readonly Page[] Pages =
     {
-        new("SquadButton", "TeamSquadReport", 1381513472, "ReportBody"),
-        new("ClubTacticsButton", "TacticalPlannerTool", 195478016, "MenuBody"),
+        new("SquadButton", "TeamSquadReport", 1381513472, "ReportBody", Ahead: true),
+        new("ClubTacticsButton", "TacticalPlannerTool", 195478016, "MenuBody", Ahead: true),
         new("OlrNewsButton", "NewsHomeSite", 3720559105, "ReportBody", true),
         new("OlrPlayersButton", "PlayerSearchReport", 3173313024, "ReportBody", true),
     };
@@ -109,6 +110,9 @@ internal static class PageKeepRule
             _own.Add(what);
             return false;
         }
+        // A page is made that nobody asked for (PageAhead), and nothing has been pressed for a while: what it says is its own, from this beat on
+        internal void Alone(int beat, float now) { _before = _after = 0; _beat = beat - 1; _at = now; _way = true; }
+        internal bool Pressed => _after > 0;
         internal string Said => $"{_before} pressed before the page, {_after} since";
     }
 

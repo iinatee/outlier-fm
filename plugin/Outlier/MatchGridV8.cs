@@ -69,11 +69,19 @@ internal static partial class MatchGrid
     }
     // What raises the intensity and what lowers it, in a colour and in a mark: one point for a little, two for much
     internal const uint Raise = 0xF08A6C, Lower = 0x6FD08C;
-    private static uint Told(string said, int way, bool fresh) => said == "" ? Nought : way > 0 ? Raise : way < 0 ? Lower : fresh ? White : SetRule.Plain(said) ? Grey : Ink;
+    private static uint Told(string said, int way, bool fresh) => said == "" ? Nought : way > 0 ? Raise : way < 0 ? Lower : White;
     internal static void Lean(Bx b, float x, float mid, int way, uint? ink = null)
     {
         int n = Math.Abs(way); bool up = way > 0; uint c = ink ?? (up ? Raise : Lower); float h = n == 2 ? 13 : 7;
         b.Add(new Bx { X = x, Y = R(mid - h / 2), W = 10, H = h, Sig = "lean" + way + c, Draw = p => { for (int i = 0; i < n; i++) { float o = i * 6; if (up) p.Area(new[] { 0.5f, o + 6, 5, o + 0.5f, 9.5f, o + 6 }, c, 1); else p.Area(new[] { 0.5f, o + 1, 9.5f, o + 1, 5, o + 6.5f }, c, 1); } } });
+    }
+    // Which of its choices is set: one step for each along the foot of the field, the set one lit. The same on every instruction, whether it does anything to the intensity or not
+    // (owner 1 Jan 2027, of 0.55.0: "I think it's just not quite clear what is selected somehow?")
+    internal const float StepHi = 3;
+    internal static void Steps(Bx field, float w, float h, SetLine l, string live)
+    {
+        int n = l?.Words.Length ?? 0; if (n < 2 || l.At < 0 || l.At >= n) return; const float gap = 2; float all = w - 12, one = (all - (n - 1) * gap) / n;
+        for (int i = 0; i < n; i++) field.Add(new Bx { X = 6 + i * (one + gap), Y = h - StepHi - 2, W = one, H = StepHi, Fill = i == l.At ? White : Grey, FillA = i == l.At ? 1 : 0.28f, Round = 1, Live = live + i });
     }
     // How many of them raise it and how many lower it, which says too what the marks mean
     private static void Leaning(Bx t, StageFacts f, bool ball, float right, float mid)
@@ -91,7 +99,7 @@ internal static partial class MatchGrid
             var a = SetRule.All[i]; if (a.In != ball) continue;
             if (a.Group != group) { group = a.Group; float gh = GroupH + SetRule.All.Count(q => q.In == ball && q.Group == group) * rh + GroupPad; b = t.Add(new Bx { X = 8, Y = at, W = w - 16, H = gh, Fill = Olr.Bar, FillA = 0.75f, Round = 4 }); T(b, 10, 3, w - 40, group, 14, Title, true); at += gh + GroupGap; n = 0; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); var (fx, _, fw, fh) = Order(i, y, w, rh); float mid = GroupH + n++ * rh + rh / 2; bool can = l is { Can: true }, fresh = l is { New: true }; ReportPlan.Fit(b, 10, mid - 9.2f, (fx - 8 - 14) * 0.97f, a.Name, 12.5f, Ink);
-            var v = b.Add(new Bx { X = fx - 8, Y = R(mid - fh / 2), W = fw, H = fh, Fill = fresh ? Field : Olr.Lifted, Edge = fresh ? Olr.Accent : Olr.Action, Round = 4, Do = can ? "ins:" + i : null, Lit = can }); int way = SetRule.Load(i, said); if (way != 0) Lean(v, 7, fh / 2 - 1, way); float vx = way != 0 ? 21 : 8; var word = ReportPlan.Fit(v, vx, fh / 2 - 9.9f, (fw - vx - 21) * (said.Contains('-') ? 0.88f : 0.95f), said == "" ? "-" : said, 12.5f, Told(said, way, fresh)); word.W = fw - vx - 20; word.Live = "ins" + i; Chevron(v, fw - 19, fh / 2 - 4, can ? Ink : Nought);
+            var v = b.Add(new Bx { X = fx - 8, Y = R(mid - fh / 2), W = fw, H = fh, Fill = fresh ? Field : Olr.Lifted, Edge = fresh ? Olr.Accent : Olr.Action, Round = 4, Do = can ? "ins:" + i : null, Lit = can }); int way = SetRule.Load(i, said); if (way != 0) Lean(v, 7, fh / 2 - 3, way); Steps(v, fw, fh, l, "step" + i + "-"); float vx = way != 0 ? 21 : 8; var word = ReportPlan.Fit(v, vx, fh / 2 - 11.9f, (fw - vx - 21) * (said.Contains('-') ? 0.88f : 0.95f), said == "" ? "-" : said, 12.5f, Told(said, way, fresh)); word.W = fw - vx - 20; word.Live = "ins" + i; Chevron(v, fw - 19, fh / 2 - 6, can ? Ink : Nought);
         }
     }
     // Where the field of an instruction stands in its column: FM's list is opened under it

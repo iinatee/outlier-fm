@@ -255,6 +255,29 @@ public class StaffDutiesTests
         Assert.Equal((16, 5, 1, 2), (said.Count(s => s == "Judging Player Potential"), said.Count(s => s == "People Management"), said.Count(s => s == "Analysing Data"), said.Count(s => s == "Sports Science")));
     }
 
+    // The owner 1 Jan 2027, on 0.55: "You should be able to change the staff role the attributes are highlighted for"
+    [Fact]
+    public void AnotherRoleCanBeLookedAt()
+    {
+        var kinds = ManagerPlan.Kinds; var f = Facts(11); f.Job = "Under 21s Assistant Manager"; f.Jobs = new() { new() { Name = "Manager", Kind = kinds[0], Value = 20 } };
+        foreach (string s in new[] { "Assistant Manager", "Head of Youth Development", "Coach", "Set Piece Coach", "Fitness Coach", "Goalkeeping Coach", "Loan Manager" }) f.Jobs.Add(new() { Name = s, Kind = kinds[1], Value = s.Length });
+        foreach (string s in new[] { "Chief Scout", "Scout", "Recruitment Analyst", "Performance Analyst", "Head Performance Analyst" }) f.Jobs.Add(new() { Name = s, Kind = kinds[2], Value = 0 }); f.Jobs.Add(new() { Name = "Physio", Kind = kinds[3] });
+        static List<Bx> Flat(Bx b) { var l = new List<Bx>(); void All(Bx x) { l.Add(x); foreach (var k in x.Kids ?? new()) All(k); } All(b); return l; }
+        // at first the kind their own job is of, whatever suits them best, and a button for each kind
+        foreach (bool whole in new[] { false, true })
+        {
+            f.Whole = whole; f.Role = f.Kind = ""; f.Needs = null; var card = StaffCardPlan.Card(f); Within(card); Assert.True(card.H <= 540, $"{card.H}"); var all = Flat(card);
+            Assert.Equal(7, all.Count(b => b.Do?.StartsWith(StaffCardPlan.Press) == true)); Assert.Equal(kinds.Select(k => StaffCardPlan.Turn + k), all.Where(b => b.Do?.StartsWith(StaffCardPlan.Turn) == true).Select(b => b.Do)); Assert.Contains(all, b => b.Text == "PREFERRED JOBS");
+            // another kind: the card keeps its size, and a job that doesn't suit them at all is there too
+            f.Kind = kinds[2]; var other = StaffCardPlan.Card(f); Within(other); Assert.Equal((card.W, card.H), (other.W, other.H)); Assert.Equal(5, Flat(other).Count(b => b.Do?.StartsWith(StaffCardPlan.Press) == true));
+            // a role pressed: until FM has said what counts for it what counts for their job stays lit, then only that
+            f.Role = "Head Performance Analyst"; int own = Flat(StaffCardPlan.Card(f)).Count(b => b.W == 2 && b.Fill == Sheet.Head) - 1; Assert.Equal(f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical).Count(a => a.Key), own);
+            f.Needs = new() { "Analysing Data" }; var role = StaffCardPlan.Card(f); Within(role); Assert.Equal(1 + 1, Flat(role).Count(b => b.W == 2 && b.Fill == Sheet.Head)); Assert.Contains(Flat(role), b => b.Text == "ROLE: HEAD PERFORMANCE ANALYST"); Assert.Equal(card.H, role.H);
+        }
+        // the longest of them is whole in the heading
+        f.Role = "Head of Youth Development"; f.Kind = kinds[1]; Assert.Contains(Flat(StaffCardPlan.Card(f)), b => b.Text == "ROLE: HEAD OF YOUTH DEVELOPMENT");
+    }
+
     // 0.39.1: the button was about an earlier answer of FM's, and the second change waited for FM
     [Fact]
     public void AResponsibilityIsFoundInALaterAnswer()

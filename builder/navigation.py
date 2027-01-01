@@ -1,8 +1,8 @@
 """The way round the game: FM's pages regrouped by how much they matter, and the main ones listed down the left.
 
 The owner, 22 Dec 2026: "It's so unintuitive to have different levels of headers each with incomparable levels of importance.
-The set pieces and penalties don't belong in the same place as player database, for example." He chose the drawing with 19
-main pages on one level, down the left; every other page is a tab of the main page it belongs to.
+The set pieces and penalties don't belong in the same place as player database, for example." He chose the drawing with the
+main pages (19 then, 18 since Targets and Scouting became one) on one level, down the left; every other page is a tab of the main page it belongs to.
 
 FM keeps its page groups in one small bundle (ui-globalnavigation): a map of main tabs, each with a list of pages. Any page
 that opens, from a menu, a link, a bookmark or Back, is looked up in that map to light the right main tab and show its tabs
@@ -25,7 +25,7 @@ HOME, MORE, FIXTURES = 14167, 23937, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
-TARGETS, SCOUTING = 1375, 39960      # the recruitment section (owner, 22 Dec 22:44): what Outlier's pages are called
+SCOUTING = 39960                     # what the row of Find Players and the scouts is called: FM's own word
 TRANSFER_PAGE = 39978      # FM's own word for its Recruitment > Transfers tab. It was "Deals" (4831) until the owner, 24 Dec 18:46: "Rename deals to transfers"
 
 
@@ -110,10 +110,12 @@ TEAM = (
     ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), hidden((S, 'Youth Setup', 'Youth Candidates'))),
 )
 RECRUITMENT = (
-    ('Targets', TARGETS, (R, 'Overview (Club)'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List')),
+    # The owner, 1 Jan 2027, of Targets and Scouting: "I can't understand why scouting and targets are two separate things". One row: Find
+    # Players, Compare and Scouts on its first page (RecruitPages.cs); FM's own pages for the scouts' work are its other tabs.
+    ('Scouting', SCOUTING, (R, 'Overview (Club)'), (R, 'Scouting ', 'Recruitment Focus (Club)'), (R, 'Scouting ', 'Assignments'),
+     (R, 'Scouting ', 'Scouting Range'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List'),
+     menu(MORE, (R, 'Scouting ', 'Scouting Priorities'), (R, 'Scouting ', 'Scout Reports'))),
     ('Players', PLAYER_DATABASE, (R, 'Player Database')),
-    ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
-     (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities')),
     ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
     ('Transfers', TRANSFER_PAGE, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
      menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'),
@@ -241,10 +243,10 @@ def _new_object(env, like, path_id):
 
 # The main page FM knows each group by. FM lights a main tab by this page alone when it is one of its full screens
 # (MenuBody: SquadScreen and RecruitmentScreen among them), so SquadScreen stands here although First Team comes first in its
-# row; the plugin opens that first page (Rail.cs), as FM's own start-page setting would. RecruitmentScreen is Targets itself.
+# row; the plugin opens that first page (Rail.cs), as FM's own start-page setting would. RecruitmentScreen is Scouting's first page itself.
 KNOWN_BY = {'Squad': (S, 'Overview (Club)')}
-RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Targets', 'Overview (Club)'): TARGETS,
-          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): TRANSFER_PAGE}   # Calendar
+RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Scouting', 'Overview (Club)'): SCOUTING,
+          ('Transfers', 'Transfer Activity'): TRANSFER_PAGE}   # Calendar
 
 # the same pages as objects in FM's ui-panelids bundle (27.2.1; the installer only runs on versions it knows)
 PANELS = {
@@ -261,7 +263,6 @@ PANELS = {
     'bfe5117deac3c454f8970018733ac664': -4435344655401684825,   # PlayerSearchReport
     '6eb3e66627a5fe7469f9d179885acaa9': -4027024880548240506,   # RecruitmentShortlistTool
     'fba8a55c175acc34d9b0eb9ea1eb6671': -7957132069721683236,   # RecruitmentScreen
-    'c6308dba088ce2b4faba8a570681ccf6': -6144068846283981077,   # RecruitmentPlayerRecommendationsCard
     '32b8aab26a73bd84c90f1a32d9dff682': 7982562286311228384,   # RecruitmentSquadPlannerReport
     'ab4d79ab8c8ef994d967c50b148bacb6': -5257558938837347107,   # RecruitmentTransferActivityTool
     '92399575743a8cb4885207bb0c24e75e': -8400298944281755695,   # ClubScreen
@@ -309,7 +310,7 @@ def shared(pages):
     return sorted(p for p, keys in at.items() if len(keys) > 1)
 
 
-@patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')
+@patch(GLOBAL_NAV, 'Navigation: 18 main pages on one level, the others as their tabs (club managers)')
 def page_groups(ctx):
     objs = ctx.objs
     try: _bars(ctx.other(GAMEWORLD))
@@ -359,7 +360,7 @@ def _preload(ab, path_id, more):
 # FM's title bar (OverviewTitleBar) is two rows: PrimaryNavigationBar, which holds MenuBar (the main pages), and under it
 # SecondaryNavigationBar (the page's name, its tabs, the bookmarks). The two inner bars change places: the page's name and
 # tabs go in the top row where the main pages were, and MenuBar hangs from the title bar down the left edge (.olr-rail).
-# FM's own ButtonGroup keeps opening the pages and lighting the open one; it now has 19 buttons instead of 6.
+# FM's own ButtonGroup keeps opening the pages and lighting the open one; it now has 18 buttons instead of 6.
 #
 # FM counts a ButtonGroup's buttons by their place among its children (ButtonGroup.AddOption, IndexOf), and that number is
 # the map's main page number. So a group's heading may not be a child of its own: it sits in one holder with the first button.
@@ -369,7 +370,7 @@ TAB = 'navigation-tab-portal-default'                # what MenuBar calls its bu
 PAGE_BUTTON = 'navigation-tab-portal-clubcolour'     # the template it is
 MARK_H = 20                          # a bookmark's row (FM's list places its rows by this, not by a stylesheet)
 KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
-         'Targets': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
+         'Scouting': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
 
 
 def _tab_button(t, src, parent, name, guid, index, text_id, text):
@@ -508,7 +509,7 @@ def side_list(ctx):
     except LookupError as e: print(f'SKIP: side list: {e}'); return None
     m, p, s, o = (b[n] for n in (MB, PB, SB, OB)); group = b['group']
 
-    # the 19 buttons
+    # the 18 buttons
     first = {sec[0][0]: title for title, sec in SECTIONS}; kids, holder = [], None
     for i, (key, label, guid, _) in enumerate(pages):
         own, name = KEEPS.get(key), KEEPS.get(key) or f'Olr{key}Button'

@@ -298,12 +298,15 @@ internal static partial class MatchGrid
     }
 
     // Where the names begin and the rows stand: MatchGridShape.cs asks it too, for a man dragged out of his row
+    // The bar with the club's badge and name, the same on the team's panel and on a graph opened over it
+    internal const float ClubH = 40, ClubMid = 18.5f, ClubX = 70, ClubZ = 20, ClubBadge = 31, ClubPick = 152;
+    internal static float ClubRoom(float iw, float spare = 0) => iw - 58 - 24 - ClubPick - spare; internal static float ClubMark(float iw, float spare = 0) => iw - ClubPick - 8 - spare - 62;
     internal const float TeamTop = 63; internal static float TeamRow(float h) => (h - 2 - TeamTop - 3) / 11;
     internal static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null, IReadOnlyList<NowMan> list = null, bool faces = Faces, float spare = 0)
     {
         // list: other men than those on the pitch, the ones who went off among them
-        bool slim = w < SlimT; float RoleIn = slim ? 2 : MatchGrid.RoleIn; var s = f.Now.Of(home); var all = list ?? s.Men; var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
-        float pw = 152; Block(t, f, home, 58, hh, 31, iw - pw - 8 - spare - 62); var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw - spare, 20); HomePlan.Big(t, 70, 18.5f - z * 0.7f, iw - 58 - 24 - pw - spare, name, z); Pick(t, iw - pw - 8 - spare, 5.5f, pw, 26, called, "menu:" + key);
+        bool slim = w < SlimT; float RoleIn = slim ? 2 : MatchGrid.RoleIn; var s = f.Now.Of(home); var all = list ?? s.Men; var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = ClubH, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
+        float pw = ClubPick; Block(t, f, home, 58, hh, ClubBadge, ClubMark(iw, spare)); var (name, z) = HomePlan.Name(s.Team, ClubRoom(iw, spare), ClubZ); HomePlan.Big(t, ClubX, ClubMid - z * 0.7f, ClubRoom(iw, spare), name, z); Pick(t, iw - pw - 8 - spare, 5.5f, pw, 26, called, "menu:" + key);
         const float mark = 42; float right = iw - 8, px = slim ? 6 : 8, spot = slim ? 46 : faces ? 48 : 53, rx = px + spot + 6;
         // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (owner 24 Dec 18:44: "Why do some show role and some
         // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest
@@ -384,69 +387,57 @@ internal static partial class MatchGrid
     // as large as the panel: from edge to edge under a small heading (owner 24 Dec 21:07 to 21:09: "The graphs themselves should take up more of the space with a smaller, detailed header", "it would allow for less cluttered formations")
     internal const float GraphH = 25, GraphPad = 4;
     internal static (float X, float Y, float W, float H) Grass(float w, float h) { float ph = h - 2 - GraphH - GraphPad, pw = Math.Min(w - 2 - 2 * GraphPad, R(ph * 2.3f)); return (R((w - 2 - pw) / 2), GraphH, pw, ph); }
-    internal static Bx Lawn(Bx t, float x, float y, float w, float h)
+    internal static Bx Lawn(Bx t, float x, float y, float w, float h, float line = 0.4f)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = "lawn" }); b.Draw = p => { const int n = 10; for (int i = 0; i < n; i++) p.Rect(w * i / n, 0, w / n + 0.6f, h, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); MatchNowPlan.Lines(p, w, h, Olr.White, 0.4f, 1.1f); }; return b;
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = "lawn" }); b.Draw = p => { const int n = 10; for (int i = 0; i < n; i++) p.Rect(w * i / n, 0, w / n + 0.6f, h, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); MatchNowPlan.Lines(p, w, h, Olr.White, line, 1.1f); }; return b;
     }
     private static void Disc(Bx b, float x, float y, float d, NowSide s, NowMan m, string act)
     {
         string no = m.No.ToString(Inv); var c = b.Add(new Bx { X = R(x - d / 2), Y = R(y - d / 2), W = d, H = d, Fill = s.One, Edge = Olr.Deep, EdgeA = 0.6f, Round = d / 2, Do = act + m.Id, Lit = true, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos) is { Length: > 0 } p ? p : "Player", m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
         T(c, -3, d / 2 - 1 - d * 0.38f, d + 4, no, d * 0.54f, MatchDayPlan.Ink(s.One, s.Two), true, 0);
     }
-    private static readonly float[] Along = { 0.055f, 0.21f, 0.33f, 0.38f, 0.53f, 0.70f, 0.87f };
 
     internal static void Shape(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Formation")
     {
-        var s = f.Now.Of(home); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); Portraits(b, f, men, Spots.Place(men.Select(m => m.Pos).ToList()), gw, gh);
+        var s = f.Now.Of(home); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh, 0.22f); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); Portraits(b, f, men, Spots.Place(men.Select(m => m.Pos).ToList()), gw, gh);
     }
-    // The eleven with faces, the name under each, whole: men stand a little further forward or back where two names would meet, then the letters get smaller, then a
-    // surname stands for two, and where even that has no room the number: a name is never cut off
+    // The eleven with faces, the name under each (owner 1 Jan 2027, of 0.55.0: "Small formations need to be cleaner when positions are tight.", and of names merely moved apart:
+    // "The clearer small formations don't look any better?"). Every line of the team stands straight and is shared out evenly over the width of the pitch, so the men of one line stand in the
+    // gaps of the next; the names have no plates. Wing-backs and defensive midfielders are one line. A name with no room gets smaller, then a surname stands for two: never cut off
     private static void Portraits(Bx b, StageFacts f, List<NowMan> men, (float X, float Y, float W)[] at, float gw, float gh)
     {
-        var n = f.Now; int count = men.Count; const float line = 15, over = 3, most = 34, least = 18; float d = least, z = 13; // the lines there are, more evenly over the whole length than they stand, for the names
-        var rows = men.Select(m => Spots.Line(m.Pos).Row).Distinct().OrderBy(r => r).ToList(); float Even(int r) => rows.Count < 2 ? Along[r] : 0.075f + 0.85f * rows.IndexOf(r) / (rows.Count - 1); var home = men.Select(m => { int r = Spots.Line(m.Pos).Row; return (0.3f * Along[r] + 0.7f * Even(r)) * gw; }).ToArray(); var px = home.ToArray(); var y = new float[count]; var said = men.Select(m => m.Says).ToArray(); float Half(int i) => HomePlan.Slim(said[i], z) * 1.03f / 2 + 4;
-        // down the pitch: where each stands, no nearer to the next one in his line than a face and a name; false: they don't go in that large
-        bool Down()
+        int count = men.Count; if (count == 0) return; var n = f.Now; int Line(int i) { int r = Spots.Line(men[i].Pos).Row; return r == 3 ? 2 : r; }
+        var lines = Enumerable.Range(0, count).GroupBy(Line).OrderBy(g => g.Key).Select(g => g.OrderBy(i => at[i].X).ThenBy(i => i).ToList()).ToList(); int most = lines.Max(l => l.Count);
+        float room = gh / Math.Max(4, most), d = Math.Min(26, MathF.Floor(room - 14)); var px = new float[count]; var py = new float[count]; var said = men.Select(m => m.Says).ToArray();
+        float In(List<int> l) => Math.Clamp(l.Max(i => HomePlan.Slim(said[i], 10) * 1.03f + 2) / 2 + 2, gw * 0.095f, gw * 0.17f); float from = In(lines[0]), to = In(lines[^1]);
+        for (int k = 0; k < lines.Count; k++)
         {
-            float top = d / 2 + 1, foot = gh - d / 2 - line - 2; bool fits = true; for (int i = 0; i < count; i++) y[i] = Math.Clamp((0.5f + (at[i].X - 0.5f) * 1.22f) * gh, top, foot);
-            foreach (var g in Enumerable.Range(0, count).GroupBy(i => (int)home[i]))
-            {
-                var l = g.OrderBy(i => at[i].X).ToList(); if (l.Count < 2) continue; float apart = d + line - 2, room = (foot - top) / (l.Count - 1); if (room < apart) { fits = false; apart = room; }
-                for (int k = 1; k < l.Count; k++) y[l[k]] = Math.Max(y[l[k]], y[l[k - 1]] + apart); if (y[l[^1]] > foot) y[l[^1]] = foot; for (int k = l.Count - 2; k >= 0; k--) y[l[k]] = Math.Min(y[l[k]], y[l[k + 1]] - apart);
-            }
-            return fits;
+            var l = lines[k]; int m = l.Count; float x = lines.Count < 2 ? gw / 2 : from + k * (gw - from - to) / (lines.Count - 1);
+            // two on the flanks with nobody between them stand out there
+            bool flanks = m == 2 && l.All(i => Spots.Line(men[i].Pos).Side != 0 && Spots.Line(men[i].Pos).Row != 6);
+            for (int i = 0; i < m; i++) { px[l[i]] = x; py[l[i]] = (flanks ? i == 0 ? 0.125f : 0.875f : (i + 0.5f) / m) * gh; }
         }
-        // how far two of them are into each other sideways: name and name, name and face, face and face
-        float Into(int i, int j)
+        // as large as all of them have room for: to the next one at about the same height, and to the edge
+        float Wide(int i, float z) => HomePlan.Slim(said[i], z) * 1.03f + 2; float Free(int i, float z) { float free = 2 * Math.Min(px[i], gw - px[i]) - 2; for (int j = 0; j < count; j++) if (j != i && Math.Abs(px[i] - px[j]) > 4 && Math.Abs(py[i] - py[j]) < d / 2 + 14) free = Math.Min(free, 2 * Math.Abs(px[i] - px[j]) - (Math.Abs(py[i] - py[j]) < 12.5f ? Math.Min(Wide(j, z), 1.1f * Math.Abs(px[i] - px[j])) : d) - 6); return free; }
+        for (int i = 0; i < count; i++) if (Wide(i, 12) > Free(i, 12) && MatchStage.Brief(said[i]) is var brief && brief != "") said[i] = brief;
+        // long names side by side: a line of three or fewer moves up or down as a whole, as few lines as it takes
+        float Fits(float z) { float least = 9; for (int i = 0; i < count; i++) least = Math.Min(least, Free(i, z) / Wide(i, z)); return least; }
+        if (Fits(11) < 1)
         {
-            float dy = Math.Abs(y[i] - y[j]), dx = Math.Abs(px[i] - px[j]), a = 0; if (dy < line - 2) a = Half(i) + Half(j) + 2; if (dy < d) a = Math.Max(a, d + 2);
-            int top = y[i] <= y[j] ? i : j; if (dy > d / 2 - line && dy < d + line - 3) a = Math.Max(a, Half(top) + d / 2 + 1); return a - dx;
+            var was = (float[])py.Clone(); float best = Fits(11); int pick = 0, few = 0, all = 1; foreach (var _ in lines) all *= 3; float Step(int c) => c == 1 ? 13 : c == 2 ? -13 : 0;
+            bool Move(int c) { bool ok = true; foreach (var l in lines) { float step = Step(c % 3); c /= 3; if (step != 0 && l.Count > 3) ok = false; foreach (int i in l) { py[i] = was[i] + step; if (py[i] < (d + 14) / 2 || py[i] > gh - (d + 14) / 2) ok &= step == 0; } } return ok; }
+            for (int c = 1; c < all; c++) { int n3 = 0; for (int q = c; q > 0; q /= 3) if (q % 3 > 0) n3++; if (!Move(c)) continue; float got = Math.Min(1, Fits(11)); if (got > best + 0.02f || got > best - 0.001f && pick > 0 && n3 < few) { best = got; pick = c; few = n3; } }
+            Move(pick);
         }
-        bool Settle()
-        {
-            Array.Copy(home, px, count);
-            for (int turn = 0; turn < 60; turn++)
-            {
-                bool moved = false;
-                for (int i = 0; i < count; i++) for (int j = i + 1; j < count; j++) { float into = Into(i, j); if (into <= 0.4f) continue; if (Math.Abs(home[i] - home[j]) < 4) continue; float by = into / 2 + 0.2f; bool left = home[i] < home[j]; px[i] += left ? -by : by; px[j] += left ? by : -by; moved = true; }
-                for (int i = 0; i < count; i++) { float room = Math.Max(d / 2 + 2, Half(i) - over); px[i] = Math.Clamp(Math.Clamp(px[i], home[i] - most, home[i] + most), room, gw - room); }
-                if (!moved) break;
-            }
-            for (int i = 0; i < count; i++) for (int j = i + 1; j < count; j++) if (Into(i, j) > 1.5f) return false; return true;
-        }
-        // the largest faces everybody's name has room under
-        bool good = false; for (float large = 28; !good && large >= least; large--) for (z = 14; !good && z >= 12.5f; z -= 0.5f) { d = large; good = Down() && Settle(); if (good) break; } if (!good) { d = least; Down(); for (z = 12.5f; !Settle() && z > 11;) z -= 0.5f; }
-        for (int turn = 0; turn < 2 * count && !Settle(); turn++)
-        {
-            int worst = -1; for (int i = 0; i < count; i++) if (said[i] != "" && Enumerable.Range(0, count).Any(j => j != i && Into(i, j) > 1.5f) && (worst < 0 || Half(i) > Half(worst))) worst = i; if (worst < 0) break;
-            string whole = men[worst].Says, brief = MatchStage.Brief(whole), no = men[worst].No.ToString(Inv); if (said[worst] == no) break; said[worst] = said[worst] == whole && HomePlan.Slim(brief, z) < HomePlan.Slim(whole, z) - 4 ? brief : no;
-        }
+        float size = 12.5f; while (size > 10 && Enumerable.Range(0, count).Any(i => Wide(i, size) > Free(i, size))) size -= 0.5f;
+        // a team of very long names: who still has no room at the smallest size shows the shirt's number, the name is under the mouse
+        float Least(int i) { float z = size; while (z > 9 && Wide(i, z) > Free(i, z)) z -= 0.5f; return Wide(i, z); }
+        for (int i = 0; i < count; i++) for (int j = 0; j < i; j++) if (Math.Abs(py[i] - py[j]) < 12.5f && Math.Abs(px[i] - px[j]) < (Least(i) + Least(j)) / 2 - 2) said[i] = men[i].No.ToString(Inv);
         for (int i = 0; i < count; i++)
         {
-            var m = men[i]; float half = Half(i); Faced(b, R(px[i] - d / 2), y[i] - d / 2, d, m, n);
-            // on a dark plate in the letters of FM's own markers (owner 24 Dec 21:04: "Can names look clearer on the formation graph")
-            float ox = R(px[i] - half), oy = R(y[i] + d / 2 - 1); b.Add(new Bx { X = ox, Y = oy, W = R(2 * half), H = line, Fill = Olr.Deep, FillA = 0.86f, Round = 4 }); b.Add(new Bx { X = ox, Y = oy + R(line / 2 - z * 0.7f), W = R(2 * half), H = R(z * 1.4f), Text = said[i], Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
-            b.Add(new Bx { X = R(px[i] - d / 2), Y = R(y[i] - d / 2), W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos), m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
+            var m = men[i]; float z = size, top = R(py[i] - (d + 14) / 2); while (z > 9 && Wide(i, z) > Free(i, z)) z -= 0.5f; float w = R(Wide(i, z)), x = R(px[i] - d / 2); Faced(b, x, top, d, m, n);
+            b.Add(new Bx { X = R(px[i] - w / 2), Y = top + d + R(7 - z * 0.62f), W = w, H = R(z * 1.25f), Text = said[i], Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
+            b.Add(new Bx { X = x, Y = top, W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos), m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
         }
     }
 

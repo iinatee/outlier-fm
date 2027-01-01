@@ -13,7 +13,6 @@ const ICONS = {
   training: '<path d="M6.9 2.5h2.2l2.9 9H4zM2.2 13.5h11.6M5.9 5.7h4.2M5 8.6h6"/>',
   datahub: '<path d="M2.5 13.5h11M4.3 11V8.2M7.2 11V4.8M10 11V6.7M12.6 11V2.8"/>',
   youth: '<path d="M8 13.5V7.5M8 9.5c0-2.7-1.6-4.2-4.8-4.2 0 2.9 1.6 4.3 4.8 4.2zM8 7.5c0-2.9 1.7-4.7 5-4.8 0 3.2-1.7 4.9-5 4.8z"/>',
-  targets: '<circle cx="8" cy="8" r="5.7"/><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2.6M8 12.4V15M1 8h2.6M12.4 8H15"/>',
   players: '<ellipse cx="8" cy="4" rx="5.2" ry="1.9"/><path d="M2.8 4v8c0 1 2.3 1.9 5.2 1.9s5.2-.9 5.2-1.9V4M2.8 8c0 1 2.3 1.9 5.2 1.9S13.2 9 13.2 8"/>',
   scouting: '<circle cx="7" cy="7" r="4.5"/><path d="M10.3 10.3l3.5 3.5"/>',
   planner: '<rect x="3" y="3" width="10" height="11" rx="1.2"/><path d="M5.8 1.9h4.4v2.3H5.8zM5.3 7.3h5.4M5.3 9.7h5.4M5.3 12h3"/>',

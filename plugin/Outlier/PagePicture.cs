@@ -154,7 +154,7 @@ internal static class PagePicture
             if (top == null || key != null && _up == null && Of(top)?.Key == key) return;
             Leave(top, now);
             if (e.CheckForExistingOpenedPanel && ManualSingleton<PanelManager>.Instance.IsOpenOrOpening(e.PanelID)) return;
-            var pic = Coming(key);
+            var pic = PageKeep.Readied(e) ? null : Coming(key);      // one that is ready is there sooner than a picture is worth it
             if (pic == null) { if (_up != null && !Rule.Held) Stay(now); return; }
             Show(pic, now);
         }

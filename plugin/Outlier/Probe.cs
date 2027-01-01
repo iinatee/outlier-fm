@@ -32,7 +32,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PPlaces = t => PagePlaces.Tick(t), PPageKeep = PageKeep.Tick, PNews = NewsSite.Tick, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); PitchFrame.Tick(); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PNxgn = t => NxgnPage.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); PitchFrame.Tick(); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PNxgn = t => NxgnPage.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSearchGroups = t => SearchGroups.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PFrameRate = t => FrameRate.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -81,7 +81,7 @@ internal static class Probe
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
             Run("training", PTrainingPages, t);   // 0.49: Training's pages
-            Run("recruit", PRecruitPages, t);   // 0.10.22: Targets, Scouting and Deals
+            Run("recruit", PRecruitPages, t);   // 0.10.22: Scouting (Find Players) and Transfers
             Run("feedback", PFeedback, t);   // 0.12: Club Vision > Performance Feedback
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
             Run("oppreport", POppReport, t);   // after 0.11: that Overview as one page of Outlier's
@@ -139,6 +139,7 @@ internal static class Probe
         Run("nxgn", PNxgn, t);   // Messages: the NXGN list, with "Scout all" and "Shortlist all"
         Run("staffoffers", PStaffOffers, t);   // Staff > Staff Recruitment > offers, by department
         Run("editsearch", PEditSearch, t);   // 0.15: Edit Search on one page
+        Run("searchgroups", PSearchGroups, t);   // after 0.55: the players who fit its attribute groups
         Run("cardcancel", PCardCancel, t);   // 0.15: Cancel on the roles and a player's instructions
         Run("pickplayer", PPickPlayer, t);   // after 0.32: picking a player for a position; only while that pop-up is open
         Run("rolemap", PRoleMap, t);   // 0.15: what a role does, moving; only while the roles are open
@@ -419,6 +420,18 @@ internal static class Fm
     }
 
     public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
+
+    // A list for one of FM's tables, as its lists take one. A table's own way (StreamedTable.SetList) asks for the user's order too, and FM may
+    // answer that with its whole list again. The method is called as it stands in the list's class, not the table's in its place.
+    internal static unsafe void ListOnly(StreamedListView table, Il2CppSystem.Collections.IList rows)
+    {
+        IntPtr set = IL2CPP.il2cpp_class_get_method_from_name(Il2CppClassPointerStore<StreamedListView>.NativeClassPtr, "SetList", 1), fault = IntPtr.Zero;
+        if (set == IntPtr.Zero) throw new InvalidOperationException("no SetList");
+        var args = stackalloc void*[1]; args[0] = (void*)IL2CPP.Il2CppObjectBaseToPtr(rows);
+        IL2CPP.il2cpp_runtime_invoke(set, IL2CPP.Il2CppObjectBaseToPtr(table), args, ref fault);
+        GC.KeepAlive(rows); GC.KeepAlive(table);
+        if (fault != IntPtr.Zero) throw new InvalidOperationException("FM's list refused its rows");
+    }
 
     // One of FM's value types that holds a reference (BindingPath: one string), put in a list of FM's. Such a type is a class in the
     // interop DLLs, and their own list.Add hands FM the address of its box in place of the value in it: FM then took the box's type for

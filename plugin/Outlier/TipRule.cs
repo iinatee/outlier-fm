@@ -32,6 +32,22 @@ internal static class TipRule
         return ((float)System.Math.Round(at), (float)System.Math.Round(low));
     }
 
+    // A card that can be pressed stays while the mouse is on it, and on the way to it: between what it was opened from and its nearest side, a strip
+    // that widens to the card's own height (or width, under or over it). 0: neither, 1: on the way, 2: on the card. Boxes: left, top, right, bottom
+    internal static int Reach(float x, float y, (float L, float T, float R, float B) from, (float L, float T, float R, float B) card)
+    {
+        if (x >= card.L && x <= card.R && y >= card.T && y <= card.B) return 2;
+        if (x >= from.L && x <= from.R && y >= from.T && y <= from.B) return 1;
+        static bool Between(float at, float a, float b, float side, float a1, float a2, float b1, float b2)
+        {
+            if (b - a is > -0.5f and < 0.5f) return false; float p = (at - a) / (b - a); return p is >= 0 and <= 1 && side >= a1 + (b1 - a1) * p - 2 && side <= a2 + (b2 - a2) * p + 2;
+        }
+        if (card.L >= from.R) return Between(x, from.R, card.L, y, from.T, from.B, card.T, card.B) ? 1 : 0;
+        if (card.R <= from.L) return Between(x, from.L, card.R, y, from.T, from.B, card.T, card.B) ? 1 : 0;
+        if (card.T >= from.B) return Between(y, from.B, card.T, x, from.L, from.R, card.L, card.R) ? 1 : 0;
+        return card.B <= from.T && Between(y, from.T, card.B, x, from.L, from.R, card.L, card.R) ? 1 : 0;
+    }
+
     // A tip about a slice of a pizza, or its row (owner 25 Dec 2026 16:08: his picture has it over the rows of the very table it belongs to). One
     // width, so that it stands still while what it says changes. Low: the most it needs in height, with a name on two lines
     internal const float Slim = 260, Low = 170, Off = 12;

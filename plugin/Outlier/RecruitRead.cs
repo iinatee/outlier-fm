@@ -47,8 +47,10 @@ internal sealed class RecruitRead
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("recruit: " + s); }
 
-    internal RecruitRead(float now)
+    private readonly FindView _view;                   // what is looked for: whom the picked leagues put forward goes by it
+    internal RecruitRead(float now, FindView view)
     {
+        _view = view;
         From = _planAt = now;
         _club = ClubOurs.Club; _team = ClubOurs.Team; _human = ClubOurs.Human;
         F.Measures = League.Measures.Select(m => m.Short).ToArray();
@@ -145,7 +147,7 @@ internal sealed class RecruitRead
             m.P.P.Raw = raw; m.P.P.Name = name; m.P.Id = Faces.Id(raw, name) ?? "";
             _private.Add(name);
             if (m.Own) return;                                   // ours are asked everything from the start
-            if (_by.TryGetValue(m.P.Id, out var was) && !ReferenceEquals(was, m)) { was.By |= m.By; was.P.By |= m.By; was.P.Listed |= m.P.Listed; m.Dropped = true; return; }
+            if (_by.TryGetValue(m.P.Id, out var was) && !ReferenceEquals(was, m)) { was.By |= m.By; was.P.By |= m.By; was.P.Listed |= m.P.Listed; foreach (var h in m.P.Hunts) if (!was.P.Hunts.Contains(h)) was.P.Hunts.Add(h); m.Dropped = true; return; }
             _by[m.P.Id] = m;
             Facts(m);
         });
@@ -196,6 +198,7 @@ internal sealed class RecruitRead
             return;
         }
         a.Named(src, "Team", p.Club);
+        a.Ask(src, "IsUnemployed", v => p.Free = ClubAsk.Yes(v));      // nobody's player: a free agent
         a.Text(src, "ScoutRecommendationGrade", s => p.Grade = TransferPlan.Grade(s));
         a.Text(src, "DaysSinceLastScouted.DisplayValue", s => p.Days = RecruitRule.DaysOld(s));     // a figure with words of its own, like the wage: no number by itself (0.10.22)
         Live(a, src, p);
@@ -379,10 +382,11 @@ internal sealed class RecruitRead
 
     // ---- those found ------------------------------------------------------------------------------------------------------------------------------
 
-    private void Find(TypedValue src, By by)
+    private void Find(TypedValue src, By by, Hunt of = null)
     {
         if (Complete || _over) return;
         var m = new Man { Src = src, By = by, P = new Prospect { By = by, Listed = by == By.Shortlist } };
+        if (of != null) m.P.Hunts.Add(of);
         m.P.Tag = m.P.P.Ref = src.Get();
         _found.Add(m); _todo.Enqueue(m);
     }
@@ -432,12 +436,12 @@ internal sealed class RecruitRead
                     Set();
                 });
                 bool in_ = false;
-                _a.List(r, "RecommendedPlayerPool", l => { if (in_) return; in_ = true; foreach (var t in l) Find(t, By.Focus); }, most: MostFocus);
+                _a.List(r, "RecommendedPlayerPool", l => { if (in_) return; in_ = true; foreach (var t in l) Find(t, By.Focus, h); }, most: MostFocus);
             }
         }, most: 24);
     }
 
-    // The data's: the best of the leagues the Player Database list has, where they beat the middle of ours at a position in need of one
+    // The best of the leagues picked, position by position
     private void Data(float now, bool waited)
     {
         var all = RecruitStore.Broken ? null : RecruitStore.Listed().ToList();
@@ -448,27 +452,11 @@ internal sealed class RecruitRead
             return;
         }
         _dataIn = true;
-        var spots = new Dictionary<string, Need>();
-        var per = new Dictionary<Need, List<RecruitPlan.Who>>();
-        foreach (var w in all)
-        {
-            if (w.Score < 0) continue;
-            if (!spots.TryGetValue(w.Pos, out var n)) spots[w.Pos] = n = Posn.Nearest(F.Needs, Posn.First(w.Pos));
-            if (n == null) continue;
-            if (!per.TryGetValue(n, out var l)) per[n] = l = new();
-            l.Add(w);
-        }
-        foreach (var (n, l) in per)
-        {
-            int k = 0;
-            foreach (var w in l.OrderByDescending(w => w.Score))
-            {
-                if (k >= RecruitRule.MostData) break;
-                if (F.Own.Exists(o => w.Raw != "" ? o.P.Raw == w.Raw : o.P.Name == w.Name) || !RecruitRule.Forward(n, new Prospect { Score = w.Score })) continue;
-                if ((w.Tag as RecruitStore.Man)?.Src is not { } src) continue;
-                k++; Find(src, By.Data);
-            }
-        }
+        // the first of every position by what is looked for now, and one or two by each of the other purposes: more of them once the page
+        // is read further (FindRead)
+        foreach (var (_, l) in FindRead.Everybody(F))
+            foreach (var w in FindRule.Top(l, _view.W, F.Purse, (_view.Cuts & Cut.Price) == 0 || _view.Way == DealWay.Loan, RecruitRule.MostData, 2))
+                if ((w.Tag as RecruitStore.Man)?.Src is { } src) Find(src, By.Data);
     }
 
     private void Finish(float now)

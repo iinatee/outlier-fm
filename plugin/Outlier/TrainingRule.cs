@@ -15,6 +15,16 @@ internal static class TrainingRule
     // ---- the names of schedules -----------------------------------------------------------------------------------------------------------------------------------------
 
     // FM names a schedule with its group before it ("Tactical Focus - In Possession"): where the group stands beside it, once is enough
+    // The schedules there are more of than before, by group and name: what FM has loaded from a file (it says nothing of it). None while it isn't known what there was
+    internal static List<(string Group, string Name)> Came(List<TrainPlans> before, List<TrainPlans> now)
+    {
+        var o = new List<(string, string)>(); if (before == null) return o; var had = new Dictionary<(string, string), int>();
+        foreach (var g in before) foreach (var p in g.All) had[(g.Name, p.Name)] = had.GetValueOrDefault((g.Name, p.Name)) + 1;
+        foreach (var g in now) foreach (var p in g.All) { var k = (g.Name, p.Name); int n = had.GetValueOrDefault(k); if (n > 0) had[k] = n - 1; else if (p.Name != "" && !o.Contains(k)) o.Add(k); }
+        return o;
+    }
+    internal static string CameWords(List<(string Group, string Name)> came) => came.Count switch { 0 => "No schedule was added", 1 => "Added. Click it to use it this week", int n => $"{n} schedules added. Click one to use it this week" };
+
     internal static string Short(string name, string group)
     {
         name = (name ?? "").Trim(); group = (group ?? "").Trim(); if (group == "" || name.Length <= group.Length || !name.StartsWith(group, StringComparison.OrdinalIgnoreCase)) return name;

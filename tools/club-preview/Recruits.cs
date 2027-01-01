@@ -36,14 +36,15 @@ internal static class Recruits
         return p;
     }
 
+    internal static void Found(Recruiting f, int seed, int mask, By by, double age, double now, double could, int end, double wage, double lo, double hi, int score, string grade, int days) => RecruitRule.Join(f, T(seed, mask, by, age, now, could, end, wage, lo, hi, score, grade, days));
+
     private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
 
     // every page with every club, at the size of the owner's screen beside the side list, and at the least Outlier's takes
     internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
     {
-        foreach (var (n, f, v) in All()) yield return ("targets-" + n, TargetsPlan.Build(f, v, w, h));
         yield return ("data-cols", Data(w, h, false)); yield return ("data-cols-alone", Data(w, h, true));
-        foreach (var (n, f, v) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, v, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, v, w, h)); }
+        foreach (var (n, f, v) in All()) yield return ("deals-" + n, DealsPlan.Build(f, v, w, h));
         foreach (var (n, f, v) in Offers()) yield return ("deals-" + n, DealsPlan.Build(f, v, w, h));
     }
 
@@ -186,23 +187,16 @@ internal static class Recruits
     internal static IEnumerable<(string Name, Recruiting F, RecruitView V)> All()
     {
         Recruiting full = Full();
-        yield return ("full", full, new RecruitView { Pos = "DM", Sel = full.Found[0].Id });
-        yield return ("scouted", full, new RecruitView { Pos = "ST", Sel = full.Of("ST").Targets.First(t => !t.HasData).Id, ByStars = true });
-        yield return ("nobody", full, new RecruitView { Pos = "GK" });
+        yield return ("full", full, new RecruitView());
         yield return ("many", Many(37), new RecruitView());
         yield return ("few", Many(4), new RecruitView());
         yield return ("sparse", Sparse(), new RecruitView());
         yield return ("empty", Empty(), new RecruitView());
-        yield return ("cols-menu", full, Chose(false, "score", "Stats: creating", "found", "age", "club", "ability", "score", "scouts", "rank", "value", "wage", "ends"));
-        yield return ("cols-alone", full, Chose(true, null, "", "found", "age", "position", "club", "ability", "score", "scouts", "rank", "value", "wage", "expires", "s:xg", "s:xa", "s:pas%", "a:pace", "a:passing", "personality", "average"));
-        yield return ("cols-few", full, Chose(false, null, "", "score", "a:pace", "nation"));
-        yield return ("cols-name", full, Chose(true, "", "Physical"));
     }
-    // The list with other columns than its own, and the menu of them
+    // Find Players' list with other columns than its own, and the menu of them
     internal static RecruitView Chose(bool alone, string pick, string group, params string[] keys)
     {
-        var l = TargetsPlan.OfTargets; var v = new RecruitView { Pos = "DM", Sort = "score", Of = (id, key) => Trainings.Says("p" + int.Parse(id.Substring(2)) % 25, key), Known = (_, _) => true };
-        var o = ScoutingPlan.OfReports; v.PickOf = new ColPick { Open = pick == "score", X = 900, Y = 330, Col = "value", Group = "Contract" }; v.SortOf = "wage"; if (keys.Length > 9) { v.Cols.Turn(o, "a:pace", "age"); v.Cols.Turn(o, "rank"); v.Cols.Turn(o, "found"); v.Cols.Move(o, "for", -1); }
+        var l = FindPlan.OfFind; var v = new RecruitView { Pos = "DM", Of = (id, key) => Trainings.Says("p" + int.Parse(id.Substring(2)) % 25, key), Known = (_, _) => true };
         foreach (var c in v.Cols.Shown(l).Skip(1).ToList()) if (!keys.Contains(c.Key)) v.Cols.Turn(l, c.Key);
         foreach (string k in keys) if (!v.Cols.Has(l, k)) v.Cols.Turn(l, k);
         if (alone) v.Cols.Side(l); if (pick != null) v.Pick = new ColPick { Open = true, X = 900, Y = 160, Col = pick, Group = group }; return v;

@@ -21,7 +21,7 @@ internal static class HomeFill
         static string N(int n) => n < 0 ? "" : n == 0 ? "None" : n.ToString("#,0", Inv);
         if (f.DealsIn) Deal("Offers to answer", N(f.ToAnswer), "go:deals", f.ToAnswer > 0 ? -1 : 0);
         Deal("Transfer window", f.Window, "go:deals", f.Window == "Open" ? 1 : 0);
-        if (f.FoundIn) Deal("Recruitment targets", N(f.Found), "go:targets");
+        if (f.FoundIn) Deal("Players found", N(f.Found), "go:targets");
         Deal("Shortlisted players", N(f.Shortlist), "go:targets");
         if (f.FocusIn) Deal("Recruitment focuses", N(f.Focuses), "go:scouting", f.Struggling > 0 ? -1 : 0);
         Deal("Scouting budget left", Cash(f.Scouting), "go:scouting");

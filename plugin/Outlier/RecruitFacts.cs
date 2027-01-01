@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// The recruitment pages (Targets, Scouting, Deals; the owner 22 Dec 2026 22:28 "a complete recruitment overhaul",
+// The recruitment pages (Find Players, Transfers; the owner 22 Dec 2026 22:28 "a complete recruitment overhaul",
 // 22:44 "Build it as drawn"): what is known, free of Unity and FM types. RecruitRead.cs fills it from FM, RecruitRule.cs says
 // what follows from it, and the three plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
 //
@@ -29,6 +29,9 @@ internal sealed class Prospect
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
     public readonly List<Named> Clubs = new();                     // the clubs after the player, as far as FM names them
     public object Tag;                                             // FM's player, for RecruitRead
+    public Depth More = new();                                      // Find Players: what is asked only of those near the top (FindRead)
+    public readonly List<Hunt> Hunts = new();                      // the focuses that found the player
+    public bool Free;                                              // no club
     public string NoData = "";                                     // why there is no score: RecruitRule.Reading, NoLeague, or nothing (the minutes say it)
 
     public bool Known => P.Is;
@@ -47,6 +50,8 @@ internal sealed class Need
     public readonly List<Prospect> Own = new(), Targets = new();   // best first
     public double Stars = double.NaN;                              // the level in stars
     public double Urgency;
+    public readonly List<TacticRole> With = new(), Without = new();       // the roles to be had here in and out of possession, the tactic's first
+    public bool Read;                                              // everyone at the top of its list has been asked about
     public int State;                                              // 3 needed most, 2 needed, 1 could be stronger, 0 well covered
     public string Why = "";
 }
@@ -110,6 +115,8 @@ internal sealed class Recruiting
     public readonly List<Dealing> Deals = new();
     public readonly List<Wanted> Wanted = new();
     public int WantedAll = -1, LeagueDeals = -1; public double LeagueSpent = double.NaN;
+    public readonly Dictionary<string, Crowd> Crowds = new();      // Find Players: the picked leagues' players, by position
+    public Told Told;                                              // what FM was found to answer of a player
     public bool OwnIn, FoundIn, HuntsIn, ScoutsIn, DealsIn, WantedIn, ListIn;
     public bool Done;                                              // read to the end: what isn't in by now FM didn't answer
 
@@ -121,11 +128,9 @@ internal sealed class Recruiting
 internal sealed class RecruitView
 {
     public string Pos = "", Sel = "";                              // the position, the player (Id)
-    public By From = By.None;                                      // None: all
-    public int Against;                                            // which of ours the pizza is over
-    public bool ByStars;                                           // the plot's scale
-    public ColumnBook Cols = new(); public ColPick Pick = new(); public string Sort = "";       public ColPick PickOf = new(); public string SortOf = "";      // PickOf, SortOf: those of the reports on Scouting. the columns of the list on Targets, their menu, and what it goes by (""; as found)
+    public ColumnBook Cols = new(); public ColPick Pick = new();   // the columns of the list on Find Players, and the menu of them
     public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;           // what stands under a column of any player (ColumnRead)
+    public readonly FindView Find = new();
     public string Offer = "", Show = "";                           // Deals: the offer (Id), and which are listed: all, "need", "in", "out"
 }
 

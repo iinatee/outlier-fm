@@ -14,10 +14,10 @@ def _pages():
             yield from ((key, k) for k in (p[2] if p[0] == 'menu' else p[1] if p[0] == 'hidden' else [p[1:] if p[0] in ('flat', 'alone') else p]))
 
 
-def test_nineteen_main_pages_in_four_groups():
+def test_eighteen_main_pages_in_four_groups():
     assert [n for n, _ in N.SECTIONS] == ['Season', 'Team', 'Recruitment', 'Club and career']
     keys = [m[0] for m in N.MAIN]
-    assert len(keys) == len(set(keys)) == 19
+    assert len(keys) == len(set(keys)) == 18
 
 
 def test_no_page_has_two_homes_and_none_left_out_is_used():
@@ -42,21 +42,22 @@ def test_the_list_holds_every_page_and_thirteen_bookmarks():
     """at 21:9 the list is 889 high; the bookmarks' rows are placed by FM's list (MARK_H), the rest by the sheet"""
     def px(sel, prop): return int(re.search(re.escape(sel) + r' \{[^}]*?\b' + prop + r': (\d+)px', CSS).group(1))
     title = px('.olr-rail-title', 'height') + px('.olr-rail-title', 'margin')
-    pages = px('.olr-rail-first .olr-rail-title', 'height') + 3 * title + 19 * px('.olr-rail #buttons-button-navigation-default', 'height')
+    pages = px('.olr-rail-first .olr-rail-title', 'height') + 3 * title + 18 * px('.olr-rail #buttons-button-navigation-default', 'height')
     marks = px('.olr-rail-marks', 'margin-top') + px('.olr-rail-marks-head', 'height') + 13 * N.MARK_H
     assert px('.olr-rail', 'padding') + pages + marks <= 889
     assert px('#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button', 'height') == N.MARK_H
 
 
 def test_the_recruitment_section_opens_on_outliers_pages():
-    """The owner, 22 Dec 22:44: Targets, Player Database, Scouting, Squad Planner, Transfers. Each opens on the page Outlier draws on
-    (RecruitPages.cs), and what Outlier's buttons press by name (the plugin's Rail.Press) is there"""
+    """Scouting (Find Players, Compare and Scouts: one row in place of Targets and Scouting since 1 Jan 2027), Player Database, Squad
+    Planner, Transfers. Each opens on the page Outlier draws on (RecruitPages.cs), and what Outlier's buttons press by name (the plugin's Rail.Press) is there"""
     pages = {m[0]: m for m in N.RECRUITMENT}
-    assert list(pages) == ['Targets', 'Players', 'Scouting', 'Planner', 'Transfers']
-    assert [pages[k][2][-1] for k in pages] == ['Overview (Club)', 'Player Database', 'Scout Reports', 'Squad Planner', 'Transfer Activity']
+    assert list(pages) == ['Scouting', 'Players', 'Planner', 'Transfers']
+    assert [pages[k][2][-1] for k in pages] == ['Overview (Club)', 'Player Database', 'Squad Planner', 'Transfer Activity']
     assert pages['Transfers'][1] == N.RENAME['Transfers', 'Transfer Activity'] == 39978          # "Rename deals to transfers" (owner, 24 Dec 18:46): the row and its first tab
     assert pages['Transfers'][3][-1] == 'Transfer History'                        # the second tab: Rail.PressTab("Transfer History", 1)
-    assert not {'Targets', 'Scouting'} & set(N.KNOWN_BY)
+    assert 'Scouting' not in N.KNOWN_BY
+    assert N.RENAME['Scouting', 'Overview (Club)'] == pages['Scouting'][1] == 39960       # the row and its first tab say the same
     cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
     made = {N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN}
     assert set(re.findall(r'Rail\.Press\("(\w+)"\)', cs)) <= made
@@ -67,7 +68,7 @@ def test_every_page_in_the_list_has_its_own_icon():
     icons = dict(re.findall(r'#(\w+) \.olr-ico(?=[ ,])[^{]*\{ background-image: url\("(assets/olr-nav-[a-z]+\.png)"\); \}', CSS))
     made = [N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN]
     assert [b for b in made if b not in icons] == []
-    assert len({icons[b] for b in made}) == 19
+    assert len({icons[b] for b in made}) == 18
     for f in icons.values():
         with open(os.path.join(ROOT, 'skin/outlier', f), 'rb') as h: head = h.read(24)
         assert head[:4] == b'\x89PNG' and head[16:24] == (48).to_bytes(4, 'big') * 2       # three times its 16 units: sharp at 4K
@@ -327,7 +328,7 @@ def test_the_plugin_knows_the_page_each_row_opens():
     listed = {int(n) for line in src.split('Listed_ = new()')[1].split('};')[0].splitlines() for n in re.findall(r'\d+', line.split('//')[0])}
     uid = {p[1]: int(p[0]) for p in (line.split() for line in open(os.path.join(ROOT, 'plugin/Outlier/data/pages.txt'), encoding='utf-8')) if len(p) > 1}
     rows = {uid[g] for g in N.PANELS}
-    # Squad opens First Team, not the overview FM knows it by; the shortlist is a tab of Targets
+    # Squad opens First Team, not the overview FM knows it by; the shortlist is a tab of Scouting
     assert listed == rows - {1355920640, 811968000} | {1381513472}
     assert len(listed) == len(N.MAIN)
 

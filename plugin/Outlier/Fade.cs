@@ -230,8 +230,7 @@ internal static class Fade
             return;
         }
         if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TrainingPages.Tool) { try { TrainingPages.ToolOpened(panel); } catch (Exception e) { Out.Line("training: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == TacticLoaded.Window) { try { TrainingPages.FilesOpened(panel); TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
             try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
@@ -251,7 +250,7 @@ internal static class Fade
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
-        try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
+        try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Scouting
         try { TrainingPages.Turned(__instance, index); } catch { }   // 0.49: Training > Overview
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
         try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
@@ -264,6 +263,7 @@ internal static class Fade
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
+        try { SearchGroups.Turned(__instance); } catch { }   // after 0.55: who doesn't fit the attribute groups of its search
         try
         {
             if (index >= 0 && index < __instance.hierarchy.childCount)
@@ -414,7 +414,7 @@ internal static class Fade
     }
 
     // After 0.41.0: is this page there, all of it that makes a page? Not while it is held or fades itself, nor while a large part of it is out of sight still: Outlier's page
-    // in FM's (Targets, a club's page). A table that fills late comes in where it belongs, and isn't waited for
+    // in FM's (Scouting, a club's page). A table that fills late comes in where it belongs, and isn't waited for
     internal static bool There(VisualElement page)
     {
         if (page == null) return false;
@@ -506,7 +506,7 @@ internal static class Fade
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
-        if (l == null || !Enabled || Adopt(l)) return;
+        if (l == null || !Enabled || PageKeep.Collects(l) || Adopt(l)) return;
         Early.Enqueue((l, Time.realtimeSinceStartup));
         while (Early.Count > 40) Early.Dequeue();
     }

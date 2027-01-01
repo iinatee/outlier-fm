@@ -18,7 +18,7 @@ public class RailCardsTests
             Last = new() { Opp = "Fortuna Sittard", Score = "2 - 0", Result = 1 }, League = "Eredivisie", Place = "2nd", Points = 18, Played = 6,
             Players = 33, Injured = 5, Banned = 1, Unhappy = 1, OnLoan = 55, Tactic = "Gegenpress", Shape = "4-2-3-1", AtRisk = 10, Returns = "Rodić, Gilberto, Conesa by 12 Oct", Pros = 4, Cons = 2,
             Ready = 1, IntakeDays = 169, Intake = (2034, 3, 27), IntakeLevel = 11, IntakeWord = "Poor", FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true,
-            Found = 76, ByScouts = 41, ByFocus = 22, ByShortlist = 9, ByData = 4, Focuses = 3, Struggling = 1, Scouts = 8, ToAnswer = 1, Shortlist = 9, ShortlistEnding = 2, Window = "Opens 4 January",
+            Found = 76, ByScouts = 41, Focuses = 3, Struggling = 1, Scouts = 8, ToAnswer = 1, Shortlist = 9, ShortlistEnding = 2, Window = "Opens 4 January",
             Ending = 2, Sign = "£", Transfer = 9.17e6, Scouting = 270e3, Balance = 59.7e6, Forecast = -30.4e6, WageRoom = "£125K p/w", Board = 9, Fans = 12, Fair = false,
             Staff = 34, Vacancies = 2, Adverts = 1, Jobs = 4, Applied = 0, Security = 5, SecurityWord = "Secure", ContractEnd = "30/6/2036",
         };
@@ -41,9 +41,8 @@ public class RailCardsTests
     [InlineData("Training", "Training |  | The week's sessions, individual work and mentoring | At risk of injury: 10 players Look | Set to return: Rodić, Gilberto, Conesa by 12 Oct | Also here: Training Schedule, Next Match Preparation, Individual, Development, Mentoring, Intensity, Coach Assignments")]
     [InlineData("DataHub", "Data Hub |  | Team and player analytics | Strengths, last five matches: 4 Good | Weaknesses, last five matches: 2 Look | ")]
     [InlineData("Youth", "Youth Setup |  | Youth teams and this year's intake | Ready for the first team: 1 player Good | Next intake: 27 Mar, in 169 days | Intake quality: Poor Look | ")]
-    [InlineData("Targets", "Targets | 76 players found | Recruitment targets | By your scouts: 41 | By recruitment focuses: 22 | Shortlisted: 9 | From the data: 4 | Also here: Shortlist, Not Interested")]
     [InlineData("Players", "Player Database |  | Search all known players | Transfer window: Opens 4 January | ")]
-    [InlineData("Scouting", "Scouting | £270K left to spend | Scouts and recruitment focuses | Recruitment focuses: 3 running | Too few players found: 1 Look | Scouts: 8 | Also here: Scout Reports, Recruitment Focus, Assignments, Scouting Range, Priorities")]
+    [InlineData("Scouting", "Scouting | 76 players found | Find players for a position, compare them, and what your scouts are doing | By your scouts: 41 | Shortlisted: 9 | Recruitment focuses: 3 running | Too few players found: 1 Look | Scouts: 8 | Scouting budget left: £270K | Also here: Recruitment Focus, Assignments, Scouting Range, Shortlist")]
     [InlineData("Planner", "Squad Planner | 2 contracts ending | Depth in every position, now and in later seasons | Contracts end this season:  Look | : Jeff Jones, Rodrigo Huescas | Also here: Best XI, Contracts, Squad Depth")]
     [InlineData("Transfers", "Transfers | £9.17M to spend | All incoming and outgoing transfer offers | To answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
     [InlineData("Club", "Club |  | The board, the supporters and the club's history | Board confidence: Very pleased Good | Supporter confidence: Delighted Good | Also here: Club Profile, Club History, Club Vision, Supporters")]
@@ -78,8 +77,8 @@ public class RailCardsTests
         Assert.Equal("Injured: None", string.Join(" ", RailCards.Page("Squad", "Squad", f).Lines.Select(l => $"{l.Label}: {l.Value}")));
         Assert.Empty(RailCards.Page("DataHub", "Data Hub", f).Lines);
         Assert.Equal("Next intake: today", RailCards.Page("Youth", "Youth Setup", f).Lines.Select(l => $"{l.Label}: {l.Value}").Last());
-        Assert.Equal("None found", RailCards.Page("Targets", "Targets", f).Figure);
-        Assert.Equal(RailTone.Look, RailCards.Page("Scouting", "Scouting", f).Lines[0].Tone);
+        Assert.Equal("None found", RailCards.Page("Scouting", "Scouting", f).Figure);
+        Assert.Equal(RailTone.Look, RailCards.Page("Scouting", "Scouting", f).Lines.Find(l => l.Label == "Scouts").Tone);
         Assert.Equal("Contracts ending this season: None", RailCards.Page("Planner", "Squad Planner", f).Lines.Select(l => $"{l.Label}: {l.Value}").Single());
         Assert.Empty(RailCards.Page("Transfers", "Transfers", f).Lines);
     }
@@ -106,7 +105,7 @@ public class RailCardsTests
     [InlineData(1381513472u, "First Team", "First Team | 33 players | In Squad. First team, youth teams, loans and fitness | Injured: 5 Bad | Suspended: 1 Bad | Unhappy: 1 Look | Out on loan: 55 | ")]
     [InlineData(3199626752u, "Messages", "Messages | 7 unread | Your inbox | To answer: 2 Look | Newest: Scouting report: three left backs | ")]
     [InlineData(3954349056u, "Competition Stages", "Competition Stages |  | In Competitions. League stages | Eredivisie: 2nd, 18 points from 6 | ")]
-    [InlineData(811968000u, "Shortlists", "Shortlists |  | In Targets. Shortlisted players and staff | Players on it: 9 | Contract ends within 6 months: 2 Look | ")]
+    [InlineData(811968000u, "Shortlists", "Shortlists |  | In Scouting. Shortlisted players and staff | Players on it: 9 | Contract ends within 6 months: 2 Look | ")]
     [InlineData(1208069888u, "Calendar", "Calendar | Next match today | In Fixtures. Matches, training and deadlines by day | FC Groningen, away: Eredivisie, 16:45 | ")]
     [InlineData(3638344704u, "Player Recommendations", "Player Recommendations | 41 players | In Scouting. Players your scouts have reported on | ")]
     [InlineData(3145537024u, "Recruitment Budgets", "Recruitment Budgets |  | In Finances. Transfer, wage and scouting budgets | For transfers: £9.17M | For wages: £125K a week | For scouting: £270K | ")]
@@ -189,7 +188,7 @@ public class RailCardsTests
         void Ours(string n, int y, bool loan = false) { var p = new Prospect { End = (y, 6, 30), LoanIn = loan }; p.P.Name = n; r.Own.Add(p); }
         Ours("A", 2034); Ours("B", 2035); Ours("C", 2034, true);
         var f = new RailFacts(); f.Take(r);
-        Assert.Equal((2, 1, 0, 1, 1, 2, 1, "A"), (f.Found, f.ByScouts, f.ByFocus, f.ByShortlist, f.ByData, f.Focuses, f.Struggling, string.Join(",", f.EndingNames)));
+        Assert.Equal((1, 1, 2, 1, "A"), (f.Found, f.ByScouts, f.Focuses, f.Struggling, string.Join(",", f.EndingNames)));
         Assert.False(f.ScoutsIn || f.DealsIn);
     }
 

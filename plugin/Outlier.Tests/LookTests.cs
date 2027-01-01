@@ -21,9 +21,9 @@ public class LookTests
         return hi - lo <= 48 && b >= g && g >= r - 2 && c != 0xFFFFFF && c != 0;
     }
 
-    // Not a page's greys: pictures (a shirt, a stadium, a pitch's markings), scales and series that need steps of their own, the start-up screen
+    // Not a page's greys: pictures (a shirt, a stadium, a dressing room, a pitch's markings), scales and series that need steps of their own, the start-up screen
     // (drawn before the plugin is there), what a club's colour is measured against, and the themes themselves
-    private static readonly string[] Own = { "ShirtArt.cs", "MatchGroundPlan.cs", "ZoneText.cs", "Scale.cs", "FinanceWages.cs", "Loader.cs", "ClubInk.cs", "Theme.cs" };
+    private static readonly string[] Own = { "ShirtArt.cs", "MatchGroundPlan.cs", "MatchRoomArt.cs", "ZoneText.cs", "Scale.cs", "FinanceWages.cs", "Loader.cs", "ClubInk.cs", "Theme.cs" };
 
     [Fact]
     public void NoScreenHasAGreyOfItsOwn()

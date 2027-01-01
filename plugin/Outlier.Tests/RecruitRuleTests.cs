@@ -57,16 +57,6 @@ public class RecruitRuleTests
     }
 
     [Fact]
-    public void TheDataPutsForwardAFewAtMost()
-    {
-        var f = Recruits.Full();
-        for (int i = 0; i < 20; i++) { var p = new Prospect { Id = "l:x" + i, By = By.Data, Mask = 128, Score = 60 + i }; p.P.Name = "Someone " + i; f.Found.Add(p); }
-        RecruitRule.Share(f);
-        Assert.Equal(RecruitRule.MostData, f.Of("DM").Targets.Count(t => t.By == By.Data));
-        Assert.Equal(1, f.Of("DM").Targets.Count(t => t.By == By.Shortlist));
-    }
-
-    [Fact]
     public void StandingBesideOurs()
     {
         var f = Recruits.Full(); var dm = f.Of("DM");
@@ -75,34 +65,6 @@ public class RecruitRuleTests
         s = RecruitRule.Among(dm, dm.Targets.First(t => t.By == By.Scouts));
         Assert.True(s.ByStars); Assert.Equal(6, s.Place);
         Assert.Null(RecruitRule.Among(dm, dm.Targets.First(t => t.By == By.Shortlist)));
-    }
-
-    [Fact]
-    public void WorthSaysWhatIsKnownAndNothingElse()
-    {
-        var f = Recruits.Full(); var dm = f.Of("DM");
-        var rows = RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today);
-        Assert.Equal(new[] { "Data score", "Ability", "Price", "Wage", "Contract", "Minutes", "Age" }, rows.Select(r => r.Label));
-        Assert.Equal("76, best of 4", rows[0].Fact); Assert.Equal("Better", rows[0].Word);
-        Assert.Equal("Needs report", rows[1].Word);
-        Assert.Equal("\u00a36.83M over", rows[2].Word); Assert.Equal(DealRule.Tone.Bad, rows[2].Tone);
-        Assert.Equal("To June 2035", rows[4].Fact); Assert.Equal("Some time left", rows[4].Word);
-        // the budget as FM's Finances say it
-        f.Purse.Transfer = 151599410;
-        Assert.Contains(("Transfer budget", "\u00a3151M"), RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today)[2].Tip);
-        var bare = Recruits.Sparse(); bare.Found[0].Mins = double.NaN;
-        rows = RecruitRule.Worth(bare.Of("ST"), bare.Found[0], bare.Purse, bare.Today);
-        Assert.All(rows.Where(r => r.Label != "Ability"), r => Assert.Equal(DealRule.Tone.None, r.Tone));
-    }
-
-    [Theory]
-    [InlineData("Not for sale", "Not for sale")] [InlineData("", "Value not known")] [InlineData("-", "Value not known")]
-    public void APriceThatIsNoAmountIsFmsOwnWord(string fm, string said)
-    {
-        var f = Recruits.Full(); var dm = f.Of("DM"); var p = dm.Targets.First(t => t.Score == 76);
-        p.Lo = p.Hi = double.NaN; p.ValueText = fm;
-        var r = RecruitRule.Worth(dm, p, f.Purse, f.Today).First(x => x.Label == "Price");
-        Assert.Equal((said, "", DealRule.Tone.None), (r.Fact, r.Word, r.Tone));
     }
 
     [Fact]
@@ -209,20 +171,6 @@ public class RecruitRuleTests
         f = new Recruiting();
         RecruitRule.Ours(f, P("a", true)); RecruitRule.Ours(f, P("a", false));
         Assert.True(Assert.Single(f.Own).LoanOut);
-    }
-
-    [Fact]
-    public void ReportsHaveEveryoneTheScoutsFoundAndTheRestAreWhoToSendOneTo()
-    {
-        var f = Recruits.Many(37);
-        var all = ScoutingPlan.All(f); var unseen = ScoutingPlan.Unseen(f);
-        Assert.Equal(37, all.Count(q => q.P.Grade != "")); Assert.True(all.Count > 40);
-        Assert.True(all.FindLastIndex(q => q.P.Grade != "") < all.FindIndex(q => q.P.Grade == ""));     // those without a report last
-        var few = Recruits.Many(4);
-        Assert.Equal(4, ScoutingPlan.All(few).Count);
-        Assert.NotEmpty(ScoutingPlan.Unseen(few));
-        Assert.All(ScoutingPlan.Unseen(few), q => Assert.True(q.P.Grade == "" && !q.P.Scouted));
-        Assert.Empty(ScoutingPlan.All(few).Select(q => q.P).Intersect(ScoutingPlan.Unseen(few).Select(q => q.P)));
     }
 
     [Fact]

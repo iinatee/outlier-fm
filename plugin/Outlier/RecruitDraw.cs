@@ -177,10 +177,11 @@ internal static class RecruitDraw
         return b;
     }
     // One of FM's; nothing where there is no one to do it to
-    internal static void Fm(Bx p, float x, float y, float w, uint id, object on, string text, bool main = false, float h = 34)
+    // along: what the page does of its own as it is pressed
+    internal static void Fm(Bx p, float x, float y, float w, uint id, object on, string text, bool main = false, float h = 34, string along = "")
     {
         if (on == null) return;
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main } });
+        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main, Along = along } });
     }
     // Which answer a button of FM's gives
     internal static Reply ReplyBy(string cell, Dealing d) => cell switch
@@ -325,7 +326,7 @@ internal static class RecruitDraw
         }
     }
 
-    private static float[] Arc(float x, float y, float r, float from, float to)
+    internal static float[] Arc(float x, float y, float r, float from, float to)
     {
         int n = Math.Max(2, (int)Math.Ceiling((to - from) / 5)); var v = new float[(n + 1) * 2];
         for (int i = 0; i <= n; i++) { float a = (from + (to - from) * i / n) * MathF.PI / 180; v[i * 2] = x + r * MathF.Cos(a); v[i * 2 + 1] = y + r * MathF.Sin(a); }

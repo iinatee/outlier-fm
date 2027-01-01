@@ -58,12 +58,12 @@ internal static class DealsPlan
         int need = f.Deals.Count(Waits), ins = f.Deals.Count(d => d.In), all = f.Deals.Count;
         var t = Panel(page, "offers", x, y, w, h, "Transfer Offers");
         const float px = 12; float iw = w - 2 - px * 2, bx = w - 2 - Pad - 130;
-        Button(t, bx, 4, 130, "Find a Player", "go:Targets", false, null, 28);
+        Button(t, bx, 4, 130, "Find a Player", "go:Find", false, null, 28);
         Button(t, bx - 138, 4, 130, "Transfer History", "go:History", false, null, 28);
         if (all == 0)
         {
             T(t, Pad, 60, iw, f.DealsIn ? "No active transfer offers." : Wait(f, "Reading your offers\u2026"), 14, f.DealsIn ? Txt : Mute);
-            if (f.DealsIn) T(t, Pad, 84, iw, "Make one from Targets, or offer one of your own to other clubs from the list below.", 13.5f, Soft);
+            if (f.DealsIn) T(t, Pad, 84, iw, "Make one from Scouting, or offer one of your own to other clubs from the list below.", 13.5f, Soft);
             return;
         }
         float cx = Pad + Wide("TRANSFER OFFERS", 16, true) * 0.86f + 22;

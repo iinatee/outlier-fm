@@ -120,9 +120,8 @@
 #TrainingButton .olr-ico, #NationTrainingButton .olr-ico { background-image: url("assets/olr-nav-training.png"); }
 #OlrDataHubButton .olr-ico { background-image: url("assets/olr-nav-datahub.png"); }
 #OlrYouthButton .olr-ico { background-image: url("assets/olr-nav-youth.png"); }
-#RecruitmentButton .olr-ico { background-image: url("assets/olr-nav-targets.png"); }
+#RecruitmentButton .olr-ico { background-image: url("assets/olr-nav-scouting.png"); }
 #OlrPlayersButton .olr-ico, #NationalPoolButton .olr-ico { background-image: url("assets/olr-nav-players.png"); }
-#OlrScoutingButton .olr-ico { background-image: url("assets/olr-nav-scouting.png"); }
 #OlrPlannerButton .olr-ico { background-image: url("assets/olr-nav-planner.png"); }
 #OlrTransfersButton .olr-ico { background-image: url("assets/olr-nav-deals.png"); }
 #ClubButton .olr-ico, #NationButton .olr-ico { background-image: url("assets/olr-nav-club.png"); }

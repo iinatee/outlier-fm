@@ -52,6 +52,7 @@ internal sealed class Bx
     public bool Mends, Apart; public object Made, Part;      // ClubView's: Apart: a part of its own; Made: the element; Part: what goes with it
     public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
+    public bool Solid;                         // a press on it doesn't reach what lies under it: a card over the page that can be pressed
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
@@ -74,6 +75,8 @@ internal sealed class Bx
     public string Live;
     public bool Fade;                          // a tile that comes on over the one it replaces, and doesn't stand there from one frame to the next (the talks)
     public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
+    public bool Pop;                           // with Fade: it grows to its size as it comes, a little past it and back
+    public bool Counts; public float[] Steps;  // with Fade: a tile whose number (the text with Steps) goes up by one at each of these times (seconds) until it is what the text says
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public List<Bx> Kids;
 
@@ -356,4 +359,10 @@ internal static class Sheet
     // How strong a club's own colour may be on the page: muted, not taken away (owner 15 Dec 22:40)
     internal static uint Tint(uint? club, double much) => club is { } c ? Mix(Tile, c, much) : Bar;
     internal static uint Accent(uint? club) => ClubInk.Lift(club ?? Head, ClubInk.MarkRatio);
+}
+
+// How large what pops in is, k from 0 to 1 of its time: from a little over half, past its size and back to it
+internal static class PopRule
+{
+    internal static float Size(float k) { k = Math.Clamp(k, 0, 1) - 1; const float s = 1.4f; return 0.55f + 0.45f * (k * k * ((s + 1) * k + s) + 1); }
 }

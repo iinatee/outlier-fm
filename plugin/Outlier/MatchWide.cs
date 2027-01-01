@@ -11,7 +11,7 @@ namespace Outlier;
 // line of facts over it and one row of figures under it, both of whom is chosen. No Unity or FM types
 internal static class MatchWide
 {
-    private const float Pad = 12, Head = 38, Bar = 38, Low = 8, CapH = 20, ListGap = 14, ListW = 185; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = Olr.Mute;
+    private const float Pad = 12, Head = MatchGrid.ClubH, Bar = 38, Low = 8, CapH = 20, ListGap = 14, ListW = 185; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = Olr.Mute;
     internal static readonly string[] Phases = { "Combined", "In Possession", "Out of Possession" };
     private static float R(float v) => MathF.Round(v);
 
@@ -36,7 +36,7 @@ internal static class MatchWide
         {
             case "shape": Shape(g, s, man, gw, gh, ink); cap = man != null ? "Position in the formation and average position" : "Positions in the formation"; break;
             case "net": Net(g, s, all, man, gw, gh, ink, side); cap = "Average positions. Line width: number of passes"; break;
-            case "shots": Shots(g, all, man, shots, gw, gh, ink, side); Every(foot, all, man, shots, Pad, top + gh + CapH + 8, gw, full - gh - CapH - 8, ink, side); cap = "Circle size: xG. Position: area of the shot, not the exact spot"; break;
+            case "shots": Shots(g, all, man, shots, gw, gh, ink, side); Every(foot, all, man, shots, Pad, top + gh + CapH + 8, gw, full - gh - CapH - 8, ink, side); cap = "Circle size: xG. Position: shot area, not the exact spot"; break;
             default: Heat(g, s.Heat, who, phase, gw, gh, f.Now.Minute); break;
         }
         if (on == "heat") Scale(field, Pad, top + gh + 4, gw, ink, man); else T(field, Pad, top + gh + 3, gw, cap, 12, Grey);
@@ -70,12 +70,13 @@ internal static class MatchWide
     private static string Share(double a, double of) => of > 0 ? (a * 100 / of).ToString("0", Inv) + "%" : "-";
     private static string X2(double v) => (v > 0 ? v : 0).ToString("0.00", Inv);
 
+    private const float Apart = 13;            // between two phases
     private const float Tail = 30;             // of the club's field past the name
     // one line at the top: the club, or who of it is chosen, and what the graph says in figures
     private static void Facts(Bx t, StageFacts f, bool home, NowSide s, List<NowMan> all, NowMan man, string on, string side, float iw, int phase)
     {
-        var l = man != null ? new List<NowMan> { man } : all; const float mid = Head / 2 - 1.5f; float x = 70;
-        float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * 16 + 16 : 0;
+        var l = man != null ? new List<NowMan> { man } : all; const float mid = MatchGrid.ClubMid; float x = MatchGrid.ClubX;      // badge, name and bar exactly where the team's own panel has them, which this one opens over (owner 1 Jan 2027, of 0.55.0: "Club name move when opening a graph.")
+        float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * Apart + 12 : 0;
         string fact = on switch
         {
             "shape" => man != null ? NowRule.Place(man.Pos) + (man.Role != "" ? ", " + man.Role : "") : s.Shape,
@@ -86,11 +87,11 @@ internal static class MatchWide
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
         // a long name gives way to the figures, never the other way round
         float end = iw - Pad;
-        float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
-        float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, iw * 0.62f); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
+        float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - (man != null ? Tail : 0); var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, man != null ? room : Math.Min(room, MatchGrid.ClubRoom(iw)), MatchGrid.ClubZ); 
+        float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, MatchGrid.ClubBadge, MatchGrid.ClubMark(iw)); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
         if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, White);
         if (on != "heat") return; float r = end;
-        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? "side" : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= 16; }
+        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? "side" : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= Apart; }
     }
 
     // the lines of a pitch that stands upright, the goal they attack at the top; half: from there to a little short of the middle
