@@ -21,7 +21,8 @@ internal static class ManagerDraw
         void Known(VisualElement at, object tag);
         uint Attribute(double v);
         void Flag(VisualElement at);
-        void Click(VisualElement at, Action what);   // lit under the mouse
+        void Click(VisualElement at, Action what, Color? rest = null);   // lit under the mouse; rest: the ground it has else
+        void Press(VisualElement at, Action what);   // not lit, and no hand over it
         void Later(VisualElement at, Action make);   // in a frame after the page is up, if that part is still there
     }
 
@@ -57,13 +58,12 @@ internal static class ManagerDraw
     {
         switch (b.Kind)
         {
-            case K.Head: { var l = Heading(at, b.A, b.B, 15, HeadH, HeadGap); if (b.Do != null && b.Rows.Count > 0) Views(l.hierarchy.parent, b, x); break; }
+            case K.Head: { var l = Heading(at, b.A, b.B, 15, HeadH, HeadGap); if (b.For != null) Field(l.hierarchy.parent, b, x); else if (b.Do != null && b.Rows.Count > 0) Views(l.hierarchy.parent, b, x); break; }
             case K.Eleven: Eleven(at, b, x, w, h); break;
             case K.Legend: Legend(at, b); break;
             case K.Gap: Box(at).style.height = b.Height; break;
             case K.Sub: { var l = HeadLbl(Box(at, 22), b.A.ToUpperInvariant()); Middle(l, 22); break; }
             case K.Attrs: Attributes(at, b.Attrs, 26, x); break;
-            case K.Roles: Roles(at, b.Attrs); break;
             case K.Rows: foreach (var r in b.Rows) Fact(at, r[0], r[1], 24); break;
             case K.Figures: Figures(at, b); break;
             case K.Pitches: Pitches(at, b.A, b.B); break;
@@ -289,7 +289,7 @@ internal static class ManagerDraw
             var r = Row(at);
             r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 4; r.style.paddingRight = 3;
             Radius(r, 4);
-            if (a.Key) { r.style.backgroundColor = Hex(Olr.Accent, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
+            if (a.Key) { r.style.backgroundColor = Hex(Olr.Picked); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
             else if (i % 2 == 0) r.style.backgroundColor = Stripe;
             i++;
             KeyFindings.Fill(Lbl(r, a.Name, RailFold.On && a.Name.Length > 19 ? 11.5f : 13, Body));      // 16:9: "Judging Player Potential" whole
@@ -298,29 +298,102 @@ internal static class ManagerDraw
         }
     }
 
-    private static void Roles(VisualElement at, List<Attr> roles)
+    // How well a role suits them: a ring as full as FM's figure for it
+    private static void Ringed(VisualElement at, double value, float after)
     {
-        var r = Row(at);
-        r.style.height = 26; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.overflow = Overflow.Hidden;
-        foreach (var a in roles)
+        float part = Ring(value), r = 7;
+        var g = new VisualElement();
+        g.style.width = 2 * r; g.style.height = 2 * r; g.style.marginRight = after; g.style.flexShrink = 0;
+        g.pickingMode = PickingMode.Ignore;
+        Paint(g, (p, box) =>
         {
-            float part = Ring(a.Value);
-            var g = new VisualElement();
-            g.style.width = 14; g.style.height = 14; g.style.marginRight = 7; g.style.flexShrink = 0;
-            g.pickingMode = PickingMode.Ignore;
-            Paint(g, (p, box) =>
+            p.fillColor = Hex(Olr.Edge);
+            p.BeginPath(); p.Arc(box.center, r, 0f, 360f); p.ClosePath(); p.Fill();
+            if (part <= 0) return;
+            p.fillColor = Hex(Green);
+            p.BeginPath();
+            if (part < .999f) p.MoveTo(box.center);
+            p.Arc(box.center, r, -90f, -90f + 360f * part); p.ClosePath(); p.Fill();
+        }, new List<object>());
+        at.Add(g);
+    }
+
+    private static void Arrow(VisualElement at)
+    {
+        var g = new VisualElement();
+        g.style.width = 9; g.style.height = 6; g.style.marginLeft = 8; g.style.flexShrink = 0;
+        g.pickingMode = PickingMode.Ignore;
+        Paint(g, (p, box) =>
+        {
+            p.strokeColor = Hex(Olr.Soft); p.lineWidth = 1.6f;
+            p.BeginPath(); p.MoveTo(new Vector2(box.xMin + 1, box.yMin + 1)); p.LineTo(new Vector2(box.center.x, box.yMax - 1)); p.LineTo(new Vector2(box.xMax - 1, box.yMin + 1)); p.Stroke();
+        }, new List<object>());
+        at.Add(g);
+    }
+
+    // At the right of a heading: the role the attributes are looked at for, a button that opens the list of them
+    private static void Field(VisualElement heading, Bit b, IExtras x)
+    {
+        var said = Middle(Lbl(heading, "Role", 12, Quiet), 22); said.style.marginLeft = StyleKeyword.Auto; said.style.marginRight = 8;
+        var g = Row(heading);
+        g.style.height = 22; g.style.flexShrink = 0; g.style.alignItems = Align.Center; g.style.paddingLeft = 8; g.style.paddingRight = 9;
+        g.style.backgroundColor = Hex(Olr.Well);
+        Radius(g, 6); Border(g, 1, Hex(Olr.Accent, .45f));
+        if (b.For.Value > 0) Ringed(g, b.For.Value, 7);
+        Middle(Lbl(g, b.For.Name, 12.5f, Ink, true), 20);
+        Arrow(g);
+        x.Click(g, b.Do, Hex(Olr.Well));
+    }
+
+    // The list of roles over the page: a press on one looks at the attributes for it, a press beside it closes it. x, y: where its corner goes.
+    internal const float ListW = 476, RoleH = 26;
+    private const float ListPad = 10, ColGap = 12, FootH = 28;
+    internal static float ListH(Facts f) => 2 * ListPad + 2 + FootH + RoleH * RoleList(f).Max(c => c.Sum(p => p.Roles.Count + 1));
+    internal static VisualElement Choose(VisualElement layer, float left, float top, Facts f, IExtras x, Action<string> pick, Action close)
+    {
+        var all = new VisualElement { name = "olr-manager-roles" };
+        all.style.position = Position.Absolute; all.style.left = 0; all.style.right = 0; all.style.top = 0; all.style.bottom = 0;
+        layer.Add(all);
+        var beside = new VisualElement();
+        beside.style.position = Position.Absolute; beside.style.left = 0; beside.style.right = 0; beside.style.top = 0; beside.style.bottom = 0;
+        all.Add(beside);
+        x.Press(beside, close);
+        var p = new VisualElement();
+        p.style.position = Position.Absolute; p.style.left = left; p.style.top = top; p.style.width = ListW; p.style.height = ListH(f);
+        p.style.backgroundColor = Hex(Olr.Bar); p.style.paddingLeft = ListPad; p.style.paddingRight = ListPad; p.style.paddingTop = ListPad; p.style.paddingBottom = ListPad;
+        Radius(p, 8); Border(p, 1, Hex(Olr.EdgeStrong));
+        all.Add(p);
+        var (now, job) = (Looked(f), JobOf(f));
+        var two = Row(p); two.style.flexGrow = 1; two.style.flexShrink = 1;
+        int at = 0;
+        foreach (var col in RoleList(f))
+        {
+            var c = new VisualElement();
+            c.pickingMode = PickingMode.Ignore;
+            c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
+            if (at++ > 0) c.style.marginLeft = ColGap;
+            two.Add(c);
+            foreach (var (kind, roles) in col)
             {
-                p.fillColor = Hex(Olr.Edge);
-                p.BeginPath(); p.Arc(box.center, 7, 0f, 360f); p.ClosePath(); p.Fill();
-                p.fillColor = Hex(Green);
-                p.BeginPath();
-                if (part < .999f) p.MoveTo(box.center);
-                p.Arc(box.center, 7, -90f, -90f + 360f * part); p.ClosePath(); p.Fill();
-            }, new List<object>());
-            r.Add(g);
-            var l = Lbl(r, a.Name, 13, Body);
-            l.style.marginRight = 14; Clip(l);
+                var h = Box(c, RoleH); h.style.paddingLeft = 8; Middle(HeadLbl(h, kind.ToUpperInvariant()), RoleH);
+                foreach (var r in roles)
+                {
+                    bool on = r.Name == now?.Name, theirs = r.Name == job?.Name;
+                    var l = Row(c);
+                    l.style.height = RoleH; l.style.flexShrink = 0; l.style.alignItems = Align.Center; l.style.paddingLeft = 8; l.style.paddingRight = 6;
+                    Radius(l, 4);
+                    if (on) { l.style.backgroundColor = Hex(Olr.Picked); l.style.borderLeftWidth = 2; l.style.borderLeftColor = Accent; l.style.paddingLeft = 6; }
+                    if (r.Value > 0) Ringed(l, r.Value, 8);
+                    KeyFindings.Fill(Lbl(l, r.Name, 13, on ? Ink : Body, on));
+                    if (theirs) { var t = Lbl(l, f.Own ? "Your job" : "Their job", 11.5f, Quiet); t.style.marginLeft = 6; t.style.flexShrink = 0; }
+                    string name = r.Name;
+                    x.Click(l, () => pick(name), on ? Hex(Olr.Picked) : null);
+                }
+            }
         }
+        var foot = Box(p, FootH); foot.style.borderTopWidth = 1; foot.style.borderTopColor = Rule; foot.style.paddingLeft = 8; foot.style.paddingTop = 4;
+        Middle(Lbl(foot, RolesOf(f).Any(r => r.Value > 0) ? "The fuller the ring, the better the role suits " + (f.Own ? "you" : "them") : "The attributes that count for the role are lit", 12, Quiet), FootH - 5);
+        return all;
     }
 
     private static void Fact(VisualElement at, string what, string value, float height)

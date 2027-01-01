@@ -11,7 +11,7 @@ namespace UnityEngine
     public static class Time { public static float realtimeSinceStartup; }
     public static class Mathf { public static float Max(float a, float b) => Math.Max(a, b); }
     public struct Color { public float r, g, b, a; }
-    public struct Vector2 { public float x, y; }
+    public struct Vector2 { public float x, y; public Vector2(float a, float b) { x = a; y = b; } }
     public struct Rect
     {
         public float x, y, width, height; public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
@@ -21,7 +21,7 @@ namespace UnityEngine
 }
 namespace UnityEngine.UIElements
 {
-    public enum Visibility { Visible, Hidden } public enum DisplayStyle { Flex, None } public enum Position { Relative, Absolute } public enum PickingMode { Position, Ignore } public enum StyleKeyword { Null }
+    public enum Visibility { Visible, Hidden } public enum DisplayStyle { Flex, None } public enum Position { Relative, Absolute } public enum PickingMode { Position, Ignore } public enum StyleKeyword { Null, Auto }
     public sealed class Style { public object position, left, right, top, bottom, width, height, visibility, display, marginRight, flexGrow, flexShrink, flexBasis, minWidth, fontSize, color; }
     public sealed class Panel { public VisualElement visualTree; }
     public class VisualElement : Il2CppSystem.Object
@@ -31,6 +31,7 @@ namespace UnityEngine.UIElements
         public bool areAncestorsAndSelfDisplayed { get { for (var e = this; e != null; e = e.Up) if (!e.Shown) return false; return panel != null; } }
         public Tree hierarchy => new(this);
         public void Add(VisualElement e) => hierarchy.Add(e);
+        public readonly HashSet<string> Classes = new(); public void RemoveFromClassList(string c) => Classes.Remove(c);
         public void RemoveFromHierarchy() { Up?.Kids.Remove(this); Up = null; }
         public VisualElement Q(string n, string cls) => name == n ? this : Kids.Select(k => k.Q(n, cls)).FirstOrDefault(x => x != null);
         public readonly struct Tree
@@ -79,13 +80,13 @@ namespace Outlier
     using SI.Bindable; using SI.Core; using UnityEngine; using UnityEngine.UIElements;
 
     // A record of FM's: what it says at each path. A path whose value is null is answered with nothing; one that isn't there is too.
-    internal sealed class Rec : Il2CppSystem.Object { public readonly Dictionary<string, object> At = new(); public Rec(params (string, object)[] at) { foreach (var (p, v) in at) At[p] = v; } }
+    internal sealed class FmRec : Il2CppSystem.Object { public readonly Dictionary<string, object> At = new(); public FmRec(params (string, object)[] at) { foreach (var (p, v) in at) At[p] = v; } }
     internal sealed class RowList : Il2CppSystem.Object, Il2CppSystem.Collections.IList { private readonly List<Il2CppSystem.Object> _l; public RowList(IEnumerable<Il2CppSystem.Object> l) { _l = l.ToList(); } public Il2CppSystem.Object this[int i] => _l[i]; public int Count => _l.Count; }
 
     internal static class Fake
     {
         public static bool Quiet, Dead, NoEleven;     // Quiet: names beside an ask aren't found; Dead: nothing is answered at all; NoEleven: no best eleven is
-        public static Rec You, YourTeam;
+        public static FmRec You, YourTeam;
         public static int Asked, Slow = 1;  // Slow: frames until an answer
         private static int _frame;
         private static readonly Queue<(int At, Action Do)> Out_ = new();
@@ -95,7 +96,7 @@ namespace Outlier
         private static readonly Dictionary<string, string[]> Needs = new()
         {
             ["JobType"] = new[] { "club" }, ["JobString"] = new[] { "team", "human" }, ["ShortTermPlanListCount"] = new[] { "human", "team" }, ["LongTermPlanListCount"] = new[] { "human", "team" },
-            ["AttributesCoaching"] = new[] { "human", "jobtype" }, ["AttributesCoachingMental"] = new[] { "human", "jobtype" }, ["AttributesCoachingKnowledge"] = new[] { "human", "jobtype" },
+            ["AttributesCoaching"] = new[] { "human", "jobtype" }, ["AttributesCoachingMental"] = new[] { "human", "jobtype" }, ["AttributesCoachingKnowledge"] = new[] { "human", "jobtype" }, ["AttributesScouting"] = new[] { "human", "jobtype" }, ["AttributesMedical"] = new[] { "human", "jobtype" },
             ["NumberOfPlayersBought"] = new[] { "human" }, ["NumberOfPlayersSold"] = new[] { "human" }, ["NumberOfPlayersReleased"] = new[] { "human" },
             ["CareerMilestones.MilestoneList"] = new[] { "milestoneid" }, ["HumanRelationshipPeopleCombinedList"] = new[] { "type" }, ["Division.CurrentStage.LeagueTable"] = new[] { "team", "leaguetabletype" },
             ["AllTimeBestXI.AllTimeBestXITeam"] = new[] { "year" }, ["AllTimeBestXI.AllTimeBestXISeasonList"] = new[] { "year" },
@@ -106,12 +107,13 @@ namespace Outlier
         {
             Asked++;
             if (Dead) return;
-            var rec = of.V as Rec;
+            var rec = of.V as FmRec;
             // a role's own job and name are its own, and need nothing
             var needs = rec != null && rec.At.ContainsKey("(row)") ? null : Needs.TryGetValue(path, out var n) ? n : Gender.Contains(path) ? new[] { "gender" } : null;
             if (needs != null && (Quiet || NoEleven && path.StartsWith("AllTimeBestXI") || needs.Any(x => scope.Names == null || !scope.Names.TryGetValue(x, out var v) || v == null))) { Open.Add((path, true)); return; }
             object value = rec != null && rec.At.TryGetValue(path, out var o) ? o : null;
             if (value is Func<object> f) value = f();
+            if (value is Func<TypedValue, object> g) value = g(scope.Names != null && scope.Names.TryGetValue("jobtype", out var job) ? job : null);
             Out_.Enqueue((_frame + Slow, () => to(new TypedValue(value))));
         }
         public static void Frame() { _frame++; while (Out_.Count > 0 && Out_.Peek().At <= _frame) Out_.Dequeue().Do(); }
@@ -121,7 +123,7 @@ namespace Outlier
     {
         public static readonly Bindings B = new(); public static string Span(string s) => s; public static Bindings.Key Child(Bindings.Key k, string s) => default; public static string Text(string s) => s;
         public static TypedValue Person;   // whom the page is of
-        public static void Once(string path, Action<TypedValue> to) => Fake.Ask(new(new Rec(("game.GameCurrentManager", Fake.You), ("game.GameCurrentManager.Club.MainTeam", Fake.YourTeam), ("game.GameStartDate", "1/7/2026"), ("game.CurrentGameDate", "12/10/2033"))), path, default, to);
+        public static void Once(string path, Action<TypedValue> to) => Fake.Ask(new(new FmRec(("game.GameCurrentManager", Fake.You), ("game.GameCurrentManager.Club.MainTeam", Fake.YourTeam), ("game.GameStartDate", "1/7/2026"), ("game.CurrentGameDate", "12/10/2033"))), path, default, to);
         public static TypedValue Rewrap(TypedValue v) => v == null ? null : new(v.V); public static TypedValue AsTyped(Il2CppSystem.Object o) => new(o);
         public static double? Num(TypedValue v) => v?.V switch { null => null, double d => d, int i => i, bool b => b ? 1 : 0, _ => double.NaN };
         public static Il2CppSystem.Collections.IList AsList(TypedValue v) => v?.V as Il2CppSystem.Collections.IList; public static int N(Il2CppSystem.Collections.IList l) => l.Count;
@@ -143,20 +145,22 @@ namespace Outlier
     internal static class BlackBox { public static void Made(string s) { } }
     internal static class SaveCheck { public static void Manager(TypedValue v) { } }
     internal static class Slots { public static void Click(VisualElement e, Action a, List<object> keep) { } }
-    internal static class ClubView { public static void Light(List<object> keep, VisualElement e, Color c) { } }
+    internal static class ClubView { public static void Sized(VisualElement e, float k) { } public static void Light(List<object> keep, VisualElement e, Color c, Color? rest = null) { } }
     internal static class PlayerIcon { public static VisualTreeAsset LoadTemplate(string s, List<object> keep) => null; }
     internal static class Faces { public static void Add(VisualElement at, float size, Func<string> id, Func<Il2CppSystem.Object> of) { } public static void Crest(VisualElement at, float size, string raw, string name, Func<Il2CppSystem.Object> of) { } public static string Id(string raw, string name) => name; }
     internal static class KeyFindings { internal static Color Hex(uint c, float a = 1) => default; internal static TextElement NameLink(VisualElement at, string raw, string text, float size, Color col, bool bold, uint ink) => new(); }
 
     internal static class ManagerDraw
     {
-        internal const float BoxH = 158, Portrait = 148, Edges = 14;
-        internal interface IExtras { void Badge(VisualElement at, float size, object tag); TextElement Name(VisualElement at, object tag, string text, float size, Color col, bool bold); void Known(VisualElement at, object tag); uint Attribute(double v); void Flag(VisualElement at); void Click(VisualElement at, Action what); void Later(VisualElement at, Action make); }
+        internal const float BoxH = 158, Portrait = 148, Edges = 14, ListW = 476, PadX = 12, PadY = 10, HeadH = 30;
+        internal interface IExtras { void Badge(VisualElement at, float size, object tag); TextElement Name(VisualElement at, object tag, string text, float size, Color col, bool bold); void Known(VisualElement at, object tag); uint Attribute(double v); void Flag(VisualElement at); void Click(VisualElement at, Action what, Color? rest = null); void Press(VisualElement at, Action what); void Later(VisualElement at, Action make); }
         internal sealed class HeadFacts { public string Name = "", Role = "", Nation = "", Born = "", Reputation = "", Caps = ""; public object Club; public string League = "", Place = "", Points = "", Diff = "", Played = ""; public bool Career, CanSwitch; public Action Switch; public float ActionsX, ActionsY, ActionsW = 112; }
         public static int Fills; public static HeadFacts Head_; public static ManagerPlan.Facts HeadOf;
         public static readonly Dictionary<VisualElement, List<ManagerPlan.Bit>> On = new();
         internal static VisualElement Panel(VisualElement l, float a, float b, float c) { var p = new VisualElement(); l.Add(p); return p; }
         internal static void Fill(VisualElement at, List<ManagerPlan.Bit> col, bool own, IExtras ex, float w, float h) { Fills++; On[at] = col; }
+        public static VisualElement List; public static Action<string> Pick; public static Action Shut; public static List<string> Offered = new();   // the list of roles, while it is open
+        internal static VisualElement Choose(VisualElement layer, float left, float top, ManagerPlan.Facts f, IExtras x, Action<string> pick, Action close) { List = new VisualElement(); layer.Add(List); Pick = pick; Shut = close; Offered = ManagerPlan.RoleList(f).SelectMany(c => c).SelectMany(k => k.Roles).Select(r => r.Name).ToList(); return List; }
         internal static void Header(VisualElement layer, (float X, float W)[] x, float top, ManagerPlan.Facts f, HeadFacts h, IExtras ex) { Head_ = h; HeadOf = f; }
     }
 }

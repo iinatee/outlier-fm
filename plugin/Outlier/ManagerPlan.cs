@@ -16,7 +16,7 @@ internal static class ManagerPlan
 {
     internal const uint Win = Olr.Good, Draw = Olr.Second, Loss = Olr.Bad, Green = Olr.Good, Red = Olr.Bad;
 
-    internal sealed class Attr { public string Name = "", Text = ""; public double Value = double.NaN; public bool Key; }
+    internal sealed class Attr { public string Name = "", Text = "", Kind = ""; public double Value = double.NaN; public bool Key; }   // Kind: of a role, FM's word for where it belongs (Kinds)
     internal sealed class Job { public string Years = "", Club = "", Role = ""; public object Tag; public (int Year, int Month, int Day) From, To; }
     internal sealed class Season { public string Year = "", Club = "", League = "", Place = "", Trophies = "", Awards = ""; }
     internal sealed class Feat { public string Text = ""; public int Year, Category; }
@@ -29,8 +29,10 @@ internal static class ManagerPlan
         public bool Settled, AllIn;       // the first figures, and the slower ones, are in: what is still missing won't come
         public readonly Dictionary<string, string> T = new();
         public readonly Dictionary<string, double> N = new();
-        public List<Attr> Coaching = new(), Mental = new(), Knowledge = new();
-        public List<Attr> Roles = new();
+        public List<Attr> Coaching = new(), Mental = new(), Knowledge = new(), Analysis = new(), Medical = new();
+        public List<Attr> Roles = new();  // every job FM has for staff, and how well it suits them
+        public string Role = "";          // the one their attributes are looked at for; "": the job they have
+        public HashSet<string> Needs;     // the attributes that count for Role; null: as FM marks them for their job
         public List<Attr> Tends = new(), TendsNot = new();
         public List<Job> Career = new();
         public List<Season> Seasons = new();
@@ -89,7 +91,7 @@ internal static class ManagerPlan
 
     // ---- the parts of a column --------------------------------------------------------------------------------------------
 
-    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split, Eleven, Legend }
+    internal enum K { Head, Sub, Attrs, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split, Eleven, Legend }
 
     internal sealed class Bit
     {
@@ -104,7 +106,8 @@ internal static class ManagerPlan
         public List<Attr> Attrs;
         public List<Bit> Left, Right;
         public float[] Shares;                    // Figures: how wide each is beside the others
-        public Action Do;                         // Head: what a click on the one of its two views (Rows) that isn't shown does
+        public Action Do;                         // Head: what a click on the one of its two views (Rows) that isn't shown does, or on the role (For)
+        public Attr For;                          // Head: the role the attributes under it are looked at for, a button that opens the list of roles
 
         public void Write(StringBuilder s)
         {
@@ -112,6 +115,7 @@ internal static class ManagerPlan
             foreach (var r in Rows) { foreach (var c in r) s.Append(c).Append('\t'); s.Append('\n'); }
             foreach (var t in Tags) s.Append(t == null ? '0' : '1');
             if (Attrs != null) foreach (var a in Attrs) s.Append(a.Name).Append(a.Text).Append(a.Value.ToString("0.#", CultureInfo.InvariantCulture)).Append(a.Key);
+            if (For != null) s.Append(For.Name).Append(For.Value.ToString("0.#", CultureInfo.InvariantCulture));
             if (Left != null) foreach (var b in Left) b.Write(s);
             if (Right != null) foreach (var b in Right) b.Write(s);
         }
@@ -131,10 +135,11 @@ internal static class ManagerPlan
 
     internal static int[] Cells(bool own) => own ? new[] { 6, 8, 7, 6 } : new[] { 7, 7, 7, 6 };
 
-    // eleven: the second panel shows the best eleven in place of how they play; turn: what the switch in its heading does
-    internal static List<Bit>[] Columns(Facts f, bool eleven = false, Action turn = null)
+    // eleven: the second panel shows the best eleven in place of how they play; turn: what the switch in its heading does; roles: opens the list of roles
+    internal static List<Bit>[] Columns(Facts f, bool eleven = false, Action turn = null, Action roles = null)
     {
         var c = f.Own ? Own(f) : Other(f);
+        if (roles != null && Looked(f) is { } role) { c[0][0].For = role; c[0][0].B = ""; c[0][0].Do = roles; }
         if (turn == null) return c;
         if (eleven) c[1] = Team(f);
         c[1][0].Rows = new() { new[] { "Tactics", eleven ? "" : "on" }, new[] { "Best XI", eleven ? "on" : "" } };
@@ -479,16 +484,14 @@ internal static class ManagerPlan
 
     private static List<Bit>[] Other(Facts f)
     {
-        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Concat(f.Knowledge).Any(x => x.Key) ? "Edge line: key attribute for the job" : ""), Abilities(f) };
-        var roles = Best(f.Roles, 3);
-        if (roles.Count > 0) { a.Add(Gap(6)); a.Add(Head("Suitable roles")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
+        var a = new List<Bit> { Head("Attributes", KeySaid(f)), Abilities(f) };
         a.Add(Gap(6)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
 
         var b = new List<Bit> { Head("Playing style") };
         b.Add(new Bit { Kind = K.Pitches, A = f.Text("PreferredFormationString"), B = f.Text("PreferredOutOfPossessionFormationString") });
         b.Add(Gap(9));
         b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("Mentality", V(f, "PreferredMentality")), Cell("Pressing", V(f, "PreferredPressing")), Cell("Marking", V(f, "PreferredMarking"))));
-        b[^1].Shares = new[] { 1.5f, 1.18f, 1.38f, .65f };   // "Control Possession", "Much More Often"
+        b[^1].Shares = new[] { 1.5f, 1.25f, 1.38f, .58f };   // "Control Possession", "Much More Often"
         b.Add(Gap(15)); b.Add(Head("Tendencies"));
         b.Add(new Bit
         {
@@ -513,7 +516,7 @@ internal static class ManagerPlan
 
     private static List<Bit>[] Own(Facts f)
     {
-        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Any(x => x.Key) ? "Edge line: key attribute for the job" : ""), Abilities(f) };
+        var a = new List<Bit> { Head("Attributes", KeySaid(f)), Abilities(f) };
         a.Add(Gap(7)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
         var far = new List<string[]>();
         void Far(string what, string v) { if (v != "" && v != "-") far.Add(new[] { what, v }); }
@@ -541,11 +544,60 @@ internal static class ManagerPlan
         return new[] { a, b, c, d };
     }
 
+    // ---- the roles -------------------------------------------------------------------------------------------------------------
+
+    // FM's own staff page has the jobs in a list beside the attributes, and lights the attributes that count for the one picked. Outlier's page
+    // of a manager had neither until the owner asked (1 Jan 2027, on 0.54.0: "Manager screens should show attributes, and be able to change
+    // roles"). FM's words for the kinds, in the order of its buttons.
+    internal static readonly string[] Kinds = { "Managerial", "Coaching", "Scouting", "Medical" };
+
+    internal static List<Attr> RolesOf(Facts f) => f.Roles.Where(r => r.Name != "").GroupBy(r => r.Name).Select(g => g.First()).ToList();
+
+    // Which of the roles is the job they have: the longest name that is part of what FM calls it ("Under 21s Manager" is "Manager"); null: none
+    internal static Attr JobOf(Facts f)
+    {
+        string job = f.Text("JobString");
+        return RolesOf(f).Where(r => job.Contains(r.Name, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Name.Length).FirstOrDefault();
+    }
+
+    // The role the attributes are looked at for: the one picked, else their job. One who has none of FM's jobs (out of work) is looked at
+    // for the first of the list, which is "Manager"
+    internal static Attr Looked(Facts f) => RolesOf(f).FirstOrDefault(r => r.Name == f.Role) ?? JobOf(f) ?? RolesOf(f).FirstOrDefault();
+
+    // Whether someone FM only says to manage a national team does: FM says so of its scouts, coaches and physios too (0.49.0: a scout of the
+    // Netherlands had a manager's page). null: not known yet. FM's names for the roles come one by one, and "Manager" is part of "Assistant Manager"
+    internal static bool? Manages(Facts f)
+    {
+        if (JobOf(f) is not { } job || job.Name != f.Text("JobString") && (f.Roles.Any(r => r.Name == "") || f.Roles.All(r => r.Kind != "Coaching"))) return null;
+        return job.Kind == "Managerial";
+    }
+
+    // The list of roles in two columns, the kinds that belong together under each other
+    internal static List<(string Kind, List<Attr> Roles)>[] RoleList(Facts f)
+    {
+        var all = RolesOf(f);
+        var parts = Kinds.Select(k => (Kind: k, Roles: all.Where(r => r.Kind == k).ToList())).Where(p => p.Roles.Count > 0).ToList();
+        int half = (all.Count + parts.Count + 1) / 2, n = 0, cut = 0;
+        // as even as it goes without parting a kind
+        while (cut < parts.Count && (cut == 0 || n + (parts[cut].Roles.Count + 1) / 2 < half)) n += parts[cut++].Roles.Count + 1;
+        return new[] { parts.Take(cut).ToList(), parts.Skip(cut).ToList() };
+    }
+
+    private static string KeySaid(Facts f) => AllOf(f).Any(x => x.Key) ? "Edge line: key attribute for the job" : "";
+    internal static IEnumerable<Attr> AllOf(Facts f) => new[] { f.Coaching, f.Mental, f.Knowledge, f.Analysis, f.Medical }.SelectMany(l => l);
+
+    // FM gives who has no such attribute a 0 (they go from 1 to 20)
+    private static bool Has(Attr a) => a.Value > 0 || a.Text is not ("" or "0" or "-");
+
+    // Every attribute, under the names and in the order of the staff pop-up (StaffCardPlan), the ones that count for the role lit
     private static Bit Abilities(Facts f)
     {
-        var left = new List<Bit> { new() { Kind = K.Sub, A = "Coaching" }, new() { Kind = K.Attrs, Attrs = f.Coaching } };
-        var right = new List<Bit> { new() { Kind = K.Sub, A = "Mental" }, new() { Kind = K.Attrs, Attrs = f.Mental } };
-        if (f.Knowledge.Count > 0) { right.Add(new() { Kind = K.Sub, A = "Knowledge" }); right.Add(new() { Kind = K.Attrs, Attrs = f.Knowledge }); }
+        Bit Of(IEnumerable<Attr> l) => new() { Kind = K.Attrs, Attrs = f.Needs == null ? l.ToList() : l.Select(a => new Attr { Name = a.Name, Text = a.Text, Value = a.Value, Key = f.Needs.Contains(a.Name) }).ToList() };
+        var left = new List<Bit> { new() { Kind = K.Sub, A = "Coaching" }, Of(f.Coaching) };
+        var right = new List<Bit> { new() { Kind = K.Sub, A = "Mental" }, Of(f.Mental) };
+        if (f.Knowledge.Count > 0) { right.Add(new() { Kind = K.Sub, A = "Knowledge" }); right.Add(Of(f.Knowledge)); }
+        var more = f.Analysis.Concat(f.Medical).ToList();
+        if (more.Any(Has)) { left.Add(new() { Kind = K.Sub, A = "Analysis and medical" }); left.Add(Of(more)); }
         string badge = f.Text("CoachingBadges.CoachingQualificationBadgeString");
         if (f.Own && badge != "")
         {

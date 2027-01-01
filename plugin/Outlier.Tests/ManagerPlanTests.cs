@@ -697,4 +697,91 @@ public class ManagerPlanTests
         f.ElevenOpen = false;
         Assert.Equal("FM has no best eleven for the seasons you were in charge", Says());
     }
+
+    // ---- the role the attributes are looked at for (1 Jan 2027) ---------------------------------------------------------------
+
+    private static readonly (string Kind, string[] Roles)[] FmRoles =
+    {
+        ("Managerial", new[] { "Manager", "Director of Football", "Technical Director" }),
+        ("Coaching", new[] { "Assistant Manager", "Coach", "Loan Manager", "Head of Youth Development", "Goalkeeping Coach", "Fitness Coach", "Set Piece Coach" }),
+        ("Scouting", new[] { "Scout", "Chief Scout", "Recruitment Analyst", "Performance Analyst", "Head Performance Analyst" }),
+        ("Medical", new[] { "Physio", "Head Physio", "Sports Scientist", "Head of Sports Science" }),
+    };
+
+    private static Facts WithRoles(string job, Facts f = null)
+    {
+        f ??= Arteta(); f.T["JobString"] = job;
+        foreach (var (kind, roles) in FmRoles) foreach (var r in roles) f.Roles.Add(new Attr { Kind = kind, Name = r, Value = 12 });
+        return f;
+    }
+
+    [Theory]
+    [InlineData("Manager", "Manager")]
+    [InlineData("Assistant Manager", "Assistant Manager")]          // "Manager" is part of it
+    [InlineData("Under 21s Manager", "Manager")]
+    [InlineData("Head Performance Analyst", "Head Performance Analyst")]
+    [InlineData("Free Agent", null)]
+    [InlineData("", null)]
+    public void The_role_is_their_job_until_another_is_picked(string job, string role)
+    {
+        var f = WithRoles(job);
+        Assert.Equal(role, JobOf(f)?.Name);
+        Assert.Equal(role ?? "Manager", Looked(f).Name);
+        f.Role = "Scout";
+        Assert.Equal("Scout", Looked(f).Name);
+    }
+
+    [Fact]
+    public void Every_role_is_in_the_list_once_in_two_columns_about_as_long()
+    {
+        var two = RoleList(WithRoles("Manager"));
+        Assert.Equal(2, two.Length);
+        Assert.Equal(FmRoles.SelectMany(k => k.Roles), two.SelectMany(c => c).SelectMany(k => k.Roles).Select(r => r.Name));
+        var high = two.Select(c => c.Sum(k => k.Roles.Count + 1)).ToArray();
+        Assert.InRange(Math.Abs(high[0] - high[1]), 0, 2);
+        Assert.All(RoleList(new Facts()), Assert.Empty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_heading_has_the_role_and_what_it_needs_is_lit(bool own)
+    {
+        var f = WithRoles("Manager"); f.Own = own; bool pressed = false;
+        var head = Columns(f, false, null, () => pressed = true)[0][0];
+        Assert.Equal("Manager", head.For.Name); Assert.Equal("", head.B); head.Do(); Assert.True(pressed);
+        IEnumerable<Bit> All(IEnumerable<Bit> l) => l.SelectMany(b => new[] { b }.Concat(All(b.Left ?? new())).Concat(All(b.Right ?? new())));
+        string[] Lit() => All(Columns(f, false, null, () => { })[0]).Where(b => b.Attrs != null).SelectMany(b => b.Attrs).Where(a => a.Key).Select(a => a.Name).ToArray();
+        Assert.Equal(new[] { "Motivating" }, Lit());               // as FM marks them for the job
+        string before = Sign(Columns(f, false, null, () => { })[0]);
+        f.Role = "Coach"; f.Needs = new() { "Attacking" };
+        Assert.Equal(new[] { "Attacking" }, Lit());
+        Assert.NotEqual(before, Sign(Columns(f, false, null, () => { })[0]));
+        f.Needs = new(); Assert.Empty(Lit());                       // FM doesn't say
+        Assert.Null(Columns(new Facts { Own = own }, false, null, () => { })[0][0].For);      // no roles at all: no button
+    }
+
+    [Fact]
+    public void Analysis_and_medical_are_there_for_who_has_them()
+    {
+        var f = WithRoles("Manager");
+        f.Analysis.Add(new Attr { Name = "Analysing Data", Value = 0, Text = "0" }); f.Medical.Add(new Attr { Name = "Physiotherapy", Value = 0, Text = "0" });
+        IEnumerable<Bit> All(IEnumerable<Bit> l) => l.SelectMany(b => new[] { b }.Concat(All(b.Left ?? new())).Concat(All(b.Right ?? new())));
+        Assert.DoesNotContain(All(Columns(f)[0]), b => b.A == "Analysis and medical");
+        f.Analysis[0].Value = 9;
+        Assert.Contains(All(Columns(f)[0]), b => b.A == "Analysis and medical");
+        Assert.Equal(new[] { "Analysing Data", "Physiotherapy" }, All(Columns(f)[0]).Where(b => b.Attrs != null).SelectMany(b => b.Attrs).Select(a => a.Name).Where(n => n is "Analysing Data" or "Physiotherapy"));
+    }
+
+    [Fact]
+    public void A_national_teams_scout_is_no_manager()
+    {
+        Assert.False(Manages(WithRoles("Scout"))); Assert.False(Manages(WithRoles("Assistant Manager"))); Assert.True(Manages(WithRoles("Manager"))); Assert.True(Manages(WithRoles("Under 21s Manager")));
+        Assert.Null(Manages(WithRoles("")));
+        // FM's names for the roles come one by one: "Assistant Manager" isn't a "Manager" before they are all in
+        var f = WithRoles("Assistant Manager"); foreach (var r in f.Roles.Skip(1)) r.Name = "";
+        Assert.Null(Manages(f));
+        f = new Facts(); f.T["JobString"] = "Assistant Manager"; f.Roles.Add(new Attr { Kind = "Managerial", Name = "Manager" });
+        Assert.Null(Manages(f));
+    }
 }
