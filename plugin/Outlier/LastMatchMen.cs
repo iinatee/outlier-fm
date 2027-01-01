@@ -4,15 +4,17 @@ using System.Diagnostics;
 using System.Linq;
 using SI.Bindable;
 using SI.Core;
+using SI.Interop;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Last Match > Player Statistics as Outlier's page (LastMatchMenPlan; the owner, 1 Jan 2027 16:05: "Build both as drawn"). FM's own two tables are put away and ours stands
-// in their tab (lastmatch.py names it #olr-lm-men). Both teams' players are asked of the match once, as its report asks for them (MatchNowPast), while Key Findings is looked
-// at, so that the page is there at the press; what is usual for a player and for their part of the team comes from Outlier's own season figures (League, GroupPeers).
-// FM's tables come back where the match has no players' figures, where there is no room, and after a fault. [Views] LastMatchPlayers. Log: "lastmatchmen:".
+// Last Match > Player Statistics as Outlier's page (LastMatchMenPlan; the owner, 1 Jan 2027 16:05: "Build both as drawn"). It lies over what FM's tabs show (#TabsContent) and is up
+// while the players' tab is (#olr-lm-men, lastmatch.py). FM makes that tab only when it is opened (0.56.0: the page waited for it and never started), so ours hangs on the page itself
+// and is made while Key Findings is looked at: it is there at the press. FM's tables keep their place under it, out of sight.
+// Both teams' players are asked of the match once, as its report asks for them (MatchNowPast); what is usual for a player and for their part of the team comes from Outlier's own
+// season figures (League, GroupPeers). FM's tables come back where the match has no players' figures, where there is no room, and after a fault. [Views] LastMatchPlayers. Log: "lastmatchmen:".
 internal static class LastMatchMen
 {
     private const string Part = "lastmatchmen", HostName = "olr-lm-men-page";
@@ -20,13 +22,12 @@ internal static class LastMatchMen
 
     private sealed class Read
     {
-        public TeamHeat.Match M; public ClubAsk A; public float From; public bool Sides, OursHome, Said; public readonly TypedValue[] Team = new TypedValue[2]; public readonly string[] Name = { "", "" };      // home, away
+        public int Key; public TypedValue Fixture; public ClubAsk A; public float From; public bool Sides, OursHome, Said; public readonly TypedValue[] Team = new TypedValue[2]; public readonly string[] Name = { "", "" };      // home, away
         public readonly List<PastMan>[] Men = { null, null }; public readonly List<PastPlace>[] Places = { new(), new() }; public string Man = ""; public bool Theirs;
     }
     private static readonly List<Read> All = new();                    // the last few matches, the newest at the end
-    private static VisualElement _men, _host; private static ClubView _view; private static Read _of; private static MenFacts _f;
-    private static readonly List<VisualElement> Fms = new();
-    private static string _shown = ""; private static float _lookAt, _builtAt, _tall; private static int _faults, _notes; private static bool _stands, _left;
+    private static VisualElement _page, _tabs, _men, _host; private static ClubView _view; private static Read _of; private static MenFacts _f;
+    private static string _shown = ""; private static float _lookAt, _builtAt, _tall, _wide, _root, _noneFrom; private static int _faults, _notes; private static bool _stands, _left, _hid, _told;
     private static void Note(string s) { if (_notes++ < 40) Out.Line("lastmatchmen: " + s); }
     private static bool Wanted => _faults < 3 && Settings.On("LastMatchPlayers") && !Settings.PartOff(Part);
 
@@ -34,53 +35,82 @@ internal static class LastMatchMen
 
     public static void Tick(float now)
     {
-        if (_men == null && now < _lookAt) return;
+        if (_page == null && now < _lookAt) return;
         try
         {
             if (now >= _lookAt)
             {
-                _lookAt = now + 0.25f; if (_men != null && _men.panel == null) Close();
-                if (!Wanted) { if (_men != null) Close(); return; }
-                if (_men == null && LastMatch.Men() is { } at) { _men = at; _left = false; }
-                if (_men != null) Whose(now);
+                _lookAt = now + 0.25f; if (_page != null && (_page.panel == null || !ClubStage.Showing(_page) && LastMatch.Page() is { } other && other.Pointer != _page.Pointer)) Close();
+                if (!Wanted) { if (_page != null) Close(); return; }
+                if (_page == null && LastMatch.Page() is { } at)
+                {
+                    _page = at; _tabs = at.Q("TabsContent", (string)null); _left = _told = false; _noneFrom = now;      // the outer one comes first
+                    if (_tabs == null) ToFm("the page has no tabs as they are known");
+                }
+                if (_page != null && _tabs != null) Whose(now);
             }
-            if (_men == null || _of == null) return;
-            bool seen = ClubStage.Showing(_men); _of.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / (seen ? 400 : 2000));
-            if (!_of.Sides && _of.Team[0] != null && _of.Team[1] != null) Sides(_of);
-            if (!_left) Look(now, seen);
+            if (_page == null || _tabs == null) return;
+            bool about = ClubStage.Showing(_page), up = about && Opened();
+            if (_of != null)
+            {
+                _of.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / (up ? 400 : 2000));
+                if (!_of.Sides && _of.Team[0] != null && _of.Team[1] != null) Sides(_of);
+                if (!_left) Look(now, about, up);
+            }
+            Show(up, now);
         }
         catch (Exception x) { _faults++; Out.Line($"lastmatchmen: {Settings.FirstLine(x.Message)} {ClubPage.Where(x)}{(_faults >= 3 ? "; FM's own table for this session" : "")}"); Close(); _lookAt = now + 2f; }
     }
 
+    // Is FM's tab of the players the one that is up? It is made when it is first opened, and may be made again
+    private static bool Opened()
+    {
+        if (_men == null || _men.panel == null)
+        {
+            _men = null; for (int i = 0; i < _tabs.hierarchy.childCount && _men == null; i++) if (_tabs.hierarchy[i].name == LastMatch.MenTab) _men = _tabs.hierarchy[i];
+            if (_men == null) return false;
+        }
+        return ClubStage.Showing(_men);
+    }
+
+    // Ours with the tab. What FM's tabs show is out of sight from before the press, so that its table isn't seen first; under Key Findings there is nothing in it
+    private static bool _shows;
+    private static void Show(bool up, float now)
+    {
+        bool ours = up && _stands && !_left; if (_host != null && ours != _shows) { _shows = ours; _host.style.display = ours ? DisplayStyle.Flex : DisplayStyle.None; }
+        if (up && !_told) { _told = true; Note(ours ? "opened, there at once" : $"opened before it was ready: match {(_of == null ? "not known" : $"read for {(now - _of.From) * 1000:0} ms")}{(_left ? ", left to FM" : "")}"); }
+        if (!up) _told = false;
+        if (_of == null && up && !_left && now - _noneFrom > Patient) ToFm("the picked match can't be told");
+        if (_hid == !_left) return; _hid = !_left; if (_hid) _tabs.style.opacity = 0f; else _tabs.style.opacity = StyleKeyword.Null;
+    }
+
     private static void Close()
     {
-        Back(); try { _host?.RemoveFromHierarchy(); } catch { } try { _view?.Dispose(); } catch { }
-        try { if (_men != null) _men.style.height = StyleKeyword.Null; } catch { }
-        _men = _host = null; _view = null; _of = null; _f = null; _shown = ""; _stands = false; _tall = 0;
+        try { _host?.RemoveFromHierarchy(); } catch { } try { _view?.Dispose(); } catch { } try { if (_tabs != null) _tabs.style.opacity = StyleKeyword.Null; } catch { }
+        _page = _tabs = _men = _host = null; _view = null; _of = null; _f = null; _shown = ""; _stands = _hid = _left = _shows = false; _tall = _wide = 0;
     }
-    private static void Back() { foreach (var e in Fms) try { e.style.display = StyleKeyword.Null; } catch { } Fms.Clear(); }
-    private static void ToFm(string why) { Note(why + "; FM's own table stays"); _left = true; _stands = false; Back(); if (_host != null) _host.style.display = DisplayStyle.None; if (_men != null) _men.style.height = StyleKeyword.Null; _tall = 0; }
+    private static void ToFm(string why) { Note(why + "; FM's own table stays"); _left = true; _stands = false; }
 
-    // The match that is picked above: another one and ours goes until its players are there
+    // The match that is picked above: another one and ours goes until its players are there. Only the grid of Key Findings has it as "fixture", the page as "selectedfixture"
     private static void Whose(float now)
     {
-        if (TeamHeat.Find(_men) is not { } m || ClubOurs.Team == null) return;
-        if (_of?.M == m) return;
-        var r = All.Find(q => q.M == m);
+        var v = Fm.Rewrap(Fm.Context(_page, "selectedfixture", out _, true)); var id = v?.Get()?.TryCast<InteropReference>(); if (id == null || ClubOurs.Team == null) return;
+        int key = id.GetHashCode(); if (_of?.Key == key) return;
+        var r = All.Find(q => q.Key == key);
         if (r == null)
         {
             while (All.Count >= 4) { All[0].A.End(); All.RemoveAt(0); }
-            r = new Read { M = m, A = new ClubAsk(Part) { Stays = true }, From = now }; All.Add(r); var v = m.Fixture;
+            r = new Read { Key = key, Fixture = v, A = new ClubAsk(Part) { Stays = true }, From = now }; All.Add(r);
             r.A.At = ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, ("fixture", v));
             for (int i = 0; i < 2; i++) { int n = i; string side = i == 0 ? "HomeTeam" : "AwayTeam"; r.A.Ask(v, side, x => { if (x.Get() != null) r.Team[n] ??= Fm.Rewrap(x); }); r.A.Text(v, side + ".Name", x => r.Name[n] = x); }
         }
-        _of = r; _left = _stands = false; _shown = ""; _builtAt = 0f; if (_host != null) _host.style.display = DisplayStyle.None;
+        _of = r; _left = _stands = false; _shown = ""; _builtAt = 0f;
     }
 
     private static void Sides(Read r)
     {
         r.Sides = true; try { r.OursHome = !ClubOurs.Team.Equals(r.Team[1]) && !(ClubAsk.Record(r.Team[1]) is { Kind: >= 0 } a && a == ClubAsk.Record(ClubOurs.Team)); } catch { r.OursHome = true; }
-        var v = r.M.Fixture; var a_ = r.A;
+        var v = r.Fixture; var a_ = r.A;
         for (int i = 0; i < 2; i++)
         {
             int n = i; var home = TypedValue.Create(i == 0); var at = ClubAsk.PlaceOf(null, r.Team[i], null, null, null, ("ishometeam", home), ("oppoteam", r.Team[1 - i]), ("fixture", v));
@@ -111,46 +141,38 @@ internal static class LastMatchMen
 
     // ---- the page ------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Look(float now, bool seen)
+    private static void Look(float now, bool about, bool up)
     {
         var r = _of; bool some = r.Men[0] is { Count: > 0 } && r.Men[1] is { Count: > 0 }, all = some && r.A.AllIn; float age = now - r.From;
-        if (seen && !_stands && Fms.Count == 0) Hide();      // FM's never comes up first and goes again
-        if (!some) { if (seen && r.A.Empty && age > GiveUp) ToFm("no players' figures of this match"); return; }
+        if (!some) { if (about && r.A.Empty && age > GiveUp) ToFm("no players' figures of this match"); return; }
         if (!all && age < Patient || r.Team[0] == null) return;
         if (now >= _builtAt)
         {
-            _builtAt = now + (_stands ? 0.25f : 0.05f); bool league = League.Want(); float w = Room(seen, out float h);
-            if (w > 0)
+            _builtAt = now + (_stands ? 0.25f : 0.05f); bool league = League.Want(); if (about) Measure();
+            if (_wide > 0 && _tall > 0)
             {
-                if (w < LastMatchMenPlan.MinW || h < LastMatchMenPlan.MinH) { ToFm($"{w:0} x {h:0} is too little room"); return; }
-                string stamp = $"{r.M.Key}/{r.Theirs}/{r.Man}/{w:0}x{h:0}/{r.A.Version}/{league}/{League.Home.GetHashCode()}/{Squad.Version}/{ClubTint.Ours.MarkRgb}";
-                if (stamp != _shown) { _shown = stamp; Build(r, league, w, h); }
+                if (_wide < LastMatchMenPlan.MinW || _tall < LastMatchMenPlan.MinH) { ToFm($"{_wide:0} x {_tall:0} is too little room"); return; }
+                string stamp = $"{r.Key}/{r.Theirs}/{r.Man}/{_wide:0}x{_tall:0}/{r.A.Version}/{league}/{League.Home.GetHashCode()}/{Squad.Version}/{ClubTint.Ours.MarkRgb}";
+                if (stamp != _shown) { _shown = stamp; Build(r, league, _wide, _tall); }
             }
         }
-        if (_view == null || !_view.Pump(seen ? 4.0 : 0.7)) return;
-        if (_stands) return;
-        _stands = true; Hide(); _host.style.display = DisplayStyle.Flex; Note($"{_f.Us.Men.Count} of ours and {_f.Them.Men.Count} of theirs, {(_f.Them.Ranked ? "both in the league read" : "theirs not in the league read")}; {_view.Made} elements, {age * 1000:0} ms after the match was picked{(seen ? "" : ", before it was looked at")}{(all ? "" : "; without " + r.A.Missing)}");
+        if (_view == null || !_view.Pump(up ? 4.0 : 0.7) || _stands || _shown == "") return;
+        _stands = true; Note($"{_f.Us.Men.Count} of ours and {_f.Them.Men.Count} of theirs, {(_f.Them.Ranked ? "both in the league read" : "theirs not in the league read")}; {_view.Made} elements, {_wide:0} x {_tall:0}, {age * 1000:0} ms after the match was picked{(up ? "" : ", before it was opened")}{(all ? "" : "; without " + r.A.Missing)}");
     }
 
-    // FM's tab is as high as what is in it: ours is given all down to the foot of the page
-    private static float Room(bool seen, out float h)
+    // From where FM's tabs begin down to the foot of what is in view. The most that was seen counts: one tab may leave the page lower than the other
+    private static void Measure()
     {
-        h = 0; VisualElement box = _men; for (int i = 0; i < 4 && box?.hierarchy.parent != null; i++) box = box.hierarchy.parent;      // lastmatch.py: tab, tabs, head, its two boxes, the page
-        if (box?.hierarchy.parent is { } up) box = up; if (box == null) return 0;
-        var r = box.worldBound; if (!(r.width > 200) || !(r.height > 200)) return 0;
-        if (!seen) { h = _tall > 0 ? _tall : 0; return h > 0 && _men.layout.width > 200 ? _men.layout.width : 0; }
-        float w = _men.layout.width, tall = (float)Math.Floor(r.yMax - _men.worldBound.y); if (!(w > 200)) return 0;
-        if (tall > 200 && Math.Abs(tall - _tall) > 2) { _tall = tall; _men.style.height = tall; }
-        h = _tall; return w;
+        var at = _tabs.worldBound; var on = _page.worldBound; if (!(at.width > 200) || !(on.height > 200)) return;
+        float foot = float.MaxValue, root = 0; for (var e = _page; e != null; e = e.hierarchy.parent) { var b = e.worldBound; if (b.height > 200) foot = Math.Min(foot, b.yMax); root = b.height; }
+        float w = (float)Math.Floor(at.width), tall = (float)Math.Floor(foot - at.y) - 6; if (w != _wide || root != _root) { _wide = w; _root = root; _tall = 0; }
+        if (tall > _tall + 2) _tall = tall; if (_host != null) Place();
     }
-
-    private static void Hide()
+    private static Rect _put;
+    private static void Place()
     {
-        for (int i = 0; i < _men.hierarchy.childCount; i++)
-        {
-            var e = _men.hierarchy[i]; if (_host != null && e.Pointer == _host.Pointer || Fms.Exists(q => q.Pointer == e.Pointer)) continue;
-            e.style.display = DisplayStyle.None; Fms.Add(e);
-        }
+        var at = _tabs.worldBound; var on = _page.worldBound; var to = new Rect(at.x - on.x, at.y - on.y, _wide, _tall); if (to == _put) return;
+        _put = to; var s = _host.style; s.left = to.x; s.top = to.y; s.width = to.width; s.height = to.height;
     }
 
     private static void Build(Read r, bool league, float w, float h)
@@ -168,8 +190,8 @@ internal static class LastMatchMen
         }
         if (_host == null)
         {
-            BlackBox.Made(Part); _host = new VisualElement { name = HostName, pickingMode = PickingMode.Ignore }; var s = _host.style; s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = 0; s.bottom = 0;
-            _view = new ClubView(HostName + "-view", Part, Clicked); _host.Add(_view.Root); ClubStage.Into(_men, _host); _host.style.display = DisplayStyle.None;
+            BlackBox.Made(Part); _host = new VisualElement { name = HostName }; _host.style.position = Position.Absolute; _host.style.display = DisplayStyle.None; _shows = false; _put = default;      // it takes the mouse: FM's table is under it
+            _view = new ClubView(HostName + "-view", Part, Clicked); _host.Add(_view.Root); ClubStage.Into(_page, _host); Place();
         }
         _view.Show(LastMatchMenPlan.Build(f, w, h));
     }

@@ -48,6 +48,16 @@ The owner on 0.56.0: "can't initially select players that automatically load aft
 - **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
 - Tests: `MentorTests`. The code before it: 8693bb6.
 
+## 1 Jan 2027: Last Match's Player Statistics starts, and nobody is cut off in the squad by area (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0. Plugin only, no new hook.
+
+- **Player Statistics** never came up: FM's own table stood there. Two causes. FM makes the players' tab only when it is opened, and by then the graphs the page was looked for by are out of sight; and outside the grid of those graphs FM has the match as `selectedfixture`, not `fixture`. The page now hangs on Last Match's page itself, over what the tabs show, is made while Key Findings is looked at, and comes up with the tab. FM's table stays out of sight under it and comes back where ours can't stand.
+- The log says each time why, and how the tab was found at the press: "lastmatchmen: opened, there at once".
+- **Squad by area** ("Some players can end up cut off."): when the list stops it goes on to the next line, so no row stands half under the headings, at the very end too. The chosen player's name and score stay in view at the right once their own heading is above it; a press puts the heading under the pinned row, no longer behind it.
+- NOT PROVEN: how the last bit of scrolling feels.
+- Code: `LastMatchMen`, `LastMatch.Page`, `SquadArea.Rest`, `SquadAreaPlan.Settle`. Tests: `LastMatchMenTests`, `tests/test_lastmatch.py`. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

@@ -150,5 +150,27 @@ internal static class SquadAreaPlan
         foot.Add(new Bx { X = 0, Y = 9, W = 12, H = 12, Sig = "dot" + dot.ToString("X"), Draw = pen => pen.Disc(6, 6, 4.5f, dot, 1) }); T(foot, 18, 7, dx, who, 12, Mute); foot.Add(new Bx { X = dx, Y = 9, W = 4, H = 12, Sig = "dots", Draw = pen => { for (int i = 0; i < 3; i++) pen.Rect(0, i * 4, 2, 2, Olr.Second, 1); } });
         T(foot, dx + 10, 7, 160, "Median " + one, 12, Mute); T(foot, dx + 170, 7, w - dx - 170, "Better to the right", 12, Mute, false, 1); page.H = y + 34; return page;
     }
+    // The player at the right while the top of their own part is above the view: who the figures are of is always said
+    internal static Bx ManBar(AreaMan m, float w)
+    {
+        var t = new Bx { Key = "manbar", W = w, H = HeadRow }; if (m?.Areas == null) { T(t, 0, 8, w, "", 12, Mute); return t; } string score = m.Score?.ToString(Inv) ?? "-"; float sw = Wide(score, 18, true), pw = m.Place == "" ? 0 : Wide(m.Place, 12) + 6, room = w - sw - 16 - pw;
+        Player(t, 0, 16, room, m.P, 24, 14, true, White); float used = 24 + 8 + FaceIcon + 5 + Math.Min(room - 53, Full(Fitted(m.P.Name, room - 53, 14, true, true), 14, true));
+        T(t, used + 6, 16 - 8.4f, pw, m.Place, 12, Mute); T(t, w - sw, 4, sw, score, 18, m.Score is { } q ? Scale.Band(q) : Mute, true, 1); Hair(t, 0, HeadRow - 1, w, 0.14f); return t;
+    }
+
+    // ---- no line half under the heads that stay in view (the owner on 0.56.0: "Some players can end up cut off.") ----------------------------------
+
+    // Where the lines of the table begin, a part's heading too
+    internal static float[] Edges(Bx table) => table.Kids.Where(b => b.Key != null && (b.Key.StartsWith("man", StringComparison.Ordinal) || b.Key.StartsWith("part", StringComparison.Ordinal))).Select(b => b.Y).ToArray();
+    // How far to go on so that a line begins just under the heads. over: how much of the table is above the view; way: where it was going, so that it never goes back
+    internal static float Settle(float[] edges, float over, int way)
+    {
+        if (edges.Length == 0 || over <= 0 || over + HeadRow >= edges[^1]) return 0; float at = over + HeadRow, best = 0, least = float.MaxValue;
+        foreach (float e in edges) { float d = e - at; if (Math.Abs(d) < 0.5f) return 0; if (way > 0 ? d > 0 : way < 0 ? d < 0 : true) if (Math.Abs(d) < least) { least = Math.Abs(d); best = d; } }
+        return over + best < 0 ? 0 : best;
+    }
+    // What is left free under the table so that it stands so at the very end as well. most: how much of the table is above the view there
+    internal static float Foot(float[] edges, float most) { if (most <= 0) return 0; foreach (float e in edges) if (e >= most + HeadRow - 0.5f) return Math.Max(0, e - most - HeadRow); return 0; }
+
     private static string Fits(string s, float w) => Wide(s, 12) <= w ? s : s.Replace("Expected goals, no penalties", "xG, no penalties").Replace("Expected goals a shot", "xG a shot");
 }
