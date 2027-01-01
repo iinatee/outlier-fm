@@ -23,6 +23,18 @@ The owner on 0.55.0, on clicking quickly through talks: "Stuttery and make you f
 - **What is left is FM's**: a frame of 83 to 161 ms after about half of the answers in player talks (17 of 33 in the three logs), with none of Outlier's code in it. What FM does then isn't in the log. The next log has each frame of such a moment, and how many pages were kept: "frames after the answer", "frames as it leaves".
 - Tests: `PressRoomTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: Last Match's Player Statistics as a page of its own, and the squad by area in Key Findings (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, of FM's table under Last Match: "Wildly unhelpful screen", and of the Data Hub: "I want a truer, more expansive and intricate analysis throughout." Both drawings of 1 Jan, 16:05: "Build both as drawn". Skin (one name in a template) and plugin, no new hook.
+
+- **Last Match > Player Statistics**: who led the team in six things; everybody who played, by part of the team, with each figure of the match over a bar and a white mark at what they usually have in as many minutes this season; who wasn't used; and one player in full beside what is usual for them and the median of their part of the team in the league. A press on a row chooses the player, the names of the two teams switch between them.
+- **What the colours mean**: how the figure would rank over a season among the league's players of the same part. Nobody is ranked on less than 30 minutes, nothing is called usual on less than 180 minutes of the season, and a team outside the league has neither, and the page says so.
+- The players' figures are asked of the match once, as its report asks for them, while Key Findings is being looked at. Without them, without room or after a fault FM's table stands there.
+- **Key Findings > Squad data by area**: how every player stands in each area of the data score among the league's defenders, midfielders, attackers or goalkeepers, and beside it every figure behind the player who is pressed, with all those players as dots and the median. "Key figures" beside it is the table as it was. The headings stay in view while the list scrolls, and the player comes up at the height that was pressed.
+- The data score stays by exact position, whatever the measures are set to.
+- NOT PROVEN: how high FM makes the players' tab once its tables are put away (the log gives the page's size), and that FM's `DistanceRanPer90` is in kilometres as `DistanceRan` is.
+- Code: `LastMatchMen`, `LastMatchMenPlan`, `LastMatch.Men`, `builder/lastmatch.py` (#olr-lm-men); `SquadArea`, `SquadAreaPlan`, `KeyFindings.ByArea`. Off with `[Views] LastMatchPlayers`. Log: "lastmatchmen:", "squadarea:". Tests: `LastMatchMenTests`, `test_lastmatch.py`; pictures: `tools/club-preview` ("men", "area"). The code before it: c6c46f2d.
+
 ## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.

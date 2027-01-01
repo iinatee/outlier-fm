@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// Key Findings' squad by area as the owner chose it on 1 Jan 2027 16:05 ("Build both as drawn", Fm Skin/datahub/deeper-v1/squad-by-area.png): where each player stands in every
+// area of the data score among the league's players of their part of the team, and beside it every figure behind one of them, with all of those players as dots.
+// Two drawings, as the second moves to where the press was (SquadArea.cs). No Unity or FM types (SquadAreaTests, tools/club-preview).
+internal sealed class AreaMan
+{
+    public Named P = new(); public string Id = "", Place = "", Set, Part; public float Mins = float.NaN; public int? Score;      // Set: League.Template's short name, whose areas count
+    public float[] Row; public int[] Ranks; public List<(ScoreRule.Area Area, int Share, int Score)> Areas;                    // none: too few minutes, or the league isn't read
+    public int At(ScoreRule.Area a) { if (Areas != null) foreach (var q in Areas) if (q.Area == a) return q.Score; return -1; }
+}
+
+internal sealed class AreaFacts { public PeerPool Pool; public readonly List<AreaMan> Men = new(); public string Man = ""; public uint Ink = Olr.Gold; public int Least = 300; }
+
+internal static class SquadAreaPlan
+{
+    private static readonly (ScoreRule.Area A, string Name)[] Outfield =
+    {
+        (ScoreRule.Area.Finishing, "Finishing"), (ScoreRule.Area.Creating, "Creating"), (ScoreRule.Area.Crossing, "Crossing"), (ScoreRule.Area.Passing, "Passing"), (ScoreRule.Area.Ball, "Ball carrying"),
+        (ScoreRule.Area.Running, "Pressing"), (ScoreRule.Area.Winning, "Winning the ball"), (ScoreRule.Area.Box, "Defending the box"), (ScoreRule.Area.Air, "In the air"),
+    };
+    private static readonly (ScoreRule.Area A, string Name)[] Keeper =
+    {
+        (ScoreRule.Area.Stopping, "Shot stopping"), (ScoreRule.Area.WithBall, "Distribution"), (ScoreRule.Area.Reliable, "Reliability"), (ScoreRule.Area.Handling, "Handling"), (ScoreRule.Area.Out, "Preventing goals"), (ScoreRule.Area.Line, "Sweeping"),
+    };
+    internal static string Called(ScoreRule.Area a) { foreach (var q in Outfield) if (q.A == a) return q.Name; foreach (var q in Keeper) if (q.A == a) return q.Name; return ScoreRule.Names[(int)a]; }
+    internal static readonly string[] Order = { "DEF", "MID", "ATT", "GK" };
+
+    // What each figure of the data score is called, and how it is written: 'n' one place, 'g' two, 'p' a share of a hundred, '+' over or under
+    internal static readonly Dictionary<string, (string Name, char How)> Figure = new()
+    {
+        ["npxG"] = ("Expected goals, no penalties", 'g'), ["G"] = ("Goals", 'g'), ["Sh"] = ("Shots", 'n'), ["SoT%"] = ("Shots on target", 'p'), ["xG/Sh"] = ("Expected goals a shot", 'g'), ["G-xG"] = ("Goals over expected", '+'),
+        ["xA"] = ("Expected assists", 'g'), ["OKP"] = ("Key passes, open play", 'n'), ["CC"] = ("Chances created", 'g'), ["Ast"] = ("Assists", 'g'), ["Cr"] = ("Crosses completed", 'n'), ["Cr%"] = ("Cross completion", 'p'),
+        ["Prog"] = ("Progressive passes", 'n'), ["Pas%"] = ("Pass completion", 'p'), ["Pas"] = ("Passes completed", 'n'), ["Drb"] = ("Dribbles", 'n'), ["Lost"] = ("Possession lost", 'n'), ["FW"] = ("Fouls won", 'n'),
+        ["Press"] = ("Pressures", 'n'), ["Press%"] = ("Pressing success", 'p'), ["Spr"] = ("Sprints", 'n'), ["Dist"] = ("Distance, km", 'n'), ["Tck"] = ("Tackles won", 'n'), ["Tck%"] = ("Tackle success", 'p'), ["Int"] = ("Interceptions", 'n'),
+        ["PossW"] = ("Balls won back", 'n'), ["KTck"] = ("Key tackles", 'g'), ["Clr"] = ("Clearances", 'n'), ["Blk"] = ("Blocks", 'g'), ["Hdr"] = ("Headers won", 'n'), ["Hdr%"] = ("Header success", 'p'), ["KHdr"] = ("Key headers", 'g'),
+        ["Mis"] = ("Mistakes for goals", 'g'), ["Fls"] = ("Fouls", 'n'), ["Cards"] = ("Cards, a red as three", 'g'), ["xGP"] = ("Goals prevented", '+'), ["Sv+"] = ("Saves over expected", '%'), ["Sv%"] = ("Shots saved", 'p'),
+        ["Held%"] = ("Saves held", 'p'), ["Con"] = ("Goals conceded", 'g'), ["CS"] = ("Clean sheets", 'g'),
+    };
+    internal static string Said(double v, char how)
+    {
+        if (double.IsNaN(v) || double.IsInfinity(v)) return "-";
+        string s = how switch { 'g' => v.ToString("0.00", Inv), 'p' => (v is > 0 and <= 1 ? v * 100 : v).ToString("0", Inv) + "%", '%' => v.ToString("+0.0;-0.0;0.0", Inv) + "%", '+' => v.ToString("+0.00;-0.00;0.00", Inv), _ => v.ToString("0.0", Inv) };
+        return s;
+    }
+
+    internal static List<(string Part, List<AreaMan> Men)> Parts(AreaFacts f)
+    {
+        var l = Order.Select(k => (k, f.Men.Where(m => m.Part == k).OrderBy(m => Array.IndexOf(Sets, m.Set)).ThenByDescending(m => m.Score ?? -1).ToList())).Where(p => p.Item2.Count > 0).ToList();
+        var rest = f.Men.Where(m => m.Part == null).ToList(); if (rest.Count > 0) l.Add((null, rest)); return l;
+    }
+    private static readonly string[] Sets = { "GK", "CB", "FB", "DM", "CM", "AM", "W", "ST" };
+    // Who is looked at first: the best data score
+    internal static AreaMan Chosen(AreaFacts f) => f.Men.Find(m => m.Id == f.Man && m.Areas != null) ?? f.Men.Where(m => m.Areas != null).OrderByDescending(m => m.Score ?? -1).FirstOrDefault();
+
+    // ---- where things stand ---------------------------------------------------------------------------------------------------
+
+    internal const float HeadRow = 34; private const float PartH = 34, RowH = 38, FootH = 30;
+    internal static (float Table, float Man) Widths(float w) { float man = Math.Clamp((float)Math.Floor(w * 0.3f), 400, 600); return (w - man - 52, man); }
+
+    private readonly struct Cols_
+    {
+        public readonly float Name, Score, From, Each, Bar;
+        public Cols_(float w) { bool wide = w >= 1180; Name = wide ? 270 : 218; Score = wide ? 86 : 64; From = Name + Score; Each = (w - From) / Outfield.Length; Bar = Each - (wide ? 22 : 12); }
+    }
+    private static void Top(Bx t, float x, float n, string s, uint ink = Mute)
+    {
+        int cut = s.LastIndexOf(' '), first = s.IndexOf(' '); if (first >= 0 && Math.Abs(first - s.Length / 2f) < Math.Abs(cut - s.Length / 2f)) cut = first; if (Wide(s, 11) <= n + 4 || cut < 0) { T(t, x, 14, n + 8, s, 11, ink); return; }
+        T(t, x, 1, n + 8, s[..cut], 11, ink); T(t, x, 14, n + 8, s[(cut + 1)..], 11, ink);
+    }
+    internal static Bx Heads(float w, string key = "heads")
+    {
+        var c = new Cols_(w); var t = new Bx { Key = key, W = w, H = HeadRow }; Top(t, 0, 120, "Player"); Top(t, c.Name, c.Score - 8, "Data score");
+        for (int i = 0; i < Outfield.Length; i++) Top(t, c.From + i * c.Each, c.Bar, Outfield[i].Name); Hair(t, 0, HeadRow - 1, w, 0.14f); return t;
+    }
+
+    internal static Bx Table(AreaFacts f, float w)
+    {
+        var parts = Parts(f); var c = new Cols_(w); float y = 0; var him = Chosen(f); var page = new Bx { W = w, Pick = him == null ? "" : "man:" + him.Id }; page.Add(Heads(w)); y = HeadRow;
+        foreach (var (part, men) in parts)
+        {
+            var g = page.Add(new Bx { Key = "part" + part, Y = y, W = w, H = PartH }); string name = part == null ? "Others" : Guards.Group(part); name = char.ToUpperInvariant(name[0]) + name[1..]; float nw = Wide(name, 13, true) + 8; T(g, 0, 10, nw, name, 13, Head, true);
+            int n = part == null ? 0 : f.Pool?.Count(part) ?? 0; if (n > 0) T(g, nw + 2, 11, 220, $"against {n} {Guards.Group(part)}", 12, Mute);
+            if (part == "GK") for (int i = 0; i < Keeper.Length; i++) Top(g, c.From + i * c.Each, c.Bar, Keeper[i].Name);
+            y += PartH;
+            foreach (var m in men) { Line_(page, m, part == "GK" ? Keeper : Outfield, c, y, w); y += RowH; }
+        }
+        var foot = page.Add(new Bx { Key = "foot", Y = y, W = w, H = FootH }); Hair(foot, 0, 0, w, 0.14f); foot.Add(new Bx { X = 0, Y = 10, W = 2, H = 11, Fill = Soft }); T(foot, 10, 7, 60, "Median", 12, Mute); T(foot, 80, 7, 200, "-  not part of the position", 12, Mute);
+        T(foot, 300, 7, w - 300, "The data score is by exact position", 12, Mute, false, 1); page.H = y + FootH; return page;
+    }
+
+    private static void Line_(Bx page, AreaMan m, (ScoreRule.Area A, string Name)[] areas, Cols_ c, float y, float w)
+    {
+        bool can = m.Areas != null; var r = page.Add(new Bx { Key = "man" + m.Id, Y = y, W = w, H = RowH, Pick = "man:" + m.Id, Do = can ? "man:" + m.Id : null, Lit = can }); float mid = RowH / 2; Hair(r, 0, 0, w);
+        float pw = m.Place == "" ? 0 : Wide(m.Place, 12) + 6, room = c.Name - 12 - pw; Player(r, 2, mid, room, m.P, 26, 13, true); float used = 2 + 26 + 8 + FaceIcon + 5 + Math.Min(room - 55, Full(Fitted(m.P.Name, room - 55, 13, true, true), 13, true));
+        T(r, used + 6, mid - 8.4f, pw, m.Place, 12, Mute);
+        if (!can) { T(r, c.Name, mid - 8.4f, w - c.Name, float.IsNaN(m.Mins) || m.Mins < 1 ? "No minutes this season" : $"{m.Mins:0} minutes: not rated", 12, Olr.Dim); return; }
+        T(r, c.Name, mid - 10.5f, c.Score - 8, m.Score?.ToString(Inv) ?? "-", 15, m.Score is { } s ? Scale.Band(s) : Mute, true); var bars = new List<(float X, float On, uint Ink)>();
+        for (int i = 0; i < areas.Length; i++)
+        {
+            float x = c.From + i * c.Each; int v = m.At(areas[i].A); if (v < 0) { T(r, x, mid - 9.1f, 20, "-", 13, Olr.Dim); continue; }
+            uint ink = Scale.Band(v); T(r, x, mid - 16, c.Bar, v.ToString(Inv), 13, ink, true); bars.Add((x, v / 100f, ink));
+        }
+        float bw = c.Bar; r.Add(new Bx { W = w, H = RowH, Sig = bw.ToString("0", Inv) + "|" + string.Join("|", bars.Select(b => $"{b.X:0}/{b.On:0.00}/{b.Ink:X}")), Draw = p =>
+        {
+            foreach (var b in bars) p.Rect(b.X, 26, bw, 3, Olr.Rule, 1); foreach (var b in bars) p.Rect(b.X, 26, Math.Max(2, bw * b.On), 3, b.Ink, 1); foreach (var b in bars) p.Rect(b.X + bw / 2 - 1, 23, 2, 9, Soft, 1);
+        } });
+    }
+
+    // ---- one player -----------------------------------------------------------------------------------------------------------
+
+    internal static Bx Man(AreaFacts f, AreaMan m, float w)
+    {
+        var page = new Bx { W = w, H = 80 }; if (m?.Areas == null) { T(page.Add(new Bx { Key = "head", W = w, H = 60 }), 0, 8, w, $"Nobody has {f.Least} minutes yet", 13, Mute); return page; } var rows = f.Pool?.Rows(m.Part); string part = Guards.Group(m.Part), one = Guards.Group(m.Part, 1);
+        var t = page.Add(new Bx { Key = "head", W = w, H = 82 }); string score = m.Score?.ToString(Inv) ?? "-"; float sw = Wide(score, 32, true); t.Add(new Bx { Y = 2, W = 48, H = 48, Face = m.P });
+        Player(t, 60, 15, w - 60 - sw - 12, m.P, 0, 18, true, White); T(t, 60, 29, w - 60 - sw - 12, $"{(m.Place == "" ? "" : m.Place + ", ")}{m.Mins:0} minutes, all competitions", 13, Soft); T(t, w - sw, 4, sw, score, 32, m.Score is { } q ? Scale.Band(q) : Mute, true, 1);
+        float name = Math.Min(200, w * 0.36f), fig = 56, beat = 56, sx = name + fig + 6, sn = w - sx - beat;
+        T(t, name, 62, fig, "Per 90", 11, Mute); T(t, sx, 62, sn, Wide($"Every {one} of the league", 11) > sn ? "Every " + one : $"Every {one} of the league", 11, Mute, false, 0); T(t, w - 70, 62, 70, "Beats, %", 11, Mute, false, 1);
+        float y = 84, rh = 24; var p = m.Ranks;
+        foreach (var (a, _, at) in m.Areas)
+        {
+            var figs = Enumerable.Range(0, ScoreRule.Figs.Length).Where(i => ScoreRule.Figs[i].In == a && p[i] >= 0).ToList(); if (at < 0 || figs.Count == 0) continue;
+            var b = page.Add(new Bx { Key = "area" + (int)a, Y = y, W = w, H = 30 + figs.Count * rh }); T(b, 0, 8, w - 60, Called(a), 13, Head, true); T(b, w - beat, 8, beat, at.ToString(Inv), 13, Scale.Band(at), true, 1); float yy = 30;
+            foreach (int i in figs)
+            {
+                var g = ScoreRule.Figs[i]; var (said, how) = Figure.TryGetValue(g.Key, out var z) ? z : (g.Key, 'g'); float v = g.Of(m.Row), half = rh / 2; var r = b.Add(new Bx { Y = yy, W = w, H = rh }); yy += rh; Hair(r, 0, 0, w, 0.05f);
+                T(r, 0, half - 8.4f, name, Fits(said, name), 12, Olr.Second); T(r, name, half - 9.1f, fig, Said(LastMatchMenPlan.Km(g.Key, v), how), 13, Txt, true); T(r, w - beat, half - 9.1f, beat, p[i].ToString(Inv), 13, Scale.Band(p[i]), true, 1);
+                if (rows == null) continue;
+                var all = rows.Select(q_ => g.Of(q_)).Where(x => !float.IsNaN(x) && !float.IsInfinity(x)).OrderBy(x => x).ToArray(); if (all.Length < Guards.TooFewPeers) continue;
+                float lo = Math.Min(all[0], v), hi = Math.Max(all[^1], v); if (!(hi > lo)) continue; var mids = Guards.Middle(all); uint ink = f.Ink; bool less = g.Low;
+                // the better end always on the right, as 100 is
+                float X(float x) { float k = (x - lo) / (hi - lo); if (less) k = 1 - k; return 5 + k * (sn - 14); }
+                var at_ = all.Select(X).ToArray(); float mine = X(v), middle = mids is { } md ? X((float)md.Mid) : -1;
+                r.Add(new Bx { X = sx, W = sn - 4, H = rh, Sig = $"{m.Part}/{g.Key}/{all.Length}/{lo:0.000}/{hi:0.000}/{middle:0.0}/{mine:0.0}/{ink:X}", Draw = pen =>
+                {
+                    for (int k = 0; k < at_.Length; k++) pen.Rect(at_[k] - 1.25f, half - 1.25f + (k % 3 - 1) * 3.2f, 2.5f, 2.5f, Olr.Dim, 1);
+                    if (middle >= 0) for (float d = 3; d < rh - 3; d += 4) pen.Rect(middle - 1, d, 2, 2, Olr.Second, 1);
+                    pen.Disc(mine, half, 4.5f, ink, 1);
+                } });
+                r.TipTitle = said; r.Tip = new() { (m.P.Name, Said(LastMatchMenPlan.Km(g.Key, v), how)) }; if (mids is { } mm) { r.Tip.Add(("Median", Said(LastMatchMenPlan.Km(g.Key, mm.Mid), how))); r.Tip.Add(("Mean", Said(LastMatchMenPlan.Km(g.Key, mm.Mean), how))); } r.Tip.Add(($"Beats, of the league's {part}", p[i] + "%"));
+            }
+            y += b.H + 2;
+        }
+        var foot = page.Add(new Bx { Key = "foot", Y = y + 2, W = w, H = 30 }); Hair(foot, 0, 0, w, 0.14f); string who = Fitted(m.P.Name, 160, 12); float dx = Wide(who, 12) + 36; uint dot = f.Ink;
+        foot.Add(new Bx { X = 0, Y = 9, W = 12, H = 12, Sig = "dot" + dot.ToString("X"), Draw = pen => pen.Disc(6, 6, 4.5f, dot, 1) }); T(foot, 18, 7, dx, who, 12, Mute); foot.Add(new Bx { X = dx, Y = 9, W = 4, H = 12, Sig = "dots", Draw = pen => { for (int i = 0; i < 3; i++) pen.Rect(0, i * 4, 2, 2, Olr.Second, 1); } });
+        T(foot, dx + 10, 7, 160, "Median " + one, 12, Mute); T(foot, dx + 170, 7, w - dx - 170, "Better to the right", 12, Mute, false, 1); page.H = y + 34; return page;
+    }
+    private static string Fits(string s, float w) => Wide(s, 12) <= w ? s : s.Replace("Expected goals, no penalties", "xG, no penalties").Replace("Expected goals a shot", "xG a shot");
+}

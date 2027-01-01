@@ -80,6 +80,7 @@ internal sealed class Bx
 
     internal Bx About(string glow, string of) { Glow = glow; Of = From = of; return this; }
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+    internal Bx With(Bx b) { Add(b); return this; }
     // The whole of it k times as large. In a match FM has another scale (1.063 dots to a unit where the menus have 1.524: his log of 0.17, 23 Dec
     // 2026), so a page laid out for the menus' units would be small print there. Outlines stay one unit wide.
     internal Bx Zoom(float k)
