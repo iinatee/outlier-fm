@@ -16,7 +16,7 @@ internal static class Program
 
     // FM's bookmarks in the new Crystal Palace save, as far as the owner's picture shows them, and two whose pages have a row above
     private static readonly (string, uint)[] Chosen = { ("Around The World", 3720559107), ("Shortlists", 811968000), ("First Team", 1381513472), ("Transfer Activity", 1361953024) };
-    private static readonly string[] Buttons = { "PortalButton", "OlrMessagesButton", "OlrFixturesButton", "OlrCompetitionsButton", "OlrNewsButton", "SquadButton", "ClubTacticsButton", "TrainingButton", "OlrDataHubButton", "OlrYouthButton", "RecruitmentButton", "OlrPlayersButton", "OlrScoutingButton", "OlrPlannerButton", "OlrTransfersButton", "ClubButton", "OlrFinancesButton", "OlrStaffButton", "OlrCareerButton" };
+    private static readonly string[] Buttons = { "PortalButton", "OlrMessagesButton", "OlrFixturesButton", "OlrCompetitionsButton", "OlrNewsButton", "SquadButton", "ClubTacticsButton", "TrainingButton", "OlrDataHubButton", "OlrYouthButton", "RecruitmentButton", "OlrPlayersButton", "OlrPlannerButton", "OlrTransfersButton", "ClubButton", "OlrFinancesButton", "OlrStaffButton", "OlrCareerButton" };
 
     private static void Is(bool ok, string what) { _n++; if (ok) return; _bad++; Console.WriteLine("FAILED: " + what); }
     private static VisualElement E(VisualElement into, string name, string cls = null) { var e = new VisualElement { name = name }; if (cls != null) e.Classes.Add(cls); into?.Add(e); return e; }

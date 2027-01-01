@@ -208,7 +208,7 @@ internal static class Program
             Last = new() { Opp = "Wolverhampton Wanderers", Score = "10 - 11", Result = -1 }, League = "Eredivisie European Competition Play-Off", Place = "18th", Points = 102, Played = 38,
             Players = 133, Injured = 15, Banned = 11, Unhappy = 21, OnLoan = 155, Tactic = "Control Possession 4-3-3 DM Wide, away from home", Shape = "4-1-2-1-2 Diamond Narrow", AtRisk = 10, Returns = "Bartholomew Ogbeche-Fernandes, Gilberto, Conesa by 12 Oct", Pros = 14, Cons = 12,
             Ready = 11, IntakeDays = 365, Intake = (2034, 9, 27), IntakeLevel = 20, IntakeWord = "Exceptional", FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true,
-            Found = 1276, ByScouts = 1041, ByFocus = 222, ByShortlist = 119, ByData = 114, Focuses = 13, Struggling = 11, Scouts = 28, ToAnswer = 11, Shortlist = 119, ShortlistEnding = 22, Window = "Opens 4 January, closes 31 January",
+            Found = 1276, ByScouts = 1041, Focuses = 13, Struggling = 11, Scouts = 28, ToAnswer = 11, Shortlist = 119, ShortlistEnding = 22, Window = "Opens 4 January, closes 31 January",
             Ending = 12, Sign = "£", Transfer = 219.17e6, Scouting = 12.7e6, Balance = -1259.7e6, Forecast = -130.4e6, WageRoom = "£1,125K p/w", Board = 13, Fans = 1, Fair = false,
             Staff = 134, Vacancies = 12, Adverts = 11, Jobs = 14, Applied = 10, Security = 0, SecurityWord = "Extremely Insecure", ContractEnd = "30/6/2036",
         };
@@ -227,7 +227,7 @@ internal static class Program
             Last = new() { Opp = "Fortuna Sittard", Score = "2 - 0", Result = 1 }, League = "Eredivisie", Place = "2nd", Points = 18, Played = 6,
             Players = 33, Injured = 5, Banned = 1, Unhappy = 1, OnLoan = 55, Tactic = "Gegenpress", Shape = "4-2-3-1", AtRisk = 10, Returns = "Rodić, Gilberto, Conesa by 12 Oct", Pros = 4, Cons = 2,
             Ready = 1, IntakeDays = 169, Intake = (2034, 3, 27), IntakeLevel = 11, IntakeWord = "Poor", FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true,
-            Found = 76, ByScouts = 41, ByFocus = 22, ByShortlist = 9, ByData = 4, Focuses = 3, Struggling = 1, Scouts = 8, ToAnswer = 1, Shortlist = 9, ShortlistEnding = 2, Window = "Opens 4 January",
+            Found = 76, ByScouts = 41, Focuses = 3, Struggling = 1, Scouts = 8, ToAnswer = 1, Shortlist = 9, ShortlistEnding = 2, Window = "Opens 4 January",
             Ending = 2, Sign = "£", Transfer = 9.17e6, Scouting = 270e3, Balance = 59.7e6, Forecast = -30.4e6, WageRoom = "£125K p/w", Board = 9, Fans = 12, Fair = false,
             Staff = 34, Vacancies = 2, Adverts = 1, Jobs = 4, Applied = 0, Security = 5, SecurityWord = "Secure", ContractEnd = "30/6/2036",
         };

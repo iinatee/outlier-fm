@@ -57,16 +57,6 @@ public class RecruitRuleTests
     }
 
     [Fact]
-    public void TheDataPutsForwardAFewAtMost()
-    {
-        var f = Recruits.Full();
-        for (int i = 0; i < 20; i++) { var p = new Prospect { Id = "l:x" + i, By = By.Data, Mask = 128, Score = 60 + i }; p.P.Name = "Someone " + i; f.Found.Add(p); }
-        RecruitRule.Share(f);
-        Assert.Equal(RecruitRule.MostData, f.Of("DM").Targets.Count(t => t.By == By.Data));
-        Assert.Equal(1, f.Of("DM").Targets.Count(t => t.By == By.Shortlist));
-    }
-
-    [Fact]
     public void StandingBesideOurs()
     {
         var f = Recruits.Full(); var dm = f.Of("DM");
@@ -209,20 +199,6 @@ public class RecruitRuleTests
         f = new Recruiting();
         RecruitRule.Ours(f, P("a", true)); RecruitRule.Ours(f, P("a", false));
         Assert.True(Assert.Single(f.Own).LoanOut);
-    }
-
-    [Fact]
-    public void ReportsHaveEveryoneTheScoutsFoundAndTheRestAreWhoToSendOneTo()
-    {
-        var f = Recruits.Many(37);
-        var all = ScoutingPlan.All(f); var unseen = ScoutingPlan.Unseen(f);
-        Assert.Equal(37, all.Count(q => q.P.Grade != "")); Assert.True(all.Count > 40);
-        Assert.True(all.FindLastIndex(q => q.P.Grade != "") < all.FindIndex(q => q.P.Grade == ""));     // those without a report last
-        var few = Recruits.Many(4);
-        Assert.Equal(4, ScoutingPlan.All(few).Count);
-        Assert.NotEmpty(ScoutingPlan.Unseen(few));
-        Assert.All(ScoutingPlan.Unseen(few), q => Assert.True(q.P.Grade == "" && !q.P.Scouted));
-        Assert.Empty(ScoutingPlan.All(few).Select(q => q.P).Intersect(ScoutingPlan.Unseen(few).Select(q => q.P)));
     }
 
     [Fact]

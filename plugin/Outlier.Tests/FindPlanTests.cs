@@ -61,7 +61,7 @@ public class FindPlanTests
     public void The_order_is_steady_and_a_heading_changes_it()
     {
         var f = Finds.Full(); var v = Finds.View(); var ids = FindPlan.Chosen(f, v).List.Select(c => c.P.Id).ToList(); var last = f.Of("DM").Targets.Find(p => p.Id == ids[^1]); last.Now = last.Could = DealRule.Stars.Halves(10, 10); last.Score = 99;
-        Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:0"); Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:2"); Press(v, "want:0"); Assert.True(FindPlan.Chosen(f, v).List.FindIndex(c => c.P.Id == ids[^1]) < ids.Count - 1);
+        Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:0"); Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:2"); FindPlan.Chosen(f, v); Press(v, "want:0"); Assert.True(FindPlan.Chosen(f, v).List.FindIndex(c => c.P.Id == ids[^1]) < ids.Count - 1);
         Press(v, "sort:age"); var ages = FindPlan.Chosen(f, v).List.Select(c => c.P.Age).ToList(); Assert.Equal(ages.OrderBy(a => a), ages);
     }
 

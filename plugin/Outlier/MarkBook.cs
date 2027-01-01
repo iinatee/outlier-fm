@@ -85,7 +85,7 @@ internal sealed class MarkBook
     {
         989379584, 3199626752, 837367296, 3574631936, 3720559105,           // Home, Messages, Fixtures (Fixture Schedule), Competitions, News
         1381513472, 195478016, 305880064, 2384599296, 4045698048,           // Squad (First Team), Tactics, Training, Data Hub, Youth Setup
-        445212160, 3173313024, 3638344704, 3689735168, 1361953024,          // Targets, Player Database, Scouting (Scout Reports), Squad Planner, Deals (Transfer Activity)
+        445212160, 3173313024, 3689735168, 1361953024,                      // Scouting, Player Database, Squad Planner, Deals (Transfer Activity)
         3706171392, 5585921, 1204137728, 2078922496,                        // Club, Finances, Staff, Career (My Profile)
     };
     internal static bool Listed(uint uid) => Listed_.Contains(uid);

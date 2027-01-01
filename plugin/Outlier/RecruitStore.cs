@@ -187,8 +187,11 @@ internal static class RecruitStore
 
     private static void Step(float now, bool open)
     {
+        // Find Players looks through the same leagues (after 0.55): read ahead for it as for the list, at a page's pace while it is open
+        bool find = RecruitPages.FindUp;
+        open |= find && Waiting;
         OtherLeagues.Awaited = open && Waiting;
-        if (open) _usedAt = League.Reads;
+        if (open || find) _usedAt = League.Reads;
         if (_homeReads != League.Reads)
         {
             if (_homeReads >= 0) LeagueBook.Stale();
@@ -197,7 +200,7 @@ internal static class RecruitStore
         }
         // Somebody who keeps to FM's own list pays nothing for this one: the other leagues are read once its page is open, and
         // ahead of it for those it opens on. Again beside ours (every half hour) only when it was looked at since the last time.
-        bool used = open || RecruitData.Open;
+        bool used = open || find || RecruitData.Open || RecruitPages.Leagues;
         if (used) Chosen();
         List<Lg> empty = null;
         foreach (var name in Picked_)

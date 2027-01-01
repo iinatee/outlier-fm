@@ -86,7 +86,7 @@ public class ColumnTests
     [Fact]
     public void Every_column_can_be_told_from_the_others_and_kept()
     {
-        foreach (var l in new[] { Ind, Dev, TargetsPlan.OfTargets, ScoutingPlan.OfReports, TrainingPeople.OfIntensity })
+        foreach (var l in new[] { Ind, Dev, FindPlan.OfFind, TrainingPeople.OfIntensity })
         {
             Assert.Equal(l.All.Length, l.All.Select(c => c.Key).Distinct().Count()); Assert.All(l.All, c => { Assert.DoesNotContain(c.Key, k => k is '|' or ',' or '\n' or ' '); Assert.NotEqual("", c.Name); Assert.NotEqual("", c.Group); Assert.True(c.Least <= c.Want && c.Least >= 24, c.Key); Assert.True(Sheet.Wide(c.Heading, 12) <= c.Least + 0.5f || c.Key is "recent" or "works" or "changes" or "focus", $"{c.Key}: {c.Heading}"); Assert.Equal(c.As == ColAs.Page || c.As == ColAs.Score, c.Path == ""); });
             foreach (var g in l.All.GroupBy(c => c.Group)) { Assert.Equal(g.Count(), g.Select(c => c.Name).Distinct().Count()); Assert.Contains(g.Key, PlayerCols.Groups); }
@@ -142,7 +142,7 @@ public class ColumnTests
     [InlineData(2030, 867)] [InlineData(1980, 800)]
     public void The_menu_is_whole_wherever_it_opens_and_every_group_of_it_has_room(float w, float h)
     {
-        foreach (var list in new[] { Ind, Dev, DataCols.OfData, TargetsPlan.OfTargets, ScoutingPlan.OfReports, TrainingPeople.OfIntensity }.Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists)) foreach (string g in ColumnMenu.Groups(list)) foreach (var (x, y, col) in new[] { (5f, 5f, ""), (w - 3, h - 3, list.Standard[^1]), (700f, 90f, list.Standard[1]) })
+        foreach (var list in new[] { Ind, Dev, DataCols.OfData, FindPlan.OfFind, TrainingPeople.OfIntensity }.Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists)) foreach (string g in ColumnMenu.Groups(list)) foreach (var (x, y, col) in new[] { (5f, 5f, ""), (w - 3, h - 3, list.Standard[^1]), (700f, 90f, list.Standard[1]) })
         {
             var b = new ColumnBook(); if (g == "Contract") for (int i = 1; i < 9; i++) b.Turn(list, list.All[^i].Key); var m = ColumnMenu.Draw(w, h, b, list, new ColPick { Open = true, X = x, Y = y, Col = col, Group = g }, 1300, 10, "player details"); var q = m.Kids[0]; Assert.True(q.X >= 0 && q.Y >= 0 && q.X + q.W <= w && q.Y + q.H <= h);
             foreach (var t in All(q).Where(t => !string.IsNullOrEmpty(t.Text))) Assert.True(t.W > 0 && (t.Narrow || Sheet.Wide(t.Text, t.Size, t.Bold) <= t.W + 1), $"{g}: {t.Text}"); var rows = All(q).Single(t => t.Scrolls); Assert.Equal(g == ColumnSets.Group ? ColumnSets.Of(list).Count : list.All.Count(c => c.Group == g && c.Key != list.First), rows.Rows);
@@ -164,7 +164,7 @@ public class ColumnTests
     [Fact]
     public void Every_list_has_ready_made_sets_that_fit_and_one_press_puts_one_in()
     {
-        foreach (var l in new[] { Ind, Dev, DataCols.OfData, TargetsPlan.OfTargets, ScoutingPlan.OfReports, TrainingPeople.OfIntensity }.Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists))
+        foreach (var l in new[] { Ind, Dev, DataCols.OfData, FindPlan.OfFind, TrainingPeople.OfIntensity }.Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists))
         {
             var sets = ColumnSets.Of(l); Assert.True(sets.Count >= 2, l.Id); Assert.Equal(ColumnSets.Group, ColumnMenu.Groups(l)[0]); Assert.Equal(sets.Count, sets.Select(q => q.Name).Distinct().Count());
             for (int i = 0; i < sets.Count; i++)
@@ -283,73 +283,50 @@ public class ColumnTests
         ulong a = Rows(); Assert.Equal(a, Rows()); v = new ColVal { Text = "£9K p/w" }; ulong b2 = Rows(); Assert.NotEqual(a, b2); known = true; Assert.NotEqual(b2, Rows());
     }
 
-    // ---- Recruitment > Targets
+    // ---- Recruitment > Scouting: Find Players
+
+    private static List<string> Found(Recruiting f, RecruitView v) => All(FindPlan.Build(f, v, 2061, 889).Kids.First(k => k.Key == "rows")).Where(b => b.Do?.StartsWith("sel:") == true && b.Face == null).Select(b => b.Do.Substring(4)).Distinct().ToList();
+
+    [Fact]
+    public void Find_players_goes_by_any_column_and_back()
+    {
+        var f = Finds.Full(); var l = FindPlan.OfFind; RecruitView With(string sort) { var v = Recruits.Chose(true, null, "", "age", "club", "ability", "role", "score", "price", "scouts", "rank", "wage", "ends", "s:xg", "a:pace", "position"); v.Find.Sort = sort; return v; }
+        var plain = Found(f, With("")); Assert.True(plain.Count > 4); Prospect P(string id) => f.Found.Find(t => t.Id == id); Assert.Equal(plain, Found(f, With("nothing")));
+        foreach (var c in new[] { "age", "wage", "price", "ends", "score", "scouts", "rank", "role", "ability", "club", "name", "s:xg", "a:pace" }) { var o = Found(f, With(c)); Assert.Equal(plain.OrderBy(s => s), o.OrderBy(s => s)); Assert.NotEqual("", l.Of(c).Name); }
+        var all = plain.Select(P).ToList(); Assert.Equal(all.Min(t => t.Age), P(Found(f, With("age"))[0]).Age); Assert.Equal(all.Max(t => t.Score), P(Found(f, With("score"))[0]).Score); Assert.Equal(all.Where(t => !double.IsNaN(t.Wage)).Max(t => t.Wage), P(Found(f, With("wage"))[0]).Wage);
+    }
+
+    [Fact]
+    public void Every_column_of_find_players_has_something_to_say_and_none_breaks_the_page()
+    {
+        var f = Finds.Full(); var l = FindPlan.OfFind; foreach (var c in l.All.Skip(1)) foreach (bool known in new[] { true, false }) { var v = Recruits.Chose(false, c.Key, c.Group, c.Key); v.Find.Sort = c.Key; if (!known) { v.Of = null; v.Known = null; } var page = FindPlan.Build(f, v, 1980, 800); Assert.Contains(All(page), b => b.Do == "sort:" + c.Key || b.Do == "sort:"); }
+        foreach (var e in new[] { Finds.Sparse(), new Recruiting() }) { var v = Recruits.Chose(true, "", "Player", "score"); Assert.NotNull(FindPlan.Build(e, v, 1980, 800)); }
+        Assert.Contains(l.All, c => c.Key == "a:pace" && RecruitCols.Asked(c)); Assert.DoesNotContain(l.All, c => RecruitCols.Asked(c) && c.Key is "s:xg" or "price" && RecruitCols.Asked(c));
+    }
+
+    [Fact]
+    public void A_right_click_on_find_players_takes_the_column_under_it_and_leaves_the_names_to_FM()
+    {
+        var f = Finds.Full(); var v = Finds.View(); var l = FindPlan.OfFind; var page = FindPlan.Build(f, v, 2061, 889); var t = page.Kids.First(k => k.Key == "list"); Assert.Equal("cols:open", t.Alt); var seen = new List<string>();
+        for (float x = t.X; x < t.X + t.W; x += 4) { string c = FindPlan.ColumnAt(v, 2061, x); if (string.IsNullOrEmpty(c)) continue; if (!seen.Contains(c)) seen.Add(c); Assert.True(t.AltAt(x - t.X, 125)); if (c != "name") Assert.True(t.AltAt(x - t.X, 300)); }
+        Assert.Equal(v.Cols.Shown(l).Select(c => c.Key), seen); float mid = Enumerable.Range(0, (int)t.W).Select(i => t.X + i).Where(x => FindPlan.ColumnAt(v, 2061, x) == "name").Average(); Assert.False(t.AltAt(mid - t.X, 300)); Assert.False(t.AltAt(mid - t.X, 20));
+        float age = Enumerable.Range(0, (int)t.W).Select(i => t.X + i).Where(x => FindPlan.ColumnAt(v, 2061, x) == "age").Average(); Assert.True(ColumnMenu.Press($"open:{age}:300", v.Cols, l, v.Pick, x => FindPlan.ColumnAt(v, 2061, x))); Assert.Equal("age", v.Pick.Col); Assert.Contains(FindPlan.Build(f, v, 2061, 889).Kids, k => k.Key == "menu");
+        ColumnMenu.Press("drop:age", v.Cols, l, v.Pick); Assert.False(v.Cols.Has(l, "age")); Assert.Equal("find|name,ability,role,score,price", v.Cols.Write().Trim().Split('\n')[0].TrimEnd('|'));
+    }
+
+    // ---- Training > Intensity
 
     [Theory] [InlineData(1980)] [InlineData(2061)] [InlineData(2400)]
-    public void The_targets_stand_as_they_did_until_something_is_chosen(float w)
-    {
-        var v = new RecruitView(); var at = TargetsPlan.Placed(v, w); var old = RecruitDraw.Columns(w - 28 - 366 - 478 - 24 - 26 - 8, 8, 222, 92, 30, -1, 88, 50, 46, 142, 108, 56, 41); Assert.Equal(old.Length, at.Count);      // the score 10 wider since 0.55: minutes stand there where there is none
-        for (int i = 0; i < old.Length; i++) { float most = w < 2000 ? 11 : 1.1f; Assert.InRange(at[i].X - old[i].X, -most, most); Assert.InRange(at[i].W - old[i].W, -most, most); }
-    }
-
-    [Fact]
-    public void The_targets_go_by_any_column_and_back()
-    {
-        var f = Recruits.Full(); var n = f.Of("DM"); var l = TargetsPlan.OfTargets; List<string> Order(string sort) { var v = Recruits.Chose(true, null, "", "found", "age", "club", "ability", "score", "scouts", "rank", "value", "wage", "ends", "s:xg", "a:pace", "position"); v.Sort = sort; return All(TargetsPlan.Build(f, v, 2061, 889)).Where(b => b.Pick?.StartsWith("sel:") == true && b.H == 35).OrderBy(b => b.Y).Select(b => b.Pick.Substring(4)).ToList(); }
-        var plain = Order(""); Assert.Equal(n.Targets.Select(t => t.Id), plain); Assert.Equal(plain, Order("nothing")); Prospect P(string id) => n.Targets.Find(t => t.Id == id);
-        foreach (var c in new[] { "age", "wage", "value", "ends", "score", "scouts", "rank", "ability", "club", "name", "s:xg", "a:pace" }) { var o = Order(c); Assert.Equal(plain.OrderBy(s => s), o.OrderBy(s => s)); Assert.NotEqual("", l.Of(c).Name); }
-        Assert.Equal(n.Targets.Min(t => t.Age), P(Order("age")[0]).Age); Assert.Equal(n.Targets.Max(t => t.Score), P(Order("score")[0]).Score); Assert.Equal(n.Targets.Max(t => t.Wage), P(Order("wage")[0]).Wage); Assert.Equal("A-", P(Order("scouts")[0]).Grade);
-    }
-
-    [Fact]
-    public void Every_column_of_the_targets_has_something_to_say_and_none_breaks_the_page()
-    {
-        var f = Recruits.Full(); var l = TargetsPlan.OfTargets; foreach (var c in l.All.Skip(1)) foreach (bool known in new[] { true, false }) { var v = Recruits.Chose(false, c.Key, c.Group, c.Key); v.Sort = c.Key; if (!known) { v.Of = null; v.Known = null; } Assert.Contains(All(TargetsPlan.Build(f, v, 1980, 800)), b => b.Do == "sort:" && b.Kids?.Exists(k => k.Text == c.Heading) == true); }
-        foreach (var e in new[] { Recruits.Sparse(), new Recruiting() }) { var v = Recruits.Chose(true, "", "Player", "score"); Assert.NotNull(TargetsPlan.Build(e, v, 1980, 800)); }
-        Assert.Contains(l.All, c => c.Key == "a:pace" && TargetsPlan.Asked(c)); Assert.DoesNotContain(l.All, c => TargetsPlan.Asked(c) && c.Key is "s:xg" or "found" && TargetsPlan.Asked(c));
-    }
-
-    [Fact]
-    public void A_right_click_on_the_targets_takes_the_column_under_it_and_leaves_the_names_to_FM()
-    {
-        var f = Recruits.Full(); var v = new RecruitView { Pos = "DM" }; var page = TargetsPlan.Build(f, v, 2061, 889); var t = page.Kids.First(k => k.Key == "list"); Assert.Equal("cols:open", t.Alt);
-        foreach (var a in TargetsPlan.Placed(v, 2061)) { float x = 13 + a.X + a.W / 2; Assert.Equal(a.C.Key, TargetsPlan.ColumnAt(v, 2061, t.X + x)); Assert.True(t.AltAt(x, 50)); Assert.Equal(a.C.Key != "name", t.AltAt(x, 200)); Assert.False(t.AltAt(x, 20)); }
-        var b = v.Cols; Assert.True(ColumnMenu.Press($"open:{t.X + 13 + TargetsPlan.Placed(v, 2061)[2].X + 5}:300", b, TargetsPlan.OfTargets, v.Pick, x => TargetsPlan.ColumnAt(v, 2061, x))); Assert.Equal("age", v.Pick.Col); Assert.Contains(TargetsPlan.Build(f, v, 2061, 889).Kids, k => k.Key == "menu");
-        ColumnMenu.Press("drop:age", b, TargetsPlan.OfTargets, v.Pick); Assert.False(b.Has(TargetsPlan.OfTargets, "age")); ColumnMenu.Press("side", b, TargetsPlan.OfTargets, v.Pick); Assert.DoesNotContain(TargetsPlan.Build(f, v, 2061, 889).Kids, k => k.Key == "judge");
-    }
-
-    // ---- Recruitment > Scouting and Training > Intensity
-
-    [Theory] [InlineData(1980)] [InlineData(2061)] [InlineData(2400)]
-    public void The_reports_and_the_intensity_stand_as_they_did_until_something_is_chosen(float w)
+    public void The_intensity_stands_as_it_did_until_something_is_chosen(float w)
     {
         void Same((float X, float W)[] old, List<ColAt> at) { Assert.Equal(old.Length, at.Count); for (int i = 0; i < old.Length; i++) { Assert.InRange(at[i].X - old[i].X, -1.1f, 1.1f); Assert.InRange(at[i].W - old[i].W, -1.1f, 1.1f); } }
-        foreach (bool days in new[] { true, false })
-        {
-            var f = Recruits.Full(); if (!days) foreach (var p in f.Found) p.Days = -1; float iw = w - 28 - 400 - 486 - 24 - 26; float[] set = { 44, 58, 216, 32, -1, 88, 54, 142, 60 }; bool among = iw - 8 - 80 - set.Where(v => v > 0).Sum() - (days ? 106 : 0) - 158 >= 170;
-            if (w < 2000) { var at = ScoutingPlan.Placed(f, new RecruitView(), w); Assert.Equal(set.Length + (days ? 1 : 0), at.Count); Assert.InRange(at[^1].X + at[^1].W, iw - 14, iw - 7); Assert.All(at, c => Assert.True(c.W >= c.C.Least - 0.1f)); continue; }      // with the score since 0.55 the others give way, none under its least
-            Same(RecruitDraw.Columns(iw - 8, 10, set.Take(7).Concat(among ? new[] { 148f } : new float[0]).Concat(set.Skip(7)).Concat(days ? new[] { 96f } : new float[0]).ToArray()), ScoutingPlan.Placed(f, new RecruitView(), w));
-        }
         var l = new TrainLook(); var t = Trainings.Facts(); TrainingGroups.Intensity(t, l, w, 860); float pw = w - 28 - 12 - l.Rules, seg = l.Levels; bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 60, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 48; var now = TrainingPeople.Placed(l, TrainingPeople.OfIntensity, w);
         Assert.Equal(new[] { "name", "position", "condition" }.Concat(risk ? new[] { "risk" } : new string[0]).Concat(load ? new[] { "load" } : new string[0]).Append("intensity"), now.Select(c => c.C.Key)); if (risk && load) Same(RecruitDraw.Columns(pw - 24, 12, -1, 130, 76, 96, 88, seg), now);
     }
 
     [Fact]
-    public void In_the_reports_a_column_may_go_before_the_name_and_the_name_always_stays()
+    public void Each_column_of_the_intensity_can_be_shown_and_goes_by_a_press()
     {
-        var b = new ColumnBook(); var l = ScoutingPlan.OfReports; Assert.StartsWith("scouts,for,name", Now(b, l)); Assert.False(b.Turn(l, "name")); Assert.True(b.Move(l, "for", -1)); Assert.StartsWith("for,scouts,name", Now(b, l)); Assert.False(b.Move(l, "for", -1)); Assert.True(b.Move(l, "scouts", 1)); Assert.StartsWith("for,name,scouts", Now(b, l));
-        Assert.Equal(Now(b, l), Now(ColumnBook.Read(b.Write(), new[] { l.Id }), l)); foreach (var c in l.All) if (b.Has(l, c.Key)) b.Turn(l, c.Key); Assert.Equal("name", Now(b, l)); Assert.Equal("name", Now(ColumnBook.Read("reports|wage\n", new[] { l.Id }), l).Split(',')[0]);
-        foreach (float room in new[] { 220f, 300, 600, 900 }) foreach (var k in new[] { l.Standard, new[] { "wage", "value", "club", "name" } }) Assert.Contains(ColumnRule.Fit(k.Select(l.Of), room, 10), c => c.C.Key == "name");
-    }
-
-    [Fact]
-    public void Each_column_of_the_reports_and_the_intensity_can_be_shown_and_goes_by_a_press()
-    {
-        var f = Recruits.Full(); foreach (var c in ScoutingPlan.OfReports.All.Where(c => c.Key != "name"))
-        {
-            var v = Recruits.Chose(false, null, "", "age"); foreach (string k in ScoutingPlan.OfReports.Standard) if (k != "name" && k != c.Key) v.Cols.Turn(ScoutingPlan.OfReports, k); if (!v.Cols.Has(ScoutingPlan.OfReports, c.Key)) v.Cols.Turn(ScoutingPlan.OfReports, c.Key); v.SortOf = c.Key;
-            var page = ScoutingPlan.Build(f, v, 1980, 800); Assert.Contains(All(page), b => b.Do == "sort:" && b.Kids?.Exists(k => k.Text == c.Heading) == true); var at = ScoutingPlan.Placed(f, v, 1980).Find(q => q.C.Key == c.Key); Assert.Equal(c.Key, ScoutingPlan.ColumnAt(f, v, 1980, 14 + 400 + 12 + 13 + at.X + 5));
-        }
         var t = Trainings.Facts(); t.Of = Trainings.Says; t.Known = (_, _) => true; var l = TrainingPeople.OfIntensity;
         foreach (bool alone in new[] { false, true }) foreach (var c in l.All.Where(c => c.Key != "name"))
         {

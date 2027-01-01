@@ -46,6 +46,9 @@ internal sealed class FindView
     public readonly List<string> With = new();                     // in Compare, up to three
     public int Mine;                                               // which of ours is first there
     public readonly HashSet<string> Turned = new(), Settled = new();      // turned down; reports decided on
+    public readonly HashSet<string> Fms = new();                   // on FM's own list of those you aren't interested in
+    public readonly HashSet<string> Back = new();                  // taken back from that one, for as long as the save is open
+    internal bool No(string id) => Turned.Contains(id) || Fms.Contains(id);
     public readonly Dictionary<string, (long In, long Out)> Roles = new();       // by position, where it isn't the tactic's
     public string Open = "";                                       // what hangs open: leagues, way, in, out
     public string Sort = "";                                       // the column the list goes by; "": best first
@@ -71,5 +74,26 @@ internal sealed class FindView
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = ""; Mine = 0; Order = new(); OrderOf = ""; }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = ""; Mine = 0; Order = new(); OrderOf = ""; }
+}
+
+// Who was turned down, by career: an id means another player in another save. A line a career, the last one played at the end
+internal sealed class TurnedBook
+{
+    private const int Most = 20;
+    private readonly List<(string Career, List<string> Ids)> _all = new();
+    internal static TurnedBook Read(string s)
+    {
+        var b = new TurnedBook();
+        foreach (var line in (s ?? "").Split('\n')) { var f = line.TrimEnd('\r').Split('\t'); if (f.Length > 1 && f[0] != "" && f[0][0] != '#') b.Put(f[0], f.Skip(1)); }
+        return b;
+    }
+    internal IReadOnlyList<string> Of(string career) => _all.Find(x => x.Career == career).Ids ?? (IReadOnlyList<string>)Array.Empty<string>();
+    internal void Put(string career, IEnumerable<string> ids)
+    {
+        if (career == "") return;
+        _all.RemoveAll(x => x.Career == career); var l = ids.Where(i => i != "").Distinct().ToList();
+        if (l.Count > 0) _all.Add((career, l)); if (_all.Count > Most) _all.RemoveAt(0);
+    }
+    internal string Write() => string.Concat(_all.Select(x => x.Career + "\t" + string.Join("\t", x.Ids) + "\n"));
 }

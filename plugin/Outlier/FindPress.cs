@@ -36,7 +36,7 @@ internal static class FindPress
             case "mine": q.Mine++; return Did.Changed;
             case "settle": return q.Settled.Add(of) ? Did.Changed : Did.None;
             case "no":
-                if (of == "") return Did.None; if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
+                if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
                 // the next one in the list takes the place
                 if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { int at = q.Order.IndexOf(of); v.Sel = at >= 0 && at + 1 < q.Order.Count ? q.Order[at + 1] : ""; }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;

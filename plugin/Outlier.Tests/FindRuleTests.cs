@@ -216,4 +216,56 @@ public class FindRuleTests
             Assert.InRange(f.Count + a.Count, 1, 3); Assert.True(a.Count <= 1);
         }
     }
+
+    // ---- what FM's words come to
+
+    [Theory]
+    [InlineData("Very interested", 1)] [InlineData("Would be keen to join", 1)] [InlineData("Likely", 1)]
+    [InlineData("Might be interested", 0)] [InlineData("Would need persuading", 0)] [InlineData("Slightly interested", 0)]
+    [InlineData("Not interested", -1)] [InlineData("Unlikely to join", -1)] [InlineData("No interest", -1)]
+    [InlineData("", null)] [InlineData("Unknown", null)] [InlineData("N/A", null)]
+    public void WhetherSomeoneWouldCome(string s, int? want) => Assert.Equal(want, FindRule.Joins(s));
+
+    [Theory]
+    [InlineData(false, "", 1)] [InlineData(true, "", 0)] [InlineData(null, "", 0)] [InlineData(true, "Unlikely", -1)] [InlineData(true, "Likely", 1)] [InlineData(true, "Not required", 1)]
+    [InlineData(true, "Uncertain", 0)] [InlineData(true, "Not eligible", -1)] [InlineData(true, "Eligible", 1)] [InlineData(true, "20%", -1)] [InlineData(true, "75%", 1)] [InlineData(true, "50%", 0)]
+    public void TheWorkPermit(bool? needed, string s, int want) => Assert.Equal(want, FindRule.Allowed(needed, s));
+
+    [Theory]
+    [InlineData("Transfer Listed", "", true, false)] [InlineData("Listed For Loan", "", false, true)] [InlineData("Available For Transfer", "Available For Loan", true, true)]
+    [InlineData("Not For Sale", "Not Available For Loan", false, false)] [InlineData("Not Set", "", false, false)] [InlineData("", "", false, false)] [InlineData("Listed For Transfer Or Loan", "", true, true)]
+    public void WhetherTheClubOffersThem(string a, string b, bool sale, bool loan) => Assert.Equal((sale, loan), FindRule.Offered(a, b));
+
+    [Fact]
+    public void WhereTheElevenStand()
+    {
+        var needs = new[] { "GK", "DC", "DL", "WBR", "MC", "ST" }.Select(k => new Need { Mask = Posn.Named(k).Mask, At = Posn.Named(k) }).ToList();
+        // a goalkeeper; a centre-back; a right-back who is one only without the ball; a winger nobody has a place for: the nearest
+        Assert.Equal(new[] { 0, 1, 3, 2, -1 }, FindRule.Stand(needs, new[] { (1, 1), (16, 16), (2048, 32), (4096, 512), (0, 0) }));
+    }
+
+    [Theory]
+    [InlineData("Centre-Back-BallPlaying", "Centre back ball playing")] [InlineData("OPCentralDefender-Stopping", "Central defender stopping")] [InlineData(null, "")]
+    public void ARoleByItsPicture(string file, string want) => Assert.Equal(want, FindRule.Plain(file));
+
+    [Fact]
+    public void WhoWasTurnedDownIsKeptByCareer()
+    {
+        var b = TurnedBook.Read("# who\nA\tl:1\tl:2\nB\tl:1\r\n\n");
+        Assert.Equal(new[] { "l:1", "l:2" }, b.Of("A")); Assert.Equal(new[] { "l:1" }, b.Of("B")); Assert.Empty(b.Of("C"));
+        b.Put("A", new[] { "l:3", "l:3", "" }); b.Put("B", Array.Empty<string>()); b.Put("", new[] { "l:9" });
+        Assert.Equal("A\tl:3\n", b.Write()); Assert.Equal(new[] { "l:3" }, TurnedBook.Read(b.Write()).Of("A"));
+        for (int i = 0; i < 30; i++) b.Put("c" + i, new[] { "x" });
+        Assert.Empty(b.Of("A")); Assert.Equal(20, b.Write().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    [Fact]
+    public void FmsOwnListCountsAsTurnedDownUntilTakenBack()
+    {
+        var p = P("A B", 3); p.Id = "l:7"; var (f, n, v) = Club(p); var r = new RecruitView { Pos = n.At.Key };
+        r.Find.Fms.Add("l:7"); v.Fms.Add("l:7");
+        Assert.True((FindRule.Outs(p, v, f.Purse, f.Told) & Cut.Turned) != 0);
+        Assert.True(FindPress.Do(r, "no", "l:7").HasFlag(FindPress.Did.Turned)); Assert.False(r.Find.No("l:7"));
+        FindPress.Do(r, "no", "l:7"); Assert.True(r.Find.No("l:7")); Assert.Contains("l:7", r.Find.Turned);
+    }
 }

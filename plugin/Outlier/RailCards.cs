@@ -51,7 +51,7 @@ internal sealed class RailFacts
     public int Pros = -1, Cons = -1;
     public int Ready = -1, IntakeDays = -1; public (int Year, int Month, int Day) Intake; public double IntakeLevel = double.NaN; public string IntakeWord = "";
     public bool FoundIn, FocusIn, ScoutsIn, DealsIn;               // the recruitment pages' own reading is in
-    public int Found, ByScouts, ByFocus, ByShortlist, ByData, Focuses, Struggling, Scouts, ToAnswer;
+    public int Found, ByScouts, Focuses, Struggling, Scouts, ToAnswer;
     public int Shortlist = -1, ShortlistEnding = -1;
     public string Window = "";
     public int Ending = -1; public readonly List<string> EndingNames = new();
@@ -77,8 +77,7 @@ internal sealed class RailFacts
     {
         if (r == null) return;
         FoundIn = r.FoundIn; FocusIn = r.HuntsIn; ScoutsIn = r.ScoutsIn; DealsIn = r.DealsIn; Window = r.Purse.Window;
-        int Of(By by) => r.Found.Count(p => (p.By & by) != 0);
-        Found = r.Found.Count; ByScouts = Of(By.Scouts); ByFocus = Of(By.Focus); ByShortlist = Of(By.Shortlist); ByData = Of(By.Data);
+        Found = r.Found.Count(p => p.By != By.Data); ByScouts = r.Found.Count(p => (p.By & (By.Scouts | By.Focus)) != 0);      // not the picked leagues' best: how many of those there are goes by how far they have been looked through
         Focuses = r.Hunts.Count(h => !h.Done); Struggling = r.Hunts.Count(h => !h.Done && h.Struggling); Scouts = r.Scouts.Count; ToAnswer = r.Deals.Count(RecruitRule.Waits);
         EndingNames.Clear();
         if (r.OwnIn && r.Today.Year > 0)
@@ -111,7 +110,7 @@ internal static class RailCards
     {
         ("PortalButton", "Home"), ("OlrMessagesButton", "Messages"), ("OlrFixturesButton", "Fixtures"), ("OlrCompetitionsButton", "Competitions"), ("OlrNewsButton", "News"),
         ("SquadButton", "Squad"), ("ClubTacticsButton", "Tactics"), ("TrainingButton", "Training"), ("OlrDataHubButton", "DataHub"), ("OlrYouthButton", "Youth"),
-        ("RecruitmentButton", "Targets"), ("OlrPlayersButton", "Players"), ("OlrScoutingButton", "Scouting"), ("OlrPlannerButton", "Planner"), ("OlrTransfersButton", "Transfers"),
+        ("RecruitmentButton", "Scouting"), ("OlrPlayersButton", "Players"), ("OlrPlannerButton", "Planner"), ("OlrTransfersButton", "Transfers"),
         ("ClubButton", "Club"), ("OlrFinancesButton", "Finances"), ("OlrStaffButton", "Staff"), ("OlrCareerButton", "Career"),
     };
 
@@ -183,24 +182,21 @@ internal static class RailCards
                 if (f.IntakeDays >= 0) c.Say("Next intake", List(Day(f.Intake), f.IntakeDays switch { 0 => "today", 1 => "tomorrow", _ => $"in {f.IntakeDays} days" }));
                 c.Say("Intake quality", f.IntakeWord, Intake(f.IntakeLevel));
                 break;
-            case "Targets":
-                Is("Recruitment targets", "Shortlist", "Not Interested");
-                if (!f.FoundIn) { if (f.Shortlist > 0) c.Say("Shortlisted", N(f.Shortlist)); break; }
-                c.Figure = f.Found == 0 ? "None found" : Many(f.Found, "player") + " found";
-                if (f.ByScouts > 0) c.Say("By your scouts", N(f.ByScouts));
-                if (f.ByFocus > 0) c.Say("By recruitment focuses", N(f.ByFocus));
-                if (f.ByShortlist > 0) c.Say("Shortlisted", N(f.ByShortlist));
-                if (f.ByData > 0) c.Say("From the data", N(f.ByData));
-                break;
             case "Players":
                 Is("Search all known players");
                 Window(c, f);
                 break;
             case "Scouting":
-                Is("Scouts and recruitment focuses", "Scout Reports", "Recruitment Focus", "Assignments", "Scouting Range", "Priorities");
-                if (Cash(f.Scouting, f.Sign) is { Length: > 0 } left) c.Figure = left + " left to spend";
+                Is("Find players for a position, compare them, and what your scouts are doing", "Recruitment Focus", "Assignments", "Scouting Range", "Shortlist");
+                if (f.FoundIn)
+                {
+                    c.Figure = f.Found == 0 ? "None found" : Many(f.Found, "player") + " found";
+                    if (f.ByScouts > 0) c.Say("By your scouts", N(f.ByScouts));
+                }
+                if (f.Shortlist > 0) c.Say("Shortlisted", N(f.Shortlist));
                 Focuses(c, f);
                 if (f.ScoutsIn) c.Say("Scouts", f.Scouts == 0 ? "None" : N(f.Scouts), f.Scouts == 0 ? RailTone.Look : RailTone.None);
+                if (Cash(f.Scouting, f.Sign) is { Length: > 0 } left) c.Say("Scouting budget left", left);
                 break;
             case "Planner":
                 Is("Depth in every position, now and in later seasons", "Best XI", "Contracts", "Squad Depth");
@@ -254,7 +250,7 @@ internal static class RailCards
         [4045698048] = ("Youth", ""), [305880064] = ("Training", ""), [3173313024] = ("Players", ""), [3689735168] = ("Planner", ""), [1361953024] = ("Transfers", ""), [1204137728] = ("Staff", ""),
         [5585921] = ("Finances", ""),
         [3146487296] = ("Club", "News from your club's website"), [3954349056] = ("Competitions", "League stages"),
-        [811968000] = ("Targets", "Shortlisted players and staff"), [3400157696] = ("Staff", "Available staff"),
+        [811968000] = ("Scouting", "Shortlisted players and staff"), [3400157696] = ("Staff", "Available staff"),
         [1208069888] = ("Fixtures", "Matches, training and deadlines by day"), [1786106624] = ("Scouting", "Your recruitment focuses"),
         [3638344704] = ("Scouting", "Players your scouts have reported on"), [2263778048] = ("Tactics", "Set piece routines and takers"),
         [3849794560] = ("Transfers", "Players other clubs are offering"), [3291442688] = ("Transfers", "Players offered out and clubs' requirements"),

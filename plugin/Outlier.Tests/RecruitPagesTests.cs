@@ -78,26 +78,23 @@ public class RecruitPagesTests
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));
     }
 
-    // The owner's 0.10.23 picture: four buttons in one row, of three kinds. One size, one line, and nothing on them but their words
+    // The owner's 0.10.23 picture showed buttons of three kinds beside each other. Under a player in Find Players: two rows of two, one size
     [Theory, MemberData(nameof(Sizes))]
-    public void The_buttons_under_a_target_are_one_row(float w, float h)
+    public void The_buttons_under_a_player_are_of_one_size(float w, float h)
     {
         int rows = 0;
-        foreach (var (name, page) in Recruits.Pages(w, h))
+        foreach (var (name, page) in Finds.Pages(w, h))
         {
-            var judge = page.Kids.FirstOrDefault(k => k.Key == "judge");
-            var row = judge?.Kids?.Where(b => b.Act != null && (b.Act.Id is 0 or RecruitDraw.Do.Offer or RecruitDraw.Do.Scout or RecruitDraw.Do.StopScout or RecruitDraw.Do.Plan)).OrderBy(b => b.X).ToList();
-            if (row == null || row.Count == 0) continue;
+            var t = page.Kids.FirstOrDefault(k => k.Key == "case"); var line = t?.Kids?.Where(b => b.H == 1 && b.W == t.W - 2 && b.Y > 200).OrderBy(b => b.Y).LastOrDefault(); if (line == null) continue;
+            var all = t.Kids.Where(b => b.Y > line.Y && (b.Act != null || b.Do != null)).OrderBy(b => b.Y).ThenBy(b => b.X).ToList(); if (!all.Exists(b => b.Act?.Id == RecruitDraw.Do.Offer)) continue;
             rows++;
-            Assert.Equal(4, row.Count);
-            Assert.Equal(new[] { "Make Offer", row[1].Act.Id == RecruitDraw.Do.Scout ? "Scout" : "Stop Scouting", "Add to Plan", "Actions" }, row.Select(b => b.Act.Text));
-            Assert.Single(row.Select(b => (b.Y, b.H)).Distinct());
-            Assert.True(row.Max(b => b.W) - row.Min(b => b.W) < 4, name);
-            for (int i = 1; i < row.Count; i++) Assert.Equal(8.0, row[i].X - row[i - 1].X - row[i - 1].W, 1);
-            foreach (var b in row)
+            Assert.Equal(4, all.Count); Assert.Equal("Make Offer", all[0].Act.Text); Assert.Contains(all[2].Act.Id, new[] { RecruitDraw.Do.Shortlist, RecruitDraw.Do.OffShortlist });
+            Assert.Single(all.Select(b => (b.W, b.H)).Distinct()); Assert.Equal(all[0].Y, all[1].Y); Assert.Equal(all[2].Y, all[3].Y); Assert.Equal(all[0].X, all[2].X); Assert.Equal(all[1].X, all[3].X);
+            Assert.Equal(9.0, all[1].X - all[0].X - all[0].W, 1); Assert.Equal(9.0, all[2].Y - all[0].Y - all[0].H, 1); Assert.True(all[3].Y + all[3].H < t.H - 6, name);
+            foreach (var b in all.Where(b => b.Act != null))
             {
                 Assert.Null(b.Kids); Assert.Null(b.Text); Assert.Null(b.Art); Assert.Null(b.Icon);
-                Assert.DoesNotContain(judge.Kids, o => !ReferenceEquals(o, b) && o.X < b.X + b.W && o.X + o.W > b.X && o.Y < b.Y + b.H && o.Y + o.H > b.Y);
+                Assert.DoesNotContain(t.Kids, o => !ReferenceEquals(o, b) && o.X < b.X + b.W && o.X + o.W > b.X && o.Y < b.Y + b.H && o.Y + o.H > b.Y);
             }
         }
         Assert.True(rows > 0);
@@ -127,19 +124,6 @@ public class RecruitPagesTests
         }
         Assert.True(icons > 10);
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(30)));
-    }
-
-    [Fact]
-    public void The_chosen_player_does_not_change_the_list()
-    {
-        // choosing another player must not make the list anew: only the plot and the judgement change
-        var f = Recruits.Full();
-        var a = TargetsPlan.Build(f, new RecruitView { Pos = "DM", Sel = f.Of("DM").Targets[0].Id }, 2061, 889);
-        var b = TargetsPlan.Build(f, new RecruitView { Pos = "DM", Sel = f.Of("DM").Targets[1].Id }, 2061, 889);
-        string Say(Bx p, string key) => string.Join("|", All(p.Kids.First(k => k.Key == key), 0, 0, "").Select(q => $"{q.X},{q.Y},{q.B.W},{q.B.H},{q.B.Text},{q.B.Fill}"));
-        Assert.NotEqual(a.Pick, b.Pick);
-        Assert.Equal(Say(a, "list"), Say(b, "list"));
-        Assert.NotEqual(Say(a, "judge"), Say(b, "judge"));
     }
 
     [Fact]

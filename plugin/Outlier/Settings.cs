@@ -62,7 +62,7 @@ internal static class Settings
         new("ContractsTimeline", "Outlier's wage timeline on Recruitment > Contracts: each player's wage this season and the next four, the season their contract ends, and the wage bill against the club's wage budget. Two chips switch between it and FM's table. Off: FM's table only.", "contracts"),   // 0.10.1 (WTS idea 13)
         new("TransferHistory", "Recruitment > Transfers > Transfer History as three lists: arrivals, players sold and released, and players out on loan, each sorted by its headings, with the season's balance and profit on sales. Off: FM's two lists.", "transferhistory"),
         new("ManagerProfile", "A manager's profile, your own and every other manager's: the header's space used for the job and contract, the record, and how the club stands; and under it every attribute, with a list of roles to look at them for, playing style, tendencies, transfers, hall of fame, career and honours on one page. Off: FM's pages.", "managerpage"),   // 0.10.15
-        new("Recruitment", "Recruitment > Targets, Scouting and Transfers as Outlier's pages: the positions that need a player and who was found for them, the scouts' reports, and what your deals do to the budgets. FM's own page is a click away on each. On screens narrower than 21:9, or off: FM's pages.", "recruit"),
+        new("Recruitment", "Recruitment > Scouting and Transfers as Outlier's pages: Find Players (who fits a position, from your scouts, your shortlist and the leagues you picked, with the reasons for and against), Compare and Scouts, and what your deals do to the budgets. FM's own page is a click away on each. On screens narrower than 21:9, or off: FM's pages.", "recruit"),
         new("ConfirmAnswers", "On the transfer offers page: Reject, Withdraw and Call Off ask for a second press (Confirm) before the answer goes to FM; Accept goes on the first. Off: the first press sends every answer."),   // 0.13
         new("Feedback", "Club > Club Vision > Performance Feedback as Outlier's page: on each of its five tabs what the board and the supporters say side by side, every deal and every match with both grades, and the players as the supporters see them. On screens narrower than 21:9, for another team, or off: FM's page.", "feedback"),   // 0.12
         new("RecruitmentData", "Recruitment > Player Database: a switch beside FM's Edit Search to Outlier's data list: the players of up to twenty leagues with a data score and per-90 figures, coloured by percentile among their position in their own league, with a player's pizza, similar players and a comparison beside it. Its leagues are read ahead in the background. Off: FM's page only, nothing read ahead.", "recruitdata"),   // 0.10.15
@@ -244,6 +244,9 @@ internal static class Settings
         var leagues = cfg.Bind("Recruitment", "Leagues", "", "The leagues the data list on Recruitment > Player Database shows, as last ticked in its Leagues menu: their names with ; between them. Empty: your own league.");
         RecruitStore.Choice = leagues.Value ?? "";
         RecruitStore.Keep = s => { if (leagues.Value != s) leagues.Value = s; };
+        // after 0.55: what Find Players looks for, as last chosen on the page
+        var find = cfg.Bind("Recruitment", "Find", "", "What Recruitment > Scouting was last set to look for: the purpose (want), how much each kind of evidence counts (w), where players come from, who is left out and buy or loan. Written by the page; empty: as it comes.");
+        RecruitPages.Kept(find.Value); RecruitPages.Store = s => { if (find.Value != s) find.Value = s; };
         if (string.Equals(list.Value?.Trim(), RecruitData.Trying, StringComparison.OrdinalIgnoreCase))
         {
             list.Value = "database";

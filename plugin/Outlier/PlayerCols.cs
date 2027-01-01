@@ -60,7 +60,16 @@ internal static class PlayerCols
         (Physical, "Acceleration:Acc|Agility:Agi|Balance:Bal|Jumping Reach:Jum|Natural Fitness:Nat|Pace:Pac|Stamina:Sta|Strength:Str"),
         (Keeping, "Aerial Reach:Aer|Command of Area:Cmd|Communication:Com|Eccentricity:Ecc|Handling:Han|Kicking:Kic|One on Ones:1v1|Punching:Pun|Reflexes:Ref|Rushing Out:TRO|Throwing:Thr"),
     };
-    private static string Fm(string name) => "Attribute" + name switch { "Off the Ball" => "Movement", "Punching" => "TendencyToPunch", "One on Ones" => "OneOnOnes", "Command of Area" => "CommandOfArea", _ => name.Replace(" ", "") };
+    // An attribute of ours by FM's name for it, which spells some of them another way ("Off The Ball"); null: none of them
+    internal static string Like(string fm)
+    {
+        static string Bare(string x) => new string((x ?? "").Where(char.IsLetter).ToArray()).ToLowerInvariant();
+        string b = Bare(fm); if (b == "") return null;
+        _like ??= Attributes.SelectMany(g => g.Of.Split('|').Select(x => x.Split(':')[0])).ToDictionary(Bare);
+        return _like.TryGetValue(b, out string n) ? n : b switch { "rushingouttendency" => "Rushing Out", "punchingtendency" => "Punching", "gkrushingout" => "Rushing Out", _ => null };
+    }
+    private static Dictionary<string, string> _like;
+    internal static string Fm(string name) => "Attribute" + name switch { "Off the Ball" => "Movement", "Punching" => "TendencyToPunch", "One on Ones" => "OneOnOnes", "Command of Area" => "CommandOfArea", _ => name.Replace(" ", "") };
 
     private static string Of(string key) => key switch
     {

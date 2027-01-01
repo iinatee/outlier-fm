@@ -29,7 +29,7 @@ internal sealed class Prospect
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
     public readonly List<Named> Clubs = new();                     // the clubs after the player, as far as FM names them
     public object Tag;                                             // FM's player, for RecruitRead
-    public readonly Depth More = new();                             // Find Players: what is asked only of those near the top (FindRead)
+    public Depth More = new();                                      // Find Players: what is asked only of those near the top (FindRead)
     public readonly List<Hunt> Hunts = new();                      // the focuses that found the player
     public bool Free;                                              // no club
     public string NoData = "";                                     // why there is no score: RecruitRule.Reading, NoLeague, or nothing (the minutes say it)
@@ -128,10 +128,7 @@ internal sealed class Recruiting
 internal sealed class RecruitView
 {
     public string Pos = "", Sel = "";                              // the position, the player (Id)
-    public By From = By.None;                                      // None: all
-    public int Against;                                            // which of ours the pizza is over
-    public bool ByStars;                                           // the plot's scale
-    public ColumnBook Cols = new(); public ColPick Pick = new(); public string Sort = "";       public ColPick PickOf = new(); public string SortOf = "";      // PickOf, SortOf: those of the reports on Scouting. the columns of the list on Targets, their menu, and what it goes by (""; as found)
+    public ColumnBook Cols = new(); public ColPick Pick = new();   // the columns of the list on Find Players, and the menu of them
     public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;           // what stands under a column of any player (ColumnRead)
     public readonly FindView Find = new();
     public string Offer = "", Show = "";                           // Deals: the offer (Id), and which are listed: all, "need", "in", "out"

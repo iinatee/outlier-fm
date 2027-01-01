@@ -71,6 +71,50 @@ internal static class FindRule
         return (p.Now.Known ? 30 : 0) + (p.Could.Known ? 10 : 0) + (keys.Length == 0 ? 0 : 60.0 * n / keys.Length);
     }
 
+    // ---- what FM's words come to -----------------------------------------------------------------------------------------------------------
+
+    private static bool Has(string s, params string[] any) => any.Any(a => s.Contains(a, StringComparison.OrdinalIgnoreCase));
+    // Would someone come: 1 yes, 0 perhaps, -1 no; null: nothing that says so
+    internal static int? Joins(string s)
+    {
+        s = (s ?? "").Trim();
+        if (s == "" || !Has(s, "interest", "likely", "keen", "willing", "join", "consider", "persuad", "convinc", "reluctan", "refus", "reject")) return null;
+        if (Has(s, "unknown", "not known")) return null;
+        if (Has(s, "not interested", "no interest", "unlikely", "uninterested", "disinterested", "not be interested", "not keen", "unwilling", "refus", "reject", "wouldn", "would not")) return -1;
+        return Has(s, "might", "may ", "could", "some interest", "persuad", "convinc", "reluctan", "unsure", "slight", "consider", "limited") ? 0 : 1;
+    }
+    // The work permit: 1 granted or not needed, -1 unlikely, 0 neither or not known
+    internal static int Allowed(bool? needed, string s)
+    {
+        if (needed == false) return 1;
+        s = (s ?? "").Trim(); if (s == "") return 0;
+        if (s.IndexOf('%') is > 0 and var at && double.TryParse(new string(s.Substring(0, at).Where(c => char.IsDigit(c) || c == '.').ToArray()), NumberStyles.Float, Inv, out double n)) return n < 40 ? -1 : n >= 60 ? 1 : 0;
+        if (Has(s, "not needed", "not required", "granted", "guarantee", "no permit needed")) return 1;
+        if (Has(s, "unlikely", "no chance", "not eligible", "ineligible", "impossible", "slim", "poor", "very low", "refus", "reject", "none")) return -1;
+        return Has(s, "likely", "certain", "good", "excellent", "high", "eligible") && !Has(s, "uncertain") ? 1 : 0;
+    }
+    // Whether the club offers the player, in the two states FM has: for a transfer, and for a loan
+    internal static (bool Sale, bool Loan) Offered(string status, string loan)
+    {
+        static bool Yes(string s) => Has(s, "listed", "available", "wanted away", "surplus") && !Has(s, "not listed", "unlisted", "not available", "unavailable", "not for");
+        status ??= ""; loan ??= ""; bool both = Yes(status);
+        return (both && !(Has(status, "loan") && !Has(status, "transfer", "sale")), both && Has(status, "loan") || Yes(loan));
+    }
+    // Which of our positions each of the eleven is in: by where they stand with the ball, without it, then whichever is nearest. -1: none
+    internal static int[] Stand(List<Need> needs, IReadOnlyList<(int With, int Without)> eleven) => eleven.Select(e =>
+    {
+        int i = needs.FindIndex(n => (n.At.Mask & e.With) != 0); if (i < 0) i = needs.FindIndex(n => (n.At.Mask & e.Without) != 0);
+        return i >= 0 ? i : Posn.Nearest(needs, e.With != 0 ? e.With : e.Without) is { } near ? needs.IndexOf(near) : -1;
+    }).ToArray();
+    // FM's role by the picture it has for it ("Centre-Back-BallPlaying", "OPCentralDefender-Stopping"), where it gives no name
+    internal static string Plain(string file)
+    {
+        if (string.IsNullOrEmpty(file)) return "";
+        string s = file.StartsWith("OP", StringComparison.Ordinal) ? file.Substring(2) : file;
+        s = System.Text.RegularExpressions.Regex.Replace(s.Replace('-', ' '), "(?<=[a-z])(?=[A-Z])", " "); s = System.Text.RegularExpressions.Regex.Replace(s, " +", " ").Trim().ToLowerInvariant();
+        return s == "" ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
+    }
+
     // ---- where from, and who is left out ------------------------------------------------------------------------------------------------
 
     internal static double Fee(Prospect p) => p.Free ? 0 : double.IsNaN(p.Lo) ? p.Hi : p.Lo;
@@ -93,7 +137,7 @@ internal static class FindRule
         if (d.Back > LongOut || (told & Told.Back) == 0 && p.Injured) c |= Cut.Hurt;
         if (d.Allowed < 0) c |= Cut.Permit;
         if (d.Joins < 0) c |= Cut.Joins;
-        if (v.Turned.Contains(p.Id)) c |= Cut.Turned;
+        if (v.No(p.Id)) c |= Cut.Turned;
         return c;
     }
     // What can be left out, as far as FM answers it
@@ -307,7 +351,7 @@ internal static class FindRule
     internal const int NewFor = 30;                                // days a report waits to be decided on
     // The scouts' reports nobody has decided on, where we need someone most and best first
     internal static List<(Need N, Prospect P)> News(Recruiting f, FindView v) => f.Needs.SelectMany(n => n.Targets.Select(p => (N: n, P: p)))
-        .Where(q => (q.P.By & (By.Scouts | By.Focus)) != 0 && (q.P.Grade != "" || q.P.Now.Known) && (q.P.Days is >= 0 and <= NewFor || q.P.Days < 0 && q.P.Grade != "") && !q.P.Listed && !v.Settled.Contains(q.P.Id) && !v.Turned.Contains(q.P.Id)).ToList();
+        .Where(q => (q.P.By & (By.Scouts | By.Focus)) != 0 && (q.P.Grade != "" || q.P.Now.Known) && (q.P.Days is >= 0 and <= NewFor || q.P.Days < 0 && q.P.Grade != "") && !q.P.Listed && !v.Settled.Contains(q.P.Id) && !v.No(q.P.Id)).ToList();
     internal static int Free(Recruiting f) => f.Scouts.Count(s => RecruitRule.Work(f, s).State == 0);
     internal static List<(Need N, Prospect P)> Watched(Recruiting f) => f.Needs.SelectMany(n => n.Targets.Where(p => p.Scouted).Select(p => (n, p))).ToList();
 

@@ -12,8 +12,7 @@ namespace Outlier;
 internal static class RecruitRule
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    internal const int MostData = 6;            // targets the data puts forward a position
-    private const int DataFrom = 65;            // a data score worth a look: better than about two in three of the position in the league (55 on the scale before 0.13)
+    internal const int MostData = 6;            // of the picked leagues in the first reading, a position (FindRead asks about more of them)
 
     // ---- words -----------------------------------------------------------------------------------------------------------------
 
@@ -199,6 +198,8 @@ internal static class RecruitRule
         var was = f.Found.Find(o => Same(o, p));
         if (was == null) { f.Found.Add(p); return p; }
         was.By |= p.By;
+        foreach (var h in p.Hunts) if (!was.Hunts.Contains(h)) was.Hunts.Add(h);
+        was.Free |= p.Free;
         if (!was.HasData && p.HasData) { was.Score = p.Score; was.Pct = p.Pct; was.W = p.W; was.Peers = p.Peers; was.League = p.League; was.Mins = p.Mins; was.Group = p.Group; }
         if (was.Grade == "") { was.Grade = p.Grade; was.Days = p.Days; }
         if (double.IsNaN(was.Value)) { was.Lo = p.Lo; was.Hi = p.Hi; was.ValueText = p.ValueText; }
@@ -221,9 +222,7 @@ internal static class RecruitRule
         foreach (var n in f.Needs)
         {
             var order = n.Targets.Select(p => (P: p, V: Worthiness(n, p))).OrderByDescending(x => x.V).ThenBy(x => x.P.P.Name, StringComparer.Ordinal).ToList();
-            n.Targets.Clear();
-            int data = 0;
-            foreach (var (p, _) in order) if (p.By != By.Data || ++data <= MostData) n.Targets.Add(p);
+            n.Targets.Clear(); n.Targets.AddRange(order.Select(x => x.P));
         }
     }
 
@@ -239,14 +238,6 @@ internal static class RecruitRule
         return of > 0 ? sum / of + (p.By.HasFlag(By.Shortlist) ? 0.05 : 0) : p.By.HasFlag(By.Shortlist) ? 0.3 : 0;
     }
     internal static int GradeAt(this Prospect p) => TransferPlan.GradeAt(p.Grade);
-
-    // Whether the data puts someone forward: good enough, and better than the middle of ours of the position
-    internal static bool Forward(Need n, Prospect p)
-    {
-        if (p.Score < DataFrom) return false;
-        var ours = n.Own.Where(o => o.HasData && !o.LoanOut).Select(o => o.Score).OrderBy(v => v).ToList();
-        return ours.Count == 0 || p.Score > ours[ours.Count / 2];
-    }
 
     internal static readonly (By By, string Name, uint Ink)[] Sources =
     {

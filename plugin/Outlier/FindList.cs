@@ -16,7 +16,7 @@ internal static partial class FindPlan
     {
         C("name", "Player", "", 290, 250, -1, PlayerCols.Player, 1, most: 460), C("age", "Age", "", 40, 32, 1, PlayerCols.Player, low: true), C("ability", "Ability now and in time", "Ability", 104, 84, -1, PlayerCols.Ability, tells: "What your scouts and coaches say, and in outline what they may become"),
         C("role", "Role average", "Role", 76, 62, 1, PlayerCols.Ability, tells: "The attributes the role needs, as an average out of 20"), C("score", "Data score", "Statistics", 84, 72, 1, PlayerCols.Ability, tells: "The data score, out of 100, in the player\u2019s own league"), C("price", "Value, wage", "", 148, 136, 1, PlayerCols.Contract, low: true),
-    }.Concat(TargetsPlan.Own.Where(c => c.Key is not ("found" or "value")).Select(c => c.Key == "club" ? c.As_(150, 120) : c)).Concat(PlayerCols.Right));
+    }.Concat(RecruitCols.Own.Where(c => c.Key is not ("found" or "value")).Select(c => c.Key == "club" ? c.As_(150, 120) : c)).Concat(PlayerCols.Right));
 
     private const float HeadY = 118, RowsY = HeadY + 24;         // in the panel: the headings, the rows
     private const float GoneH = 42;                               // a row of those left out
@@ -31,7 +31,7 @@ internal static partial class FindPlan
     private static ColVal Of(Recruiting f, RecruitView v, FindRule.Seek s, FindRule.Case c, ListCol col)
     {
         static ColVal N_(double x, string t) => double.IsNaN(x) ? new() : new() { Num = x, Text = t };
-        return col.Key switch { "role" => N_(c.Role, c.Role.ToString("0.0", Inv)), "price" => N_(FindRule.Fee(c.P), Worth(c.P)), _ => TargetsPlan.Of(f, v, s.N, c.P, col) };
+        return col.Key switch { "role" => N_(c.Role, c.Role.ToString("0.0", Inv)), "price" => N_(FindRule.Fee(c.P), Worth(c.P)), _ => RecruitCols.Of(f, v, s.N, c.P, col) };
     }
 
     private static void List(Bx page, Recruiting f, RecruitView v, FindRule.Seek s, List<FindRule.Case> list, float w, float x, float y, float mw, float body)
@@ -104,7 +104,7 @@ internal static partial class FindPlan
                 case "price":
                     string worth = Worth(p); if (worth == "") Unknown(r, x, m - 10, cw, 1); else { float z = 14.5f; while (z > 12 && Wide(worth, z, true) * 0.9f > cw) z -= 0.5f; T(r, x, m - 21, cw, worth, z, Dear(p, f, v.Find) ? Olr.BadText : White, true, 1); }
                     if (Pay(p, f) is { Length: > 0 } pay) T(r, x, m + 2, cw, $"{pay} {f.Purse.Per}".Trim(), 13, Soft, false, 1); break;
-                default: TargetsPlan.Cells(r, f, v, s.N, p, new List<ColAt> { new(q.C, x, cw) }, m); break;
+                default: RecruitCols.Cells(r, f, v, s.N, p, new List<ColAt> { new(q.C, x, cw) }, m); break;
             }
         }
         // why, and who found the player
@@ -158,7 +158,7 @@ internal static partial class FindPlan
         // the attributes the role needs, where there is room for them
         if (foot - 10 - at > 74 && (p.More.In || p.Ours) && s.Keys.Length > 0) Keys(t, s, p, px, at + 12, inner, foot - 10 - at - 12);
 
-        t.Add(new Bx { X = 0, Y = foot, W = iw, H = 1, Fill = Olr.Rule }); float bw = (inner - 9) / 2, by1 = foot + 13, by2 = by1 + btn + 9; bool no = v.Find.Turned.Contains(p.Id), with = v.Find.With.Contains(p.Id), full = v.Find.With.Count >= FindRule.MostWith;
+        t.Add(new Bx { X = 0, Y = foot, W = iw, H = 1, Fill = Olr.Rule }); float bw = (inner - 9) / 2, by1 = foot + 13, by2 = by1 + btn + 9; bool no = v.Find.No(p.Id), with = v.Find.With.Contains(p.Id), full = v.Find.With.Count >= FindRule.MostWith;
         Fm(t, px, by1, bw, Do.Offer, p.Tag, "Make Offer", true); if (with || !full) Button(t, px + bw + 9, by1, bw, with ? "Remove from Compare" : "Add to Compare", "with:" + p.Id); else Button(t, px + bw + 9, by1, bw, "Compare Is Full", "tab:compare");
         Fm(t, px, by2, bw, p.Listed ? Do.OffShortlist : Do.Shortlist, p.Tag, p.Listed ? "Remove from Shortlist" : "Shortlist"); Button(t, px + bw + 9, by2, bw, no ? "Look Again" : "Not Interested", "no:" + p.Id);
     }
