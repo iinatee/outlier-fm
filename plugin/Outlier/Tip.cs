@@ -215,6 +215,7 @@ internal static class Tip
     {
         TickHots(pos, ptrPanel);
         bool waits = false;
+        if (Stays(pos, ptrPanel)) return;
 
         foreach (var t in Targets.Values)
         {
@@ -403,6 +404,27 @@ internal static class Tip
         if (!_cardShown) { s.display = DisplayStyle.Flex; _cardShown = true; }
     }
 
+    // A card with something to press in it (StaffCard, 1 Jan 2027) stays while the mouse is on it, and for a moment on its way there. What is under it, or
+    // beside its way, has no tip meanwhile
+    private const float OnTheWay = 1f;
+    private static Info _press;                  // the card that is up, where it can be pressed
+    private static Rect _from;                   // what it was opened from: that may be made again while the card is up
+    private static float _leftAt, _cardX, _cardY;
+    private static bool _again;
+    internal static bool Renewing { get; private set; }          // the same card is asked for again, and not opened anew
+    private static bool Stays(Vector2 pos, IntPtr ptrPanel)
+    {
+        if (_press == null || !_drawnUp) return false;
+        if (_drawnIn.panel is not { } panel || ptrPanel != IntPtr.Zero && panel.Pointer != ptrPanel || _drawn.Where("card") is not { } c) return false;
+        int at = TipRule.Reach(pos.x, pos.y, (_from.xMin, _from.yMin, _from.xMax, _from.yMax), (c.xMin, c.yMin, c.xMax, c.yMax));
+        bool on = _from.Contains(pos) || at == 2; if (on) _leftAt = Time.realtimeSinceStartup;
+        if (at == 0 || !on && Time.realtimeSinceStartup - _leftAt > OnTheWay) return false;
+        if (_again) { Renewing = true; try { ShowDrawn(_press, _shownFor); } finally { Renewing = _again = false; } } else if (_drawn.Busy) _drawn.Pump(2);
+        return true;
+    }
+    // What stands on the card that is up has changed
+    internal static void Renew() { if (_press != null) { _again = true; _gen++; } }
+
     private static ClubView _drawn;
     private static VisualElement _drawnIn;
     private static bool _drawnUp;
@@ -429,15 +451,17 @@ internal static class Tip
         {
             _drawn?.Dispose();
             _drawnIn = info.Into; _drawnUp = false;
-            _drawn = new ClubView("olr-tip-drawn", info.Part, _ => { });
+            _drawn = new ClubView("olr-tip-drawn", info.Part, StaffCard.Pressed);
             _drawnIn.Add(_drawn.Root);
         }
         int key = Key(info);
-        if (key == _shownKey && owner == _shownFor && _drawnUp) { if (_drawn.Busy) _drawn.Pump(2); return; }
+        if (key == _shownKey && owner == _shownFor && _drawnUp && !Renewing) { if (_drawn.Busy) _drawn.Pump(2); return; }
         var card = info.Drawn(); if (card == null) { HideDrawn(); return; }      // not known yet: whoever asked for it says when (Again)
         card.Key ??= "card";
+        if (Renewing) { (card.X, card.Y, card.Solid) = (_cardX, _cardY, true); _drawn.Show(new Bx { Kids = new() { card } }); _drawn.Pump(30); return; }
+        _press = card.Any(b => b.Do != null) ? info : null; card.Solid = _press != null; _from = _ownerEl.worldBound; _leftAt = Time.realtimeSinceStartup; _again = false;
         var on = _drawnIn.WorldToLocal(_ownerEl.worldBound);
-        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height, info.Aside);
+        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height, info.Aside); (_cardX, _cardY) = (card.X, card.Y);
         _drawn.Show(new Bx { Kids = new() { card } });
         _drawn.Pump(30);
         // a tile of the page made again since stands after it
@@ -447,7 +471,7 @@ internal static class Tip
         _drawn.Root.style.display = DisplayStyle.Flex;
         _drawnUp = true; _shownKey = key; _shownFor = owner;
     }
-    private static void HideDrawn() { if (_drawnUp) { _drawn.Root.style.display = DisplayStyle.None; _drawnUp = false; _shownKey = int.MinValue; } }
+    private static void HideDrawn() { _press = null; if (_drawnUp) { _drawn.Root.style.display = DisplayStyle.None; _drawnUp = false; _shownKey = int.MinValue; } }
 
     private static void HideCard() { if (_cardShown) { _card.style.display = DisplayStyle.None; _cardShown = false; _shownKey = int.MinValue; } }
 
