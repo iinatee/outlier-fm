@@ -583,9 +583,9 @@ internal sealed class ClubView
     }
 
     // A row that is lit under the mouse (the history's list of clubs)
-    internal static void Light(List<object> keep, VisualElement e, Color lit)
+    internal static void Light(List<object> keep, VisualElement e, Color lit, Color? rest = null)
     {
-        void Set(bool on) { try { e.style.backgroundColor = on ? lit : new Color(0, 0, 0, 0); } catch { } }
+        void Set(bool on) { try { e.style.backgroundColor = on ? lit : rest ?? new Color(0, 0, 0, 0); } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
         var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);

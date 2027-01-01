@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
+
+The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
+
+- **A role in the heading of Attributes**, yours and other managers'. A press opens the list of FM's 19 jobs for staff in its four kinds, each with a ring for how well it suits them; picking one lights the attributes that count for it. FM's own staff page has such a list, Outlier's page had left it out. It takes the place of "Suitable roles", which named three of them, cut short. The next person starts at their own job again; a Continue leaves the role picked.
+- **FM says what a role needs**: the attributes are asked with the role's own `JobType` as the name `jobtype`, as FM's page does, and those with `AttributeHighlightCategory` 2 count. Asked once a save for each role, when the list is first opened, one role after the other; the one picked goes first. The button never shows a role with another's attributes lit: both change together.
+- **Analysing Data, Physiotherapy and Sports Science** are there too, under "Analysis and medical", for who has them. Names, order and the lit rows are those of the staff pop-up.
+- **You.** FM's page of your own profile has no list of roles. If FM gives none for you, they are those of someone read before, or of your assistant or best coach, without rings.
+- **A national team's scouts, coaches and physios had Outlier's page of a manager** (seen in 0.49.0: a scout of the Netherlands), as FM says `IsManagingNationalTeam` of them too. Their job decides now, and they get FM's page.
+- A button or a picked row keeps its own ground after the mouse has been over it (`ClubView.Light`). "Very Attacking" no longer touches the word beside it at 16:9.
+- Off with `[Views] ManagerProfile`. Log: "managerpage: role". Tests: `ManagerPlanTests`, `tools/manager-bench` (it no longer built; mended). The code before it: c90e6ec.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.

@@ -32,6 +32,10 @@ namespace Outlier;
 // like that is not kept (ManagerPlan.Hollow, Lost): the one from before stays on show and the manager is read again after 20 s,
 // three times at most, and the log says so. Where there is none from before, what did come is shown until then.
 //
+// The attributes are looked at for a role, as on FM's own staff page: their job, or one picked in the list over them (owner 1 Jan 2027,
+// on 0.54.0: "Manager screens should show attributes, and be able to change roles"). FM is asked which attributes a role needs once a
+// save, when the list is first opened (Man.Learn).
+//
 // Read only. On a fault FM's own page is shown. [Views] ManagerProfile.
 internal static class ManagerPage
 {
@@ -84,6 +88,7 @@ internal static class ManagerPage
         try { DropPage(); DropHead(); } catch { }
         foreach (var m in Men) m.Close();
         Men.Clear(); _says = 0;
+        RoleJobs.Clear(); RoleNeeds.Clear(); _roleNotes = _picks = 0;
         AheadAnew();
     }
 
@@ -101,6 +106,7 @@ internal static class ManagerPage
         if (_broken) return;
         try
         {
+            if (Over.Count > 0) { foreach (var x in Over) x.Drop(); Over.Clear(); }
             if (_page == null && _head == null)
             {
                 try { Ahead(now); } catch (Exception e) { _aheadDone = true; Note("not read ahead: " + Hover.FirstLine(e.Message)); }
@@ -248,7 +254,7 @@ internal static class ManagerPage
         }
 
         // What it says stays; FM is no longer listened to.
-        public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); _slow.Clear(); }
+        public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); _slow.Clear(); Unlearn(); }
 
         // The facts to draw from: this reading's once it is in, else an earlier one's.
         public Man Shown => Before != null && (MoreAt < 0 || Blank) ? Before : CoreAt >= 0 ? this : null;
@@ -312,7 +318,7 @@ internal static class ManagerPage
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true) => Ask(from, path, sink, count, () => scoped ? _scope : default);
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, Bindings.Key scope) => Ask(from, path, sink, count, () => scope);
         private void Slow(TypedValue from, string path, Action<TypedValue> sink, Answers count) => Ask(from, path, sink, count, () => default, _slow);
-        private void Ask(TypedValue from, string path, Action<TypedValue> sink, Answers count, Func<Bindings.Key> scope, Queue<Action> queue = null)
+        private void Ask(TypedValue from, string path, Action<TypedValue> sink, Answers count, Func<Bindings.Key> scope, Queue<Action> queue = null, List<(Bindings.Key, Bindings.ValueChangedCallback)> handles = null)
         {
             string kind = path;
             count?.Sent(kind);
@@ -322,11 +328,11 @@ internal static class ManagerPage
                 if (first) { first = false; count?.In(kind); }
                 if (v == null || Closed) return;
                 try { sink(v); } catch (Exception e) { Note($"{path}: {Hover.FirstLine(e.Message)}"); }
-                if (queue == null) Version++;   // the slow ones are looked at when they are all there (Pasts)
+                if (queue == null) Version++;   // the slow ones are looked at when they are all there (Pasts, Learning)
             }
             (queue ?? _ask).Enqueue(() =>
             {
-                try { _handles.Add(Fm.Request(from, path, Came, scope())); }
+                try { (handles ?? _handles).Add(Fm.Request(from, path, Came, scope())); }
                 catch (Exception e) { if (first) { first = false; count?.In(kind); } Note($"{path} not asked: {Hover.FirstLine(e.Message)}"); }
             });
         }
@@ -370,6 +376,12 @@ internal static class ManagerPage
                 else if (!Idle.Take(now, out until)) return;
                 do _ask.Dequeue()(); while (_ask.Count > 0 && Stopwatch.GetTimestamp() < until);
             }
+            // FM says a national team's scout or physio manages it too (0.49.0): what their job is decides
+            if (_nationOnly && !_judged && Flags.All(F.N.ContainsKey))
+            {
+                if (Manages(F) is { } sure) { _judged = true; IsManager = sure; }
+                else if (IsManager == null && now - OpenedAt > JobWait) IsManager = true;
+            }
             // the job itself, else the role of the same name in their list, else the list's first
             if (!_attrs && _job == null && _ask.Count == 0 && _roleJobs.Count > 0 && now - OpenedAt > 0.06f)
                 _job = _roleJobs.OrderBy(x => x.Of.Name != "" && x.Of.Name == F.Text("JobString") ? 0 : 1).First().Job;
@@ -377,6 +389,7 @@ internal static class ManagerPage
             // up on the job before FM had said it), so it counts from the last of them.
             if (!_attrs ? _job != null || _ask.Count == 0 && now - _askedAt > (Hurry ? 0.3f : 2f) : _jobless && _job != null) Abilities();
             if (_ask.Count > 0 || !_attrs) return;
+            Learning(now);
             if (_slow.Count > 0 && Idle.Take(now, out long stop)) do _slow.Dequeue()(); while (_slow.Count > 0 && Stopwatch.GetTimestamp() < stop);
             if (CoreAt < 0)
             {
@@ -388,6 +401,7 @@ internal static class ManagerPage
                 if (_told < 6) { _told++; Note($"{(F.Own ? "you" : "a manager")} read{(Early ? " ahead" : "")} in {(now - OpenedAt) * 1000:0} ms; not answered: {_core.Missing()}"); }
                 return;
             }
+            if (!_rolesSeen) { _rolesSeen = true; if (F.Roles.All(x => x.Name == "")) OtherRoles(); }
             if (!_moreAsked) { _moreAsked = true; More(); return; }
             if (_bestAgain > 0 && now >= _bestAgain) Team(now);
             if (_best != null && F.Eleven == null && _men == null && _best.Settled(now, false, 6f)) TeamDone(now);
@@ -437,7 +451,9 @@ internal static class ManagerPage
                     F.N[flag] = on ? 1 : 0;
                     F.Nation = F.Num("IsManagingNationalTeam") > 0 && !(F.Num("IsManagingClub") > 0) && !(F.Num("IsClubManager") > 0) && !(F.Num("IsCurrentHuman") > 0 && F.Text("FullContract.MainTeam.Name") != "");
                     if (flag == "IsCurrentHuman" && on) F.Own = true;
-                    if (on) IsManager = true; else if (Flags.All(f => F.N.TryGetValue(f, out var x) && x == 0)) IsManager = false;
+                    _nationOnly = F.Num("IsManagingNationalTeam") > 0 && Flags.All(f => f == "IsManagingNationalTeam" || !(F.Num(f) > 0));
+                    if (on && !_nationOnly) { IsManager = true; _judged = true; }
+                    else if (Flags.All(f => F.N.TryGetValue(f, out var x) && x == 0)) IsManager = false;
                 }, _core);
             Req(Src, "JobType", v => { if (_job == null && v.Get() != null) { _job = Fm.Rewrap(v); _keep.Add(_job); } }, _core);
             Req(Src, "Name", v => { Raw = v.AsString() ?? ""; F.T["Name"] = Fm.Text(Raw); if (F.Text("Name") != "") Out.AddPrivate(new[] { F.Text("Name") }); }, _core);
@@ -458,14 +474,14 @@ internal static class ManagerPage
             Fm.Once("game.GameStartDate", v => F.Began = TransferPlan.DateOf(Str(v)));
             Fm.Once("game.CurrentGameDate", v => { F.Today = ContractPlan.GameDate(v?.AsString()); Version++; });
             Tendencies("TendenciesTendsTo", F.Tends); Tendencies("TendenciesTendsNotTo", F.TendsNot);
-            foreach (var kind in new[] { "Managerial", "Coaching", "Scouting", "Medical" })
+            foreach (var kind in Kinds)
                 List($"StaffRoles.{kind}StaffRoles", l => Rows(l, 12, row =>
                 {
-                    var a = new Attr(); F.Roles.Add(a);
-                    Req(row, "JobString", v => a.Name = Str(v), _core);
+                    var a = new Attr { Kind = kind }; F.Roles.Add(a);
+                    Req(row, "JobString", v => { a.Name = Str(v); if (kind != "Managerial" && a.Name != "" && JobFor(a.Name) == null) Req(row, "JobType", x => Met(a, x), null); }, _core);
                     Req(row, "PropertyValue", v => a.Value = Fm.Num(v) ?? double.NaN, _core);
                     // the attributes are asked for a job, as FM's page asks with the role chosen in its list
-                    if (kind == "Managerial") Req(row, "JobType", v => { if (v.Get() == null || _roleJobs.Any(x => x.Of == a)) return; var t = Fm.Rewrap(v); _keep.Add(t); _roleJobs.Add((a, t)); }, _core);
+                    if (kind == "Managerial") Req(row, "JobType", v => { if (v.Get() == null || _roleJobs.Any(x => x.Of == a)) return; var t = Fm.Rewrap(v); _keep.Add(t); _roleJobs.Add((a, t)); Met(a, v); }, _core);
                 }), _core);
             List("StaffHistory", l =>
             {
@@ -524,7 +540,7 @@ internal static class ManagerPage
         {
             _attrs = true; _jobless = _job == null;
             if (_job != null) try { _scope = ScopeWith(_job); } catch { }
-            foreach (var (path, into) in new[] { ("AttributesCoaching", F.Coaching), ("AttributesCoachingMental", F.Mental), ("AttributesCoachingKnowledge", F.Knowledge) })
+            foreach (var (path, into) in new[] { (AttrLists[0], F.Coaching), (AttrLists[1], F.Mental), (AttrLists[2], F.Knowledge), (AttrLists[3], F.Analysis), (AttrLists[4], F.Medical) })
                 List(path, l =>
                 {
                     into.Clear();
@@ -534,9 +550,116 @@ internal static class ManagerPage
                         Req(row, "Name", v => a.Name = Str(v), _core);
                         Req(row, "PropertyValue", v => a.Value = Fm.Num(v) ?? double.NaN, _core);
                         Req(row, "DisplayString", v => a.Text = Str(v), _core);
-                        Req(row, "AttributeHighlightCategory", v => a.Key = Fm.Num(v) == 2, _core);
+                        bool marked = false;
+                        Req(row, "AttributeHighlightCategory", v =>
+                        {
+                            bool counts = Fm.Num(v) == 2;
+                            if (!_learns || !marked) { a.Key = counts; marked = true; }
+                            else if (a.Key != counts && _mixed++ == 0) Note("role: FM changed what it marks for the job while another role was asked about: not taken");
+                        }, _core);
                     });
                 }, _core);
+        }
+
+        // ---- what a role needs ------------------------------------------------------------------------------------------------------
+
+        // FM gives the attributes for a job (the name jobtype beside the ask) and marks those that count for it. Which those are is the same
+        // for everybody: asked once a save for each role, one role after the other, when the list is first opened; the one picked goes first.
+        private sealed class Study { public string Role; public Answers In; public float At; public int Rows, Told; public readonly HashSet<string> Needs = new(); public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(); }
+        private readonly Queue<Action> _study = new();
+        private readonly List<string> _next = new();
+        private readonly HashSet<string> _never = new();   // FM didn't say: not asked again in this reading
+        private Study _on;
+        private bool _learns, _waited, _rolesSeen, _nationOnly, _judged;
+        private int _mixed;
+        private const float StudyCap = 3f, JobWait = 0.35f;
+
+        private void Unlearn() { if (_on != null) Fm.Release(_on.Handles); _on = null; _next.Clear(); _study.Clear(); }
+
+        private void Met(Attr role, TypedValue job)
+        {
+            if (job?.Get() == null) return;
+            if (role.Name == "") _unnamed.Add((role, Fm.Rewrap(job)));
+            else if (JobFor(role.Name) == null) RoleJobs.Add((role.Kind, role.Name, Fm.Rewrap(job)));
+        }
+        private readonly List<(Attr Of, TypedValue Job)> _unnamed = new();   // FM gave the job before its name
+
+        // first: it is picked and waited for
+        public void Learn(string role, bool first)
+        {
+            foreach (var (of, job) in _unnamed.Where(x => x.Of.Name != "")) if (JobFor(of.Name) == null) RoleJobs.Add((of.Kind, of.Name, job));
+            _unnamed.RemoveAll(x => x.Of.Name != "");
+            if (Closed || RoleNeeds.ContainsKey(role) || _never.Contains(role) || JobFor(role) == null) return;
+            if (first) _waited = true;
+            if (_on?.Role == role) return;
+            _next.Remove(role);
+            if (first) _next.Insert(0, role); else _next.Add(role);
+        }
+
+        private void Learning(float now)
+        {
+            if (_on == null)
+            {
+                _next.RemoveAll(RoleNeeds.ContainsKey);
+                if (_next.Count == 0) { _waited = false; return; }
+                string role = _next[0]; _next.RemoveAt(0);
+                Bindings.Key place;
+                try { place = ScopeWith(JobFor(role)); } catch (Exception e) { Note($"role {role}: {Hover.FirstLine(e.Message)}"); return; }
+                _learns = true;
+                var s = _on = new Study { Role = role, In = new Answers("managerpage.roles"), At = now };
+                void Of(TypedValue from, string path, Action<TypedValue> sink) => Ask(from, path, v => { if (_on == s) sink(v); }, s.In, () => place, _study, s.Handles);
+                foreach (var path in AttrLists)
+                {
+                    bool have = false;
+                    Of(Src, path, v =>
+                    {
+                        var l = Fm.AsList(v);
+                        if (l == null || have) return;
+                        have = true;
+                        Rows(l, 12, row =>
+                        {
+                            string name = ""; double mark = double.NaN; s.Rows++;
+                            void Both() { if (name == "" || double.IsNaN(mark)) return; if (mark == 2) s.Needs.Add(name); s.Told++; mark = double.NaN; }
+                            Of(row, "Name", x => { if (name == "") { name = Str(x); Both(); } });
+                            bool marked = false;
+                            Of(row, "AttributeHighlightCategory", x => { if (marked || Fm.Num(x) is not { } n || double.IsNaN(n)) return; marked = true; mark = n; Both(); });
+                        });
+                    });
+                }
+            }
+            long until = 0;
+            if (_study.Count > 0 && (_waited ? (until = Idle.ForPage()) != 0 : Idle.Take(now, out until))) do _study.Dequeue()(); while (_study.Count > 0 && Stopwatch.GetTimestamp() < until);
+            bool all = _study.Count == 0 && _on.In.AllIn;
+            if (!all && now - _on.At < StudyCap) return;
+            var d = _on; _on = null;
+            _study.Clear(); Fm.Release(d.Handles);
+            bool known = d.Told > 0 && (all || d.Told == d.Rows);
+            if (known) RoleNeeds[d.Role] = d.Needs; else _never.Add(d.Role);
+            if (_roleNotes++ < 24) Out.Line($"managerpage: role {d.Role}: {(known ? $"needs {(d.Needs.Count == 0 ? "nothing" : string.Join(", ", d.Needs))}" : "FM doesn't say what it needs")}; {d.Told} of {d.Rows} attributes, {(now - d.At) * 1000:0} ms{(all ? "" : ", not answered: " + d.In.Missing())}");
+            // the same as FM marks for the job they have, or the list is wrong
+            if (known && _jobNotes < 4 && JobOf(F)?.Name == d.Role && AllOf(F).Where(a => a.Key).Select(a => a.Name).ToHashSet() is { Count: > 0 } marks && !marks.SetEquals(d.Needs)) { _jobNotes++; Out.Line($"managerpage: role {d.Role}: but FM marks {string.Join(", ", marks)} for the job"); }
+        }
+
+        // FM had no roles for them (never seen for you, whom FM's own page shows without the list): those of anyone read before, else of your
+        // assistant or best coach. How well each suits them isn't known then.
+        private void OtherRoles()
+        {
+            if (RoleJobs.Count >= 4) { F.Roles = RoleJobs.Select(x => new Attr { Kind = x.Kind, Name = x.Name }).ToList(); Version++; Note($"role: FM has none for {(F.Own ? "you" : "a manager")}, {F.Roles.Count} from someone read before"); return; }
+            if (_yourTeam == null) return;
+            bool said = false;
+            foreach (var kind in Kinds)
+                Req(_yourTeam, $"AssistantManagerOrBestCoach.StaffRoles.{kind}StaffRoles", v =>
+                {
+                    var l = Fm.AsList(v);
+                    if (l == null || Fm.N(l) == 0 || F.Roles.Any(x => x.Kind == kind && x.Name != "")) return;
+                    if (!said) { said = true; Note($"role: FM has none for {(F.Own ? "you" : "a manager")}, those of a coach of yours are asked for"); }
+                    F.Roles.RemoveAll(x => x.Kind == kind);
+                    Rows(l, 12, row =>
+                    {
+                        var a = new Attr { Kind = kind }; F.Roles.Add(a);
+                        Req(row, "JobString", x => { a.Name = Str(x); if (JobFor(a.Name) == null) Req(row, "JobType", y => Met(a, y), null); }, null);
+                    });
+                }, null);
         }
 
         private void More()
@@ -885,6 +1008,14 @@ internal static class ManagerPage
 
     private sealed class Link { public Il2CppSystem.Object Obj; public string Raw = "", Name = ""; public bool Person; }
 
+    // Every role FM has for staff, with its own value for it, and which attributes each needs: of this save, from whoever was read
+    private static readonly List<(string Kind, string Name, TypedValue Job)> RoleJobs = new();
+    private static readonly Dictionary<string, HashSet<string>> RoleNeeds = new();
+    private static readonly HashSet<string> NotKnown = new();
+    private static TypedValue JobFor(string role) => role == "" ? null : RoleJobs.FirstOrDefault(x => x.Name == role).Job;
+    private static int _roleNotes, _jobNotes;
+    private static readonly string[] AttrLists = { "AttributesCoaching", "AttributesCoachingMental", "AttributesCoachingKnowledge", "AttributesScouting", "AttributesMedical" };
+
     private static readonly string[] Flags = { "IsClubManager", "IsManagingClub", "IsManagingNationalTeam", "IsCurrentHuman" };
     private static readonly string[] Terms = { "Wage", "Wage.DisplayValue", "EndDateShortText", "ContractTimeRemainingDecription", "PrimaryJob.DisplayValue" };
 
@@ -962,10 +1093,14 @@ internal static class ManagerPage
         public readonly string[] Signs = new string[4];
         public Extras Ex;
         public (int Scale, int Ratings) Looks;
+        public string Role = "", RoleDrawn = "";   // the role picked, "" for the job they have, and the one drawn: a moment later if FM is asked what it needs
+        public bool RoleLit; public float RoleAt;
+        public VisualElement List; public Extras ListEx;   // the list of roles, while it is open
         public override VisualElement From => Tile;
         public override void Someone(float now)
         {
-            At = now; Drawn = null; DrawnVersion = -1; Eleven = _eleven;
+            CloseRoles(this);
+            At = now; Drawn = null; DrawnVersion = -1; Eleven = _eleven; Role = RoleDrawn = ""; RoleLit = false;
             if (Layer != null) Fade.Hold(Layer, () => Drawn != null, HoldCap + 0.2f, 0.1f);
         }
     }
@@ -977,6 +1112,7 @@ internal static class ManagerPage
         var p = _page;
         _page = null; Rest.Clear();
         if (p == null) return;
+        CloseRoles(p);
         try { p.Layer?.RemoveFromHierarchy(); } catch { }
         try { p.Grid.style.visibility = StyleKeyword.Null; } catch { }
         p.Ex?.Drop();
@@ -1011,6 +1147,7 @@ internal static class ManagerPage
     {
         if (why != null) Note(why + ": left as it is");
         p.Left = true;
+        CloseRoles(p);
         try { p.Layer?.RemoveFromHierarchy(); } catch { }
         p.Layer = null;
         try { p.Grid.style.visibility = StyleKeyword.Null; } catch { }
@@ -1028,13 +1165,14 @@ internal static class ManagerPage
         else if (now >= p.PlaceAt) { p.PlaceAt = now + (now - p.At < 2f ? 0.15f : 1f); Stand(p, Area(p)); }
         var m = p.Who.Shown;
         if (m == null) return;
+        ForRole(p, m, now);
         var looks = (Outlier.Scale.Version, Ratings.Version);
         if (p.Drawn == m && p.DrawnVersion == m.Version && p.Looks == looks) return;
         // later answers come a few at a time: gathered, and one column a frame
         if (p.Drawn == m && now - p.DrawnAt < 0.12f) return;
         bool first = p.Drawn == null;
         if (p.Eleven && m.F.Eleven == null) m.Team(now);
-        var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = _eleven = !p.Eleven; Note(p.Eleven ? "best eleven opened" : "tactics opened"); p.DrawnVersion = -1; p.DrawnAt = 0; });
+        var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = _eleven = !p.Eleven; Note(p.Eleven ? "best eleven opened" : "tactics opened"); p.DrawnVersion = -1; p.DrawnAt = 0; }, () => OpenRoles(p));
         for (int i = 0; i < 4; i++)
         {
             string sign = Sign(cols[i]) + Outlier.Scale.Version;
@@ -1050,9 +1188,59 @@ internal static class ManagerPage
         if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; FM's grid {p.W:0} x {p.H:0} at {p.Grid.worldBound.x:0}, {p.Grid.worldBound.y:0}; ours {p.Area.width:0} x {p.Area.height:0} at {p.Area.x:0}, {p.Area.y:0}"); }
     }
 
+    // ---- the role their attributes are looked at for -----------------------------------------------------------------------------
+
+    private const float RoleWait = 1f;
+    private static int _picks;
+    private static readonly List<Extras> Over = new();
+
+    private static void ForRole(Page p, Man m, float now)
+    {
+        var f = m.F;
+        // without a job of FM's (out of work) FM marks nothing by itself: the first of its list is looked at, as if it were picked
+        if (p.Role == "" && JobOf(f) == null && Looked(f) is { } first && JobFor(first.Name) != null) { p.Role = p.RoleDrawn = first.Name; p.RoleAt = now; p.DrawnVersion = -1; }
+        bool known = p.Role == "" || RoleNeeds.ContainsKey(p.Role);
+        if (!known) p.Who.Learn(p.Role, true);      // also by a new reading, after a Continue
+        if (p.Role != p.RoleDrawn && (known || now - p.RoleAt > RoleWait) || p.Role == p.RoleDrawn && known != p.RoleLit) { p.RoleDrawn = p.Role; p.RoleLit = known; p.DrawnVersion = -1; p.DrawnAt = 0; }
+        f.Role = p.RoleDrawn;
+        f.Needs = p.RoleDrawn == "" ? null : RoleNeeds.TryGetValue(p.RoleDrawn, out var needs) ? needs : NotKnown;
+    }
+
+    private static void OpenRoles(Page p)
+    {
+        if (_page != p || p.Layer == null) return;
+        if (p.List != null) { CloseRoles(p); return; }
+        var f = p.Drawn?.F;
+        if (f == null) return;
+        foreach (var r in RolesOf(f)) p.Who?.Learn(r.Name, false);
+        p.ListEx = new Extras(p.Grid);
+        float w = Places(p.Own, p.Area.width / Small(p.Area.width))[0].W;
+        p.List = ManagerDraw.Choose(p.Layer, Math.Max(ManagerDraw.PadX, w - ManagerDraw.PadX - ManagerDraw.ListW), ManagerDraw.PadY + ManagerDraw.HeadH + 2, f, p.ListEx, name => Pick(p, name), () => CloseRoles(p));
+    }
+
+    private static void CloseRoles(Page p)
+    {
+        try { p.List?.RemoveFromHierarchy(); } catch { }
+        p.List = null;
+        if (p.ListEx != null) Over.Add(p.ListEx);      // let go in the next frame: the click that closes the list is one of theirs
+        p.ListEx = null;
+    }
+
+    private static void Pick(Page p, string name)
+    {
+        CloseRoles(p);
+        if (_page != p || p.Drawn == null) return;
+        string role = JobOf(p.Drawn.F)?.Name == name ? "" : name;
+        if (role == p.Role) return;
+        p.Role = role; p.RoleAt = Time.realtimeSinceStartup;
+        if (_picks++ < 12) Out.Line($"managerpage: role {name} picked{(role == "" ? ", their job" : RoleNeeds.ContainsKey(role) ? "" : ", FM is asked what it needs")}");
+        if (role != "") p.Who?.Learn(role, true);
+    }
+
     private static void Mount(Page p, Rect r)
     {
         BlackBox.Made("managerpage");
+        CloseRoles(p);
         try { p.Layer?.RemoveFromHierarchy(); } catch { }
         p.Ex?.Drop();
         p.W = r.width; p.H = r.height;
@@ -1267,7 +1455,8 @@ internal static class ManagerPage
 
         public uint Attribute(double v) => Outlier.Scale.Attr((float)v);
         public void Later(VisualElement at, Action make) => Rest.Enqueue((at, make));
-        public void Click(VisualElement at, Action what) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(Olr.Accent, .16f)); }
+        public void Click(VisualElement at, Action what, Color? rest = null) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(Olr.Accent, rest == null ? .16f : .3f), rest); }
+        public void Press(VisualElement at, Action what) { Slots.Click(at, what, _keep); at.RemoveFromClassList("HasSIClickable"); }
 
         public void Badge(VisualElement at, float size, object tag)
         {
