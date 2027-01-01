@@ -28,3 +28,13 @@ def test_the_attributes_are_those_of_fms_own_comparison():
 
 def test_nothing_is_written_to_fm():
     for f in ('CrewPages.cs', 'CrewRead.cs'): assert not re.search(r'Fm\.(Write|Send|Put)\b', read('plugin', 'Outlier', f)), f
+
+
+def test_nothing_stays_open_with_fm_once_the_page_is_left_or_continue_is_pressed():
+    page, ask = read('plugin', 'Outlier', 'CrewPages.cs'), read('plugin', 'Outlier', 'CrewRead.cs')
+    reads = page[page.index('private static void Reads('):]
+    assert re.search(r'else if \(_ahead \|\| _looked\) \{ if \(now - _openAt > 0\.5f\) DayGoes\(\); return; \}', reads)
+    assert reads.index('.Pressed) return;') < reads.index('_base = new(now)')
+    run = read('plugin', 'Outlier', 'ContinueRun.cs')
+    assert run.index('CrewPages.DayGoes();') < run.index('HandOn();')
+    assert ask.count('Stays = true') == 1, 'only the watch of the open page'

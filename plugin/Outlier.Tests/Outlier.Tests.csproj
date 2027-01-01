@@ -170,7 +170,7 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
-    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
     <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainAdviceRule.cs;../Outlier/OopRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs;../Outlier/TrainingGraph.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
@@ -225,6 +225,8 @@
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
     <Compile Include="../Outlier/MatchGridDressing.cs" Link="Plugin/MatchGridDressing.cs" />
     <Compile Include="../Outlier/MatchRoomArt.cs" Link="Plugin/MatchRoomArt.cs" />
+    <Compile Include="../Outlier/MatchGridTunnel.cs" Link="Plugin/MatchGridTunnel.cs" />
+    <Compile Include="../Outlier/MatchTunnelArt.cs" Link="Plugin/MatchTunnelArt.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
     <Compile Include="../Outlier/IntensityRule.cs" Link="Plugin/IntensityRule.cs" />

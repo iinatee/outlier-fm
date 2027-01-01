@@ -46,7 +46,7 @@ internal sealed partial class ClubView
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
     {
-        public ScrollView In; public VisualElement Home; public Bx List; public int Next; public readonly List<Bx> Done = new();      // Done: its rows that are made
+        public ScrollView In; public VisualElement Home; public Bx List; public int Next; public readonly RowRest Rest = new(); public readonly List<Bx> Done = new();      // Done: its rows that are made
         // rows come one under the other, so only their number in order is kept: scrolled far at once, those between are made on the way
         public int To(float at) => Math.Max(Next, Math.Min(List.Rows, (int)Math.Ceiling((at + List.H * 1.6f) / List.RowH)));
     }
@@ -83,7 +83,7 @@ internal sealed partial class ClubView
 
     public void Show(Bx page)
     {
-        BlackBox.Made(_part);
+        BlackBox.Made(_part); if (page.Called() is > 0 and var n && _unnamed++ < 3) Out.Line($"{_part}: {n} tiles of {page.Kids.Count} without a name, called by their place");
         PageScale.Shrink(page, _small); _order = page.Kids.Select(k => k.Key).ToList();
         foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
@@ -95,10 +95,11 @@ internal sealed partial class ClubView
         foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
     }
 
+    private int _unnamed;
     private List<string> _order = new();       // the tiles of the page from the lowest to the topmost
 
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
-    public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
+    public bool Renew(Bx b) { b.Key ??= "piece"; int n = _making.Count; Take(b); return _making.Count > n; }
     public bool Has(string key) => _shown.ContainsKey(key);
     // Where a tile stands on the screen; null: it isn't there, or FM hasn't laid it out yet
     public Rect? Where(string key) => _shown.TryGetValue(key, out var t) && t.El.worldBound is { width: > 1 } r ? r : null;
@@ -234,6 +235,7 @@ internal sealed partial class ClubView
         foreach (var t in _shown.Values)
             foreach (var l in t.Lazy)
             {
+                if (l.List.Whole && !_scrolling.Contains(t)) Rests(l);
                 if (l.Next >= l.List.Rows) continue;
                 int to = l.To(l.In.scrollOffset.y);
                 if (to <= l.Next) continue;
@@ -245,6 +247,14 @@ internal sealed partial class ClubView
                     while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Put(t, into, b); }
                 } while (l.Next < to && Stopwatch.GetTimestamp() < until);
             }
+    }
+
+    // A list of whole rows comes to rest at one
+    private static void Rests(Later l)
+    {
+        float end = l.List.Rows * l.List.RowH - l.List.H; if (end < 1f) return;
+        bool held = PagePlaces.Minds || UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.isPressed;
+        if (l.Rest.Look(Time.realtimeSinceStartup, Time.unscaledDeltaTime, l.In.scrollOffset.y, l.List.RowH, end, held) is { } to) l.In.scrollOffset = new Vector2(0, to);
     }
 
     public void Dispose()

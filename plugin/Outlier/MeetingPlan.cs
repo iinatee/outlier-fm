@@ -139,7 +139,7 @@ internal static partial class MatchGrid
 
     internal static Bx Meeting(MeetFacts r, float w, float h, bool still = false)
     {
-        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(true, w); bool all = w >= LeastW, team = r.Kind == MeetKind.Team; float left = all ? t.Mx : team ? Side : Side + t.Col + Gap; var m = Cell(t with { Col = w - Side - left }, left, h, 0, 0, 1, 5);
+        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(w); bool all = w >= LeastW, team = r.Kind == MeetKind.Team; float left = all ? t.Mx : team ? Side : Side + t.Col + Gap; var m = Cell(t with { Col = w - Side - left }, left, h, 0, 0, 1, 5);
         void Put(int col, int row, int cols, int rows, Action<Bx, MeetFacts, float, float, float, float> draw) { var (px, py, a, b) = Cell(t, t.Fx, h, col, row, cols, rows); draw(page, r, px, py, a, b); }
         if (team && all)
         {

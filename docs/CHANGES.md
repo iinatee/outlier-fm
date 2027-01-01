@@ -15,6 +15,61 @@ The owner's test of 0.57.0: one frame of 739 and 950 ms at Continue, 628 and 561
 - The line in the log at Continue says more: asks so far, pieces made for them, asks not answered, and FM's memory before and after.
 - Tests: `SparesTests`, `PageKeepRuleTests`, `tests/test_leftovers.py`. The code before it: 774ad63.
 
+## 1 Jan 2027: the interview before and after a match is in the tunnel (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Maybe there's a bit too much going on here - can it feel more like a tunnel interview in a similar manner to the dressing room team talk", then "Build as drawn". Plugin only, no new hook, no bundle and no style sheet. Off, together with the team talk: as before, outlier.cfg, [Views] MatchDayPages = false.
+
+- **Where it is.** A drawn tunnel in your club's colours, with the pitch and the stand at its end: daylight before the match, floodlights after it. The one who asks stands at the left and you at the right, large; name, paper and how they take it stand at their feet. The question is in a bubble over them, your last answer in one over you.
+- **What can be said** is in one panel between the two, in FM's groups, with how far along the interview is. When it is over, the whole conversation stands there with Leave Interview in the middle.
+- **Nothing is lost.** The panels that stood round it (table, form, line-ups, or the match that was played and your players) are behind Match facts, what was said before is behind Previous answers, and FM's further actions are beside them.
+- The former page, with its wall, three columns and "Previous answers" along the foot, is gone from the code.
+
+## 1 Jan 2027: All Staff after 0.57.0: names in full, whole rows, the figure beside the ring (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Some cut off attribute names. Could be cleaner I think."
+
+- **Names of attributes** are never cut. The card at the right is wider (576, was 530), and where another language has longer names all of them are written smaller.
+- **Whole rows.** The list is so many rows high, and comes to rest at a row once scrolling has stopped, on the way it was going (`RowRest`, `Bx.Whole`; the same for the team tabs and for a job pressed on the Overview). It waits while a list is being put back to where it was left (`PagePlaces.Minds`) and while the bar is held.
+- **Best at** stands in columns. Where a job or a team would be cut, two are named and not three.
+- **Suits job.** The rings all lay between 16 and 20 of 20, so the list and the jobs that suit somebody say FM's figure as well. The ring itself is as it was.
+- **Questions to FM.** FM is asked about the staff once after a career is loaded, and from then on only while one of the pages is on the screen. Half a second after the page is left, and as Continue is pressed, everything still open is let go. Before, about 2,300 questions went to FM after every day, and about 5,600 more for the league in a career where a page had been opened. At the two slow Continues of 0.57.0's log the staff had been read to the end, so this isn't shown to be their cause.
+- Files: `CrewTeamPlan`, `CrewPlan`, `CrewPages`, `CrewRead`, `ContinueRun`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`, `tests/test_crew.py`.
+
+## 1 Jan 2027: Key Findings has its squad data again (NOT YET SEEN IN GAME)
+
+The owner on 0.57.0: "I now can't scroll to squad data". Plugin only, no new hook.
+
+- The row with the chosen player's name, new in 0.57.0, was given to the page without a name of its own, and a page's tiles are known by their names: the build stopped there, 53 times, and nothing came under the heading.
+- **One missing value no longer empties a section.** A tile without a name is called by its place, on every Outlier page (`Bx.Called`, `ClubView.Show`). The squad by area, the leaders and the squad's table each keep a fault to themselves (`KeyFindings.Whole`): without the analysis by area the key figures stand there. A player whose figures can't be rated is listed without them. A build that failed is tried again after 2 seconds, then 4, up to a minute.
+- The log says where a fault was. Tests: `LastMatchMenTests.EveryTileHasItsOwnName`. The code before it: 774ad63.
+
+## 1 Jan 2027: Mentoring after 0.57.0: a new group gets its players, and a refusal is said plainly (NOT YET SEEN IN GAME)
+
+The log of the owner's run of 0.57.0: "3 players are ticked", then "FM counts 0 ticked", and the new group was taken away again. Plugin only, no new hook.
+
+- **The cause, read in FM's code.** FM's editor ticks a player by writing the list of ticked rows into the group's `SelectedPlayers` (`StreamedListView.SetSelectedItemsBinding`), which goes to the game at once. Outlier wrote the same list, but with the key `BindingUtils.Request` gives back, and that is the key of the thing asked about (`RequestBuilder.Root`), not of the value asked for. The list was written over our own note of the group, and the game never heard of it. A Request is also let go after its first answer.
+- **The way now.** The group stands on a node of our own (`Fm.Hold`), and `SelectedPlayers`, `Count` and `IsValid` are bound on it and stay open (`Fm.Live`, FM's own `Bindings.Bind`), as in the editor. The ticks are written with the key of `SelectedPlayers` itself. The game says `Count` and `IsValid` again with every tick, and it is told to keep the group only when it has counted everybody.
+- **If FM still doesn't save it**, the page says so until something else is pressed ("FM did not save this group. The last change was undone."), with "Open FM's editor" beside it.
+- Log: "mentoring: 3 players are ticked; FM counted 0 before, the list now has 3", "FM counts 3 ticked, 40 ms later, and would let them be confirmed", "keep its 3 players", "FM has it". Tests: `tests/test_contexts.py`. The code before it: 774ad63.
+
+## 1 Jan 2027: Lit attributes follow the training role (NOT YET SEEN IN GAME)
+
+The owner on 0.57.0: "Highlighted attributes don't update when the training role is changed". Plugin only, no new hook.
+
+- After a role (in or out of possession) or an individual focus is chosen, in the row or in the panel, the player's details are read again at once and three more times in four seconds, as FM takes a moment to have the new one. So are the traits that suit and the progress report. The same when FM changes the role by itself, as with Ask Assistant to assign all.
+- FM's tactic was never asked which attributes count out of possession: its question needs "boolean" beside it. It is sent now; whether FM then names them is not known, and our own reading stays for when it doesn't.
+- Log: "training: ... ms after the choice: attributes read for", "training: the role out of possession". The code before it: 774ad63.
+
+## 1 Jan 2027: Responsibilities: Confirm on Overview was the wrong one (NOT YET SEEN IN GAME)
+
+The owner, on 0.57: "I think some staff delegations don't work; in my Palace save, I've delegated cup competition press conferences to my assistant manager yet the screen always pops up."
+
+- **Found.** FM keeps changes of responsibility apart until Confirm is pressed (an edit session with Undo, Redo, Reset and Confirm), for every row and on both tabs. Its page sends a command of its own for that (`EventFmxResponsibilitySettingsChangeConfirm`), set in the buttons where they stand in Delegation. Overview, where FM has no buttons, got the plain template from Outlier, whose Confirm is another command (`EventFmxConfirmTeamSettings`, which FM uses for advice and reports). Overview is the tab the page opens on. What FM's game does with that one for a responsibility can't be read from the screens' files, so this is the likely cause and not a proven one.
+- **Fix.** Overview has Delegation's very buttons, with what FM sets in them. The patch stops if that command isn't among them.
+- **"Changes not confirmed" was easy to miss**: now "Not in force until you press Confirm", in white.
+- **Not the cause:** the press conference page. It only draws over the one FM opens, and the log shows FM itself asking for the press conference (its Continue at state 3) before anything of ours is there.
+- Log: "staffduties: FM waits for Confirm", "nothing waits for Confirm any more", "left with changes that were not confirmed", and who has each responsibility of Media (you or staff, no names).
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.

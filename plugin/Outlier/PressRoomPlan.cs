@@ -46,7 +46,7 @@ internal static partial class MatchGrid
 
     internal static Bx PressRoom(RoomFacts r, float w, float h, bool still = false)
     {
-        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(true, w); bool all = w >= LeastW; var m = Cell(t with { Col = w - Side - (all ? t.Mx : Side) }, all ? t.Mx : Side, h, 0, 0, 1, 5);
+        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(w); bool all = w >= LeastW; var m = Cell(t with { Col = w - Side - (all ? t.Mx : Side) }, all ? t.Mx : Side, h, 0, 0, 1, 5);
         if (all)
         {
             void Put(int col, int row, int rows, Action<Bx, float, float, float, float> draw) { var (x, y, a, b) = Cell(t, t.Fx, h, col, row, 1, rows); draw(page, x, y, a, b); }

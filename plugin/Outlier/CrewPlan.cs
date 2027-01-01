@@ -179,9 +179,9 @@ internal static partial class CrewPlan
         var t = Panel(page, "group", x, y, w, h, j.Title, CrewRule.Filled(j.Count, j.Limited ? j.Limit : -1)); Link(t, w - 2 - Pad, "Close", "group:"); float at = HeadLine + 10, iw = w - 2 - 2 * Pad;
         if (j.Open > 0) { Opening(t, f, d, Pad, at, iw, j.Open == 1 ? "1 open place" : $"{j.Open} open places", ""); at += 50; }
         var cols = CrewRule.Cols(f, j, d == null ? 0 : f.Depts.IndexOf(d), 4); const float cw = 58, rh = 34; float cx = w - 2 - Pad - Slim - cols.Count * cw; T(t, Pad + 38, at, 100, "Name", 12, Mute); for (int i = 0; i < cols.Count; i++) T(t, cx + i * cw, at, cw, Crew.All[cols[i]].Short, 12, Mute, false, 0); at += 20;
-        var men = CrewRule.ByFit(j.Now).ToList(); float room = h - 2 - at - 8, row = men.Count == 0 ? rh : Math.Clamp(room / men.Count, 30, rh);
+        var men = CrewRule.ByFit(j.Now).ToList(); float room = h - 2 - at - 8, row = men.Count == 0 ? rh : Math.Clamp(room / men.Count, 30, rh); if (row * men.Count > room + 0.5f) row = RowRest.High(room, 30);
         if (men.Count == 0) { T(t, Pad, at + 8, iw, "Nobody has this job.", 14, Soft); return; }
-        t.Add(new Bx { X = Pad, Y = at, W = iw, H = room, Scrolls = true, Sig = "group " + j.Name, Rows = men.Count, RowH = row, Holds = TrainingPeople.Said(men.Select(m => Words(f, l, m, cols) + row)), Row = i =>
+        t.Add(new Bx { X = Pad, Y = at, W = iw, H = room, Scrolls = true, Whole = true, Sig = "group " + j.Name, Rows = men.Count, RowH = row, Holds = TrainingPeople.Said(men.Select(m => Words(f, l, m, cols) + row)), Row = i =>
         {
             var m = men[i]; var r = new Bx { Y = i * row, W = iw - Slim, H = row }; if (i > 0) Hair(r, 0, 0, r.W, 0.09f); Ring(r, 0, row / 2 - 13, 26, m.P, m.Fit); Who(r, l, m, 38, row / 2, cx - Pad - 46, 15, false);
             for (int k = 0; k < cols.Count; k++) Value(r, cx - Pad + k * cw, 0, cw, row, m, cols[k], false); return r;

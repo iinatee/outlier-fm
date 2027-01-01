@@ -91,3 +91,11 @@ def test_a_card_that_fails_costs_only_that_card():
     assert 'try { Drawn(info, owner); }' in shown and 'info.Failed = true' in shown and shown.index('if (info.Failed)') < shown.index('try {')
     drawn = tip[tip.index('private static void Drawn('):tip.index('private static void HideDrawn(')]
     assert drawn.index('card.Key ??=') < drawn.index('_drawn.Show(') < drawn.index('_shownKey = key;')
+
+
+def test_confirm_on_overview_is_the_one_for_responsibilities():
+    # until 0.57 Overview had the plain template, whose Confirm is for advice and reports; FM sets another in it on its own page (Delegation)
+    over = CODE[CODE.index('def overview('):CODE.index("def mine(")]
+    assert 'p.whole(ends, DELEGATION, theirs' in over and 'p.instance(ends, SESSION' not in over and 'if CONFIRM not in confirms(t, ours): raise' in over and sd.CONFIRM == 0x67575a79
+    class T: refs = {1: {'data': {'m_SerializedDataOverride': [{'m_SerializedData': {'rid': 2}}, {'m_SerializedData': {'rid': 3}}]}}, 2: {'data': {'Events': {'m_bytes': [1] * 40 + list(sd.CONFIRM.to_bytes(4, 'little'))}}}, 3: {'data': {}}}
+    assert sd.confirms(T, 1) == [sd.CONFIRM]
