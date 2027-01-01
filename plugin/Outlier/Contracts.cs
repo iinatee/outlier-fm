@@ -20,7 +20,7 @@ namespace Outlier;
 // the timeline shows; the choice is kept in outlier.cfg). Figures: ContractPlan. Read only: every figure is FM's own,
 // read from the table's own list (FullContract.*) and the block's club.
 // Anything that fails puts FM's table back for the session and logs one line.
-internal static class Contracts
+internal static partial class Contracts
 {
     private const string TileName = "RecruitmentContractsTable";   // the tile's name in FM's Contracts card
     public static bool Wants(string nm) => nm == TileName;
@@ -31,6 +31,7 @@ internal static class Contracts
 
     private sealed class P
     {
+        public string No = "", Said = ""; public VisualElement El;      // No: its place in what was read; Said: what FM said under the columns added (ContractsCols)
         public TypedValue Src;
         public Il2CppSystem.Object Obj;
         public string Raw = "";
@@ -83,6 +84,7 @@ internal static class Contracts
         var tile = _tile;
         Fm.Release(Handles);
         Fm.Release(ClubHandles);
+        Cols.Close(); Cols.Over(null); Extra.End(); _extraOf = new(); _extraAt = null; _res = null; _order = null;
         Rows.Clear(); ToAsk.Clear(); ToBuild.Clear(); Keep.Clear();
         try { _panel?.RemoveFromHierarchy(); } catch { }
         try { _chips?.RemoveFromHierarchy(); } catch { }
@@ -105,7 +107,8 @@ internal static class Contracts
             if (_panel != null && _panel.panel == null) { Note("the block was made again: set up again"); Drop(true); return; }
             if (ToAsk.Count > 0) AskSome(Idle.ForPage());   // 0.10.15: on screen and waited for
             if (ToBuild.Count > 0) BuildSome();
-            if (now < _next) return;
+            if (_panel != null && Timeline) ColsTick(now, now >= _next);
+            if (now < _next && !_again) return;
             _next = _builtVer < 0 && Timeline ? now : now + 0.25f;   // 0.10.15: every frame until it is there
             if (_panel == null && !Setup(now)) { _next = now + (_setupTries < 10 ? 0.03f : 0.25f); return; }
             if (!Timeline) return;
@@ -171,6 +174,7 @@ internal static class Contracts
         _foot.style.flexShrink = 0;
         _panel.Add(_foot);
 
+        Cols.Over(_panel); Cols.Hear(_panel, At, Keep);
         Chips();
         Apply();
         Note($"timeline added under FM's table in its block ({_block.hierarchy.childCount} parts); opens on {(Timeline ? "Outlier's timeline" : "FM's table")}");
@@ -243,6 +247,7 @@ internal static class Contracts
         Timeline = timeline;
         try { Store?.Invoke(timeline); } catch { }
         DrawChips();
+        Cols.Close();
         Apply();
         _next = 0;
         Note(timeline ? "Outlier's timeline chosen" : "FM's table chosen");
@@ -276,12 +281,12 @@ internal static class Contracts
             {
                 var row = Fm.AsTyped(src[i]);
                 if (row == null) continue;
-                var p = new P { Src = row };
+                var p = new P { Src = row, No = i.ToString(CultureInfo.InvariantCulture) };
                 try { p.Obj = row.Get(); } catch { }
                 Rows.Add(p);
                 ToAsk.Enqueue(p);
             }
-            _gotVer++;
+            _gotVer++; _extraOf = new(); _extraAt = null; _order = null;
             if (n > MaxPlayers) Note($"{n} players listed: the first {MaxPlayers} read");
             Note($"reading {Rows.Count} contracts");
             return;
@@ -289,9 +294,10 @@ internal static class Contracts
         if (ToAsk.Count > 0) return;
         // 0.10.15: a figure FM never sends (a season's wage as text) no longer holds the page for 3 s
         if (_builtVer < 0 && !_ans.Settled(now, Rows.All(p => p.D.Name != ""), 3f)) return;
-        if (_builtVer == _gotVer) return;
-        if (_builtVer >= 0 && now - _builtAt < 0.5f) return;   // a late answer: drawn again at most twice a second
-        _builtVer = _gotVer;
+        if (Cols.Own && Math.Abs(RowW - _drawnW) > 2) _again = true;      // the window has another size
+        if (_builtVer == _gotVer && !_again || !Ready) return;
+        if (_builtVer >= 0 && !_again && now - _builtAt < 0.5f) return;   // a late answer: drawn again at most twice a second
+        _builtVer = _gotVer; _again = false;
         _builtAt = now;
         Build();
     }
@@ -392,7 +398,7 @@ internal static class Contracts
         }
     }
 
-    public static void NewSave() { _dateAsked = false; _thisEndGame = 0; _dateSeen = ""; }
+    public static void NewSave() { Cols.Close(); Extra.NewSave(); _extraAt = null; _dateAsked = false; _thisEndGame = 0; _dateSeen = ""; }
 
     // ---- drawing -------------------------------------------------------------------------------------------------------
 
@@ -446,8 +452,10 @@ internal static class Contracts
         if (!(budget0 > 0)) budget0 = double.NaN;
         if (!(budget1 > 0)) budget1 = double.NaN;
 
+        _at = Placed(); Order_(); ToBuild.Clear();
         DrawCaption();
         DrawHead();
+        foreach (var p in Rows) p.El = null;
         _list.Clear();
         _status = null;
         if (_order.Count == 0) { _status = Lbl(_list, "No contracts to show for these players.", 12, Muted); _status.style.marginTop = 10; }
@@ -512,19 +520,29 @@ internal static class Contracts
         // FM's own club-wide figures beside ours (the timeline's totals are the listed players' only)
         string club = _spendShort != "" && _bShort != "" ? $"  \u00b7  whole club now {_spendShort} of a {_bShort} budget (FM)" : "";
         Lbl(_cap, $"Wages{unit} as FM gives them, a season at a time  \u00b7  totals are for the players listed{club}", 11, Muted);
+        var gap = new VisualElement(); gap.style.width = 10; gap.style.flexShrink = 0; _cap.Add(gap); HeadKeep.Clear(); Cols.Button(_cap, HeadKeep);
     }
 
+    private static readonly List<object> HeadKeep = new();
     private static void DrawHead()
     {
         _head.Clear();
         _head.style.height = 26; _head.style.alignItems = Align.Center;
         _head.style.paddingLeft = 8; _head.style.paddingRight = 8 + Gutter;
         _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = Line;
-        H(_head, "PLAYER", NameW, false);
-        H(_head, "AGE", AgeW, true);
-        H(_head, "CONTRACT ENDS", EndsW, false);
-        for (int k = 0; k < ContractPlan.Seasons; k++) H(_head, ContractPlan.SeasonName(k, _res.ThisEnd).ToUpperInvariant(), 0, true);
-        H(_head, "SHARE NOW", ShareW, true);
+        foreach (var (c, _, w) in _at)
+        {
+            if (c.Key == "seasons")
+            {
+                for (int k = 0; k < ContractPlan.Seasons; k++) H(_head, ContractPlan.SeasonName(k, _res.ThisEnd).ToUpperInvariant(), w / ContractPlan.Seasons, true);
+                continue;
+            }
+            var cell = Cell(_head, w, c.Align > 0); cell.style.height = 26; cell.pickingMode = PickingMode.Position;
+            if (c.Align > 0) cell.style.paddingRight = c.Key == "share" || !OwnCols.Asked(c) ? 8 : 0; else if (c.Key != "name" && Cols.Own) cell.style.paddingLeft = OwnCols.Pad;
+            var l = ColLbl(cell, c.Heading); string key = c.Key; if (_sort == key) { l.style.color = Text; l.style.unityFontStyleAndWeight = FontStyle.Bold; }
+            Slots.Click(cell, () => Sort(key), HeadKeep);
+            if (c.Heading != c.Name || c.Tells != "") { var of = c; Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Accent }); }
+        }
     }
 
     private static void DrawRow(P p)
@@ -537,17 +555,49 @@ internal static class Contracts
         r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
         r.pickingMode = PickingMode.Position;
 
-        var nc = Cell(r, NameW, false);
-        nc.pickingMode = PickingMode.Position;
-        var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
-        var nl = NameLink(nc, p.Raw, d.Name, 12.5f, Text, true);
-        Fill(nl);
-        Lbl(Cell(r, AgeW, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8;
-        Lbl(Cell(r, EndsW, false), d.Ends != "" ? d.Ends : "-", 12, d.EndSeason == 0 ? Text : Soft);
+        p.El = r; p.Said = ColumnHost.Says(Extra, Id(p), _at);
+        VisualElement icon = null;
+        foreach (var (col, _, width) in _at)
+        {
+            switch (col.Key)
+            {
+                case "name":
+                    var nc = Cell(r, width, false);
+                    nc.pickingMode = PickingMode.Position;
+                    icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
+                    Fill(NameLink(nc, p.Raw, d.Name, 12.5f, Text, true));
+                    break;
+                case "age": Lbl(Cell(r, width, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8; break;
+                case "expires":
+                    var ec = Cell(r, width, false); if (Cols.Own) ec.style.paddingLeft = OwnCols.Pad;
+                    Lbl(ec, d.Ends != "" ? d.Ends : "-", 12, d.EndSeason == 0 ? Text : Soft);
+                    break;
+                case "seasons": Seasons_(r, d, width); break;
+                case "share": Share_(r, d, width); break;
+                default:
+                    var xc = Cell(r, width, col.Align > 0); if (col.Align <= 0) xc.style.paddingLeft = OwnCols.Pad;
+                    ColumnHost.Value(xc, Extra.Of(Id(p), col.Key), Extra.Known(Id(p), col.Key), width - OwnCols.Pad - 2, 12, Soft, Muted);
+                    break;
+            }
+        }
+        // 0.10.6 (run 0.10.3): a row scrolled out of the list still took the mouse (its tip showed over the Clauses tile
+        // below), and the row's tip lay over FM's player card on the icon: only the part of a row inside the list's view,
+        // and not its icon, shows the row's tip
+        Tip.Add(r, (lp, __) =>
+        {
+            var w = r.LocalToWorld(lp);
+            if (_view == null || !_view.worldBound.Contains(w)) return null;
+            if (icon != null && icon.worldBound.Contains(w)) return null;
+            return RowTip(p);
+        });
+    }
 
+    // The wage of each season, a piece a season
+    private static void Seasons_(VisualElement r, ContractPlan.Deal d, float width)
+    {
         for (int k = 0; k < ContractPlan.Seasons; k++)
         {
-            var c = Cell(r, 0, true);
+            var c = Cell(r, width / ContractPlan.Seasons, true);
             c.style.height = RowH;
             double w = d.Shown[k];
             if (double.IsNaN(w)) continue;
@@ -582,8 +632,11 @@ internal static class Contracts
             wl.style.unityTextAlign = TextAnchor.MiddleRight;
             wl.style.flexShrink = 0;
         }
+    }
 
-        var sc = Cell(r, ShareW, true);
+    private static void Share_(VisualElement r, ContractPlan.Deal d, float width)
+    {
+        var sc = Cell(r, width, true);
         sc.style.paddingRight = 8;
         double bill = _res.Bill[0];
         double sh = !double.IsNaN(d.Shown[0]) && bill > 0 ? d.Shown[0] / bill : double.NaN;
@@ -595,16 +648,6 @@ internal static class Contracts
             pl.style.width = 40; pl.style.unityTextAlign = TextAnchor.MiddleRight;
         }
         else Lbl(sc, "-", 12, Muted);
-        // 0.10.6 (run 0.10.3): a row scrolled out of the list still took the mouse (its tip showed over the Clauses tile
-        // below), and the row's tip lay over FM's player card on the icon: only the part of a row inside the list's view,
-        // and not its icon, shows the row's tip
-        Tip.Add(r, (lp, __) =>
-        {
-            var w = r.LocalToWorld(lp);
-            if (_view == null || !_view.worldBound.Contains(w)) return null;
-            if (icon != null && icon.worldBound.Contains(w)) return null;
-            return RowTip(p);
-        });
     }
 
     private static Tip.Info RowTip(P p)
@@ -624,6 +667,8 @@ internal static class Contracts
     private static void DrawFoot(double budget0, double budget1)
     {
         _foot.Clear();
+        int at = _at.FindIndex(c => c.C.Key == "seasons"); _foot.style.display = at < 0 ? DisplayStyle.None : DisplayStyle.Flex; if (at < 0) return;      // the sums stand under the seasons
+        float before = _at.Take(at).Sum(c => c.W), each = _at[at].W / ContractPlan.Seasons, after = _at.Skip(at + 1).Sum(c => c.W);
         _foot.style.borderTopWidth = 1; _foot.style.borderTopColor = Line;
         _foot.style.paddingTop = 4;
         var budgets = new[] { budget0, budget1, double.NaN, double.NaN, double.NaN };
@@ -633,26 +678,26 @@ internal static class Contracts
             var r = Row(_foot);
             r.style.height = 24; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 8; r.style.paddingRight = 8 + Gutter;
-            ColLbl(Cell(r, NameW + AgeW + EndsW, false), label);
+            ColLbl(Cell(r, before, false), label);
             return r;
         }
         void Value(VisualElement r, string text, Color col, bool bold = false)
         {
-            var c = Cell(r, 0, true);
+            var c = Cell(r, each, true);
             c.style.paddingRight = 8;
             Lbl(c, text, 12, col, bold).style.unityTextAlign = TextAnchor.MiddleRight;
         }
 
         var bill = FootRow("WAGE BILL");
         for (int k = 0; k < ContractPlan.Seasons; k++) Value(bill, _res.Under[k] > 0 ? ContractPlan.Money(_res.Bill[k], _sym) : "-", Text, true);
-        Cell(bill, ShareW, true);
+        if (after > 0) Cell(bill, after, true);
 
         bool anyBudget = !double.IsNaN(budget0) || !double.IsNaN(budget1);
         if (anyBudget)
         {
             var bud = FootRow("CLUB WAGE BUDGET");
             for (int k = 0; k < ContractPlan.Seasons; k++) Value(bud, double.IsNaN(budgets[k]) ? "-" : ContractPlan.Money(budgets[k], _sym), double.IsNaN(budgets[k]) ? Muted : Soft);
-            Cell(bud, ShareW, true);
+            if (after > 0) Cell(bud, after, true);
             // the budget is the whole club's, the bill only the listed players': their share of it, not a "room left"
             var share = FootRow("LISTED PLAYERS' SHARE");
             for (int k = 0; k < ContractPlan.Seasons; k++)
@@ -661,13 +706,13 @@ internal static class Contracts
                 double f = _res.Bill[k] / budgets[k];
                 Value(share, (f * 100).ToString("0", CultureInfo.InvariantCulture) + "% of the budget", f > 1 ? Hex(Scale.Low) : Soft, f > 1);
             }
-            Cell(share, ShareW, true);
+            if (after > 0) Cell(share, after, true);
         }
         var under = FootRow("UNDER CONTRACT");
         for (int k = 0; k < ContractPlan.Seasons; k++) Value(under, _res.Under[k].ToString(CultureInfo.InvariantCulture), Soft);
-        Cell(under, ShareW, true);
+        if (after > 0) Cell(under, after, true);
         var end = FootRow("CONTRACTS ENDING");
         for (int k = 0; k < ContractPlan.Seasons; k++) Value(end, _res.Ending[k].ToString(CultureInfo.InvariantCulture), _res.Ending[k] > 0 ? Gold : Muted, _res.Ending[k] > 0);
-        Cell(end, ShareW, true);
+        if (after > 0) Cell(end, after, true);
     }
 }

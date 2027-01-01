@@ -45,7 +45,7 @@ namespace Outlier;
 // players' contracts and average from the total, and the advised columns are left out. The budget figures are read from
 // FM's own header texts. FM's table is kept out of sight (not out of the layout) until Outlier's page is built, and comes
 // back if nothing is built in 8 s.
-internal static class FinanceWages
+internal static partial class FinanceWages
 {
     private const string FrameName = "tile-states-finances_wages-frame";
     public static bool Wants(string nm) => nm == FrameName;
@@ -123,7 +123,7 @@ internal static class FinanceWages
         ShowFmTable();
         _frame = _box = null; _table = null;
         _src = IntPtr.Zero; _count = -1; _tries = 0; _drawnVer = -1; _drawnSign = null;
-        DropPeople();
+        DropPeople(); ColsDrop();
         _body = _left = _leftView = _right = _rightIn = null; _shown = _redraw = _barUp = false; _wide = -1; _setupAt = 0;
         _tidied = false; _btn = _details = null; _btnW = 0; _hdrKey = ""; _cur = _bud = _rem = _com = double.NaN; _nextTxt = ""; _period = "";
         _sel = -1; _groups = null; _lines = null; Parts.Clear(); Items.Clear(); Keep.Clear(); ToDraw.Clear();
@@ -139,7 +139,7 @@ internal static class FinanceWages
     // Another career: nothing read before is this club's.
     public static void NewSave()
     {
-        Drop();
+        Drop(); Extra.NewSave(); _extraAt = null;
         _bill = null; _pDone = null;
         _ahead = 0; _stale = _again = false;
     }
@@ -160,6 +160,7 @@ internal static class FinanceWages
             if (_redraw) { _redraw = false; DrawBody(); }
             // a chosen group's rows, a few a frame (the first ones at once)
             if (ToDraw.Count > 0) DrawSome();
+            PeopleCols(now);
             if (now < _next) return;
             _next = _shown ? now + 0.25f : now;   // every frame until the page is there
             if (_box == null && !Setup()) { _next = now + (_tries < 10 ? 0.03f : 0.25f); return; }
@@ -531,6 +532,7 @@ internal static class FinanceWages
         public bool Renewed, Leaving, Loan;
         public readonly WageMix.Pay Pay = new();
         public int Got;
+        public string No = "", Said = ""; public VisualElement El;      // the columns added (FinanceWagesCols)
     }
     private const int PAsks = 11;                 // a player's asks (AskPerson)
     private const int MaxPeople = 200, MaxTeams = 12;
@@ -720,7 +722,7 @@ internal static class FinanceWages
         string sign = string.Join("|", done.Select(p => string.Join(",", p.Raw, p.Age, p.Pos, p.Pos2, p.Pay.Type, p.Pay.Wage, p.Ends, p.Renewed, p.Leaving, p.Loan)));
         bool same = _pDone != null && sign == _pSign;
         _pSign = sign;
-        if (!same) _pDone = done;
+        if (!same) { _pDone = done; for (int i = 0; i < done.Count; i++) done[i].No = i.ToString(CultureInfo.InvariantCulture); _extraOf = new(); _extraAt = null; }
         if (!same) foreach (var p in done) if (p.Obj != null) Faces.Fetch(p.Raw, p.Pay.Name, () => p.Obj, false);   // a group opens with its pictures
         _pSym = sym ?? _sym; _pUnit = unit;
         if (_pFinishes++ == 0)
@@ -905,6 +907,7 @@ internal static class FinanceWages
         _rightIn = rsv.contentContainer;
         _body.Add(_right);
         _frame.hierarchy.Insert(_frame.hierarchy.IndexOf(_table), _body);
+        Cols.Over(_body); ColKeep.Clear(); Cols.Hear(_body, At, ColKeep);
     }
 
     private static void ShowFmTable()
@@ -966,7 +969,7 @@ internal static class FinanceWages
     // Both columns for what is chosen; FM's table out for good once Outlier's page is there.
     private static void DrawBody()
     {
-        BlackBox.Made("financewages");
+        BlackBox.Made("financewages"); _people = null; _men = null; _holder = null;
         if (_body == null || _left == null) return;
         ToDraw.Clear(); Keep.Clear();
         _left.Clear();
@@ -1225,11 +1228,7 @@ internal static class FinanceWages
         ChipButton(head, "All groups", false, () => Choose(_sel), Keep);
 
         bool adv = HasAdvised;
-        var cols = new List<(string, float, bool)> { ("Player", 0, false), ("Position", 120, false), ("Age", 60, true), ("Squad status", 170, false),
-            ("Basic" + (Per != "" ? " " + Per : ""), 110, true), ("Of the group", 170, true) };
-        if (adv) cols.Add(("Of advised maximum", 220, true));
-        cols.Add(("Contract ends", 130, true)); cols.Add(("Years left", 110, true));
-        HeadRow(_left, cols.Select(c => (c.Item1.ToUpperInvariant(), c.Item2, c.Item3)).ToArray());
+        _people = PlacedPeople(adv); PeopleHead(head);
         if (list == null || list.Count == 0)
         {
             if (list == null) Loader.Wait(_left, "Reading the club's players and their contracts…", 210f, false);   // 0.10.18
@@ -1243,7 +1242,8 @@ internal static class FinanceWages
             var holder = new VisualElement();
             holder.style.flexShrink = 0;
             _left.Add(holder);
-            foreach (var p in list) { var pp = p; ToDraw.Enqueue(() => PersonRow(holder, pp, total, top, col, adv)); }
+            _holder = holder; _make = pp => PersonRow(holder, pp, total, top, col, adv);
+            foreach (var p in _men = InOrder(list, total)) { var pp = p; pp.El = null; ToDraw.Enqueue(() => PersonRow(holder, pp, total, top, col, adv)); }
             DrawSome();
         }
         if (g != null)
@@ -1271,22 +1271,36 @@ internal static class FinanceWages
         r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
         r.pickingMode = PickingMode.Position;
 
-        var nc = Cell(r, 0, false);
-        nc.pickingMode = PickingMode.Position;
-        var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => PersonTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
-        Fill(NameLink(nc, p.Raw, d.Name, TextSz, White, true));
-        string pos = PosOf(p);
-        CellText(r, 120, false, pos != "" ? pos : "-", Body);
-        CellText(r, 60, true, float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), Body);
-        CellText(r, 170, false, d.Type != "" ? d.Type : "-", Body);
-        CellText(r, 110, true, WageTable.Short(d.Wage, _pSym), double.IsNaN(d.Wage) ? Muted : White, true);
+        p.El = r; p.Said = SaysOf(p);
+        VisualElement icon = null;
         double sh = !double.IsNaN(d.Wage) && total > 0 ? d.Wage / total : double.NaN;
-        if (!double.IsNaN(sh)) BarCell(r, 170, top > 0 ? d.Wage / top : 0, col, 1f, WageTable.Pct(sh), 46, Body);
-        else CellText(r, 170, true, "-", Muted);
-        if (adv) AdvisedCell(r, 220, WageTable.OfAdvised(d.Wage, AdvisedFor(d.Type)));
-        CellText(r, 130, true, p.Ends != "" ? p.Ends : "-", p.Leaving ? Gold : Body, p.Leaving);
-        double yl = WageTable.YearsLeft(WageTable.Day(p.Ends), _today);
-        CellText(r, 110, true, double.IsNaN(yl) ? "-" : yl.ToString("0.0", CultureInfo.InvariantCulture), Body);
+        foreach (var (c, _, w) in _people)
+        {
+            bool right = c.Align > 0;
+            switch (c.Key)
+            {
+                case "name":
+                    var nc = Cell(r, w, false);
+                    nc.pickingMode = PickingMode.Position;
+                    icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => PersonTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
+                    Fill(NameLink(nc, p.Raw, d.Name, TextSz, White, true));
+                    break;
+                case "position": CellText(r, w, right, PosOf(p) is { Length: > 0 } pos ? pos : "-", Body); break;
+                case "age": CellText(r, w, right, float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), Body); break;
+                case "playing": CellText(r, w, right, d.Type != "" ? d.Type : "-", Body); break;
+                case "wage": CellText(r, w, right, WageTable.Short(d.Wage, _pSym), double.IsNaN(d.Wage) ? Muted : White, true); break;
+                case "part":
+                    if (!double.IsNaN(sh)) BarCell(r, w, top > 0 ? d.Wage / top : 0, col, 1f, WageTable.Pct(sh), 46, Body); else CellText(r, w, true, "-", Muted);
+                    break;
+                case "advised": AdvisedCell(r, w, WageTable.OfAdvised(d.Wage, AdvisedFor(d.Type))); break;
+                case "expires": CellText(r, w, right, p.Ends != "" ? p.Ends : "-", p.Leaving ? Gold : Body, p.Leaving); break;
+                case "left":
+                    double yl = WageTable.YearsLeft(WageTable.Day(p.Ends), _today);
+                    CellText(r, w, right, double.IsNaN(yl) ? "-" : yl.ToString("0.0", CultureInfo.InvariantCulture), Body);
+                    break;
+                default: ColumnHost.Value(Cell(r, w, right), Extra.Of(p.No, c.Key), Extra.Known(p.No, c.Key), w - 14, TextSz, Body, Muted); break;
+            }
+        }
         // the row's tip inside the list's view only, and not over the icon (FM's player card is there)
         Tip.Add(r, (lp, __) =>
         {

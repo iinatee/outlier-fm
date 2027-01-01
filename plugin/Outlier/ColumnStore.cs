@@ -12,7 +12,7 @@ internal static class ColumnStore
 {
     private static string FilePath => Path.Combine(Paths.ConfigPath, "outlier-columns.txt");
     // every list there is: a line of another stays in the file as it is
-    private static readonly string[] Lists = { TrainingPeople.OfIndividual.Id, TrainingPeople.OfDevelopment.Id, TargetsPlan.OfTargets.Id, ScoutingPlan.OfReports.Id, TrainingPeople.OfIntensity.Id, DataCols.OfData.Id };
+    private static readonly string[] Lists = { TrainingPeople.OfIndividual.Id, TrainingPeople.OfDevelopment.Id, TargetsPlan.OfTargets.Id, ScoutingPlan.OfReports.Id, TrainingPeople.OfIntensity.Id, DataCols.OfData.Id, OwnCols.OfContracts.Id, OwnCols.OfWages.Id, OwnCols.DealsIn.Id, OwnCols.DealsSold.Id, OwnCols.DealsLoan.Id };
     private static ColumnBook _book; private static int _notes; private static void Note(string s) { if (_notes++ < 12) Out.Line("columns: " + s); }
 
     internal static ColumnBook Book
