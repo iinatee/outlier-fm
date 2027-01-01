@@ -307,9 +307,24 @@ internal static class InsightPlot
     private static void Draw(Painter2D p, Rect r, InsightScene.Scene s)
     {
         if (s == null) return;
-        foreach (var q in s.Shapes)
+        for (int k = 0; k < s.Shapes.Count; k++)
         {
+            var q = s.Shapes[k];
             var c = KeyFindings.Hex(Scale.Live(q.Rgb), q.A);
+            if (q.Op == InsightScene.Op.Circle)
+            {
+                // a crowd of dots alike in a few fills
+                int to = k + 1;
+                while (to < s.Shapes.Count && s.Shapes[to] is { Op: InsightScene.Op.Circle } n && n.Rgb == q.Rgb && n.A == q.A && n.W == q.W) to++;
+                if (to - k > 20)
+                {
+                    var at = new List<Vector2>(to - k);
+                    for (; k < to; k++) at.Add(new Vector2(s.Shapes[k].X, s.Shapes[k].Y));
+                    KeyFindings.Crowd(p, at, q.W, c);
+                    k--;
+                    continue;
+                }
+            }
             switch (q.Op)
             {
                 case InsightScene.Op.Rect:

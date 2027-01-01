@@ -41,6 +41,19 @@ The owner, 14:03: "Mentoring screen overhaul"; the drawing, 14:09: "Build it as 
 - NOT PROVEN: which of the two players FM's value speaks of (read from its template), that it gives one for players who share no group (without it the choice goes by hierarchy and shows no influence), and that a group can be changed while FM's editor isn't open.
 - Code: `MentorRule` (the rules, tested), `MentorWrite` (tells FM), `TrainingGroups.Mentoring`, `TrainingRead`. Log: "mentoring:", "training: influence". Off with Training's other pages: `[Views] Training = false`. Tests: `MentorTests`, `TrainingTests`. The code before it: c90e6ec.
 
+## 1 Jan 2027: The Data Hub compares with every player of the league, not those of the same position (NOT YET SEEN IN GAME)
+
+The owner on 0.54.0: "Data hub comparisons should compare statistics amongst ALL players, not just players in the same position. Overall performance is more relevant than the player's role." Plugin only, no new hook.
+
+- **Player Analytics.** FM gives a graph only the players of its title ("TACKLING - MIDFIELDERS": some 80). The dots, medians, quarters, percentiles and the opened graph's table are now those of every player of the league with 300 minutes or more, from Outlier's read of the league. Ours stay the ones FM marks in that graph, so a title still says which of our players it is about.
+- **Whose figures.** They are of all competitions, as in the squad table; FM keeps success rates of the league's games only. An opened graph says so in its bar. Tackles and headers attempted are worked out from those won and the success rate. "Expected Goals Prevented" stays the season's sum.
+- **Goalkeepers.** A figure only goalkeepers have is compared among goalkeepers, one only outfield players have among those; the words say which.
+- **FM's own dots stay** for another competition or season, and for Set Piece Attacking Efficiency, whose figures Outlier doesn't read. Until the league is read a graph says "Reading the league's players", for 40 s at most; once drawn it doesn't change over.
+- **Key Findings.** The players' pizzas, the graphs of players, and the squad table's percentiles, strengths and weaknesses are among all players too, and the lines over them say so. Which measures a row shows still follows the position, and the data score is still by position: it is the same number as on the other screens.
+- **Some 300 dots instead of 80**: smaller and fainter, drawn sixty to a fill, and our players' names now go over the others' dots.
+- **Still by position, outside the Data Hub**: the player pop-up and profile, a player's own Player Analytics, the match player card, Compare, Recruitment, Negotiation, the club pages, Tactics and Home.
+- Code: `EveryoneRule` (figures, words), `Everyone` (the pool and the dots), `Projection.Build`, `Expand.ReadScatter`, `KeyFindings`. Log: "everyone:", with our players' figures FM's/Outlier's. Tests: `EveryoneRuleTests`, `InsightTests`. The code before it: c90e6ec.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.

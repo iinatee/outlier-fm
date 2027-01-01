@@ -357,14 +357,16 @@ internal static class InsightScene
     private static void Dots(Scene s, Insight.Plan p, Func<Insight.Dot, float> fx, Func<Insight.Dot, float> fy, Box a, float fs, bool big,
         Func<Insight.Dot, uint> col, Func<Insight.Dot, (List<(string, string)> Rows, string Note)> tip)
     {
-        float r = big ? 5f : p.Dots.Count > 40 ? 2.8f : 3.6f, ro = big ? 6.5f : 5f;
+        // a whole league (some 300 players, Everyone): smaller and fainter, so that the crowd shows where it is thick and ours stand out of it
+        bool crowd = p.Dots.Count > 150;
+        float r = crowd ? big ? 3.6f : 2.2f : big ? 5f : p.Dots.Count > 40 ? 2.8f : 3.6f, ro = big ? 6.5f : 5f;
         var spots = p.Dots.Select(d => (X: fx(d), Y: fy(d), D: d)).ToList();
-        foreach (var q in spots.OrderBy(q => q.D.Own ? 1 : 0))
+        foreach (var q in spots.OrderBy(q => q.D.Own ? 1 : 0).ThenBy(q => q.D.Own ? 0u : col(q.D)))     // those alike together, drawn in one go (InsightPlot)
         {
             var (rows, note) = tip(q.D);
             s.Hits.Add(new Hit { X = q.X, Y = q.Y, R = 10f, Own = q.D.Own, Title = q.D.Name ?? (q.D.Own ? "Ours" : "Name not loaded"), Rows = rows, Note = note, Shape = s.Shapes.Count });
             uint c = col(q.D);
-            s.Shapes.Add(new Shape { Op = Op.Circle, X = q.X, Y = q.Y, W = q.D.Own ? ro : r, Rgb = c, A = q.D.Own || c != CMuted ? 1f : 0.7f });
+            s.Shapes.Add(new Shape { Op = Op.Circle, X = q.X, Y = q.Y, W = q.D.Own ? ro : r, Rgb = c, A = q.D.Own || c != CMuted ? 1f : crowd ? 0.55f : 0.7f });
             if (q.D.Own) s.Shapes.Add(new Shape { Op = Op.Ring, X = q.X, Y = q.Y, W = ro + 1.5f, Rgb = CWhite, A = 1f, Width = 1.3f });
         }
         // Our names beside their dots: the spot that covers least. A lone dot of ours, and the one the verdict is about,
@@ -379,7 +381,7 @@ internal static class InsightScene
             float iw = p.Players ? IconW : 0f, w = WidthOf(n, fs, true) + 4 + iw, ht = fs * LineH, g = ro + 4;
             bool must = order++ == 0;
             float least = must ? float.MaxValue : 1f;
-            (float X, float Y, int Side)? at = null;
+            (float X, float Y, int Side)? at = null; int nth = 0;
             foreach (var (x, y, side) in new[]
             {
                 (q.X + g, q.Y - ht / 2, -1), (q.X - g - w, q.Y - ht / 2, 1), (q.X - w / 2, q.Y - g - ht, 0), (q.X - w / 2, q.Y + g, 0),
@@ -391,11 +393,12 @@ internal static class InsightScene
                 if (x < a.X - 0.5f || x + w > a.R + 0.5f || y < a.Y - 0.5f || y + ht > a.B + 0.5f) continue;
                 if (x + w < q.X - g - 1 || x > q.X + g + 1) continue;   // an edge spot far from its dot says nothing
                 float cost = taken.Count(t => x < t.X + t.W && x + w > t.X && y < t.Y + t.H && y + ht > t.Y) * 30f
-                    + spots.Sum(o => o.X > x - r - 1 && o.X < x + w + r + 1 && o.Y > y - r + 1 && o.Y < y + ht + r - 1 ? (o.D.Own ? 20f : 4f) : 0f);
+                    + spots.Sum(o => o.X > x - r - 1 && o.X < x + w + r + 1 && o.Y > y - r + 1 && o.Y < y + ht + r - 1 ? (o.D.Own ? 20f : crowd ? 0.01f : 4f) : 0f);      // in a crowd every spot has a dot under it: our names go over those
                 // 0.9.4: a name nearer another dot of ours than its own reads as that dot's
                 float Off(float dx, float dy) { float ex = Math.Max(0f, Math.Max(x - dx, dx - x - w)), ey = Math.Max(0f, Math.Max(y - dy, dy - y - ht)); return MathF.Sqrt(ex * ex + ey * ey); }
                 float mineOff = Off(q.X, q.Y);
                 if (spots.Any(o => o.D.Own && !ReferenceEquals(o.D, q.D) && Off(o.X, o.Y) < mineOff + 3f)) cost += 25f;
+                if (crowd) cost += 0.02f * nth++ + (mineOff > ro + 6f ? 0.3f : 0f);      // right beside its dot first
                 if (cost >= least) continue;
                 least = cost; at = (x, y, side);
                 if (cost == 0f) break;

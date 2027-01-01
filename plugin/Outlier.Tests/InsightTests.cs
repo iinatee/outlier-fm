@@ -368,4 +368,16 @@ public class InsightTests
         Assert.Contains(s.Texts, t => t.Bold && t.Align == 1 && t.Rgb == InsightScene.Rated(plan.Dots.Select(d => d.Y).ToList(), o.Y, plan.FlipY));
         var l = new[] { 1f, 2f, 3f, 4f, 5f }; Assert.Equal(InsightScene.Rated(l, 1f, true), InsightScene.Rated(l, 5f, false)); Assert.NotEqual(InsightScene.Rated(l, 1f, false), InsightScene.Rated(l, 5f, false));
     }
+
+    // Every player of the league in one graph (Everyone): our names stand beside their dots, though other players' dots lie under them, and the dots alike come together
+    [Theory] [InlineData(325f, 163f, false)] [InlineData(560f, 560f, true)]
+    public void OurNamesAreThereInACrowd(float w, float h, bool big)
+    {
+        var r = new System.Random(4);
+        var pts = Enumerable.Range(0, 330).Select(i => new Insight.Pt { X = 0.5f + 4f * (float)r.NextDouble(), Y = 40 + 50 * (float)r.NextDouble(), Own = i is 3 or 40 or 77, Name = "A Player" + i, Played = 5 + 12 * (float)r.NextDouble() }).ToList();
+        var s = InsightScene.Build(Insight.Choose("Tackling - Midfielders", "Tackles Attempted/90 Minutes", "Tackles Won Ratio (%)", false, pts), w, h, big, big);
+        Assert.Equal(3, s.Texts.Count(t => t.Own && t.S.StartsWith("Player")));
+        var others = s.Shapes.Where(q => q.Op == InsightScene.Op.Circle).Select(q => (q.Rgb, q.A, q.W)).Take(327).ToList();
+        Assert.True(others.Zip(others.Skip(1)).Count(p => p.First != p.Second) <= 3);
+    }
 }
