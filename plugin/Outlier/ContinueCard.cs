@@ -39,12 +39,11 @@ internal static partial class ContinueCard
         public readonly Queue<Action> Groups = new();
         public readonly List<DayRow> Days = new();
         public readonly List<Match> Games = new(), Theirs = new();
-        public readonly List<CompStory> Top = new(), Own = new(), Came = new(); public int CameN;
+        public readonly List<CompStory> Top = new(), Own = new(), Came = new(); public readonly List<(string List, CompStory Story)> Tried = new();
         public string OppName = "", Now = "";
         public readonly List<DayRow> Training = new();
         public TypedValue Opp, Date;
         public bool Table;
-        public (int Year, int Month, int Day) Of;      // the day its days begin with
         public float From;
         public int BoardsOf = -1;
         public bool Up;            // made while the panel was up
@@ -67,6 +66,12 @@ internal static partial class ContinueCard
 
     // The panel is what is seen of the Continue
     internal static bool On => _at != At.Off;
+    // For Home below it on a holiday: the panel has stood for longer than a day takes; the day it says; what it tells as news
+    internal static bool Long(float now) => _up && _at is At.Called or At.Card && now - _upAt > 5f;
+    internal static (int Year, int Month, int Day) Day => _own?.F.Today ?? default;
+    internal static bool Reads => _next is { Up: true };
+    internal static IReadOnlyList<CompStory> Stories => _own?.F.News;
+    private static float _upAt;
     internal static bool Laid { get { if (!On || _host?.panel == null) return false; var l = _host.layout; return l.width > 1 && l.height > 1; } }
 
     internal static void NewSave()
@@ -82,7 +87,7 @@ internal static partial class ContinueCard
     {
         if (!_up) return;
         _up = false;
-        _live?.End(); _live = null; _notesAsk?.End(); _notesAsk = null; _rowsAsk?.End(); _rowsAsk = null; _coming = null; _since = null; _newDay = false; _scoresAsk?.End(); _scoresAsk = null;
+        _live?.End(); _live = null; _notesAsk?.End(); _notesAsk = null; _rowsAsk?.End(); _rowsAsk = null; _coming = null; _since = null; _newDay = false; _newAsk?.End(); _newAsk = null; _new = null; _newBeat = _dayBeat = -1; _scoresAsk?.End(); _scoresAsk = null;
         Fm.Release(Times); _place = null; _gen++;
         _nextAt = Time.realtimeSinceStartup + 0.3f;
     }
@@ -193,7 +198,7 @@ internal static partial class ContinueCard
     {
         var f = _own.F;
         f.CanClose = CanClose();
-        f.Coming();
+        f.Coming(); f.Tell();
         var (_, _, w, h) = ContinuePlan.Place(_look, _size.W, _size.H);
         _view.Show(ContinuePlan.Build(f, _look, w, h));
     }
@@ -201,7 +206,11 @@ internal static partial class ContinueCard
     private static void Live(float now)
     {
         if (_own == null || !_up) return;
-        if (_newDay && _live != null) { _newDay = false; Today(); Messages(); }
+        // FM works a value out anew only once nobody has it open, and takes some frames to see that nobody has: let go first, then asked again
+        if (_newDay && _live != null) { _newDay = false; _live.End(); _scoresAsk?.End(); _scoresAsk = null; Scored.Clear(); _dayBeat = Beat.Count + Apart; }
+        if (_dayBeat >= 0 && Beat.Count >= _dayBeat) { _dayBeat = -1; Today(); }
+        if (Menus.Ours?.Unread is { } unread && unread != _own.F.Unread) { _own.F.Unread = unread; _gen++; }
+        Newest(now);
         _live?.Pump(Idle.ForPage(1)); _rowsAsk?.Pump(Idle.ForPage(1)); Come(now); _notesAsk?.Pump(Idle.ForPage(1)); _scoresAsk?.Pump(Idle.ForPage(1));
         if (now >= _closeAt) { _closeAt = now + 0.25f; if (CanClose() != _own.F.CanClose) _gen++; }
         int v = _gen * 100000 + (_live?.Version ?? 0) + (_notesAsk?.Version ?? 0) * 7 + (_scoresAsk?.Version ?? 0) * 13;
@@ -225,16 +234,16 @@ internal static partial class ContinueCard
         if (!r.Up || !Filled(r, now, Idle.ForPage(1), false)) return;
         Whole(r); r.A.End(); _next = null;
         bool good = r.F.Today.Year > 0 && r.Games.Count > 0;
-        if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches, {r.CameN} news came in, the first now {(r.F.News.Count > 0 ? r.F.News[0].Age : "none")}, {_own.F.NotesN} messages; not answered: {r.A.Missing}");
+        if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches, news {string.Join(", ", new[] { ("top", r.Top.FirstOrDefault()), ("competition", r.Own.FirstOrDefault()) }.Concat(r.Tried.Select(x => (x.List, x.Story))).Select(x => $"{x.Item1} {(x.Item2 == null ? "none" : x.Item2.Age)}"))}; {r.F.Past.Count} results, {_own.F.Unread} unread; not answered: {r.A.Missing}");
         if (!good) { _againAt = now + 8f; return; }
         _againAt = now + 1f;
-        _own.F.Take(r.F); _own.Of = r.F.Today; _gen++;
+        _own.F.Take(r.F); _gen++;
     }
     private static float _againAt;
     private static int _ups;
     private static int Moved()
     {
-        var (a, b) = (_own.Of, _own.F.Today);
+        var (a, b) = (_own.F.Of, _own.F.Today);
         return a.Year <= 0 || b.Year <= 0 ? 0 : (new DateTime(b.Year, b.Month, b.Day) - new DateTime(a.Year, a.Month, a.Day)).Days;
     }
 
@@ -274,7 +283,7 @@ internal static partial class ContinueCard
         }
         r.A.End();
         if (r.F.Boards.Count == 0 && _own != null) r.F.Boards.AddRange(_own.F.Boards);       // the league is still being read again
-        if (r.F.News.Count == 0 && _own != null) r.F.News.AddRange(_own.F.News);
+        if (r.F.Fm.Count == 0 && _own != null) r.F.Fm.AddRange(_own.F.Fm);
         if (_own != null && _own.F.Colour != r.F.Colour) Leave();     // the ground lies under the rest: made again with it
         _own = r; _next = null; _painted = -1;
     }
@@ -311,7 +320,7 @@ internal static partial class ContinueCard
     {
         Fm.Release(Times); _live?.End();
         _place = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null);
-        _stop = ""; _since = null; _newDay = false;
+        _stop = ""; _since = null; _newDay = false; _heard = false;
         var f = _own.F;
         void Hear(string path, Action<TypedValue> sink) => Times.Add(Fm.Within(_place.Key, path, v => { if (_up && v != null) sink(v); }));
         Hear("game.CurrentGameDate", v =>
@@ -325,7 +334,7 @@ internal static partial class ContinueCard
         Today();
     }
 
-    // Asked for again as each day begins (Live): on a holiday FM's first answers to these two stood for weeks (0.53)
+    // Asked for again as each day begins (Live): on a holiday FM's first answer stood for weeks (0.53)
     private static bool _newDay;
     private static void Today()
     {
@@ -345,6 +354,32 @@ internal static partial class ContinueCard
                 a.Num(row, "HomeScore", x => n[0] = x, false); a.Num(row, "AwayScore", x => n[1] = x, false);
             }
         }, false, most: 8);
+    }
+
+    private const int Apart = 3;                                   // beats between letting go of a value and asking for it again (RailRead)
+    private static ClubAsk _newAsk; private static ContinueNote _new; private static int _newBeat = -1, _dayBeat = -1, _news; private static float _newAt; private static bool _heard;
+
+    // Mail: there is one more unread, or fewer. FM's list of what has come since the last stop is held open by its own card, out of sight, and
+    // stood at 12 for a whole holiday while 93 came (0.55). The newest unread one is asked for by itself, as the page list's hover does
+    internal static void Mailed() { if (!_up) return; _newAsk?.End(); _newAsk = null; _new = null; _newBeat = Beat.Count + Apart; }
+    private static void Newest(float now)
+    {
+        if (_newBeat >= 0 && Beat.Count >= _newBeat)
+        {
+            _newBeat = -1;
+            if (ClubOurs.Human == null || _place == null) return;
+            const string one = "HumanPortalNewestUnreadMessage.";
+            var n = _new = new ContinueNote(); _newAt = now;
+            var a = _newAsk = new ClubAsk(Part) { Stays = true, At = _place };
+            a.Words(ClubOurs.Human, one + "NewsTitleString", s => n.Title = s, false);
+            a.Text(ClubOurs.Human, one + "NewsPersonSender.Name", s => n.From = s, false);
+            a.Text(ClubOurs.Human, one + "NewsItemTimeSent", s => n.Time = s, false);
+        }
+        _newAsk?.Pump(Idle.ForPage(1));
+        if (_new is not { } got || got.Title == "" && now - _newAt < 2f || (got.From == "" || got.Time == "") && now - _newAt < 0.4f) return;
+        _new = null;
+        bool came = _own.F.Arrived(got); _heard |= came; if (came) _gen++;
+        if (_news++ < 8) Note($"{_own.F.Unread} unread: the newest {(got.Title == "" ? "isn't told" : came ? "is another one" : "is the same")}, sent {got.Time}");
     }
 
     private static TypedValue _since;                              // when the game last stood still: FM's own tile counts from there
@@ -380,7 +415,7 @@ internal static partial class ContinueCard
     {
         if (_coming == null || now - _comingAt < 0.6f && _coming.Any(n => n.Title == "" || n.Age == "" || n.Time == "")) return;
         var f = _own.F;
-        f.NotesN = _comingN; f.Notes.Clear(); f.Notes.AddRange(ContinueFacts.Newest(_coming));
+        f.NotesN = _comingN; if (!_heard) { f.Notes.Clear(); f.Notes.AddRange(ContinueFacts.Newest(_coming)); }
         _coming = null; _gen++;
     }
 
@@ -466,12 +501,10 @@ internal static partial class ContinueCard
         }
         In(() => CompSite.Stories(a, human, "HumanTopStories", r.Top, 5));
         In(() => CompSite.Stories(a, human, "HumanCompetitionStories", r.Own, 5));
-        // on a holiday also what has come in since: FM's own card has these. Both ends of the list, as its order isn't known
-        if (up) In(() => a.List(human, "HumanIncomingNews", rows =>
-        {
-            r.Came.Clear(); r.CameN = rows.Count;
-            foreach (int i in new[] { 0, 1, 2, rows.Count - 3, rows.Count - 2, rows.Count - 1 }.Where(i => i >= 0 && i < rows.Count).Distinct().OrderBy(i => i)) { var s = new CompStory(); r.Came.Add(s); CompSite.Story(a, rows[i], s); }
-        }, false));
+        // on a holiday FM's two lists stand still, and its card holds "incoming news" open, empty: others that nothing on the screen has open
+        // are tried besides, two stories of each. The log says how old each list's first is
+        if (up) foreach (var (path, at) in new[] { ("HumanTeamStories", ClubAsk.PlaceOf(club, team, null, null, null, ("number", TypedValue.Create(4)), ("newscontextteam", team))), ("OtherStories", a.At) })
+            In(() => a.List(human, path, rows => { foreach (var row in rows.Take(2)) { var s = new CompStory(); r.Came.Add(s); r.Tried.Add((path, s)); CompSite.Story(a, row, s); } }, false, at, 2));
         return r;
     }
 
@@ -576,14 +609,22 @@ internal static partial class ContinueCard
         foreach (var q in f.Table) q.Ours = Us(q.Team.Name);
         f.Table.RemoveAll(q => !q.Team.Is); f.Table.Sort((x, y) => x.Pos.CompareTo(y.Pos));
         f.Out.RemoveAll(o => !o.Who.Is);
-        f.News.Clear(); f.News.AddRange(ContinueFacts.Fresh(r.Top.Concat(r.Came).Concat(r.Own)).Take(6));
+        f.Fm.Clear(); f.Fm.AddRange(ContinueFacts.Fresh(r.Top.Concat(r.Came).Concat(r.Own)).Take(6));
         f.OurForm = Form(r.Games, Us);
         string opp = League.TeamKey(r.OppName);
         f.NextForm = r.OppName == "" ? "" : Form(r.Theirs, n => n == r.OppName || opp != "" && League.TeamKey(n) == opp);
 
+        f.Past.Clear();
+        foreach (var m in r.Games)
+        {
+            var g = m.G; if (!g.Over || g.One?.Is != true || !g.Two.Is || double.IsNaN(g.OneN) || double.IsNaN(g.TwoN) || TransferPlan.DateOf(g.Day) is not { Year: > 0 } on) continue;
+            g.Side(Us); f.Past.Add((on, ContinueFacts.Report(f.Club, g.Opp, g.Home, g.Home ? g.OneN : g.TwoN, g.Home ? g.TwoN : g.OneN)));
+        }
+        f.Past.Sort((x, y) => ContinuePlan.Number(y.On).CompareTo(ContinuePlan.Number(x.On))); if (f.Past.Count > 4) f.Past.RemoveRange(4, f.Past.Count - 4);
+
         // the days are ours to count; FM's calendar says what is on in them
         f.Days.Clear();
-        r.Of = f.Today;
+        f.Of = f.Today;
         if (f.Today.Year == 0) return;
         var day = new DateTime(f.Today.Year, f.Today.Month, f.Today.Day);
         var games = r.Games.Where(m => m.G.One.Is && m.G.Two.Is).Select(m => (M: m, On: TransferPlan.DateOf(m.G.Day))).ToList();
@@ -596,7 +637,7 @@ internal static partial class ContinueCard
             {
                 var g = m.G;
                 g.Side(Us);
-                d.Games.Add(new ContinueGame { Opp = g.Opp, Comp = g.Comp, Colour = m.One ?? m.Two, At = g.Neutral ? "N" : g.Home ? "H" : "A", Time = g.Time, Result = g.Over ? g.Score : "" });
+                d.Games.Add(new ContinueGame { Opp = g.Opp, Comp = g.Comp, Colour = ClubInk.Seen(m.One, m.Two), At = g.Neutral ? "N" : g.Home ? "H" : "A", Time = g.Time, Result = g.Over ? g.Score : "" });
             }
             var trained = r.Training.Where(x => x.Date == d.Date && x.Told).OrderByDescending(x => x.Events.Count(e => e.Session != "")).FirstOrDefault();
             d.Open = trained == null; string sum = "";

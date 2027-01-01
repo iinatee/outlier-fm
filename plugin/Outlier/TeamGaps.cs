@@ -48,10 +48,12 @@ internal sealed class TeamGaps
 
     private static TeamGaps _ahead;
     // FM opened something: its team selection before a match is where the box comes from
-    internal static void Opened(string name, float now) { if (name != Screen) return; Forget(); if (ClubOurs.Team != null && ClubOurs.Club != null) _ahead = new TeamGaps(now); }
-    internal static void Forget() { _ahead?.Shut(); _ahead = null; }
+    internal static void Opened(string name, float now) { if (name != Screen) return; Forget(); if (ClubOurs.Team != null && ClubOurs.Club != null) _opened = now; }
+    internal static void Forget() { _ahead?.Shut(); _ahead = null; _opened = -1f; }
+    private static float _opened = -1f;                                       // FM opened it then, and nothing was read for it yet
     internal static void Reading(float now)
     {
+        if (_opened >= 0f && TeamGapsPlan.Starts(Fade.HoldsPage || PagePicture.Moving, now - _opened)) { _opened = -1f; if (ClubOurs.Team != null && ClubOurs.Club != null) _ahead = new TeamGaps(now); }
         if (_ahead is not { } g) return;
         try { g._a.Pump(Idle.ForPage(1.0)); g._stars?.Pump(Idle.ForPage(1.0)); g.Prepare(now); }
         catch (Exception e) { Note("ahead: " + Hover.FirstLine(e.Message)); Forget(); }
@@ -63,7 +65,7 @@ internal sealed class TeamGaps
 
     internal static TeamGaps Of(VisualElement panel, string said, string ok, float now)
     {
-        var g = _ahead ?? new TeamGaps(now); _ahead = null; g.Meet(panel, said, ok, now); return g;
+        var g = _ahead ?? new TeamGaps(now); _ahead = null; _opened = -1f; g.Meet(panel, said, ok, now); return g;
     }
     private void Meet(VisualElement panel, string said, string ok, float now)
     {

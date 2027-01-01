@@ -907,7 +907,7 @@ internal static partial class FinanceWages
         _rightIn = rsv.contentContainer;
         _body.Add(_right);
         _frame.hierarchy.Insert(_frame.hierarchy.IndexOf(_table), _body);
-        Cols.Over(_body); ColKeep.Clear(); Cols.Hear(_body, At, ColKeep);
+        Cols.Strip = () => _sel < 0 || _people == null || _heads?.panel == null ? null : new() { Grips = _people.Select((c, i) => new Grip(c.C.Key, c.C.Name, i < _heads.childCount ? _heads[i].layout.x : c.X, i < _heads.childCount ? _heads[i].layout.width : c.W, "sort:" + c.C.Key, c.C.Key == "name")).ToList(), X = _heads.worldBound.x, Top = _heads.worldBound.y, Bottom = _heads.worldBound.yMax, Foot = _leftView.worldBound.yMax }; Cols.Over(_body); ColKeep.Clear(); Cols.Hear(_body, At, ColKeep);
     }
 
     private static void ShowFmTable()

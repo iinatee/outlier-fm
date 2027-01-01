@@ -19,8 +19,12 @@ internal sealed class ColumnHost
     internal bool Own => ColumnStore.Book.Own(_list);
     internal List<ListCol> Shown => ColumnStore.Book.Shown(_list);
     internal bool Open => _pick.Open;
+    // Where the headings stand, for a column to be moved by its own (ColumnDrag); Acts: what a press on a heading does. Both are the page's
+    internal Func<ColumnDrag.Strip> Strip; internal readonly Dictionary<string, Action> Acts = new(); private ColumnDrag _drag; private VisualElement _reset;
+    private ColumnDrag.Strip Under(Vector2 at) => !_pick.Open && Strip?.Invoke() is { } s && at.y >= s.Top && at.y < s.Bottom ? s : null;
+    private void Does(string what) { if (!what.StartsWith("sort:", StringComparison.Ordinal)) Pressed(what, ""); else if (Acts.TryGetValue(what.Substring(5), out var a)) a(); }
     // The element the menu lies over: as large as the page's part, and taken as it is at that moment
-    internal void Over(VisualElement over) { if (_over != null && over != null && _over.Pointer == over.Pointer) return; End(); _keep.Clear(); _over = over; }
+    internal void Over(VisualElement over) { if (_over != null && over != null && _over.Pointer == over.Pointer) return; End(); _keep.Clear(); _drag?.Lift(); _drag = null; _over = over; if (over != null && Strip != null) _drag = new ColumnDrag(over, _part, Under, Does); }
 
     // at: the key of the column at a place on the screen, "" for none, null where the press isn't the list's
     internal void Hear(VisualElement t, Func<Vector2, string> at, List<object> keep = null)
@@ -41,8 +45,9 @@ internal sealed class ColumnHost
 
     internal void Button(VisualElement row, List<object> keep)
     {
+        _reset = ChipButton(row, "Reset", false, () => Pressed("cols:reset", ""), keep); _reset.style.flexShrink = 0; _reset.style.display = Own ? DisplayStyle.Flex : DisplayStyle.None; Tip.Add(_reset, (_, __) => new Tip.Info { Title = "Reset columns", Note = "Back to the columns the list comes with.", Accent = Hex(Olr.Accent) });
         VisualElement b = null; b = ChipButton(row, "Columns", false, () => { if (_over == null || b == null) return; var r = _over.WorldToLocal(b.worldBound); Pressed($"cols:button:{r.x.ToString("0", Sheet.Inv)}:{r.yMax.ToString("0", Sheet.Inv)}", ""); }, keep);
-        b.style.flexShrink = 0; Tip.Add(b, (_, __) => new Tip.Info { Title = "Columns", Note = "Add, remove or move them. A right click on the list does the same.", Accent = Hex(Olr.Accent) });
+        b.style.flexShrink = 0; Tip.Add(b, (_, __) => new Tip.Info { Title = "Columns", Note = "Add, remove or move them, or take a ready-made set. A right click on the list does the same.", Accent = Hex(Olr.Accent) });
     }
 
     private void Pressed(string what, string col)
@@ -52,7 +57,7 @@ internal sealed class ColumnHost
             if (!what.StartsWith("cols:", StringComparison.Ordinal) || _over == null) return; var book = ColumnStore.Book; int was = book.Version;
             if (!ColumnMenu.Press(what.Substring(5), book, _list, _pick, _ => col)) return;
             if (book.Version != was) { ColumnStore.Save(_list); _changed(); }
-            Menu();
+            if (_reset?.panel != null) _reset.style.display = Own ? DisplayStyle.Flex : DisplayStyle.None; Menu();
         }
         catch (Exception e) { Note(Hover.FirstLine(e.Message)); Close(); }
     }
@@ -76,6 +81,8 @@ internal sealed class ColumnHost
     }
     internal void Close() { _pick.Open = false; End(); }
     private void End() { try { _view?.Dispose(); } catch { } try { _host?.RemoveFromHierarchy(); } catch { } _view = null; _host = null; }
+
+    internal static Tip.Info Told(ListCol c, bool stays, Color accent, bool sorts = true) { string does = stays ? "Click to sort" : sorts ? "Click to sort, drag to move" : "Drag to move"; return new() { Title = c.Name, Note = c.Tells == "" ? does : c.Tells + ". " + does, Accent = accent }; }
 
     // What FM said, in a cell: as large as the list's own letters, smaller where it needs to be
     internal static void Value(VisualElement cell, ColVal v, bool known, float room, float size, Color ink, Color none)

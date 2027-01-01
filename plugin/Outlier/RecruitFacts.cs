@@ -29,7 +29,7 @@ internal sealed class Prospect
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
     public readonly List<Named> Clubs = new();                     // the clubs after the player, as far as FM names them
     public object Tag;                                             // FM's player, for RecruitRead
-    public string NoData = "";                                     // why there is no score, where it is known: "Too few minutes"
+    public string NoData = "";                                     // why there is no score: RecruitRule.Reading, NoLeague, or nothing (the minutes say it)
 
     public bool Known => P.Is;
     public string Last => RecruitRule.Last(P.Name);

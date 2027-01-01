@@ -174,7 +174,7 @@ internal static partial class Contracts
         _foot.style.flexShrink = 0;
         _panel.Add(_foot);
 
-        Cols.Over(_panel); Cols.Hear(_panel, At, Keep);
+        Cols.Strip = () => ColumnDrag.Of(_head, _panel, 8, _at.Select(c => (c.C.Key, c.C.Name, c.W, c.C.Key != "seasons")), "name", true); Cols.Over(_panel); Cols.Hear(_panel, At, Keep);
         Chips();
         Apply();
         Note($"timeline added under FM's table in its block ({_block.hierarchy.childCount} parts); opens on {(Timeline ? "Outlier's timeline" : "FM's table")}");
@@ -540,8 +540,8 @@ internal static partial class Contracts
             var cell = Cell(_head, w, c.Align > 0); cell.style.height = 26; cell.pickingMode = PickingMode.Position;
             if (c.Align > 0) cell.style.paddingRight = c.Key == "share" || !OwnCols.Asked(c) ? 8 : 0; else if (c.Key != "name" && Cols.Own) cell.style.paddingLeft = OwnCols.Pad;
             var l = ColLbl(cell, c.Heading); string key = c.Key; if (_sort == key) { l.style.color = Text; l.style.unityFontStyleAndWeight = FontStyle.Bold; }
-            Slots.Click(cell, () => Sort(key), HeadKeep);
-            if (c.Heading != c.Name || c.Tells != "") { var of = c; Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Accent }); }
+            ColumnDrag.Ground(cell, _sort == key); Cols.Acts[key] = () => Sort(key);
+            { var of = c; Tip.Add(cell, (_, __) => ColumnHost.Told(of, of.Key == "name", Accent)); }
         }
     }
 

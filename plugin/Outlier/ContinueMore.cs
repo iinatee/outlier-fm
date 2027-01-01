@@ -75,6 +75,7 @@ internal static partial class ContinuePlan
         var g = d.Games.FirstOrDefault(q => q.Ours);
         if (g != null)
         {
+            b.Add(new Bx { X = x - 9, Y = mid - 14, W = 4, H = 28, Fill = Mark(g), Round = 2 });
             b.Add(new Bx { X = x, Y = mid - 12, W = 24, H = 24, Badge = g.Opp });
             float right = 150;
             Club(b, x + 34, mid, w - 34 - right - 8, g.Opp, 14.5f, false, -1, White, true);
@@ -167,18 +168,17 @@ internal static partial class ContinuePlan
     // The newest message, or the newest result once there is one and no message
     private static void Latest(Bx t, ContinueFacts f, float w, float mid, uint accent)
     {
-        int all = Math.Max(f.NotesN, f.Notes.Count);
-        if (all == 0 || f.Notes.Count == 0)
+        if (f.Notes.Count == 0)
         {
-            if (f.Scores.Count == 0) { T(t, 0, mid - 10, w, all == 0 ? "No new messages" : Many(all, "new message", "new messages"), 14, Mute); return; }
+            if (f.Scores.Count == 0) { T(t, 0, mid - 10, w, f.Mail, 14, Mute); return; }
             T(t, 0, mid - 28, w, "Today's results", 13, Soft); Result(t, f.Scores[f.Scores.Count - 1], 0, mid, w);
             return;
         }
-        var n = f.Notes[0]; const float right = 140;
+        var n = f.Notes[0]; const float right = 158;
         t.Add(new Bx { Y = mid - 27, W = 4, H = 54, Fill = accent, Round = 2 });
         Words(t, 18, mid - 14, w - right - 26, string.Join(", ", new[] { n.From, n.Time }.Where(s => s != "")), 13, Soft);
         Words(t, 18, mid + 12, w - right - 26, n.Title, 15, White, true);
-        T(t, w - right, mid - 9, right, Many(all, "new message", "new messages"), 13, Soft, false, 1);
+        T(t, w - right, mid - 9, right, f.Mail, 13, Soft, false, 1);
     }
 
     // ---- Match: the next one, and nothing else -----------------------------------------------------------------------------------------------------
@@ -297,13 +297,13 @@ internal static partial class ContinuePlan
             at += 56;
             foreach (var g in d.Games.Where(g => g.Ours).Take(1))
             {
-                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 168, Fill = today ? Olr.Action : Olr.Lifted, Round = 6 });
-                b.Add(new Bx { W = 4, H = 168, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : Olr.ActionEdge, Round = 2 });
+                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 168, Fill = Ground(g, today), Round = 6 });
+                b.Add(new Bx { W = 5, H = 168, Fill = Mark(g), Round = 2 });
                 float bw = b.W;
                 b.Add(new Bx { X = (bw - 66) / 2, Y = 14, W = 66, H = 66, Badge = g.Opp });
                 Club(b, 12, 98, bw - 20, g.Opp, 16, false, 0, White, true);
                 Words(b, 12, 123, bw - 20, g.Result != "" ? $"{g.Where}, {g.Result}" : string.Join(", ", new[] { g.Where, g.Time }.Where(s => s != "")), 14, Txt, false, 0);
-                Words(b, 12, 146, bw - 20, g.Comp.Name, 13, Soft, false, 0);
+                Words(b, 12, 146, bw - 20, g.Comp.Name, 13, CompInk(g, today), false, 0);
                 at += 176;
             }
             var lines = d.Sessions.Where(s => s != "" && (s != "Match" && TrainingRule.KindOf(d.Type(s)) != TrainingRule.Kind.Rest || !d.Games.Any(g => g.Ours))).Select(s => (S: s, G: (ContinueGame)null))
@@ -360,10 +360,10 @@ internal static partial class ContinuePlan
     // The messages and the day's results, no news
     private static void Arrived(Bx t, ContinueFacts f, uint accent)
     {
-        float w = t.W, y = 34; int all = Math.Max(f.NotesN, f.Notes.Count);
-        Title(t, "New messages", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
+        float w = t.W, y = 34;
+        Title(t, "Messages", f.Mail);
         foreach (var n in f.Notes.Take(2)) { Note(t, n, 0, y, w, 62, accent); y += 70; }
-        if (f.Scores.Count == 0) { if (all == 0) T(t, 0, y + 4, w, "Messages and results appear here", 13.5f, Mute); return; }
+        if (f.Scores.Count == 0) { if (f.Notes.Count == 0) T(t, 0, y + 4, w, "Messages and results appear here", 13.5f, Mute); return; }
         T(t, 0, y + 4, w, "Today's results", 13, Mute); y += 30;
         foreach (var g in f.Scores.Take((int)((t.H - y) / 30))) { Result(t, g, 0, y, w); y += 30; }
     }

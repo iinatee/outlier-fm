@@ -15,7 +15,7 @@ namespace Outlier;
 // 0.10.16: the elements of a page drawn as boxes (Bx, ClubScene.cs). Every element has its place and size written on it, so FM's
 // layout has nothing to work out. A page is shown tile by tile: what a tile says is compared with what it said before, and only one
 // that changed is made again, out of sight and a few elements at a time (Pump), then put in the old one's place in one frame.
-internal sealed class ClubView
+internal sealed partial class ClubView
 {
     private sealed class Tile
     {
@@ -31,6 +31,7 @@ internal sealed class ClubView
         public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
         public readonly List<Texture2D> Pics = new();                // its own pictures (Bx.Pic)
         public float Slow, Late; public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
+        public Bx Src; public readonly List<Tile> Parts = new();      // Src: what it was made from; Parts: those of its boxes that come and go on their own (Bx.Mends)
         public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
         public int AtLooks; public bool Turned;      // Turned: it was sent there (Bx.To), and isn't whole before it stands there
@@ -45,7 +46,7 @@ internal sealed class ClubView
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
     {
-        public ScrollView In; public VisualElement Home; public Bx List; public int Next;
+        public ScrollView In; public VisualElement Home; public Bx List; public int Next; public readonly List<Bx> Done = new();      // Done: its rows that are made
         // rows come one under the other, so only their number in order is kept: scrolled far at once, those between are made on the way
         public int To(float at) => Math.Max(Next, Math.Min(List.Rows, (int)Math.Ceiling((at + List.H * 1.6f) / List.RowH)));
     }
@@ -77,7 +78,7 @@ internal sealed class ClubView
     public float Zoom = 1;                     // how much larger than usual the page is (Bx.Zoom): FM's hover icon has a size of its own
     private float _small = 1;                  // the page is laid out for more room than there is, and drawn this much smaller (PageScale)
     public float Small { get => _small; set { _small = value; Zoom = value; } }
-    public bool Busy => _making.Count > 0;
+    public bool Busy => _making.Count > 0 || _mending.Count > 0;
     public bool Any => _shown.Count > 0;
 
     public void Show(Bx page)
@@ -109,6 +110,7 @@ internal sealed class ClubView
     private void Take(Bx b)
     {
         string sig = Theme.Version + Sign(b);     // made again for another theme
+        if (Mended(b, sig)) return;
         int at = _making.FindIndex(m => m.Key == b.Key);
         if (at >= 0)
         {
@@ -116,8 +118,12 @@ internal sealed class ClubView
             Drop(_making[at].T);
             _making.RemoveAt(at);
         }
-        if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { Turn(was, b, true); if (was.Live.Count > 0) Fresh(was, b); return; }
-        var t = new Tile { Sig = sig, Key = b.Key, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Ground = b.Fill != null && b.FillA > 0.8f };
+        if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { was.Src = b.Mends ? was.Src : b; Turn(was, b, true); if (was.Live.Count > 0) Fresh(was, b); return; }
+        Anew(b, sig);
+    }
+    private void Anew(Bx b, string sig)
+    {
+        var t = new Tile { Sig = sig, Key = b.Key, Src = b, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Ground = b.Fill != null && b.FillA > 0.8f };
         t.Left.Enqueue((null, b));
         _making.Add((b.Key, t));
     }
@@ -184,6 +190,7 @@ internal sealed class ClubView
             for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
             if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now) || _buttons.Exists(static x => x.B.Chooses) && FmButton.Choosing(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
         }
+        if (_mending.Count > 0 && !Mending(Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0))) return false;
         if (_making.Count == 0) { More(); return !Turning; }
         BlackBox.Made(_part);
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
@@ -193,7 +200,7 @@ internal sealed class ClubView
             while (t.Left.Count > 0)
             {
                 var (into, b) = t.Left.Dequeue();
-                Make(t, into, b);
+                Put(t, into, b);
                 if (Stopwatch.GetTimestamp() >= until) break;
             }
             if (t.Left.Count > 0) return false;
@@ -234,8 +241,8 @@ internal sealed class ClubView
                 long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 3 / 1000.0);
                 do
                 {
-                    Make(t, l.Home, l.List.Row(l.Next++));
-                    while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Make(t, into, b); }
+                    Make(t, l.Home, RowOf(t, l, l.Next++));
+                    while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Put(t, into, b); }
                 } while (l.Next < to && Stopwatch.GetTimestamp() < until);
             }
     }
@@ -273,11 +280,11 @@ internal sealed class ClubView
         }
     }
 
-    private void Drop(Tile t)
+    private void Drop(Tile t, bool whole = true)
     {
         // it was still coming on: what it was to replace goes with it
         for (int i = _fading.Count - 1; i >= 0; i--) if (ReferenceEquals(_fading[i].New, t)) { var was = _fading[i].Old; _fading.RemoveAt(i); if (was != null) Drop(was); }
-        t.Left.Clear();
+        t.Left.Clear(); Leave(t); foreach (var q in t.Parts) Drop(q, false); t.Parts.Clear();
         _scrolling.Remove(t); if (t.Turned) _turn = 0;
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
         foreach (var i in t.Icons) PlayerIcon.Gone(i);
@@ -286,43 +293,12 @@ internal sealed class ClubView
         t.Icons.Clear(); t.Tips.Clear();
         foreach (var x in t.Pics) try { UnityEngine.Object.Destroy(x); } catch { }
         t.Pics.Clear();
-        try { t.El?.RemoveFromHierarchy(); } catch { }
+        if (whole) try { t.El?.RemoveFromHierarchy(); } catch { }
     }
 
     // ---- what a tile says ---------------------------------------------------------------------------------------------------------
 
-    private static string Sign(Bx b) { var s = new StringBuilder(4096); Sign(s, b); return s.ToString(); }
-    private static void Sign(StringBuilder s, Bx b)
-    {
-        void Of(char c, Named w) { if (w != null) s.Append(c).Append(w.Name).Append(w.Ref != null ? '+' : '-').Append(w.Raw?.Length ?? 0); }
-        if (b.Live != null) { s.Append("[~").Append(b.Live); if (b.Text != null) s.Append('t').Append(b.Size).Append(b.Bold ? 'b' : ' '); }
-        else
-        {
-            s.Append('[').Append(b.X).Append(',').Append(b.Y).Append(',').Append(b.W).Append(',').Append(b.H);
-            if (b.Fill is { } f) s.Append('f').Append(f).Append('/').Append(b.FillA);
-            if (b.Text != null) s.Append('t').Append(b.Text).Append('|').Append(b.Size).Append('|').Append(b.Ink).Append(b.Bold ? 'b' : ' ');
-        }
-        if (b.Pic != null) s.Append('#').Append(b.Pic.Key);
-        if (b.Edge is { } e && b.Live == null) s.Append('e').Append(e);
-        if (b.Faint < 1) s.Append('v').Append(b.Faint);
-        Of('l', b.Link); Of(b.Cut ? 'q' : 'p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
-        if (b.Style != null) s.Append('s').Append(b.Style);
-        if (b.Art != null) s.Append('a').Append(b.Art);
-        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic).Append('/').Append(b.Shirt.Dye?[2] ?? 0);
-        if (b.Sig != null && (b.Live == null || b.Draw == null)) s.Append('g').Append(b.Sig);
-        if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
-        if (b.Do != null) s.Append('d').Append(b.Do); if (b.Alt != null) s.Append('R').Append(b.Alt);
-        if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
-        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Own).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
-        if (b.Pick != null) s.Append('P').Append(b.Pick);
-        if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
-        if (b.Of != null) s.Append('y').Append(b.Of);
-        if (b.Pie is { } pie) { s.Append('Y'); for (int i = 0; i < pie.N; i++) { s.Append(pie.Keys[i]).Append(pie.Reach[i]); if (pie.Says?.Invoke(i) is { } says) foreach (var (q, v) in says.Rows) s.Append(q).Append('=').Append(v).Append(';'); } }
-        if (b.Spots != null) foreach (var q in b.Spots) { s.Append('o').Append(q.Title); foreach (var (_, v) in q.Rows) s.Append(v).Append(';'); }
-        if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);
-        s.Append(']');
-    }
-
+    private static string Sign(Bx b) => BxMend.Sign(b);
     // ---- one box --------------------------------------------------------------------------------------------------------------------
 
     private void Make(Tile t, VisualElement into, Bx b)
@@ -332,6 +308,7 @@ internal sealed class ClubView
         VisualElement e;
         if (b.Text != null && !b.Plate) e = Words(tile ? Root : into, b);
         else { e = new VisualElement(); (tile ? Root : into).Add(e); }
+        b.Made = e; if (b.Mends && b.Kids != null) foreach (var k in b.Kids) k.Apart = !k.Scrolls;
         var s = e.style;
         s.position = Position.Absolute;
         s.left = b.X; s.top = b.Y; s.width = b.W; s.height = b.H;
@@ -387,7 +364,7 @@ internal sealed class ClubView
         }
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
-        if (b.Alt != null && tile) Right(t, e, b);
+        if (b.Alt != null && tile) Right(t, e, b); if (b.Grips != null && tile) Carried();
         if (b.Stars.Known) { var stars = DealView.Stars(e, b.Stars); if (_small != 1) Sized(stars, _small); }      // FM's pictures have a size of their own
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small, t.Key); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
@@ -405,7 +382,7 @@ internal sealed class ClubView
         {
             var sv = new ScrollView(ScrollViewMode.Vertical);
             sv.style.width = b.W; sv.style.height = b.H;
-            SlimScroll(sv);
+            SlimScroll(sv); sv.name = "olr-list " + t.Key + " " + b.Sig;      // PagePlaces finds it again by that
             float end = b.Rows * b.RowH;
             if (b.Kids != null) foreach (var k in b.Kids) end = Math.Max(end, k.Y + k.H);
             home = sv.contentContainer;
@@ -418,7 +395,7 @@ internal sealed class ClubView
                 t.Lazy.Add(l);
                 // as far as what the list it stands in for was scrolled to
                 Turn(t, b, false); float at = t.Turned ? t.At : _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
-                for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, b.Row(l.Next)));
+                for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, RowOf(t, l, l.Next)));
                 return;
             }
         }
@@ -429,7 +406,7 @@ internal sealed class ClubView
     // a right click on Praise would have praised
     private void Right(Tile t, VisualElement e, Bx b)
     {
-        string act = b.Alt; var at = b.AltAt; float x = b.X, y = b.Y; bool mine = false; e.pickingMode = PickingMode.Position;
+        string act = b.Alt; Func<float, float, bool> at = (ax, ay) => (t.Src ?? b).AltAt is not { } own || own(ax, ay); float x = b.X, y = b.Y; bool mine = false; e.pickingMode = PickingMode.Position;
         void Hear<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
         {
             Action<T> safe = q => { try { if (!t.Gone) what(q); } catch (Exception fault) { if (_notes++ < 6) Out.Line($"{_part}: right click: {Hover.FirstLine(fault.Message)}"); } };

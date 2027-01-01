@@ -6,6 +6,8 @@ internal static class OpeningRule
     public const float Rest = 0.2f;        // what is waited for its pictures and for FM's own movement once all is said
     public const float Cap = 0.9f;         // and never longer than this in all, whatever is missing
     public const float FadeIn = 0.16f;
+    public const float Comes = 0.1f, Faced = 0.06f;       // a window's own way in; what it waits for a face that isn't there yet
+    public static bool May(bool pictures, float since) => pictures || since >= Faced;
     public const float Stay = 0.15f;       // how long a window stays for the one FM opens in its place (within 50 ms in his log of 0.50)
     public const float Answer = 1.5f;      // after a press FM may open its window anew
 

@@ -31,8 +31,8 @@ internal static partial class FinanceWages
             bool right = c.Align > 0; var cell = Cell(h, w, right); cell.style.alignItems = Align.FlexEnd; cell.style.paddingBottom = 6; cell.pickingMode = PickingMode.Position;
             var l = ColLbl(cell, c.Key == "wage" && !OwnCols.Asked(c) && Per != "" ? "Basic " + Per : c.Heading); l.style.unityTextAlign = right ? TextAnchor.LowerRight : TextAnchor.LowerLeft; string key = c.Key;
             if (_sort == key) { l.style.color = White; l.style.unityFontStyleAndWeight = FontStyle.Bold; }
-            Slots.Click(cell, () => { if (_sort != key) { _sort = key; _back = false; } else if (_back) { _sort = ""; _back = false; } else _back = true; _redraw = true; }, Keep);
-            if (c.Heading != c.Name) { var of = c; Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Calm }); }
+            ColumnDrag.Ground(cell, _sort == key); Cols.Acts[key] = () => { if (_sort != key) { _sort = key; _back = false; } else if (_back) { _sort = ""; _back = false; } else _back = true; _redraw = true; };
+            { var of = c; Tip.Add(cell, (_, __) => ColumnHost.Told(of, of.Key == "name", Calm)); }
         }
     }
 

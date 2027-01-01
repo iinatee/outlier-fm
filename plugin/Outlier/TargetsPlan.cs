@@ -97,7 +97,7 @@ internal static class TargetsPlan
     {
         C("name", "Player", "", 222, 196, -1, PlayerCols.Player, 0.0001f, most: 330), C("found", "Found by", "", 92, 90, -1, PlayerCols.Player), C("age", "Age", "", 30, 28, 1, PlayerCols.Player, low: true),
         C("club", "Club", "", 104, 104, -1, PlayerCols.Player, 1, most: 260), C("position", "Position", "", 120, 92, -1, PlayerCols.Player), C("minutes", "League minutes", "Minutes", 58, 56, 1, PlayerCols.Form),
-        C("ability", "Ability now and in time", "Ability", 88, 84, -1, PlayerCols.Ability, tells: "Current stars, and in outline what they may become"), C("score", "Data score", "Score", 40, 38, 1, PlayerCols.Ability, tells: "Outlier's score out of 100, in the position"),
+        C("ability", "Ability now and in time", "Ability", 88, 84, -1, PlayerCols.Ability, tells: "Current stars, and in outline what they may become"), C("score", "Data score", "Score", 50, 48, 1, PlayerCols.Ability, tells: "Outlier's score out of 100, in the position, from 300 league minutes on"),
         C("scouts", "Scouts' grade", "Scouts", 46, 46, 0, PlayerCols.Ability), C("rank", "Rank in your squad", "", 142, 134, -1, PlayerCols.Ability, low: true), C("report", "Last report", "", 92, 78, -1, PlayerCols.Ability, low: true, tells: "How long ago your scouts last reported"),
         C("value", "Transfer value", "Value", 108, 96, 1, PlayerCols.Contract), C("wage", "Wage", "", 56, 52, 1, PlayerCols.Contract), C("ends", "Contract ends, year", "Ends", 41, 38, 1, PlayerCols.Contract, low: true),
     };
@@ -154,16 +154,15 @@ internal static class TargetsPlan
             int k = n.Targets.Count(p => (p.By & by) != 0);
             at = Choice(t, at, 4, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
         }
-        float cw = Wide("Columns", 13) + 24, fw = w - 14 - 244 - 8 - cw >= at + 8 ? 244 : 108;
+        float cw = Wide("Columns", 13) + 24 + (v.Cols.Own(OfTargets) ? Wide("Reset", 13) + 32 : 0), fw = w - 14 - 244 - 8 - cw >= at + 8 ? 244 : 108;
         Button(t, w - 14 - fw, 4, fw, fw > 200 ? "Find More in Player Database" : "Find More", "go:Players", h: 28);
-        var cb = Button(t, w - 14 - fw - 8 - cw, 4, cw, "Columns", $"cols:button:{x + w - 14 - fw - 8 - cw:0}:{y + 30:0}", h: 28);
-        cb.TipTitle = "Columns"; cb.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same.") };
+        ColumnMenu.Buttons(t, v.Cols, OfTargets, w - 14 - fw - 8, 4, x, y, 28);
 
         const float px = Inset;
         float iw = w - 2 - px * 2;
         var c = Cols(v, iw - 8);
         t.Alt = "cols:open"; float right = c[0].W + px + 1; t.AltAt = (ax, ay) => ay >= HeadLine && (ay < HeadLine + Labels || ax > right);
-        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, HeadLine + 3, q.C.Key, v.Sort, Olr.ColSize);
+        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, HeadLine + 3, q.C.Key, v.Sort, Olr.ColSize, q.C.Key == OfTargets.First);
         list = InOrder(f, v, n, list);
         float top = HeadLine + Labels;
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
@@ -203,7 +202,15 @@ internal static class TargetsPlan
     }
 
     private static string Pay(Prospect p, Recruiting f) => double.IsNaN(p.Wage) ? "-" : OfferFigures.Short(p.Wage, f.Purse.Sign);
-    private static void Score(Bx r, ColAt c, float m, int score) => T(r, c.X, m - 10, c.W, score < 0 ? "-" : score.ToString(Inv), 14, score < 0 ? Mute : Scale.Band(score), true, 1);
+    // The data score, or why there is none, in words where the mouse is
+    private static void Score(Bx r, ColAt c, float m, Prospect p)
+    {
+        var (s, why) = RecruitRule.ScoreCell(p);
+        if (p.HasData) { T(r, c.X, m - 10, c.W, s, 14, Scale.Band(p.Score), true, 1); return; }
+        float size = 12.5f; while (size > 11.5f && Wide(s, size) > c.W - 1) size -= 0.5f;
+        var t = T(r, c.X, m - 9.5f, c.W, s, size, Mute, false, 1);
+        t.TipTitle = "No data score yet"; t.Tip = new() { ("", why) };
+    }
 
     // One of ours (always in sight, on our colour) or one of those found
     private static void Row_(Bx t, Recruiting f, RecruitView v, Need n, Prospect p, float x, float y, List<ColAt> cols, float w)
@@ -232,7 +239,7 @@ internal static class TargetsPlan
                 case "age": Say(double.IsNaN(p.Age) ? "-" : N(p.Age), Txt); break;
                 case "club": if (ours) ClubAt(r, c.X, m, c.W, p.Club, Soft); else ClubAt(r, c.X, m, c.W, p.Club); break;
                 case "ability": Stars(r, c.X, m, p.Now, p.Could, ours || report ? "-" : "Not scouted", c.W + (ours || report ? 0 : 6)); break;
-                case "score": Score(r, c, m, p.Score); break;
+                case "score": Score(r, c, m, p); break;
                 case "scouts": if (!ours) Grade(r, c.X + (c.W - 27) / 2, m, p.Grade); break;
                 case "rank":
                     if (ours) { if (p.Suitors > 0) Say(p.Suitors == 1 ? "1 club interested" : $"{p.Suitors} clubs interested", Soft); break; }

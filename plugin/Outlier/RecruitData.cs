@@ -688,7 +688,7 @@ internal static partial class RecruitData
         // FM's filters above: how far they count here, and a button to turn them off for this list
         string press = Fms.Button, line = Fms.State == FmSearch.Is.Off && !_saidBusy ? "" : Fms.Line;
         // the button at the right (Box: its words and the room beside them) and the count at the left take the rest of the line
-        float left = TableW - 2 - 2 * Pad - Sheet.Wide($"{_rows.Count} {who}", 18, true) - 12 - (press == "" ? 8 : Sheet.Wide(press, FontSize) + 34) - Sheet.Wide("Columns", FontSize) - 34;
+        float left = TableW - 2 - 2 * Pad - Sheet.Wide($"{_rows.Count} {who}", 18, true) - 12 - (press == "" ? 8 : Sheet.Wide(press, FontSize) + 34) - Sheet.Wide("Columns", FontSize) - 34 - (ColumnStore.Book.Own(DataCols.OfData) ? Sheet.Wide("Reset", FontSize) + 34 : 0);
         if (line != "") say = line;
         else if (Sheet.Wide(say, 13.5f) > left && _cols.Exists(c => c.Col == Col.Measure)) say = pos.Count == 1 ? "per 90 \u00b7 percentile among their position in their league" : "per 90 \u00b7 percentile in own position and league";
         var n = Fill(Lbl(_title, say, line != "" ? 14.5f : 13.5f, line == "" ? Dim : Fms.State is FmSearch.Is.TooMany or FmSearch.Is.Unread ? Hex(RecruitDraw.Amber) : Quiet));
@@ -703,7 +703,7 @@ internal static partial class RecruitData
         ColsButton();
         if (_none != null) _none.text = _rows.Count > 0 || RecruitStore.Waiting ? "" : Fms.Empty;
 
-        _heads.Clear();
+        _heads.Clear(); HeadActs.Clear();
         foreach (var c in _cols)
         {
             var cell = Cell(_heads, c);
@@ -719,14 +719,13 @@ internal static partial class RecruitData
             if (c.Col == Col.Extra)
             {
                 if (Sheet.Wide(s, size) > c.W - DataCols.ExtraPad) size = 12.5f;
-                if (c.Of.Heading != c.Of.Name) { cell.pickingMode = PickingMode.Position; var of = c.Of; Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Mark }); }
             }
             var l = Lbl(cell, s, size, by ? Color.white : Quiet, by);
             l.style.whiteSpace = WhiteSpace.NoWrap;
-            if (!Sorts(c.Col)) continue;
+            string key = DataCols.Key(c); bool sorts = Sorts(c.Col); if (DataCols.OfData.Of(key) is { } told && !(c.Col == Col.Player && !sorts)) { ColumnDrag.Ground(cell, by); Tip.Add(cell, (_, __) => ColumnHost.Told(told, c.Col == Col.Player, Mark, sorts)); }
+            if (!sorts) continue;
             if (by) Arrow(cell, _by.Down, Mark, HeadKeep);
-            cell.pickingMode = PickingMode.Position;
-            Slots.Click(cell, () => { _by = (c.Col, c.At, by ? !_by.Down : DownFirst(c.Col)); Again(); }, HeadKeep);
+            HeadActs[key] = () => { _by = (c.Col, c.At, by ? !_by.Down : DownFirst(c.Col)); Again(); };
         }
     }
 

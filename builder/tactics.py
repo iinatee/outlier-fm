@@ -20,8 +20,8 @@ import copy
 import functools
 
 from engine import GAMEWORLD, GLOBAL, STR_T, TABLE_VIEWS, TL_T, Unused, arg, patch, path_vf_arg, subtree, text_args, vs
-from negotiation import _copy, _kind
-from pitch import Inline
+from negotiation import _copy, _kind, _parent
+from pitch import FACE, Inline
 from popup import Unexpected, _data, _only, _open
 from rework import _move
 
@@ -1430,10 +1430,13 @@ def face_button(ctx, name, start):
     """the picture opens the player's instructions: a small pencil on its edge and FM's hint say so, and a ring lights under the mouse"""
     p = Parts(ctx, name, start=start); t = p.t; made = 0
     for r in list(t.named('shirt-player-instruction-button')):
-        holder = t.refs[r]['data']['m_Parent']['rid']; full = _data(t, holder)['name'] == 'OlrFace'
-        t.refs[r]['data']['m_Classes'].append('olr-press'); p.style.put(r, **line_round(17.0 if full else 4.0))
+        holder = up = _parent(t, r)
+        # with one phase on show FM has the button in a part of its own within the face (square until 0.55)
+        while up in t.refs and _data(t, up)['name'] not in ('OlrFace', 'OlrNoFace'): up = _parent(t, up)
+        full = _data(t, up)['name'] == 'OlrFace'
+        t.refs[r]['data']['m_Classes'].append('olr-press'); p.style.put(r, **line_round(FACE / 2 if full else 4.0))
         # beside the button, not in it: FM's buttons cut off what they hold at their round edge (half a pencil, 0.14)
-        plate = unpicked(p, p.box(holder, 'OlrPencil', position='absolute', right=-6.0, bottom=3.0, width=PLATE, height=PLATE, align_items='center', justify_content='center',
+        plate = unpicked(p, p.box(holder, 'OlrPencil', position='absolute', right=-4.0 if full else -6.0, bottom=5.5 if full else 3.0, width=PLATE, height=PLATE, align_items='center', justify_content='center',
                                   background_color=(0.059, 0.086, 0.118, 1.0), **{'border_%s_radius' % c: PLATE / 2 for c in CORNERS}))
         # its picture in a slightly larger element, so that it stays where it is when FM lays the marker out again (pitch.py)
         unpicked(p, p.box(plate, 'OlrPencilIcon', ['ui-concepts-edit_small'], width=PENCIL + 1.0, height=PENCIL + 1.0, background_size=[PENCIL, PENCIL],

@@ -53,6 +53,12 @@ internal sealed class ContinueFacts
     public readonly List<CompRow> Table = new();
     public readonly List<CompStory> News = new();
     public readonly List<ContinueNote> Notes = new(); public int NotesN;
+    public int Unread = -1;                      // as beside Messages in the page list; -1: not known
+    // What is said of their number: the unread ones, so that the pop-up and the page list never differ
+    public string Mail => Unread >= 0 ? Unread == 0 ? "No unread messages" : Unread == 1 ? "1 unread message" : $"{Unread} unread messages" : Math.Max(NotesN, Notes.Count) is var n && n == 0 ? "No new messages" : n == 1 ? "1 new message" : $"{n} new messages";
+    // News as it is shown, FM's own stories, and your last results, which stand in where FM has nothing of the last two days (Tell)
+    public readonly List<CompStory> Fm = new(); public readonly List<((int Year, int Month, int Day) On, CompStory Story)> Past = new();
+    public (int Year, int Month, int Day) Of;    // the day the reading is of
     public readonly List<CompGame> Scores = new();               // today's other matches that have a score
     public readonly List<ContinueBoard> Boards = new();
 
@@ -92,6 +98,41 @@ internal sealed class ContinueFacts
     internal static List<CompStory> Fresh(IEnumerable<CompStory> all) =>
         all.Where(s => s.Title != "").GroupBy(s => s.Title).Select(g => g.First()).OrderBy(s => Hours(s.Age) is var h && double.IsNaN(h) ? 1e9 : h < 48 ? 0 : h).ToList();
 
+    private static int Gone((int Year, int Month, int Day) a, (int Year, int Month, int Day) b) => a.Year <= 0 || b.Year <= 0 ? 0 : (new DateTime(b.Year, b.Month, b.Day) - new DateTime(a.Year, a.Month, a.Day)).Days;
+    internal static string Ago(int days) => days <= 0 ? "Today" : days == 1 ? "Yesterday" : days < 14 ? $"{days}d ago" : $"{days / 7}w ago";
+
+    // FM gives no new story while a holiday runs (0.53, 0.55: each of its lists stood still): then your own results are the news
+    public void Tell()
+    {
+        if (Fm.Count + Past.Count == 0) return;
+        int since = Math.Max(0, Gone(Of, Today));
+        double Old(CompStory s) => Hours(s.Age) + since * 24;
+        var l = Fresh(Fm);
+        if (!l.Any(s => Old(s) < 48))
+        {
+            var all = l.Select(s => (Story: s, Old: Old(s) is var h && double.IsNaN(h) ? 1e9 : h)).ToList();
+            foreach (var (on, s) in Past) if (Gone(on, Today) is >= 0 and <= 21 and var d) { s.Age = Ago(d); all.Add((s, d * 24)); }
+            l = all.OrderBy(x => x.Old).Select(x => x.Story).ToList();
+        }
+        News.Clear(); News.AddRange(l.Take(6));
+    }
+
+    // One of your matches as a line of news
+    internal static CompStory Report(Named us, Named opp, bool home, double ours, double theirs)
+    {
+        string a = us.Name, b = opp.Name;
+        string said = ours > theirs ? $"{a} beat {b} {ours:0} - {theirs:0}" : ours < theirs ? $"{b} beat {a} {theirs:0} - {ours:0}" : $"{a} and {b} draw {ours:0} - {theirs:0}";
+        return new CompStory { Title = said, One = home ? us : opp, Two = home ? opp : us };
+    }
+
+    // A message that has just come goes on top, the one before it under it
+    internal bool Arrived(ContinueNote n)
+    {
+        if (n.Title == "" || Notes.Count > 0 && Notes[0].Title == n.Title && Notes[0].Time == n.Time) return false;
+        Notes.Insert(0, n); if (Notes.Count > 2) Notes.RemoveRange(2, Notes.Count - 2);
+        return true;
+    }
+
     // Both ends of FM's list of messages: the two newest, whichever end they stand at
     internal static List<ContinueNote> Newest(IReadOnlyList<ContinueNote> ends)
     {
@@ -109,7 +150,7 @@ internal sealed class ContinueFacts
             if (Days.FirstOrDefault(q => q.Date == d.Date && !q.Open) is { } was) { d.Sessions.Clear(); d.Sessions.AddRange(was.Sessions); d.Types.Clear(); foreach (var (k, v) in was.Types) d.Types[k] = v; d.Open = false; }
         // and one the new reading begins after, with midnight just gone, isn't lost either
         if (r.Days.Count > 0) { int first = r.Days.Min(d => ContinuePlan.Number(d.Date)); r.Days.InsertRange(0, Days.Where(d => ContinuePlan.Number(d.Date) < first && ContinuePlan.Number(d.Date) >= ContinuePlan.Number(Today)).ToList()); }
-        Into(Days, r.Days); Into(Table, r.Table); Into(News, r.News); Into(Boards, r.Boards);
+        Into(Days, r.Days); Into(Table, r.Table); Into(Fm, r.Fm); Into(Past, r.Past); Of = r.Of; Into(Boards, r.Boards);
         if (r.OutIn) { OutIn = true; var l = r.Out.ToList(); Out.Clear(); Out.AddRange(l); }
         Next = r.Next; NextDay = r.NextDay; NextForm = r.NextForm; OurForm = r.OurForm; Shape = r.Shape;
     }
@@ -307,12 +348,22 @@ internal static partial class ContinuePlan
 
     private static void Match(Bx t, ContinueGame g, float x, float y, float w, bool today)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = Card, Fill = today ? Olr.Action : Olr.Lifted, Round = 4 });
-        b.Add(new Bx { W = 4, H = Card, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : Olr.ActionEdge, Round = 2 });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = Card, Fill = Ground(g, today), Round = 4 });
+        b.Add(new Bx { W = 5, H = Card, Fill = Mark(g), Round = 2 });
         b.Add(new Bx { X = 14, Y = 9, W = 22, H = 22, Badge = g.Opp });
         Club(b, 43, 20, w - 49, g.Opp, 14.5f, false, -1, White, true);
         Words(b, 14, 43, w - 20, g.Result != "" ? $"{g.Where}, {g.Result}" : string.Join(", ", new[] { g.Where, g.Time }.Where(s => s != "")), 13, Txt);
-        Words(b, 14, 63, w - 20, g.Comp.Name, 12.5f, Soft);
+        Words(b, 14, 63, w - 20, g.Comp.Name, 12.5f, CompInk(g, today));
+    }
+    // A match in its competition's colour: an edge that stands out on any ground, the card in a shade of it, the competition's name in a light one
+    // (the owner on 0.55: "Competition colours are a little unclear", a dark purple edge on dark blue)
+    private static uint Mark(ContinueGame g) => g.Colour is { } c ? ClubInk.Lift(c, 4.2) : Olr.ActionEdge;
+    private static uint Ground(ContinueGame g, bool today) { uint on = today ? Olr.Action : Olr.Lifted; return g.Colour == null ? on : Mix(on, Mark(g), 0.24); }
+    private static uint CompInk(ContinueGame g, bool today)
+    {
+        if (g.Colour == null) return Soft;
+        double t = 0.45; uint on = Ground(g, today); while (t < 1 && ClubInk.Contrast(Mix(Mark(g), White, t), on) < 5.5) t += 0.05;
+        return Mix(Mark(g), White, Math.Min(1, t));
     }
 
     // ---- the next match -------------------------------------------------------------------------------------------------------------------------
@@ -394,8 +445,7 @@ internal static partial class ContinuePlan
     {
         float w = t.W, y = 34, end = t.H;
         var notes = f.Notes.Take(Math.Clamp((int)((end - 34) / 70), 0, 2)).ToList(); var scores = f.Scores.Take(Math.Min(5, Math.Max(0, (int)((end - 34 - notes.Count * 70 - 26) / 25)))).ToList();
-        int all = Math.Max(f.NotesN, f.Notes.Count);
-        Title(t, "New messages", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
+        Title(t, "Messages", f.Mail);
         foreach (var n in notes) { Note(t, n, 0, y, w, 62, accent); y += 70; }
         if (scores.Count > 0)
         {
@@ -431,7 +481,7 @@ internal static partial class ContinuePlan
         Words(b, 18, 42, w - 32, n.Title, 14.5f, White, true);
     }
 
-    private static void Story(Bx t, CompStory s, float x, float y, float w, float h, float pic)
+    internal static void Story(Bx t, CompStory s, float x, float y, float w, float h, float pic)
     {
         float mid = y + h / 2, tx = x + pic + 14, tw = w - pic - 14;
         Picture(t, s, x, mid - pic / 2, pic, pic);
@@ -621,15 +671,14 @@ internal static partial class ContinuePlan
             }
             else
             {
-                int all = Math.Max(f.NotesN, f.Notes.Count);
-                if (all == 0) T(t, 0, mid - 10, cw, "No new messages", 14, Mute);
-                else if (f.Notes.Count > 0)
+                if (f.Notes.Count == 0) T(t, 0, mid - 10, cw, f.Mail, 14, Mute);
+                else
                 {
-                    var n = f.Notes[0]; const float right = 142;
+                    var n = f.Notes[0]; const float right = 158;
                     t.Add(new Bx { Y = mid - 30, W = 4, H = 60, Fill = accent, Round = 2 });
                     Words(t, 18, mid - 15, cw - right - 26, string.Join(", ", new[] { n.From, n.Time }.Where(s => s != "")), 13, Soft);
                     Words(t, 18, mid + 11, cw - right - 26, n.Title, 15.5f, White, true);
-                    T(t, cw - right, mid - 10, right, Many(all, "new message", "new messages"), 13, Soft, false, 1);
+                    T(t, cw - right, mid - 10, right, f.Mail, 13, Soft, false, 1);
                 }
             }
             x += cw + gap;
