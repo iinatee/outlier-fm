@@ -58,6 +58,13 @@ def test_a_node_of_our_own_is_fine():
     assert faults('X.cs', 'key = Fm.Child(view, "olr");\nvar k = key;\nFm.B.Set(ref k, ref span, v);') == []
 
 
+def test_ticks_go_to_the_value_itself():
+    """0.57.0 wrote the ticked players with the key a Request gives back: that is the group's own node, so FM never heard of them"""
+    with open(os.path.join(PLUGIN, 'MentorWrite.cs'), encoding='utf-8-sig') as f: text = code(f.read())
+    assert re.search(r'var key = _table\[0\]\.Key;', text) and '_table.Add(Fm.Live(_held, Ticks' in text and 'Fm.Request(' not in text
+    with open(os.path.join(PLUGIN, 'Probe.cs'), encoding='utf-8-sig') as f: assert 'return (B.Bind(ref node, ref span, ask.Owner, cb), cb);' in code(f.read())
+
+
 # 0.49.0 closed FM as a save came up: these names stand for a whole row of one of FM's lists (a DisplayValuePair). FM looks up the row's number in it
 # without a check, and with the bare number in its place FM's data side stops for good ("Application Error"), without a word in any log
 ROWS = {'monthindex', 'trainingschedulecategory', 'statcategory'}
