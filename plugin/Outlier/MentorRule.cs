@@ -25,7 +25,8 @@ internal static class MentorRule
 
     internal static List<MentorSet> Of(TrainFacts f) => f.Groups.Select(g => new MentorSet { Id = g.Id, Name = g.Name, Who = g.Ids.Where(s => s != "").ToList() }).ToList();
     private static List<MentorSet> Copied(List<MentorSet> all) => all.Select(g => g.Copy()).ToList();
-    private static List<MentorSet> Filled(List<MentorSet> all) => all.Where(g => g.Who.Count > 0).ToList();
+    // A group that has just lost its last player goes; one that was empty before stays, until someone deletes it
+    private static List<MentorSet> Filled(List<MentorSet> all, List<MentorSet> was) => all.Where(g => g.Who.Count > 0 || was.Any(w => w.Id == g.Id && w.Who.Count == 0)).ToList();
 
     // Someone goes to a place of a group; who was there goes out, and the one who comes leaves the group they were in. A group beyond the last is a new one
     internal static List<MentorSet> Put(List<MentorSet> all, int group, int place, string man, string id)
@@ -33,9 +34,9 @@ internal static class MentorRule
         var o = Copied(all); if (man == "" || group < 0 || place < 0 || place >= Size || group < o.Count && o[group].Who.Contains(man)) return o;
         if (group >= o.Count) { if (o.Count >= Most) return o; group = o.Count; o.Add(new MentorSet { Id = id, Name = Free(o) }); }
         for (int i = 0; i < o.Count; i++) if (i != group) o[i].Who.Remove(man);
-        var who = o[group].Who; if (place < who.Count) who[place] = man; else who.Add(man); return Filled(o);
+        var who = o[group].Who; if (place < who.Count) who[place] = man; else who.Add(man); return Filled(o, all);
     }
-    internal static List<MentorSet> Out(List<MentorSet> all, int group, int place) { var o = Copied(all); if (group >= 0 && group < o.Count && place >= 0 && place < o[group].Who.Count) o[group].Who.RemoveAt(place); return Filled(o); }
+    internal static List<MentorSet> Out(List<MentorSet> all, int group, int place) { var o = Copied(all); if (group >= 0 && group < o.Count && place >= 0 && place < o[group].Who.Count) o[group].Who.RemoveAt(place); return Filled(o, all); }
     internal static List<MentorSet> Drop(List<MentorSet> all, string id) => Copied(all).Where(g => g.Id != id).ToList();
 
     // FM's own name for a group, with the first number that is free
@@ -43,29 +44,45 @@ internal static class MentorRule
     private static string Free(List<MentorSet> all) { for (int n = 1; ; n++) if (all.All(g => g.Name != Word + n)) return Word + n; }
     internal static string Short(string name, int row) => name == "" ? $"Group {row + 1}" : name.StartsWith(Word, StringComparison.Ordinal) ? name.Substring(10) : name;
 
-    // The same groups: who is with whom, not in what order or under what number
-    internal static bool Same(List<MentorSet> a, List<MentorSet> b) { static string Said(List<MentorSet> l) => string.Join("\n", l.Where(g => g.Who.Count > 0).Select(g => string.Join("\t", g.Who.OrderBy(s => s, StringComparer.Ordinal))).OrderBy(s => s, StringComparer.Ordinal)); return Said(a) == Said(b); }
+    // The same groups: who is with whom, and how many are empty, not in what order or under what number
+    internal static bool Same(List<MentorSet> a, List<MentorSet> b) { static string Said(List<MentorSet> l) => string.Join("\n", l.Select(g => string.Join("\t", g.Who.OrderBy(s => s, StringComparer.Ordinal))).OrderBy(s => s, StringComparer.Ordinal)); return Said(a) == Said(b); }
 
-    // What FM is told: first the groups that go, then those someone leaves, then those someone comes to, then the new ones
+    // FM only takes a group of three: its own editor can't be confirmed with fewer (0.55.0: a group with one player was refused three times, and each try left an empty group behind). So a
+    // group that isn't full yet is only on the page, and this is what FM is to have: the full ones, and what it has of others as it is. One that was full in FM and isn't any more goes there
+    internal static bool Full(MentorSet g) => g.Who.Count == Size;
+    internal static List<MentorSet> ForFm(List<MentorSet> has, List<MentorSet> wants) => wants.Select(w => Full(w) ? w.Copy() : has.Find(h => h.Id == w.Id && !Full(h))?.Copy()).Where(g => g != null).ToList();
+    // What of it stays on the page alone
+    internal static List<MentorSet> Drafts(List<MentorSet> has, List<MentorSet> wants) => wants.Where(w => !Full(w) && w.Who.Count > 0 && !has.Any(h => h.Id == w.Id && Same(new() { h }, new() { w }))).Select(w => w.Copy()).ToList();
+    // FM's groups with those on the page: whoever FM has in a full group is in no other, and every group keeps its row
+    internal static List<MentorSet> With(List<MentorSet> has, List<MentorSet> drafts, List<string> order)
+    {
+        var o = Copied(has); var taken = has.SelectMany(g => g.Who).ToHashSet();
+        foreach (var d in drafts)
+        {
+            var who = d.Who.Where(s => !taken.Contains(s) || has.Any(h => h.Id == d.Id && h.Who.Contains(s))).ToList(); if (who.Count == 0) continue;
+            if (o.Find(g => g.Id == d.Id) is { } on) { if (!Full(on)) on.Who = who; } else if (o.Count < Most) o.Add(new MentorSet { Id = d.Id, Name = d.Name, Who = who }); else continue; taken.UnionWith(who);
+        }
+        int At(string id) { int i = order?.IndexOf(id) ?? -1; return i < 0 ? int.MaxValue : i; } return o.OrderBy(g => At(g.Id)).ToList();
+    }
+
+    // What FM is told (wants: from ForFm): first the groups that go, then those that change, then the new ones. Where someone goes from one full group to another, the one they leave is made anew
     internal static List<Step> Steps(List<MentorSet> has, List<MentorSet> wants)
     {
-        var o = new List<Step>(); var late = new List<Step>(); static bool One(List<string> a, List<string> b) => a.Count == b.Count && a.All(b.Contains);
-        foreach (var g in has) if (wants.Find(w => w.Id == g.Id) is not { Who.Count: > 0 }) o.Add(new(Do.Drop, g));
+        var drop = new List<Step>(); var set = new List<Step>(); var make = new List<Step>(); static bool One(List<string> a, List<string> b) => a.Count == b.Count && a.All(b.Contains);
         foreach (var g in has)
         {
-            if (wants.Find(w => w.Id == g.Id) is not { Who.Count: > 0 } w || One(g.Who, w.Who)) continue; var stay = g.Who.Where(w.Who.Contains).ToList();
-            // one leaves and another comes: in two steps only where the one who leaves goes to another group, which has to find them free
-            bool taken = g.Who.Except(w.Who).Any(s => wants.Any(q => q.Id != w.Id && q.Who.Contains(s))), comes = w.Who.Count > stay.Count;
-            if (!comes) o.Add(new(Do.Set, w)); else { if (taken) o.Add(new(Do.Set, new MentorSet { Id = w.Id, Name = w.Name, Who = stay })); late.Add(new(Do.Set, w)); }
+            if (wants.Find(w => w.Id == g.Id) is not { } w) { drop.Add(new(Do.Drop, g)); continue; } if (One(g.Who, w.Who)) continue;
+            if (g.Who.Except(w.Who).Any(s => wants.Any(q => q.Id != w.Id && q.Who.Contains(s)))) { drop.Add(new(Do.Drop, g)); make.Add(new(Do.Make, w)); } else set.Add(new(Do.Set, w));
         }
-        o.AddRange(late); foreach (var w in wants) if (w.Who.Count > 0 && has.All(g => g.Id != w.Id)) o.Add(new(Do.Make, w)); return o;
+        foreach (var w in wants) if (has.All(g => g.Id != w.Id)) make.Add(new(Do.Make, w)); return drop.Concat(set).Concat(make).ToList();
     }
 
     // The page's groups as they are wanted, while FM is being told
     internal static List<TrainGroup> As(List<MentorSet> wants, TrainFacts f) => wants.Select(w =>
     {
         var g = new TrainGroup { Id = w.Id, Name = w.Name }; if (f.Groups.Find(q => q.Id == w.Id) is { } was) { g.Src = was.Src; g.IdValue = was.IdValue; }
-        for (int i = 0; i < w.Who.Count && i < Size; i++) { g.Ids[i] = w.Who[i]; if (f.Kin.TryGetValue(w.Who[i], out var m)) g.Who[i] = m.P; } return g;
+        for (int i = 0; i < w.Who.Count && i < Size; i++) { g.Ids[i] = w.Who[i]; if (f.Kin.TryGetValue(w.Who[i], out var m)) g.Who[i] = m.P; }
+        g.Draft = w.Who.Count is > 0 and < Size && (f.Groups.Find(q => q.Id == w.Id) is not { Draft: false } on || !on.Ids.Where(s => s != "").OrderBy(s => s).SequenceEqual(w.Who.OrderBy(s => s))); return g;
     }).ToList();
 
     // "3:2": the place that is being chosen for; null where there is none such

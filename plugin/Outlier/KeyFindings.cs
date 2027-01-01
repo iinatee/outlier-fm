@@ -113,7 +113,6 @@ internal static class KeyFindings
         public float XM, YM;
         public string XLabel = "", YLabel = "";
         public bool One;            // a player's own page: the one marked is that player, of whatever club (ManPage)
-        public string All = "";     // the dots are every player's of the league (Everyone), not FM's: who they are and of which games
     }
 
     // One scatter point: values, ours or not, and the names FM's point record leads to (asked once, cached).
@@ -123,9 +122,8 @@ internal static class KeyFindings
         public bool Own;
         public int At;              // its place in FM's list
         public PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)>.Who Who;
-        public Everyone.One Man;   // from the league read, where FM has no dot for everybody (Everyone)
-        public string Player => Man?.Name ?? Who?.Player;
-        public string Team => Man?.Team ?? Who?.Team;
+        public string Player => Who?.Player;
+        public string Team => Who?.Team;
         public string Name => !string.IsNullOrEmpty(Player) ? Player : Team;
     }
 
@@ -299,7 +297,7 @@ internal static class KeyFindings
                 // 0.7.86 (0.7.85 run, L1: the clubs' figures came 3-5 s after coming back from Team Analytics): shown
                 // again, FM's tiles are read at once and then every half second until they settle, as on a first visit.
                 // The slow look (every 5 s once settled) is never carried over from before the tab was left.
-                if (on && !_lookOn) { _ranks = null; _waitFrom = -1f; _waitOver = false; _spreadFrom = now; FindingMen.Shown(); _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
+                if (on && !_lookOn) { _ranks = null; _waitFrom = -1f; _waitOver = false; FindingMen.Shown(); _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
                 else if (!on) { _shownAt = -1f; _buildShownAt = -1f; }
                 _lookOn = on;
                 _lookVer = Ui.Ver(_grid);   // after this look's own changes
@@ -310,7 +308,7 @@ internal static class KeyFindings
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
             if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
-            if (_ranks == false && !_waitOver && (CanRank || now - _waitFrom > WaitCap)) { _next = 0f; if (CanRank) { _ranks = null; _spreadFrom = now; } else _waitOver = true; }   // what a panel waited for is there, or won't be
+            if (_ranks == false && !_waitOver && (CanRank || now - _waitFrom > WaitCap)) { _next = 0f; if (CanRank) _ranks = null; else _waitOver = true; }   // what a panel waited for is there, or won't be
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
@@ -652,7 +650,7 @@ internal static class KeyFindings
         if (found.Count > 0) _ranks ??= CanRank;
         if (_ranks == false && _waitFrom < 0f) _waitFrom = Time.realtimeSinceStartup;
         _unlisted = false;
-        foreach (var f in m.Others) if (f.Scatter == null) Ranked(f); else if (f.Title.Contains(" - ")) Spread(f);
+        foreach (var f in m.Others) if (f.Scatter == null) Ranked(f);
 
         foreach (var f in found)
         {
@@ -670,14 +668,7 @@ internal static class KeyFindings
         return m;
     }
 
-    // A finding's graph of players ("CROSSING - DEFENDERS"; one with no position in its title is of clubs): every player of the league in it, as in Player Analytics
-    private static float _spreadFrom;
-    private static void Spread(Finding f)
-    {
-        if (_ranks == false && !_waitOver || _ranks != false && Everyone.Take(f.Scatter, f.Competition, _spreadFrom, _spreadFrom, Time.realtimeSinceStartup) == Everyone.Dots.Wait) { f.Waits = true; f.Scatter = null; }
-    }
-
-    // A finding's pizza is one player's, on FM's chart range: put on Outlier's own scale, the percentile among all the players of our league (Everyone), all of
+    // A finding's pizza is one player's, on FM's chart range: put on Outlier's own scale, the percentile among our league's players of the same part of the team (GroupPeers), all of
     // its slices or none. As FM gave it where the league or the squad is not read yet, or whose it is can't be told
     private static readonly HashSet<string> _whose = new();
     private const float WaitCap = 40f;      // the league takes 10 to 16 s after a save is loaded; past this FM's own graph is better than none
@@ -696,20 +687,21 @@ internal static class KeyFindings
         int at = listed is { Name: not "" } l ? men.FindIndex(p => p.Raw == l.Raw) is >= 0 and var him ? him : men.FindIndex(p => p.Name == l.Name) : -1; bool byList = at >= 0;
         if (at < 0) at = PeerScaleRule.Told(men.Count, Named);
         f.Called = at >= 0 ? men[at].Name : listed?.Name ?? "";
-        var who = at < 0 ? null : men[at]; var peers = who == null ? null : Everyone.Pool.Rows(EveryoneRule.Key);
-        var ranked = OnPeers(f.Stats, who?.Values, EveryoneRule.Key, Everyone.Pool, out var stats, out string swapped);
+        var who = at < 0 ? null : men[at]; var peers = GroupPeers.Key(who?.Template) is { } part ? GroupPeers.Pool.Rows(part) : null;
+        var fms = f.Stats.ConvertAll(s => s.Subj);      // before ours take their place
+        var ranked = OnPeers(f.Stats, who?.Values, GroupPeers.Key(who?.Template), GroupPeers.Pool, out var stats, out string swapped);
         bool ok = ranked != null; var on = (ranked ?? stats).ConvertAll(s => s.Pct);
         if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + (listed == null) + byList + f.Stats[0].Subj))
-            Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? near != null ? ", its player from its own tile" : ", its player from FM's list" : ", its player named in its sentence")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
+            Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? near != null ? ", its player from its own tile" : ", its player from FM's list" : ", its player named in its sentence")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(GroupPeers.Key(who.Template))}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
                 : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")) +
-                "; " + string.Join(", ", stats.Select(s => s.Short + " " + Num(s.Subj) + (at >= 0 && PeerScaleRule.For(s.Short, s.Name) is { } o ? "/" + Num(PeerScaleRule.Print(s.Short, o.Get(men[at].Values))) : ""))) + (at >= 0 ? " (FM's/ours)" : ""));
+                "; " + string.Join(", ", stats.Select((s, i) => s.Short + " " + Num(fms[i]) + (at >= 0 && PeerScaleRule.For(s.Short, s.Name) is { } o ? "/" + Num(PeerScaleRule.Print(s.Short, o.Get(men[at].Values))) : ""))) + (at >= 0 ? " (FM's/ours)" : ""));
         if (!ok) return;
         (f.Who, f.Raw) = (who.Name, who.Raw);
         for (int i = 0; i < ranked.Count; i++) f.Stats[i] = ranked[i];
         f.Chip = InWords(f.Stats.Where(s => !s.Unranked).ToList()).Chip;      // FM's own compares with FM's average
     }
 
-    // One player's pizza on Outlier's own scale: each figure's percentile among the pool's players of the position (EveryoneRule.Key: of them all), all of its slices or none (null).
+    // One player's pizza on Outlier's own scale: each figure's percentile among the pool's players of the position, or the part of the team (GroupRule), all of its slices or none (null).
     // tried: the figures as they would stand, FM's still; swapped: which stand in for one that can't be ranked. The list handed in stays as it was
     internal static List<Stat> OnPeers(List<Stat> from, float[] values, string pos, PeerPool pool, out List<Stat> tried, out string swapped)
     {
@@ -726,7 +718,7 @@ internal static class KeyFindings
         for (int i = 0; i < on.Count; i++)
         {
             var s = stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
-            s.Peers = $"{(pos == EveryoneRule.Key && of != null ? EveryoneRule.Who(peers, of.Get) : Guards.Group(pos))} in {(pool.League == "" ? "the league" : pool.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
+            s.Peers = $"{Guards.Group(pos)} in {(pool.League == "" ? "the league" : pool.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
             // ours for FM's, so that the figure, its percentile and the median are of the same games
             float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(values));
@@ -1116,7 +1108,7 @@ internal static class KeyFindings
             // the bars have no tips (their values are printed), so they say what they show instead (Outlier's own range where FM gave none, OwnScaleNote)
             string range = m.Others.Any(f => f.Stats.Any(x => x.OwnScale)) ? "FM's own chart range (Outlier's where FM gave none)" : "FM's own chart range";
             var players = m.Others.Where(f => f.Scatter == null).ToList(); bool ranked = players.Count > 0 && players.All(f => f.Who != "");
-            string findCap = ranked ? $"Percentile among all the league's players, whatever their position; the dotted line is the median. The figures are those of the squad table below"
+            string findCap = ranked ? $"Percentile among the league's players in the same area, such as defenders with defenders; the dotted line is the median. The figures are those of the squad table below"
                 : !FindingsAsPizza ? $"Each bar runs along {range}" : "Hover a slice for its value, median, mean and range";
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
@@ -1304,7 +1296,7 @@ internal static class KeyFindings
     private static readonly Dictionary<string, (string Head, bool Right)> SquadHeads = new()
     {
         ["pos"] = ("POS", false), ["player"] = ("PLAYER", false),
-        ["key"] = ("KEY MEASURES  \u00b7  VALUE AND PERCENTILE AMONG ALL PLAYERS", false),
+        ["key"] = ("KEY MEASURES  \u00b7  VALUE AND PERCENTILE BY AREA", false),
         ["age"] = ("AGE", true), ["apps"] = ("APPS", true), ["mins"] = ("MINS", true), ["rating"] = ("AV RAT", true),
         ["score"] = ("SCORE", false), ["top"] = ("STRENGTH", false), ["low"] = ("WEAKNESS", false), ["template"] = ("TEMPLATE", false),
     };
@@ -1333,8 +1325,8 @@ internal static class KeyFindings
         var cap = HeadLbl(capRow, "Squad data");
         string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Compared with every player in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: 0 to 100, by position \u00b7 all competitions"
-            : $"{League.Lens.Name} measures and weights \u00b7 percentiles among every player in {comp} \u00b7 data score by position", 12, Muted);
+            ? $"Defenders, midfielders and attackers each compared with their own in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: 0 to 100, by position \u00b7 all competitions"
+            : $"{League.Lens.Name} measures and weights \u00b7 percentiles by area in {comp} \u00b7 data score by position", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
         lensNote.style.marginLeft = 16;
@@ -1395,7 +1387,7 @@ internal static class KeyFindings
                 pin.Groups.Add((g, copy));
             }
             bool trusted = p.Minutes >= League.MinMinutes;
-            var stand = Everyone.Stand(p);
+            var stand = GroupPeers.Stand(p);
             var r = Row(t);
             r.style.height = 34;
             r.style.borderTopWidth = 1; r.style.borderTopColor = RowLine;
@@ -1641,8 +1633,8 @@ internal static class KeyFindings
     }
 
     // Outlier's player tip: used by the hover icon only if FM's own card can't be shown.
-    // everyone: on the Data Hub, where a player is compared with every player of the league; elsewhere with those of the position
-    internal static Tip.Info PlayerTip(Squad.Player p, bool everyone = false)
+    // area: on the Data Hub, where a player is compared with those of the same part of the team; elsewhere with those of the position
+    internal static Tip.Info PlayerTip(Squad.Player p, bool area = false)
     {
         bool trusted = p.Minutes >= League.MinMinutes;
         var i = new Tip.Info { Title = p.Name, Accent = Family(p.Template) };
@@ -1656,10 +1648,10 @@ internal static class KeyFindings
             {
                 float v = p.Values[mi];
                 if (float.IsNaN(v) || float.IsInfinity(v)) continue;
-                var pc = everyone ? Everyone.Pct(mi, v) : League.Pct(p.Template, mi, v);
+                var pc = area ? GroupPeers.Pct(p.Template, mi, v) : League.Pct(p.Template, mi, v);
                 i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
             }
-        i.Note = trusted ? everyone ? $"Percentiles among {Everyone.Count} players in {Guards.InLeague(League.Competition, true)} ({League.MinMinutes}+ min), whatever their position. The data score is by position." : (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Short, League.Competition, true, League.MinMinutes) : $"Percentiles against others in the same position in {Guards.InLeague(League.Competition, true)}") : $"Under {League.MinMinutes} minutes: not rated";
+        i.Note = trusted ? area && p.Template != null ? "Percentiles against " + Guards.PeerPhrase(GroupPeers.Count(p.Template), GroupPeers.Key(p.Template), League.Competition, true, League.MinMinutes) + ". The data score is by position." : (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Short, League.Competition, true, League.MinMinutes) : $"Percentiles against others in the same position in {Guards.InLeague(League.Competition, true)}") : $"Under {League.MinMinutes} minutes: not rated";
         return i;
     }
 
@@ -1673,7 +1665,7 @@ internal static class KeyFindings
             k.style.paddingLeft = 12; k.style.paddingRight = 6;
             float v = p.Values[mi];
             bool has = !float.IsNaN(v) && !float.IsInfinity(v);
-            int? pc = trusted && has ? Everyone.Pct(mi, v) : null;
+            int? pc = trusted && has ? GroupPeers.Pct(p.Template, mi, v) : null;
             // nobody's figure for a player who hasn't played (it read 0.0 all along the row)
             var vl = Lbl(k, has && p.Minutes > 0 ? Num(v) : "-", 13, !trusted ? Hex(Olr.Dim) : pc != null ? Band(pc.Value) : Text, trusted);
             vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
@@ -2776,7 +2768,7 @@ internal static class KeyFindings
         for (int i = 0; i < n; i++) { float a = (from + (to - from) * (i + 0.5f) / n) * Mathf.Deg2Rad; Spot(p, new Vector2(c.x + r * Mathf.Cos(a), c.y + r * Mathf.Sin(a)), size / 2f); }
         p.Fill();
     }
-    // A crowd of dots alike, sixty to a fill: the whole league's some 300 (Everyone) as fills of their own are slow
+    // A crowd of dots alike, sixty to a fill: a big league's defenders are some 150, slow as fills of their own
     internal static void Crowd(Painter2D p, List<Vector2> at, float r, Color ink)
     {
         p.fillColor = ink;

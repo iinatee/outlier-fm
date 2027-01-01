@@ -63,7 +63,6 @@ internal static class Expand
         public bool One;           // about one player, the one marked (ManPage)
         public bool LowX, LowY;   // less is better on that axis (from its name)
         public readonly List<(int Zone, string X, string Y, int Score)> Quads = new();
-        public string All = "";    // who the dots are where they are every player's of the league (Everyone)
     }
 
     private sealed class Model
@@ -614,7 +613,7 @@ internal static class Expand
     private static int _tintSeen;
     private static Model _buildNext;   // read in the last frame, built in this one
 
-    private static bool Idle() => LinkQ.Count == 0 && RowQ.Count == 0 && AskQ.Count == 0 && ManQ.Count == 0 && !_namesDue && !_openedNow && _buildNext == null;
+    private static bool Idle() => LinkQ.Count == 0 && RowQ.Count == 0 && AskQ.Count == 0 && !_namesDue && !_openedNow && _buildNext == null;
 
     // After the frame's own changes, so they don't count as a change in the next frame.
     private static void Settle(float now)
@@ -1792,7 +1791,6 @@ internal static class Expand
             sc.LowX = LowerBetter.IsMatch(xAxis); sc.LowY = LowerBetter.IsMatch(yAxis);
             if (sc.LowX || sc.LowY) Places(sc);
             m.Scatter = sc;
-            if (sc.All != "") m.Comp = sc.All;
             // 0.7.83: the names themselves count (the number named didn't change when one name replaced another)
             int nh = 17;
             foreach (var p in sc.Pts) nh = unchecked(nh * 31 + (p.Name ?? "").GetHashCode()) ^ (p.Raw ?? "").Length;
@@ -1863,18 +1861,7 @@ internal static class Expand
         var sc = new Sc { XM = data.XAxisMeanValue, YM = data.YAxisMeanValue };
         int me = _man == null ? -1 : Projection.MeOf(ch);      // a player's own page: they are marked, nobody else
         sc.One = me >= 0;
-        // the Data Hub's player graphs: the dots the tile has, every player's of the league
-        var every = _man == null ? Projection.EveryoneIn(ch) : null;
-        if (every != null)
-        {
-            sc.All = every.All; sc.XM = every.XM; sc.YM = every.YM;
-            foreach (var q in every.Points)
-            {
-                sc.Pts.Add(new Pt { V = q.V, Own = q.Own, Name = q.Name ?? "", Raw = q.Man?.Raw });
-                if (names && q.Man is { Raw: null, Src: not null } man && (man.AskedAt < 0f || Time.realtimeSinceStartup - man.AskedAt > 8f)) { man.AskedAt = Time.realtimeSinceStartup; ManQ.Enqueue(man); }
-            }
-        }
-        else for (int i = 0; i < pts.Count; i++)
+        for (int i = 0; i < pts.Count; i++)
         {
             var p = pts[i];
             if (p == null) continue;
@@ -1934,29 +1921,6 @@ internal static class Expand
     private static int _askFrames, _asksMade, _askNotes;
     private static double _askMs, _askMax;
 
-    // The links of every league player's name (Everyone), as FM writes them: the name itself is known, and stands there as text until its link is in
-    private static readonly Queue<Everyone.One> ManQ = new();
-    private static void AskMen()
-    {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        do
-        {
-            var m = ManQ.Dequeue();
-            try
-            {
-                Handles.Add(Fm.Request(m.Src, "Name", v =>
-                {
-                    string s = null; try { s = v?.AsString(); } catch { }
-                    if (string.IsNullOrEmpty(s) || m.Raw == s) return;
-                    m.Raw = s; _nameDue = true;
-                    float soon = Time.realtimeSinceStartup + 0.25f; if (_readAt > soon) _readAt = soon;
-                }));
-                HandleAt.Add(Time.realtimeSinceStartup);
-            }
-            catch { }
-        } while (ManQ.Count > 0 && sw.Elapsed.TotalMilliseconds < 1.0);
-    }
-
     // The queued names asked for until 1 ms has gone (at least one a frame).
     private static void AskStep()
     {
@@ -1989,8 +1953,6 @@ internal static class Expand
 
     private static void DropAsks()
     {
-        foreach (var m in ManQ) m.AskedAt = -1f;
-        ManQ.Clear();
         AskQ.Clear();
         AskQd.Clear();
         _askFrames = _asksMade = 0;
@@ -2016,7 +1978,6 @@ internal static class Expand
         if (RowQ.Count > 0 && AskQ.Count > 0 && _rowFirst == 0) _rowTurn = !_rowTurn;
         if (RowQ.Count > 0 && (_rowFirst > 0 || AskQ.Count == 0 || _rowTurn)) { MakeRows(); return; }
         if (AskQ.Count > 0) { AskStep(); return; }
-        if (ManQ.Count > 0) { AskMen(); return; }
         MakeLinks();
     }
 
@@ -2879,11 +2840,8 @@ internal static class Expand
             p.lineWidth = 1;
             p.BeginPath(); p.MoveTo(new Vector2(pr.x, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.yMax)); p.LineTo(new Vector2(pr.x, pr.yMax)); p.ClosePath(); p.Stroke();
             // dots: others first, ours on top
-            bool crowd = sc.Pts.Count > KeyFindings.CrowdFrom;     // every player of the league: smaller and fainter, in a few fills
-            if (crowd) KeyFindings.Crowd(p, sc.Pts.Where(q => !q.Own && !float.IsNaN(q.V.x + q.V.y)).Select(q => At(q.V.x, q.V.y)).ToList(), 4.2f, Hex(Olr.Mute, 0.6f));
             foreach (var pt in sc.Pts.OrderBy(q => q.Own))
             {
-                if (crowd && !pt.Own) continue;
                 var c = At(pt.V.x, pt.V.y);
                 float rr = pt.Own ? 9f : 6.5f;
                 p.fillColor = Deep;
