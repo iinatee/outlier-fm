@@ -54,10 +54,13 @@ internal static class Finds
     internal static Recruiting Many(int n) { var f = Recruits.Many(n); Deepen(f, (p, i) => i * 13 % 101); f.Purse.Transfer = 46e6; int k = 0; foreach (var p in f.Found) if (++k % 7 == 0) { p.Now = p.Could = default; p.Grade = ""; p.More.Known = 8; p.More.At.Clear(); } return f; }
     internal static Recruiting Sparse() { var f = Recruits.Sparse(); Deepen(f, (_, _) => 20); f.Crowds.Clear(); f.Told = Told.Attributes; return f; }
 
+    // A tactic nobody is picked in yet, as a new save has it
+    internal static Recruiting Nobody() { var f = Full(); var l = Recruits.Eleven(); foreach (var p in l) { p.Id = ""; p.Open = true; } RecruitRule.FromTactic(f, l); RecruitRule.Settle(f); RecruitRule.Share(f); Deepen(f, (p, i) => 92); return f; }
+
     internal static IEnumerable<(string, Recruiting, RecruitView)> All()
     {
         var full = Full(); var many = Many(160);
-        yield return ("find-team", full, View("")); yield return ("find-team-many", many, View("")); yield return ("find-team-sparse", Sparse(), View("")); yield return ("find-empty", new Recruiting(), View(""));
+        yield return ("find-team", full, View("")); yield return ("find-team-many", many, View("")); yield return ("find-team-sparse", Sparse(), View("")); yield return ("find-empty", new Recruiting(), View("")); var nobody = Nobody(); yield return ("find-team-nobody", nobody, View("")); yield return ("find-nobody", nobody, View("DC-R"));
         yield return ("find-full", full, View()); yield return ("find-many", many, View("ST")); yield return ("find-keeper", full, View("GK")); yield return ("find-left", many, View("DC-L")); yield return ("find-dear", full, View("ST"));
         for (int i = 1; i < 4; i++) { int k = i; yield return ("find-show-" + i, many, View("ST", more: q => q.Show = k)); } yield return ("find-sparse", Sparse(), View("ST", more: q => { q.Leagues.Clear(); q.Picked.Clear(); }));
         yield return ("find-all", many, View("DC-C", more: q => { q.Cuts = Cut.None; q.Want = Want.Future; q.W = new[] { 0, 1, 2, 3, 3 }; }));

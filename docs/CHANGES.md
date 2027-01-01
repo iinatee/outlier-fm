@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
+
+Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.
+
+- **Cause.** Nobody was picked in that save's tactic. FM gives a value for the player at such a place all the same, which is no record of a player. Find Players took it for one, asked for a name FM never gives, and had eleven "players" none of whom is at the club. Now only a record with a number counts as a player (`RecruitRule.Somebody`), and nothing is asked about the rest.
+- **It says so.** Where nobody is picked each place shows the best you have for it, as before. Above the team it now reads "Nobody is picked yet, so your best are shown", the panel beside the list is headed "Your Best Player Here" in place of "Your Player Now", and pointing at a card says it too.
+- **Players stay where they are.** With nobody picked, two in one position (centre-backs, defensive midfielders) changed places at each reading: who came first followed from who was needed most, and that from who stood where. The places now have a steady order of their own.
+- Log: "find: 11 places, 0 with a player, 0 of them found among ours, 11 nobody is picked for". Files: `FindRead`, `RecruitRule`, `RecruitFacts`, `FindPlan`, `FindCase`, `FindTeam`. Tests: `RecruitRuleTests`, `FindPlanTests`. The code before it: 0777e2f6.
+
 ## 1 Jan 2027: Find Players in three steps, and every position by itself (NOT YET SEEN IN GAME)
 
 The owner, on 0.57.0: "This doesn't work. I think you need to show each position in the tactic rather than trying to clump positions together; CBs and DMs wouldn't necessarily share the same role and you're missing a position. I still don't understand how to use it? It's not very intuitive still.", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: as before, outlier.cfg, [Views] Recruitment = false.

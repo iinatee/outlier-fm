@@ -15,7 +15,7 @@ internal static partial class FindPlan
 
     private static void Now(Bx page, Recruiting f, RecruitView v, FindRule.Seek s, float x, float y, float w, float h)
     {
-        var n = s.N; var p = n.Man; var t = Panel(page, "now", x, y, w, h, "Your Player Now"); const float px = 16; float iw = w - 2, inner = iw - 2 * px, at = HeadH + 14; void Rule_() => t.Add(new Bx { Y = at, W = iw, H = 1, Fill = Olr.Rule });
+        var n = s.N; var p = n.Man; var t = Panel(page, "now", x, y, w, h, n.Open && p != null ? "Your Best Player Here" : "Your Player Now"); const float px = 16; float iw = w - 2, inner = iw - 2 * px, at = HeadH + 14; void Rule_() => t.Add(new Bx { Y = at, W = iw, H = 1, Fill = Olr.Rule });
         t.Add(new Bx { X = px, Y = at, W = 66, H = 66, Face = p?.P ?? new Named() }); float nx = px + 66 + 14, nw = iw - px - nx; uint ink = n.State >= 2 ? Olr.Gold : Soft;
         if (p == null) { T(t, nx, at + 10, nw, "Nobody yet", 17, White, true); T(t, nx, at + 36, nw, n.Name, 14, Soft); }
         else { Name(t, nx, at + 11, nw, p, 17, f); Stars(t, nx, at + 34, p.Now, p.Could, "Not known"); T(t, nx, at + 46, nw, n.Why, 14, ink); }

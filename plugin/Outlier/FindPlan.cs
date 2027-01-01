@@ -180,7 +180,7 @@ internal static partial class FindPlan
         float body = h - BodyY - Top; var (s, list, sel) = Chosen(f, v); var at = new Dictionary<string, (float X, float Y, float W)>();
         if (s == null)
         {
-            float third = (float)Math.Floor((w - Left * 2) / 3); Steps(page, w, Left + third, Left + 2 * third, ("Choose a position", "Press a place in your team", Is.Now, null), ("Choose a player", "The best found for that place", Is.Later, null), ("Offer, scout or shortlist", "For the player you chose", Is.Later, null));
+            float third = (float)Math.Floor((w - Left * 2) / 3); Steps(page, w, Left + third, Left + 2 * third, ("Choose a position", f.Needs.Count > 0 && f.Needs.TrueForAll(n => n.Open) ? "Nobody is picked yet, so your best are shown" : "Press a place in your team", Is.Now, null), ("Choose a player", "The best found for that place", Is.Later, null), ("Offer, scout or shortlist", "For the player you chose", Is.Later, null));
             if (f.Needs.Count == 0) Nothing(Panel(page, "team", Left, BodyY, w - Left * 2, body, null), f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
             else Team(page, f, v, w, BodyY, body);
         }

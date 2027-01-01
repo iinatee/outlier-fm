@@ -76,7 +76,7 @@ internal static partial class FindPlan
     internal static string RoleFit(string s, float w, float size) { if (Wide(s, size) <= w) return s; foreach (var (end, by) in Ends) if (s.Length > end.Length && s.EndsWith(end, StringComparison.Ordinal)) return s.Substring(0, s.Length - end.Length) + by; return s; }
     private static List<(string, string)> Here(Need n)
     {
-        var l = RecruitRule.Ours(n).Take(5).Select(p => (p.P.Name, p.Now.Known ? RecruitRule.StarText(p.Now.Value) : "")).ToList(); if (l.Count == 0) l.Add(("You have nobody here", "")); l.Add(("Click to see who has been found", "")); return l;
+        var l = RecruitRule.Ours(n).Take(5).Select(p => (p.P.Name, p.Now.Known ? RecruitRule.StarText(p.Now.Value) : "")).ToList(); if (l.Count == 0) l.Add(("You have nobody here", "")); else if (n.Open) l.Insert(0, ("Nobody is picked here yet", "")); l.Add(("Click to see who has been found", "")); return l;
     }
 
     // ---- beside it ------------------------------------------------------------------------------------------------------------------------

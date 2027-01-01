@@ -149,6 +149,19 @@ public class RecruitRuleTests
         f = Recruits.Full(); f.Own.RemoveAll(p => p.Mask == 32 && p.Id != "l:14"); RecruitRule.Settle(f); Assert.Equal("No cover", f.Of("WBR").Why);
     }
 
+    // Seen on 0.58.0 in a save nobody is picked in: "11 places, 11 with a player, 0 of them found among ours", and a name asked for that FM never gives
+    [Theory, InlineData(1, 57516, true), InlineData(1, 0, true), InlineData(1, -1, false), InlineData(-1, -1, false)]
+    public void OnlyARecordWithANumberIsAPlayer(int kind, int no, bool somebody) => Assert.Equal(somebody, RecruitRule.Somebody((kind, no)));
+
+    // A tactic nobody is picked in yet: every place has our best for it, no player at two places, and each at the same place however often it is gone through
+    [Fact]
+    public void WithNobodyPickedEachPlaceKeepsItsBest()
+    {
+        var f = Recruits.Full(); var l = Recruits.Eleven(); foreach (var p in l) { p.Id = ""; p.Open = true; } Assert.True(RecruitRule.FromTactic(f, l)); RecruitRule.Settle(f); Assert.All(f.Needs, n => Assert.True(n.Open));
+        string Who() => string.Join(" ", f.Needs.OrderBy(n => n.Slot).Select(n => $"{n.Slot}:{n.Man?.Id}")); string was = Who(); Assert.Equal(11, f.Needs.Select(n => n.Man).Where(m => m != null).Distinct().Count());
+        for (int i = 0; i < 4; i++) { RecruitRule.Settle(f); Assert.Equal(was, Who()); }
+    }
+
     [Fact]
     public void StarsFmIsUnsureOfAreNoJudgement()
     {

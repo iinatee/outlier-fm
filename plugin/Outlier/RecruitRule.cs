@@ -86,11 +86,13 @@ internal static class RecruitRule
     {
         var l = eleven.Select(p => (P: p, At: Posn.Of(Base(p.With)) ?? Posn.Of(Base(p.Without)))).Where(x => x.At != null).ToList();
         if (l.Count != 11 || l.Count(x => x.At.Mask == 1) != 1) return false;
-        f.Team = Signed(eleven); Put(f, l.Select(x => new Need { Mask = x.At.Mask, At = x.At, Slot = x.P.Slot, Stands = x.P.With != 0 ? x.P.With : x.P.Without, Without_ = x.P.Without, ManId = x.P.Id, ManName = x.P.Name }).ToList());
+        f.Team = Signed(eleven); Put(f, l.Select(x => new Need { Mask = x.At.Mask, At = x.At, Slot = x.P.Slot, Stands = x.P.With != 0 ? x.P.With : x.P.Without, Without_ = x.P.Without, ManId = x.P.Id, ManName = x.P.Name, Open = x.P.Open }).ToList());
         return true;
     }
     // What tells one eleven from another: where each stands and who it is
-    internal static string Signed(IReadOnlyList<TeamPlace> eleven) => string.Join(" ", eleven.Select(p => $"{p.Slot}:{p.With}:{p.Without}:{p.Id}:{p.Name}"));
+    internal static string Signed(IReadOnlyList<TeamPlace> eleven) => string.Join(" ", eleven.Select(p => $"{p.Slot}:{p.With}:{p.Without}:{(p.Open ? "nobody" : $"{p.Id}:{p.Name}")}"));
+    // FM has something at a place nobody is picked for too, which is no record, or one without a number: only a record with a number is a player
+    internal static bool Somebody((int Kind, int No) record) => record is { Kind: >= 0, No: >= 0 };
     // The same from FM's planner, which names the positions and how good each is, and nobody in them
     internal static bool FromPlan(Recruiting f, IReadOnlyList<(int Mask, double Lo, double Hi, string Title, string Body)> rows)
     {
@@ -152,7 +154,8 @@ internal static class RecruitRule
         // who is picked; a place nobody is picked for has the best of those who aren't
         var on = new HashSet<Prospect>(ReferenceEqualityComparer.Instance);
         foreach (var n in f.Needs) { n.Man = f.Own.Find(p => n.ManId != "" && p.Id == n.ManId) ?? f.Own.Find(p => n.ManName != "" && p.P.Name == n.ManName); if (n.Man != null && !on.Add(n.Man)) n.Man = null; }
-        foreach (var n in f.Needs) if (n.Man == null) { n.Man = Here(n).Find(p => !on.Contains(p)); if (n.Man != null) on.Add(n.Man); }
+        // (in an order of their own: that of who is needed most follows from who stands where, and two in one position would change places each time)
+        foreach (var n in f.Needs.OrderBy(n => n.At.Mask).ThenBy(n => n.Side).ThenBy(n => n.Slot)) if (n.Man == null) { n.Man = Here(n).Find(p => !on.Contains(p)); if (n.Man != null) on.Add(n.Man); }
         foreach (var n in f.Needs) n.Stars = n.Man != null && !double.IsNaN(n.Man.Now.Value) ? n.Man.Now.Value : n.Level.Known ? n.Level.Value : double.NaN;
         Weigh(f);
     }

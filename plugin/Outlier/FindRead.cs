@@ -339,8 +339,8 @@ internal static class FindRead
                 {
                     var s = new Seat(); _next.Add(s);
                     a.Num(row, "TeamSelectionIndex", n => s.P.Slot = (int)n, true, at);
-                    // (a place nobody is picked for has a player too, one without a number)
-                    a.Ask(row, "Player", x => { s.Who = x.Get() == null || ClubAsk.Record(x) is { Kind: >= 0, No: < 0 } ? null : Fm.Rewrap(x); if (s.Who == null) s.P.Id = s.P.Name = ""; else a.Ask(s.Who, "Name", y => (s.P.Id, s.P.Name) = Man(y), true, at); }, false, at);
+                    // (a place nobody is picked for has something there too, which FM never answers a name for)
+                    a.Ask(row, "Player", x => { s.Who = RecruitRule.Somebody(ClubAsk.Record(x)) ? Fm.Rewrap(x) : null; s.P.Open = s.Who == null && x.Get() != null; if (s.Who == null) s.P.Id = s.P.Name = ""; else a.Ask(s.Who, "Name", y => (s.P.Id, s.P.Name) = Man(y), true, at); }, false, at);
                     for (int i = 0; i < 2; i++)
                     {
                         int side = i; string of = side == 0 ? "IP" : "OOP";
@@ -387,7 +387,7 @@ internal static class FindRead
     private static void Say(Recruiting f)
     {
         var l = _seats.SelectMany(s => new[] { (true, s.No[0]), (false, s.No[1]) }).Distinct().ToList(); var odd = l.Where(x => RoleNames.Said(x.Item1, x.Item2) == "").ToList();
-        string s = $"{_seats.Count} places, {_seats.Count(x => x.Who != null)} with a player, {f.Needs.Count(n => n.Man != null && (n.Man.Id == n.ManId || n.Man.P.Name == n.ManName))} of them found among ours; {l.Count} roles{(odd.Count == 0 ? "" : $", no name for {string.Join(" ", odd.Select(x => (x.Item1 ? "with " : "without ") + x.Item2))}")}; "
+        string s = $"{_seats.Count} places, {_seats.Count(x => x.Who != null)} with a player, {f.Needs.Count(n => n.Man != null && (n.Man.Id == n.ManId || n.Man.P.Name == n.ManName))} of them found among ours, {_seats.Count(x => x.P.Open)} nobody is picked for; {l.Count} roles{(odd.Count == 0 ? "" : $", no name for {string.Join(" ", odd.Select(x => (x.Item1 ? "with " : "without ") + x.Item2))}")}; "
             + $"what they need: by FM's marks {Roles.Count(j => j.Marked.Count >= Few)}, ours {Roles.Count(j => j.Marked.Count < Few)}";
         if (s != _said) Note(_said = s);
     }

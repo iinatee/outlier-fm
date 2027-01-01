@@ -114,6 +114,17 @@ public class FindPlanTests
         }
     }
 
+    // Nobody is picked there: the player shown is our best for the place, and the page says so, in the words above and when pointed at
+    [Fact]
+    public void Where_nobody_is_picked_the_page_says_so()
+    {
+        string Said(Recruiting f, string key) => string.Join("|", Deep(FindPlan.Build(f, Finds.View(key), 2061, 889)).Select(b => b.Text)); const string now = "YOUR PLAYER NOW", best = "YOUR BEST PLAYER HERE", none = "Nobody is picked yet, so your best are shown";
+        List<(string, string)> Tip(Recruiting f, string key) => Deep(FindPlan.Build(f, Finds.View(""), 2061, 889)).Single(b => b.Do == "pos:" + key && b.Tip != null).Tip;
+        var f = Finds.Full(); Assert.Contains(now, Said(f, "DM-L")); Assert.DoesNotContain(best, Said(f, "DM-L")); Assert.Contains(best, Said(f, "AMC-R")); Assert.DoesNotContain(now, Said(f, "AMC-R"));
+        Assert.DoesNotContain(none, Said(f, "")); Assert.Contains(Tip(f, "AMC-R"), t => t.Item1 == "Nobody is picked here yet"); Assert.DoesNotContain(Tip(f, "DM-L"), t => t.Item1 == "Nobody is picked here yet");
+        foreach (var n in f.Needs) n.Open = true; Assert.Contains(none, Said(f, ""));
+    }
+
     // A click that changes one thing makes few tiles again: the list keeps its rows, and the pitch and the filters stand
     [Fact]
     public void Choosing_another_player_leaves_the_rest_as_it_is()

@@ -41,7 +41,7 @@ internal static class Recruits
     private const int L = Spots.LeftOf, R = Spots.RightOf;
     // A 5-2-2-1 with the ball, as FM numbers its places; nobody is picked for the one on the right behind the striker
     internal static List<TeamPlace> Eleven() => new (int Slot, int With, int Without, int Who)[] { (0, 1, 1, 1), (1, 32, 32, 14), (2, 64, 64, 16), (3, 16 | R, 16 | R, 7), (4, 16, 16, 4), (5, 16 | L, 16 | L, 5), (6, 128 | R, 128 | R, 19), (7, 128 | L, 128 | L, 18), (8, 8192 | R, 1024 | R, 0), (9, 8192 | L, 1024 | L, 23), (10, 16384, 16384, 27) }
-        .Select(p => new TeamPlace { Slot = p.Slot, With = p.With, Without = p.Without, Id = p.Who == 0 ? "" : "l:" + p.Who }).ToList();
+        .Select(p => new TeamPlace { Slot = p.Slot, With = p.With, Without = p.Without, Id = p.Who == 0 ? "" : "l:" + p.Who, Open = p.Who == 0 }).ToList();
 
     private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
 

@@ -41,7 +41,7 @@ internal sealed class Prospect
 }
 
 // Who stands where in the tactic: FM's number of the place (TeamSelectionIndex), the position with the ball and without it (FM's bits, with its own for left and right of the middle), and the player picked
-internal sealed class TeamPlace { public int Slot = -1, With, Without; public string Id = "", Name = ""; }
+internal sealed class TeamPlace { public int Slot = -1, With, Without; public string Id = "", Name = ""; public bool Open; }      // Open: FM says that nobody is picked there
 
 // A place in our team, or a position where the tactic isn't known. Every one of the eleven is a place of its own, with its own roles and its own player (owner 1 Jan 2027, on 0.57.0: "you need to show
 // each position in the tactic rather than trying to clump positions together"). Those in one position have the same lists of players
@@ -55,6 +55,7 @@ internal sealed class Need
     public string Key { get => _key ?? At?.Key ?? ""; set => _key = value; }      // no other place has it
     public string Name => At == null ? "" : RecruitRule.Upper(Places < 2 || At.X != 0 || _key == null ? At.One : $"{(Side < 0 ? "left" : Side > 0 ? "right" : "middle")} {At.One}");
     public string ManId = "", ManName = ""; public Prospect Man;   // who is picked there, in the tactic's words, and among our own
+    public bool Open;                                              // nobody is picked there, FM says so: Man is the best we have for it
     public DealRule.Stars Level;                                   // FM's, for the position
     public string Title = "", Body = "";                           // FM's own analysis of it, in the hint
     public List<Prospect> Own = new(), Targets = new();            // best first; places in one position share them
