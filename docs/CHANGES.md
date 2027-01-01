@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Edit Search after 0.56.0: "Match -2 / 0", attributes back under Conditions, groups that never came (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0, with pictures of "Match -2 / 0" and of four attributes under Conditions and under Attributes: "This occurs somehow - in the base game too. Can you fix it. The attributes don't work and it's brought back attributes within conditions." Plugin only, no new hook, no new style rule.
+
+- **The groups never came on.** The log: "26 of 30 attributes are known by their names". The four were no attributes but the headings over FM's columns (Technical, Mental, Physical, Goalkeeping), which FM calls "text" like the names under them, and only 26 names were there yet when it was looked. Headings aren't counted any more (`EditSearch.Ticks`), some known names are enough, and it is looked again until they are there. An attribute whose name isn't known can still stand in a group; it isn't read of a player and counts as FM has it.
+- **Attributes under Conditions again.** The log: "FM gives it anew all the time". FM brings its list anew with every change of a rule, and "Change all" once for each attribute: with four of them ten quick presses were the forty times after which FM's list was left alone for as long as the page was open. What follows a press, or a button that is held, isn't counted now (`GiveAgain`). A list that comes anew with nothing pressed is left to FM for 2 s, then 10 s, then until the page opens again. The same for the groups and the shorter list in Player Database.
+- **"Match -2 / 0" (FM's own fault).** FM's number goes down with each attribute that is taken away: "2 / 4" with all four gone is "-2 / 0", and the next one ticked has "-1 / 1", a search that asks nothing of a player. Now no "Match" is shown without attributes, and a number under 1 is set right by FM's own drop-down: to all of them when it began with none, else to 1 (`EditSearchMatch`). For players and staff, in every language, also with the groups off. With the groups on the number is theirs, and -1 is no longer read as 1.
+- NOT PROVEN: that the forty times came from presses (the log doesn't say what was pressed; it now says how long ago the last one was). That FM's drop-down takes a number while it is out of sight. What the groups need of FM, as in the section on them below.
+- Log: "editsearch: match:", "editsearch: groups:", "editsearch: conditions:". Tests: `GiveAgainTests`, `AttributeGroupsTests`. In the stand-in for FM both lines of the log came as on 0.56.0 before this, and don't after it. The code before it: 8693bb61.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

@@ -24,7 +24,7 @@ namespace Outlier;
 internal static class EditSearchGroups
 {
     private const string Row = "olr-es-row", Slim = "olr-es-slim";
-    private const int Most = 40;                                 // times a list is given in five seconds before it is left to FM
+    private const int Most = 40;                                 // times a list is given in five seconds, with nothing pressed, before it is left to FM (GiveAgain)
     private const float Settle = 0.35f;
     private static readonly string[] Letters = { "", "A", "B", "C" };
 
@@ -39,7 +39,6 @@ internal static class EditSearchGroups
 
     private static VisualElement _page, _half, _matchBox, _more, _foot, _root, _menu;
     private static Label _words, _moreWords;
-    private static SIDropdown _match;
     private static StreamedListView _list;
     private static Il2CppSystem.Collections.IList _fms, _ours;   // FM's attributes, and what was given in their place
     private static int _many;
@@ -54,8 +53,9 @@ internal static class EditSearchGroups
     private static EventCallback<PointerDownEvent> _press;
     private static List<string> _names;                          // the attributes as the groups know them; null: not begun
     private static bool _on, _off, _again, _english, _needAsk;
-    private static int _version, _reads, _times, _tries, _lines, _menuFor = -1, _wide;
-    private static float _at, _soon, _since, _next, _clicked, _inside, _beside, _pend = -1f, _ourPress = -9f;
+    private static GiveAgain _gives = new(Most); private static bool _rests, _told;      // _rests: FM's list stands for a while, then this is tried again
+    private static int _version, _reads, _tries, _lines, _menuFor = -1, _wide;
+    private static float _at, _soon, _next, _lookAt, _clicked, _inside, _beside, _pend = -1f, _ourPress = -9f;
     private static readonly float[] After = { 0.12f, 0.5f, 1.4f };       // asked anew so long after a press: some of FM's menus take a moment
     private static int _after = 9;
     private static float _scroll = -1f; private static bool _end;       // where the list stood before it was given anew; a group that was just added is at its end
@@ -74,14 +74,20 @@ internal static class EditSearchGroups
 
     internal static void Begin(VisualElement page, StreamedListView attributes)
     {
+        _gives = new(Most); _told = false; _lines = 0;
+        Open(page, attributes);
+    }
+
+    private static void Open(VisualElement page, StreamedListView attributes)
+    {
         if (!Settings.On("AttributeGroups")) return;
         bool same = _list != null && _list.Pointer == attributes.Pointer;      // FM brought the same page back: our list may still be in it
         if (!same) { _fms = _ours = null; _given = ""; _order.Clear(); }
         _page = page; _list = attributes; _half = page.Q("OlrAttributes", (string)null);
-        _matchBox = _half?.Q("match-attributes-dropdown", (string)null); _match = _matchBox == null ? null : EditSearch.First(_matchBox, 0);
-        _at = _since = Time.realtimeSinceStartup; _off = _on = false; _lines = _times = _tries = 0; _names = null; _pend = -1f; _version = _reads = -1; _after = 9; _inside = _beside = -1f; _clicked = Expand.LastClickAt;
+        _matchBox = EditSearchMatch.Box;
+        _at = Time.realtimeSinceStartup; _lookAt = 0f; _off = _on = _rests = false; _tries = 0; _names = null; _pend = -1f; _version = _reads = -1; _after = 9; _inside = _beside = -1f; _clicked = Expand.LastClickAt;
         _root = page.panel?.visualTree;
-        if (_half == null || _match == null) { _off = true; Log("FM's \"Match\" isn't there: no groups", true); return; }
+        if (_half == null || !EditSearchMatch.There) { _off = true; Log("FM's \"Match\" isn't there: no groups", true); return; }
         Decide(_at);
     }
 
@@ -92,7 +98,7 @@ internal static class EditSearchGroups
         Shut(); Rules.Drop(); _on = false; _page = null; _names = null;
         try { foreach (var r in Rows.Values) Undress(r); } catch { }
         try { _more?.RemoveFromHierarchy(); _foot?.RemoveFromHierarchy(); if (_matchBox != null) Hide(_matchBox, false); } catch { }
-        Rows.Clear(); Kept.RemoveAll(k => !ReferenceEquals(k, _press) && !ReferenceEquals(k, _pressed)); _more = _foot = _half = _matchBox = null; _match = null; _words = _moreWords = null;
+        Rows.Clear(); Kept.RemoveAll(k => !ReferenceEquals(k, _press) && !ReferenceEquals(k, _pressed)); _more = _foot = _half = _matchBox = null; _words = _moreWords = null;
     }
 
     internal static void NewSave() { Drop(); _list = null; _fms = _ours = null; _given = ""; _order.Clear(); NameOf.Clear(); _g = new(); }
@@ -109,20 +115,24 @@ internal static class EditSearchGroups
     // Players, and FM's names are the English ones: by the names at the top of the page
     private static void Decide(float now)
     {
+        if (now < _lookAt) return;
+        if (now - _at > 4f) _lookAt = now + 1f;
         // FM makes the half with the attributes of whom the search is for: none in the players' one is a search for staff, or not there yet
-        if (!(_page.Q("player-attributes", (string)null)?.Query<VisualElement>("text", (string)null).ToList().Count > 0)) { if (now - _at > 4f) { _off = true; Log("not the search for players: FM's own \"Match\""); } return; }
+        if (!(_page.Q("player-attributes", (string)null)?.Query<VisualElement>("text", (string)null).ToList().Count > 0)) { Wait(now, "not the search for players"); return; }
         if (!_english)
         {
-            var names = EditSearch.Ticks();
-            if (names.Count < 20) { if (now - _at > 4f) { _off = true; Log($"only {names.Count} attributes to tick can be read: FM's own \"Match\""); } return; }
-            int known = names.Count(n => AttributeGroups.Ask(n) != null);
-            if (known < 0.9f * names.Count) { _off = true; Log($"{known} of {names.Count} attributes are known by their names: FM's own \"Match\""); return; }
+            // FM makes their rows over some frames. Some known ones are enough: on 0.56.0 four that weren't known (the headings) left all of it off
+            var names = EditSearch.Ticks(); var odd = names.Where(n => AttributeGroups.Ask(n) == null).ToList();
+            if (names.Count - odd.Count < Math.Max(8, odd.Count)) { Wait(now, $"{names.Count - odd.Count} of {names.Count} attributes are known by their names, not {string.Join(", ", odd.Take(6))}"); return; }
+            if (odd.Count > 0) Log($"{string.Join(", ", odd)}: not known by name, so not read of a player");
             _english = true;
         }
         _on = true; _again = _needAsk = true;
         Hide(_matchBox, true); Header(); Foot(); Listen();
         Round();
     }
+
+    private static void Wait(float now, string why) { if (now - _at > 4f && !_told) { _told = true; Log(why + ": FM's own \"Match\""); } }
 
     private static void Hide(VisualElement e, bool hide)
     {
@@ -164,7 +174,8 @@ internal static class EditSearchGroups
 
     internal static void Look(float now)
     {
-        if (_page == null || _off) return;
+        if (_page == null) return;
+        if (_off) { if (_rests && !_gives.Resting(now)) Open(_page, _list); return; }
         try
         {
             if (!_on) { Decide(now); return; }
@@ -209,7 +220,7 @@ internal static class EditSearchGroups
     {
         if (!Rules.Known || Rules.Asking || Rules.Count != Fm.N(_fms)) { Dress(); return; }
         int? cur = Shown();
-        bool foreign = _names != null && _beside >= _inside && cur is { } c && c != _g.Match && now - _ourPress > 1f && now - _beside < 20f && _tries == 0;      // FM's "Match" changed, and not by us
+        bool foreign = _names != null && _beside >= _inside && cur is > 0 and var c && c != _g.Match && now - _ourPress > 1f && now - _beside < 20f && _tries == 0;      // FM's "Match" changed, and not by us
         if (Rules.Version == _version && _pend < 0f && !foreign)
         {
             if (Rules.Reads != _reads && Named(Says().Select(s => s.Name).ToList())) { _again = true; _soon = now + 0.3f; }       // the same attributes, and other rules of FM's
@@ -227,7 +238,7 @@ internal static class EditSearchGroups
             if (_pend < 0f) { _pend = now + (_names == null ? 0f : Settle); if (now < _pend) return; }
             if (now < _pend || cur == null && rules.Count > 0 && now - _pend < 1.5f) return;      // FM's "Match" comes after its list
             _pend = -1f;
-            var kept = GroupStore.Find(says, cur);
+            var kept = GroupStore.Find(says, cur is > 0 ? cur : null);
             if (kept != null) { _g = AttributeGroups.Read(kept.Keep()); _g.Set(rules); Log($"groups kept for this search: {_g.InWords()}"); }
             else if (load) { _g.From(rules, cur ?? rules.Count); if (rules.Count > 0) Log($"{rules.Count} attributes, FM's \"Match\" {(cur == null ? "can't be read" : cur)}: {_g.InWords()}"); }
             else _g.Set(rules);
@@ -257,16 +268,8 @@ internal static class EditSearchGroups
         var says = Rules.Says();
         if (says.All(s => s.How != AttributeGroups.Way.Unknown)) return says;
         foreach (var r in Rows.Values)
-            if (!r.IsHead && r.At >= 0 && r.At < says.Count && says[r.At].How == AttributeGroups.Way.Unknown && r.How != null && Words(r.How) is var s && AttributeGroups.HowOf(s) is var how && how != AttributeGroups.Way.Unknown) says[r.At] = says[r.At] with { How = how };
+            if (!r.IsHead && r.At >= 0 && r.At < says.Count && says[r.At].How == AttributeGroups.Way.Unknown && r.How != null && EditSearchMatch.Words(r.How) is var s && AttributeGroups.HowOf(s) is var how && how != AttributeGroups.Way.Unknown) says[r.At] = says[r.At] with { How = how };
         return says;
-    }
-
-    private static string Words(VisualElement e)
-    {
-        string s = "";
-        void In(VisualElement a, int depth) { if (a.TryCast<TextElement>() is { } t && !string.IsNullOrWhiteSpace(t.text)) s += (s == "" ? "" : " ") + Fm.Text(t.text); for (int i = 0; depth < 14 && i < a.hierarchy.childCount; i++) In(a.hierarchy[i], depth + 1); }
-        In(e, 0);
-        return s;
     }
 
     private static void Changed(float now)
@@ -278,11 +281,12 @@ internal static class EditSearchGroups
 
     // ---- FM's "Match" ----
 
+    // 0: under 1, as FM leaves it once attributes were taken away (EditSearchMatch). null: not known
     private static int? Shown()
     {
         // "2 / 4": of four, or it is from before an attribute came or went
-        if (AttributeGroups.MatchOf(Words(_match)) is { } n) return Counts(n.Of) ? n.Need : null;
-        try { return _match.SelectedValue is { } v ? SearchRules.Match(v) : null; } catch { return null; }
+        if (EditSearchMatch.Says is { } n) return Counts(n.Of) ? Math.Max(n.Need, 0) : null;
+        return EditSearchMatch.Picked;
     }
 
     private static bool Counts(int of) => of == 0 || of == Fm.N(_fms) || Rules.Known && of == Rules.Says().Count(s => s.On != false);
@@ -295,15 +299,9 @@ internal static class EditSearchGroups
         if (now < _next) return;
         _next = now + 0.1f;
         if (_tries > 8) { Leave($"FM's \"Match\" stays at {(cur == null ? "nothing" : cur)}, {want} was asked for"); return; }
-        if (_match.ChoicesPending) return;
-        var l = _match.ChoicesCount > 0 ? _match.m_choices : null; int at = -1;
-        for (int i = 0; l != null && i < l.Count && at < 0; i++) if (SearchRules.Match(l[i]) == want && (_tries > 2 || AttributeGroups.MatchOf(SearchRules.Words(l[i])) is not { } m || Counts(m.Of))) at = i;
-        // FM makes the list as it is opened, and may have one from before an attribute came
-        if (at < 0) { _tries++; _next = now + 0.25f; if (_tries == 4) Log($"FM's \"Match\" has no {want}: " + (l == null ? "no list" : string.Join(", ", Enumerable.Range(0, Math.Min(l.Count, 4)).Select(i => Fm.Describe(l[i]))))); _match.LazyBindChoices(); return; }
-        _tries++; _next = now + 0.5f; _ourPress = now;
-        if (_tries < 5) { _match.TriggerSelectionEvent(at); return; }
-        // as a line under a heading of Add Condition is pressed (EditSearch.Pick)
-        _match.UpdateDropdownSelectionBinding(SIDropdown.GetChoiceSelectionValue(l[at])); _match.m_hasPendingSelectionEvents = true; _match.ProcessSelectionEvents();
+        if (EditSearchMatch.Press(want, _tries, Counts) is not { } done) return;
+        _tries++; _next = now + (done ? 0.5f : 0.25f);
+        if (done) _ourPress = now;
     }
 
     // ---- the list ----
@@ -317,8 +315,12 @@ internal static class EditSearchGroups
         string what = _fms.Pointer + ":" + string.Join(",", _order.Select(o => o.Group + "/" + o.Row));
         if (n == 0) { if (_ours != null) { _list.SetList(_fms); _ours = null; _given = ""; } return; }
         if (what == _given) { Dress(); return; }
-        if (now - _since > 5f) { _since = now; _times = 0; }
-        if (++_times > Most) { Leave("FM gives its list anew all the time"); return; }
+        if (!_gives.More(now, Expand.Pressed))
+        {
+            GroupStore.Keep();                                   // to be found again
+            Leave($"FM gives its list anew all the time, the last press was {now - Expand.Pressed:0.0} s ago: {_gives.Rest}"); _rests = true;
+            return;
+        }
         float scroll = Scroll?.scrollOffset.y ?? 0f;
         // a heading has the row of what stands under it
         var show = new int[_order.Count];
