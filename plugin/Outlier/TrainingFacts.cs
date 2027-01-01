@@ -74,7 +74,8 @@ internal sealed class TrainMan
 internal sealed class TrainChange { public string Name = ""; public double Value = double.NaN, Level = double.NaN; public bool Up; }
 internal sealed class TrainAttrs { public string Name = ""; public List<TrainAttr> All = new(); }
 // Mark: what it is for the role trained for, FM's own number (AttributeHighlightType): 1 and 4 preferable, 2 and 5 key, 3 trained by the focus
-internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; public int Mark; public bool Key => Mark is 2 or 5; public bool Prefers => Mark is 1 or 4; }
+internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; public int Mark, Oop;      // FM's marks for the role trained for with the ball, and for the one without it: 1 and 4 preferable, 2 and 5 key, 3 focus
+    public bool Key(bool oop) => (oop ? Oop : Mark) is 2 or 5; public bool Prefers(bool oop) => (oop ? Oop : Mark) is 1 or 4; }
 
 internal sealed class TrainGroup
 {
@@ -110,7 +111,9 @@ internal sealed class TrainLook
 {
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
     public int Month = -1, Undo, Turn, Files = -1;      // Turn: another one, and the list of players goes to the one chosen; Files: schedule files in the folder FM loads them from, -1 not known
+    public List<(string Group, string Name)> Came = new(); public string Word = "";      // the schedules FM has loaded from a file since the week's menu was last opened, and what is said of it
     public string Place = "", Only = ""; public bool Swayed;      // Mentoring: the place someone is being chosen for ("3:2"), which players are shown ("free", "young"); Swayed: the influence of those there are to choose from has been read
-    public bool AllAdvice, Sending; public string Sort = "", Filter = "";
+    public bool AllAdvice, Sending, Oop;      // Oop: the attributes lit are those of the role out of possession
+    public string Sort = "", Filter = "";
     public ColumnBook Cols = new(); public ColPick Pick = new(); public float Levels = 0, Rules = 740;      // which columns the lists show; the menu of them
 }

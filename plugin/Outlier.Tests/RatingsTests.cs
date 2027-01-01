@@ -20,13 +20,16 @@ public class RatingsTests : IDisposable
 
     // The owner, 29 Dec 2026 19:04, of 7.20 and 8.30 in one green: "Training ratings need more of a gradient. You'd usually praise someone with 8.00+"
     [Fact]
-    public void A_training_rating_has_steps_of_its_own_and_the_last_one_begins_at_8()
+    public void A_training_rating_has_steps_of_its_own_and_the_last_two_begin_at_8_and_880()
     {
-        foreach (var (r, step) in new[] { (5.4f, 0), (6.19f, 0), (6.2f, 1), (6.6f, 2), (6.7f, 2), (6.8f, 3), (7.2f, 4), (7.3f, 4), (7.5f, 5), (7.6f, 5), (7.7f, 6), (7.99f, 6), (8f, 7), (8.3f, 7), (10f, 7) }) Assert.Equal(step, Ratings.TrainingStep(r));
+        foreach (var (r, step) in new[] { (5.4f, 0), (6.19f, 0), (6.2f, 1), (6.6f, 2), (6.7f, 2), (6.89f, 2), (6.9f, 3), (7.2f, 3), (7.3f, 4), (7.6f, 4), (7.7f, 5), (7.99f, 5), (8f, 6), (8.3f, 6), (8.79f, 6), (8.8f, 7), (10f, 7) }) Assert.Equal(step, Ratings.TrainingStep(r));
         Assert.Null(Ratings.TrainingStep(0)); Assert.Null(Ratings.TrainingStep(float.NaN)); int? match = Ratings.Step(7.2f);
-        Ratings.Read(League()); Assert.Equal(4, Ratings.TrainingStep(7.2f)); Ratings.Forget(); Assert.Equal(match, Ratings.Step(7.2f)); Assert.NotEqual(InkRule.Rgb(InkRule.Kind.Pill, 7.3f), InkRule.Rgb(InkRule.Kind.Pill, 7.3f, true));
-        // whatever set is chosen, 8.00 has a colour that 7.99 hasn't
-        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); Assert.NotEqual(Scale.Training.Plain(6), Scale.Training.Plain(7)); Assert.NotEqual(Ratings.TrainingInk(7.99f), Ratings.TrainingInk(8f)); }
+        Ratings.Read(League()); Assert.Equal(3, Ratings.TrainingStep(7.2f)); Ratings.Forget(); Assert.Equal(match, Ratings.Step(7.2f)); Assert.NotEqual(InkRule.Rgb(InkRule.Kind.Pill, 7.3f), InkRule.Rgb(InkRule.Kind.Pill, 7.3f, true));
+        // whatever set is chosen, 8.00 has a colour that 7.99 hasn't, and 8.80 one that is far from both (owner 1 Jan 2027: "Should be a clearer difference between 8.00 and 8.8+")
+        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); var t = Scale.Training; Assert.True(Far(t.Plain(5), t.Plain(6)) > 60, p.Key); Assert.True(Far(t.Plain(6), t.Plain(7)) > 100, p.Key); Assert.NotEqual(Ratings.TrainingInk(7.99f), Ratings.TrainingInk(8f)); Assert.NotEqual(Ratings.TrainingInk(8.79f), Ratings.TrainingInk(8.8f)); }
+        static double Far(uint a, uint b) { double r = (a >> 16 & 255) - (double)(b >> 16 & 255), g = (a >> 8 & 255) - (double)(b >> 8 & 255), q = (a & 255) - (double)(b & 255); return Math.Sqrt(r * r + g * g + q * q); }
+        // limits that were never changed are written out in outlier.cfg: those of 0.54 and 0.55 are today's
+        Assert.True(Scale.Training.LoadLimits("620, 650, 680, 710, 740, 770, 800")); Assert.False(Scale.Training.Moved); Assert.Equal(880, Scale.Training.From[7]);
     }
 
     // The owner 21 Dec 22:59: "coloured the same as their percentile ranking when compared to other players in the league"

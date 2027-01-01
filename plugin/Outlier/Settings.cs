@@ -198,7 +198,7 @@ internal static class Settings
         var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
         if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
         // after 0.53.0: training's ratings, coloured by themselves. "-": a file from before that, which has the percentiles' set for them too
-        var train = cfg.Bind("Colours", "TrainingRatings", "-", "The colours of training ratings. Changed in the game: Preferences, the Outlier tab, Rating colours. Written as the ones above, with where a step begins in hundredths, as in: gradient, 800=8");
+        var train = cfg.Bind("Colours", "TrainingRatings", "-", "The colours of training ratings. Changed in the game: Preferences, the Outlier tab, Rating colours. Written as the ones above, with where a step begins in hundredths, as in: gradient, 880=8");
         var trainFrom = cfg.Bind("Colours", "TrainingLimits", Scale.Training.SaveLimits(), "The lowest training rating of each step, in hundredths (800 is 8.00), from the second step to the eighth, each higher than the one before. Changed in the same place.");
         if (!Scale.Training.LoadLimits(trainFrom.Value)) Out.Line($"settings: [Colours] TrainingLimits '{trainFrom.Value}' not understood: {Scale.Training.SaveLimits()}");
         // after 0.32: the last colours of the player's own, kept while a ready-made set is in use. "-": a file from before that, read once

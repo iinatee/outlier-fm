@@ -82,21 +82,21 @@ public class PrefPlanTests : IDisposable
         var t = Scale.Training; List<string> Do() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Do != null).Select(b => b.Do).ToList();
         List<string> Says() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Text != null).Select(b => b.Text).ToList();
         for (int i = 1; i < 8; i++) { Assert.Contains($"limit:{i}:1", Do()); Assert.Contains($"limit:{i}:-1", Do()); Assert.Contains("step:" + i, Do()); }
-        Assert.Contains("8.00 and higher", Says()); Assert.Contains("7.70\u20137.99", Says()); Assert.Contains("Under 6.20", Says()); Assert.DoesNotContain("list", Do());
-        Assert.True(t.Limit(7, -1)); Assert.Contains("7.95 and higher", Says()); Assert.Contains("7.70\u20137.94", Says()); Assert.Contains("list", Do());
+        Assert.Contains("8.80 and higher", Says()); Assert.Contains("8.00\u20138.79", Says()); Assert.Contains("Under 6.20", Says()); Assert.DoesNotContain("list", Do());
+        Assert.True(t.Limit(7, -1)); Assert.Contains("8.75 and higher", Says()); Assert.Contains("8.00\u20138.74", Says()); Assert.Contains("list", Do());
         t.Limits(); Assert.DoesNotContain("list", Do()); t.Set(7, 3); Assert.Contains("list", Do()); t.Drop(); Assert.DoesNotContain("list", Do());
     }
 
     [Fact]
     public void What_is_changed_for_training_changes_nothing_else_and_is_read_back()
     {
-        var t = Scale.Training; uint?[] Match() => new[] { 6.1f, 6.9f, 7.4f, 8.2f }.Select(r => InkRule.Rgb(InkRule.Kind.Pill, r)).ToArray(); var match = Match(); uint attr = Scale.Attr(20), pct = Scale.Band(100), was = Ratings.TrainingInk(7.95f).Value, top = Ratings.TrainingInk(8f).Value;
-        Assert.NotEqual(was, top); Assert.True(t.Limit(7, -1)); Assert.Equal(top, Ratings.TrainingInk(7.95f)); t.Set(7, 11);
-        Assert.Equal(Ratings.TrainingInk(8f), Scale.Live(top)); Assert.NotEqual(top, Ratings.TrainingInk(8f));                     // what stands on the screen gets the new colour
+        var t = Scale.Training; uint?[] Match() => new[] { 6.1f, 6.9f, 7.4f, 8.2f }.Select(r => InkRule.Rgb(InkRule.Kind.Pill, r)).ToArray(); var match = Match(); uint attr = Scale.Attr(20), pct = Scale.Band(100), was = Ratings.TrainingInk(8.75f).Value, top = Ratings.TrainingInk(8.8f).Value;
+        Assert.NotEqual(was, top); Assert.True(t.Limit(7, -1)); Assert.Equal(top, Ratings.TrainingInk(8.75f)); t.Set(7, 11);
+        Assert.Equal(Ratings.TrainingInk(8.8f), Scale.Live(top)); Assert.NotEqual(top, Ratings.TrainingInk(8.8f));                     // what stands on the screen gets the new colour
         Assert.Equal(match, Match()); Assert.Equal((attr, pct), (Scale.Attr(20), Scale.Band(100))); Assert.False(Scale.Attributes.Moved || Scale.Percentiles.Moved);
-        string line = t.Save(), from = t.SaveLimits(); Assert.Equal("gradient, 800=12", line); Assert.Equal("620, 650, 680, 710, 740, 770, 795", from);
-        t.Limits(); t.Drop(); Assert.Equal(was, Ratings.TrainingInk(7.95f)); Assert.True(t.LoadLimits(from) && t.Load(line)); Assert.Equal((line, from), (t.Save(), t.SaveLimits()));
-        Assert.False(t.LoadLimits("620, 650, 680, 710, 740, 770, 1001")); Assert.False(t.Moved); Assert.False(t.LoadLimits("620, 610, 680, 710, 740, 770, 800"));
+        string line = t.Save(), from = t.SaveLimits(); Assert.Equal("gradient, 880=12", line); Assert.Equal("620, 650, 690, 730, 770, 800, 875", from);
+        t.Limits(); t.Drop(); Assert.Equal(was, Ratings.TrainingInk(8.75f)); Assert.True(t.LoadLimits(from) && t.Load(line)); Assert.Equal((line, from), (t.Save(), t.SaveLimits()));
+        Assert.False(t.LoadLimits("620, 650, 690, 730, 770, 800, 1001")); Assert.False(t.Moved); Assert.False(t.LoadLimits("620, 610, 690, 730, 770, 800, 880"));
         // as far as it goes: every step keeps a rating of its own, and none begins over 10
         while (t.Limit(7, 1)) { } Assert.Equal(1000, t.From[7]); while (t.Limit(6, 1)) { } Assert.Equal(995, t.From[6]);
     }

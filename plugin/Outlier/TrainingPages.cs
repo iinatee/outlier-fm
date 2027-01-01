@@ -88,7 +88,7 @@ internal static class TrainingPages
 
     internal static void NewSave()
     {
-        try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; _import = -1f; _tool = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); MentorWrite.NewSave(); TrainingRead.Sel = -1;
+        try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; _wait = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); MentorWrite.NewSave(); TrainingRead.Sel = -1;
         Cols.NewSave(); _rowsOf = null; _rows = new(); _from = null; L.Pick.Open = false; L.Menu = L.Week = L.Copied = L.Man = L.Said = L.Kinds = L.Place = L.Only = ""; L.Month = -1; L.AllAdvice = false; _for = null; _change++;
     }
     internal static void Stale() { TrainingRead.Stale(); TrainingWrite.DayWent(); MentorWrite.DayWent(); L.Place = ""; if (L.Month >= 0) { L.Month = -1; TrainingRead.Sel = -1; } L.Menu = ""; L.Pick.Open = false; _change++; }
@@ -243,15 +243,19 @@ internal static class TrainingPages
                 case "month": if (c < 0) L.Menu = menu == "month" ? "" : "month"; else Month(of); break;
                 case "week": L.Week = of; L.Menu = ""; break;
                 case "plan":
-                    L.Menu = menu == what ? "" : what; L.Week = of; L.Kinds = ""; if (L.Menu == "") break; L.Files = TrainingFiles.Count();
+                    L.Menu = menu == what ? "" : what; L.Week = of; L.Kinds = ""; if (L.Menu == "") break; L.Files = TrainingFiles.Count(); L.Came = new(); L.Word = ""; _wait = null;
                     // FM is asked anew each time: a schedule may have been imported or made since. What was there stays until the answer is in
                     { string k0 = "plans:" + of; if (TrainingRead.PlansOf == of && TrainingRead.In(k0) && !TrainingRead.Reading(k0) && _pressed - TrainingRead.When(k0) > 3) TrainingRead.Again(k0); }
                     break;
                 case "kinds": L.Kinds = of; break;
                 case "use": L.Menu = ""; int p = of.IndexOf(':'); if (Own(s)) break; if (p > 0 && int.TryParse(of.Substring(p + 1), out int k) && TrainingWrite.Use(of.Substring(0, p), Index(f, of.Substring(0, p), k))) { } break;
-                case "own": case "import":
+                case "import":
+                {
+                    string of0 = menu.StartsWith("plan:") ? menu.Substring(5) : L.Week; bool read = TrainingRead.PlansOf == of0 && f.Plans.Count > 0 && f.Plans.All(g => g.In); L.Menu = ""; Files(of0, read ? f.Plans : null); break;
+                }
+                case "own":
                     L.Menu = ""; _away = s; if (!TrainingWrite.Own()) { Note("FM gave no schedule of one's own to work on: its page instead"); s.Stage.ToFm(s.Back); break; }
-                    _import = verb == "import" ? _pressed : -1f; _tool = null; MarkPages.Show(CustomUid, "01b00aefea438a944a31b5fb69bbc94c", ("team", ClubOurs.Team)); break;
+                    MarkPages.Show(CustomUid, "01b00aefea438a944a31b5fb69bbc94c", ("team", ClubOurs.Team)); break;
                 case "folder": Note(TrainingFiles.Open()); return;
                 case "copy": L.Copied = of; TrainingWrite.Copy(of); break;
                 case "paste": if (L.Copied != "" && !Own(s)) TrainingWrite.Paste(L.Copied, of); break;
@@ -262,6 +266,7 @@ internal static class TrainingPages
                 case "man": if (L.Man == of) return; L.Man = of; break;
                 case "sort": L.Sort = of; break;
                 case "tab": L.Tab = of; break;
+                case "lit": L.Oop = of == "oop"; break;
                 case "cols":
                 {
                     var list = s == Intensity ? TrainingPeople.OfIntensity : TrainingPeople.List(s == Development); int was = L.Cols.Version; if (!ColumnMenu.Press(of, L.Cols, list, L.Pick, x => TrainingPeople.ColumnAt(L, list, s.Stage.W, x))) return; L.Menu = "";
@@ -295,20 +300,35 @@ internal static class TrainingPages
     // Twice in a row FM took no change: its own page then, which always can
     private static bool Own(Slot s) { if (s == Mentoring ? MentorWrite.CanSet : TrainingWrite.CanSet) return false; if (s == Mentoring) MentorWrite.Failed = 0; else TrainingWrite.Failed = 0; _away = s; s.Stage.ToFm(s.Back); return true; }
 
-    private const uint CustomUid = 1744980224;
+    private const uint CustomUid = 1744980224;      // FM's page for a custom schedule
 
-    // Import Schedule (owner 29 Dec 2026, 01:30: "You also can't easily import downloaded/installed schedules."). FM loads a schedule's file into its page for one's own schedule only, from
-    // its drop-down of schedules there. The same window of files is opened over that page as soon as it stands, with what that entry gives it; what is loaded shows on the page
-    // and is kept with FM's own Save Schedule
-    internal const string Tool = "CreateTrainingScheduleTool"; private const string Files = "9257d99702212e74d94996d98d379173";
-    private static float _import = -1f, _toolAt; private static VisualElement _tool;
-    internal static void ToolOpened(VisualElement e) { if (_import < 0) return; _tool = e; _toolAt = Time.realtimeSinceStartup; }
+    // Import Schedule (owner 29 Dec 2026, 01:30: "You also can't easily import downloaded/installed schedules."; 1 Jan 2027, of 0.55: "Nothing actually imports."). Load in FM's window of
+    // schedule files puts the schedule straight among the club's own ones: FM's own code does nothing else with it, and says nothing. Until 0.55 the page for a custom schedule was opened
+    // under the window and waited for it in vain. Now the window opens over the calendar, and once it has gone FM is asked for the schedules until there is one more: the week's
+    // menu comes back with it at the top
+    private const string FileWindow = "9257d99702212e74d94996d98d379173";
+    private sealed class Loading { public string Week = ""; public List<TrainPlans> Before; public float At, Gone = -1f, Asked = -1f; public VisualElement Window; public int Asks; }
+    private static Loading _wait;
+    private static void Files(string week, List<TrainPlans> before)
+    {
+        _wait = new() { Week = week, Before = before, At = Time.realtimeSinceStartup };
+        MarkPages.Show(0, FileWindow, ("type", TypedValue.Create(0)), ("team", ClubOurs.Team), ("addontype", TypedValue.Create("SCHEDULE_TYPE_HANDLER")), ("FileToAppend", TypedValue.Create("")), ("index", TypedValue.Create(0)), ("tacticinfo", TypedValue.Create(0)));
+        Note($"FM's window of schedule files asked for ({TrainingFiles.Count()} in the folder, {before?.Sum(g => g.All.Count) ?? -1} schedules before)");
+    }
+    internal static void FilesOpened(VisualElement e) { if (_wait is { Window: null } w) w.Window = e; }
     private static void Import(float now)
     {
-        if (_import < 0) return; if (now - _import > 6f) { _import = -1f; _tool = null; Note("FM's page for a schedule of one's own didn't open: no files shown"); return; }
-        if (_tool == null || now - _toolAt < 0.3f || TrainingWrite.Sending) return; bool there = _tool.panel != null; _import = -1f; _tool = null; if (!there) return;
-        MarkPages.Show(0, Files, ("type", TypedValue.Create(0)), ("team", ClubOurs.Team), ("addontype", TypedValue.Create("SCHEDULE_TYPE_HANDLER")), ("FileToAppend", TypedValue.Create("")), ("index", TypedValue.Create(0)), ("tacticinfo", TypedValue.Create(0)));
-        Note($"FM's window of schedule files opened ({TrainingFiles.Count()} in the folder)");
+        if (_wait is not { } w) return; if (w.Window == null) { if (now - w.At > 6f) { _wait = null; Note("FM's window of schedule files didn't open"); } return; }
+        if (TacticSetup.Shown(w.Window)) return; if (w.Gone < 0) { w.Gone = now; Note($"FM's window of schedule files was closed after {now - w.At:0.0} s"); }
+        if (!Up(Overview)) { if (now - w.Gone > 3f) _wait = null; return; }
+        string key = "plans:" + w.Week; var f = TrainingRead.F;
+        if (L.Menu == "" && w.Asks == 0) { L.Menu = "plan:" + w.Week; L.Week = w.Week; L.Word = "Looking for the new schedule\u2026"; _change++; } else if (L.Menu != "plan:" + w.Week) { _wait = null; return; }
+        if (w.Asked < 0) { if (now - w.Gone < 0.25f) return; w.Asked = now; w.Asks++; if (TrainingRead.In(key) && !TrainingRead.Reading(key)) TrainingRead.Again(key); return; }
+        if (TrainingRead.Reading(key) || TrainingRead.When(key) < w.Asked || TrainingRead.PlansOf != w.Week) { if (now - w.Gone > 8f) { _wait = null; L.Word = ""; _change++; Note("FM didn't answer for its schedules after the window"); } return; }
+        var came = TrainingRule.Came(w.Before, f.Plans);
+        if (came.Count == 0 && w.Before != null && now - w.Gone < 3f) { if (now - w.Asked > 0.6f) w.Asked = -1f; return; }
+        _wait = null; L.Came = came; if (came.Count > 0) L.Kinds = came[0].Group; else if (w.Before == null && f.Plans.Find(g => g.All.Any(p => p.Own)) is { } own) L.Kinds = own.Name;
+        L.Word = w.Before == null ? "" : TrainingRule.CameWords(came); _change++; Note($"{came.Count} new schedules after the window, asked {w.Asks} times");
     }
     private static void Go(string button, string tab) { if (Rail.PressTab(tab, -1)) return; if (!Rail.Press(button)) { Note($"no way to {tab} in the page list"); return; } _tab = tab; _tabUntil = Time.realtimeSinceStartup + 2f; }
 
