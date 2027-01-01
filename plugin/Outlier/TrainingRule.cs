@@ -11,6 +11,8 @@ internal static class TrainingRule
     // A role's name where even small letters leave it no room: the position in FM's own letters ("Splitting Outlet AM"), the whole of it under the mouse
     private static readonly (string, string)[] Letters = { ("Attacking Midfielder", "AM"), ("Defensive Midfielder", "DM"), ("Central Midfielder", "CM"), ("Wide Midfielder", "WM"), ("Centre Forward", "CF"), ("Centre-Back", "CB"), ("Wing-Back", "WB"), ("Full-Back", "FB"), ("Goalkeeper", "GK") };
     internal static string Shorter(string role) { foreach (var (s, l) in Letters) if (role.Length > s.Length && role.EndsWith(s, StringComparison.Ordinal)) return role.Substring(0, role.Length - s.Length) + l; return role; }
+    // The plain ones have no such way to be told from their letters: "Attacking Mid"
+    internal static string Role(string role, Func<string, bool> fits) { if (fits(role)) return role; string s = Shorter(role); if (fits(s)) return s; return s.EndsWith("Outlet Winger", StringComparison.Ordinal) ? s.Substring(0, s.Length - 5) : s.Replace("Midfielder", "Mid", StringComparison.Ordinal); }
 
     // ---- the names of schedules -----------------------------------------------------------------------------------------------------------------------------------------
 

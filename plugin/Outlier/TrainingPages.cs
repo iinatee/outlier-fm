@@ -270,6 +270,10 @@ internal static class TrainingPages
                 case "paste": if (L.Copied != "" && !Own(s)) TrainingWrite.Paste(L.Copied, of); break;
                 case "undo": if (s != Mentoring) TrainingWrite.Undo(); else { L.Place = ""; if (!Own(s)) MentorWrite.Undo(); } break;
                 case "set": string slot = menu.StartsWith("slot:") ? menu.Substring(5) : ""; L.Menu = ""; if (slot != "" && int.TryParse(of, out int type)) TrainingWrite.Put(TrainingRule.Put(f.Weeks, slot, type, f.Kinds.SelectMany(q => q.All).FirstOrDefault(q => q.Type == type)?.Name ?? "")); break;
+                case "take":
+                {
+                    int cut = of.LastIndexOf(':'); L.Menu = ""; if (cut > 0 && int.TryParse(of.Substring(cut + 1), out int kind)) TrainingWrite.Put(TrainingRule.Put(f.Weeks, of.Substring(0, cut), kind, f.Kinds.SelectMany(q => q.All).FirstOrDefault(q => q.Type == kind)?.Name ?? "")); break;
+                }
                 case "advice": L.AllAdvice = !L.AllAdvice; break;
                 case "duty": Go("OlrStaffButton", "Responsibilities"); return;
                 case "man": if (L.Man == of) return; L.Man = of; break;

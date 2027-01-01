@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Training after 0.56.0: trait names, attributes out of possession, real advice, cut words (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "Can it show recommended traits for the player? All roles seem to show 'Nothing stands out for the role'", "Nothing shows for OOP", and the Advice panel marked as still wrong. Plugin only, no new hook.
+
+- **Traits.** FM's menu wraps every entry below its first level in one more record ("RowData", read in FM's code), so each trait's name was read as empty and nothing could be recommended or trained. `MenuRows` reads the records themselves; NxGn's "add to a shortlist" had the same fault and uses it too. While a trait is being learned FM offers only to stop it: the tab says so and still shows what would suit.
+- **Attributes for the role out of possession.** FM's lists of a player's attributes are marked for roles in possession only. FM's tactic is asked instead (`KeyAttributesForRole`, out of possession, with FM's number of the role). Where it names fewer than three, our own reading is lit (`OopRule`), and Key and Preferable say so under the mouse. The log says which it was: "training: the role out of possession".
+- **Advice.** FM gave no line at all for the week. Now the panel has suggestions of our own, said under the mouse: a weak area nothing trains, one projected to fall, no recovery after a match, heavy work the day before one, nothing that prepares the team. Each names the session to give up for it and has **Swap**, which changes that one session (Undo takes it back). When nothing of the week can be changed any more it speaks of the next one. FM's own lines stay beside them when there are any (`TrainAdviceRule`).
+- **Cut words.** Foot says Left, Right or Either in every list; OOP Role and Individual Focus are wider, and the longest roles are shortened ("Attacking Mid", "Inverting Outlet W") with the whole name under the mouse.
+- Least sure: whether FM answers for the key attributes. Tests: `TrainingAdviceTests`, `TraitTests`, `TrainingTests`. Pictures: `tools/club-preview`, "training". The code before it: 8693bb6.
+
 ## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
 
 The owner's test of 0.56.0, of Back from a player's page to Individual Training: "Same place highlighted, not same place scrolled. Needs to be smoother." Plugin only, no new hook.
