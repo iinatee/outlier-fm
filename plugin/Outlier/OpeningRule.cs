@@ -28,7 +28,6 @@ internal static class OpeningRule
 // commonly do."). His own log of 0.50: a press every 0.4 to 0.6 s; the next question 185 to 200 ms after it, of which FM took 20; then fades of 240 ms.
 internal static class QuickRule
 {
-    public const float Asked = 0.6f;       // FM says an agent asks for nothing, after an answer, for this long: its own window
     // Is what was read after a press in, so that it can be shown? all: every ask has an answer; other: it is another question with other answers, all of them with their words,
     // so nothing of what stood before is taken for new; soon: it was read in the very frame in which FM's page changed, which may be too early for some of it
     public static bool In(bool all, bool other, bool soon, float since, float most) => since >= most || all && (other ? since > 0 : since > (soon ? 0.15f : 0.05f));

@@ -124,7 +124,10 @@ public class MeetingTests
     {
         Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, false, "Declan Rice", "Declan Rice")); Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, null, "Declan Rice", "Declan Rice"));
         Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "", ""));
-        Assert.Equal(MeetRule.Who.Else, MeetRule.With(true, false, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Else, MeetRule.With(false, true, "Jay Smith", "Jay Smith"));
+        Assert.Equal(MeetRule.Who.Else, MeetRule.With(true, false, "Jay Smith", "Declan Rice")); 
+        // an agent with an offer is the person it is with himself (1 Jan 2027); staff and journalists are FM's
+        Assert.Equal(MeetRule.Who.Agent, MeetRule.With(false, true, "Jay Smith", "Jay Smith")); Assert.Equal(MeetRule.Who.Agent, MeetRule.With(false, true, "", ""));
+        Assert.Equal(MeetRule.Who.Else, MeetRule.With(false, false, "Jay Smith", "Jay Smith")); Assert.Equal(MeetRule.Who.Unknown, MeetRule.With(false, null, "Jay Smith", "Jay Smith"));
         foreach (var w in new[] { MeetRule.With(true, null, "Jay Smith", "Declan Rice"), MeetRule.With(null, true, "A", "B"), MeetRule.With(true, null, "", "B") }) Assert.Equal(MeetRule.Who.Unknown, w);
     }
 
@@ -135,6 +138,22 @@ public class MeetingTests
         Assert.True(MeetRule.Told(true, true, true, false)); Assert.True(MeetRule.Told(false, true, false, false)); Assert.True(MeetRule.Told(false, false, true, true));
         Assert.False(MeetRule.Told(false, true, true, false)); Assert.False(MeetRule.Told(false, false, false, false)); Assert.False(MeetRule.Told(false, false, true, false));
         foreach (string page in new[] { "meeting-agent-later", "meeting-agent-long", "meeting-agent-much" }) Assert.NotEmpty(All(Page(page).Kids.Single(k => k.Key == "wants")).Where(b => b.Wrap && b.Text != null));
+    }
+
+    // An agent who names no demands stays in ours (owner 1 Jan 2027, 14:03: "the interaction screen reverts to FMs own"): after an answer FM is given its time to name some
+    [Theory]
+    [InlineData(false, true, true, 0.5f, false)][InlineData(false, true, true, 0.6f, true)][InlineData(false, false, true, 1.4f, false)]
+    [InlineData(true, true, true, 0.25f, false)][InlineData(true, true, true, 0.3f, true)][InlineData(true, true, false, 0, true)][InlineData(true, false, true, 0.5f, false)][InlineData(true, false, true, 0.6f, true)]
+    public void AnAgentWhoAsksForNothingCanBeAnswered(bool offer, bool answered, bool said, float since, bool may) => Assert.Equal(may, MeetRule.Told(false, answered, said, false, offer, true, since));
+    // and an offer isn't answered before it is known whom it is about, unless FM doesn't say
+    [Fact]
+    public void AnOfferWaitsForThePlayersName() { Assert.False(MeetRule.Told(false, true, false, false, true, false, 0.5f)); Assert.True(MeetRule.Told(false, false, false, false, true, false, 0.6f)); }
+    [Theory]
+    [InlineData("meeting-agent-offer")][InlineData("meeting-agent-offer-bare")]
+    public void AnOfferHasItsAnswersAndSaysThatNothingIsAskedFor(string page)
+    {
+        var b = Page(page); Assert.Equal(3, All(b).Where(q => q.Do?.StartsWith("say:") == true && q.W > 0).Select(q => q.Do).Distinct().Count());
+        Assert.Contains(All(b.Kids.Single(k => k.Key == "wants")), q => q.Text == "No demands are currently available");
     }
 
     // What a ClubView is given: every part at the top has a name of its own. The bar's title had none, so no team meeting and no page of a talk could open (run of 0.48.2)
