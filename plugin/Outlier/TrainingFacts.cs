@@ -78,7 +78,7 @@ internal sealed class TrainAttr { public string Name = ""; public double Value =
 
 internal sealed class TrainGroup
 {
-    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Ids = { "", "", "" };      // Ids: theirs, as in Kin
+    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Ids = { "", "", "" }; public bool Draft;      // Ids: theirs, as in Kin. Draft: only on the page, FM has no such group
 }
 
 internal sealed class TrainLevel { public int No = -1; public string Name = ""; public object Value; }
