@@ -62,8 +62,8 @@ internal static class StaffCard
         return o;
     }
 
-    // The same for one of the staff on another page: the card FM's own pages have since 0.48 (builder/staffpopup.py), drawn: every attribute at once,
-    // and the career where the responsibilities would be. Theirs is the club FM says, which may be another's or none. key: a name for them that isn't one of Responsibilities'
+    // The same for one of the staff on another page: the card FM's own pages have since 0.48 (builder/staffpopup.py), drawn,
+    // with the career where the responsibilities would be. Theirs is the club FM says, which may be another's or none. key: a name for them that isn't one of Responsibilities'
     internal static Bx Of(string key, Named who, string job, float now)
     {
         if (key == "" || who.Ref is not Il2CppSystem.Object man) return null;
@@ -79,13 +79,12 @@ internal static class StaffCard
     private static void Attributes(One o, string job)
     {
         var f = o.F; var a = o.Ask; f.Jobs = o.Roles.Select(r => r.A).ToList(); int at = StaffCardPlan.Now(o.Roles.Select(r => r.A).ToList(), job); var role = at < 0 ? null : o.Roles[at];
-        f.Kind = !f.Whole && role?.Kind is ("Scouting" or "Medical") ? role.Kind : "Coaching"; if (role?.Type != null) o.Job = role.Type; At(o);
+        if (role?.Type != null) o.Job = role.Type; At(o);
         void Of(string path, List<ManagerPlan.Attr> into) => a.List(o.Who, path, rows =>
         {
             into.Clear(); foreach (var r in rows) { var x = new ManagerPlan.Attr(); into.Add(x); a.Text(r, "Name", s => x.Name = s); a.Num(r, "PropertyValue", n => x.Value = n); a.Text(r, "DisplayString", s => x.Text = s); a.Num(r, "AttributeHighlightCategory", n => x.Key = n == 2, false); }
         }, most: 14);
-        if (f.Whole) { Of("AttributesScouting", f.Analysis); Of("AttributesMedical", f.Medical); }
-        Of("Attributes" + f.Kind, f.Own); Of("AttributesCoachingMental", f.Mental); Of("AttributesCoachingKnowledge", f.Knowledge);
+        Of("AttributesScouting", f.Analysis); Of("AttributesMedical", f.Medical); Of("AttributesCoaching", f.Own); Of("AttributesCoachingMental", f.Mental); Of("AttributesCoachingKnowledge", f.Knowledge);
     }
 
     // Every beat of the page. True while something is on its way
@@ -98,7 +97,7 @@ internal static class StaffCard
             if (o.Step == 0 && o.F.Whole && (StaffCardPlan.Figure(o.F.Wage) || StaffCardPlan.Figure(o.F.Until) ? o.Has : o.Suits) is { Length: > 0 } has) o.Said = has;
             if (o.Step++ == 0) { Attributes(o, o.Said ?? job(no)); if (cap) o.From = now; continue; }
             var f = o.F; if (f.Code != "") f.Nation.Name = f.Code; foreach (var l in new[] { f.Own, f.Mental, f.Knowledge, f.Analysis, f.Medical }) l.RemoveAll(x => x.Name == ""); o.Known = true; string missing = o.Ask.AllIn ? "" : $"; not answered: {o.Ask.Missing}";
-            Say($"known after {(now - o.From) * 1000:0} ms: {f.Kind} {f.Own.Count}, mental {f.Mental.Count}, knowledge {f.Knowledge.Count}, lit {f.Own.Concat(f.Mental).Concat(f.Knowledge).Count(x => x.Key)}, {f.Jobs.Count} jobs, {(f.Whole ? $"analysis and medical {f.Analysis.Count + f.Medical.Count}, career {f.Career.Count}, " : "")}reputation {(f.Reputation == "" ? "none" : "given")}{missing}");
+            Say($"known after {(now - o.From) * 1000:0} ms: coaching {f.Own.Count}, mental {f.Mental.Count}, knowledge {f.Knowledge.Count}, analysis and medical {f.Analysis.Count + f.Medical.Count}, lit {f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical).Count(x => x.Key)}, {f.Jobs.Count} jobs, {(f.Whole ? $"career {f.Career.Count}, " : "")}reputation {(f.Reputation == "" ? "none" : "given")}{missing}");
             o.Ask.End(); Tip.Again();
         }
         return busy;

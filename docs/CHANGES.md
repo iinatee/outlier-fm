@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Staff > Responsibilities: the pop-up of a member of staff has every attribute (NOT YET SEEN IN GAME)
+
+The owner on 0.54: "Staff pop ups should show all staff attributes". The card on FM's own pages and on Staff offers had them all. The one on Responsibilities, which is older, asked FM for one kind by the job: a scout had no coaching attributes, a coach no "Analysing Data".
+
+- It is the same card now, in the same places: Coaching, Mental, Knowledge, Analysis and medical, tendencies, info, up to seven preferred jobs. What they do stands where the others have the career.
+- The attributes that count for the job are lit in the quieter colour of the other two cards. What FM doesn't know is said ("Not known") instead of left out.
+- 26 units wider than before, as on Staff offers. Someone without any attribute keeps the short card.
+- Log: "staffcard: known after ... analysis and medical N". Files: `StaffCard.cs`, `StaffCardPlan.cs` (`Card` is one for both; the older layout is gone). Tests: `StaffDutiesTests.cs`.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.
