@@ -63,7 +63,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
     if (b.Text != null || b.Scrolls || b.Clip) s.Append("overflow:hidden;");
     if (b.Faint < 1) s.Append($"opacity:{b.Faint};");
-    o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
+    o.Append($"<div style='{s}'{(b.Way != null ? $" data-way='{string.Join(",", b.Way)}' data-every={b.Takes} data-ahead={b.Ahead}" : "")}{(b.Key != null ? $" data-t='{b.Key}'" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
     string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
     if (b.Pic != null) o.Append($"<img style='width:100%;height:100%;object-fit:fill' src='data:image/png;base64,{Convert.ToBase64String(Png.Of(b.Pic))}'>");
     if (b.Face != null && b.Cut) o.Append(pics != null && b.Face.Ref is string { Length: > 0 } cut ? $"<img style='width:100%;height:100%;object-fit:contain;object-position:bottom' src='{pics}/{cut}.png'>" : Look.Shape);

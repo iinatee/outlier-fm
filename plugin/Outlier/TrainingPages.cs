@@ -146,7 +146,7 @@ internal static class TrainingPages
         if (Up(Development) || shown != null && TrainingPeople.Reports(L, shown)) { if (Up(Development)) Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
         if (Up(Mentoring))
         {
-            if (MentorRule.Order(f)) TrainingRead.Version++; L.Place = MentorRule.Follow(f, L.Place, L.Held); Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var pairs = f.Groups.Where(g => g.Ids.Count(x => x != "") > 1).Select(g => string.Join("\t", g.Ids.OrderBy(x => x, StringComparer.Ordinal))).ToList(); if (pairs.Count > 0 && TrainingRead.In("groups")) Want("pull:" + string.Join("\n", pairs)); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
+            if (MentorRule.Order(f)) TrainingRead.Version++; L.Place = MentorRule.Follow(f, L.Place, L.Held); L.Open = MentorWrite.Known(L.Open); Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var pairs = f.Groups.Where(g => g.Ids.Count(x => x != "") > 1).Select(g => string.Join("\t", g.Ids.OrderBy(x => x, StringComparer.Ordinal))).ToList(); if (pairs.Count > 0 && TrainingRead.In("groups")) Want("pull:" + string.Join("\n", pairs)); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
             if (others.Count > 0 && TrainingRead.In("kin")) { string k = "sway:" + MentorRule.Key(others); Want(k); L.Swayed = TrainingRead.In(k) || !TrainingRead.Reading(k); } else if (others.Count > 0) L.Swayed = TrainingRead.In("sway:" + MentorRule.Key(others));
         } if (Up(Intensity) && f.Men.Count > 0) Want("levels"); if (Up(Coaches)) Want("coaches");
         // the one who is looked at first
@@ -287,13 +287,16 @@ internal static class TrainingPages
                 case "focus": L.Man = of; L.Turn++; _goes = Time.realtimeSinceStartup; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
                 case "place": L.Place = of == L.Place ? "" : of; L.Held = MentorRule.At(L.Place) is { } to && to.Group < f.Groups.Count ? f.Groups[to.Group].Ids[to.Place] : ""; if (L.Only == "young") L.Only = ""; break;
+                // a group's picture; with fewer than two players in it, the next of them is chosen
+                case "group":
+                    L.Place = L.Held = ""; if (of == L.Open || of == "") L.Open = ""; else if (MentorRule.Open(f, of) >= 0) L.Open = of; else if (f.Groups.FindIndex(g => g.Id == of) is >= 0 and var no0) { L.Open = ""; L.Place = $"{no0}:{f.Groups[no0].Ids.Count(s => s != "")}"; } break;
                 case "only": L.Only = of; break;
                 case "drop": L.Place = ""; if (!Own(s)) MentorWrite.Want(MentorRule.Drop(MentorWrite.Now(f), of)); break;
                 case "into": case "out":
                 {
                     L.Place = MentorRule.Follow(f, L.Place, L.Held); if (MentorRule.At(L.Place) is not { } at || Own(s)) break; L.Held = ""; var was = MentorWrite.Now(f); var wants = verb == "out" ? MentorRule.Out(was, at.Group, at.Place) : MentorRule.Put(was, at.Group, at.Place, of, MentorWrite.NewId());
                     // (a group that lost its last player is gone, and the ones after it have moved up)
-                    var on = verb == "out" ? null : wants.Find(g => g.Who.Contains(of)); MentorWrite.Want(wants); L.Place = on == null ? "" : MentorRule.Next(wants, wants.IndexOf(on)); break;
+                    var on = verb == "out" ? null : wants.Find(g => g.Who.Contains(of)); MentorWrite.Want(wants); L.Place = on == null ? "" : MentorRule.Next(wants, wants.IndexOf(on)); if (on != null) L.Open = on.Id; break;
                 }
                 case "level": { var q = of.Split(':'); if (q.Length == 2 && int.TryParse(q[0], out int no) && int.TryParse(q[1], out int i) && f.Conditions.Find(x => x.No == no) is { } cond) TrainingWrite.Level(cond, i, f.Levels); break; }
                 case "to": { int cut = of.LastIndexOf(':'); if (cut > 0 && int.TryParse(of.Substring(cut + 1), out int i) && f.Men.Find(m => m.Id == of.Substring(0, cut)) is { } man) TrainingWrite.Level(man, i); break; }

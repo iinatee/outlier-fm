@@ -4,13 +4,15 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 ## 1 Jan 2027: Mentoring after 0.56.0: FM keeps the group, the list answers at once, both in order (NOT YET SEEN IN GAME)
 
-The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook. The graph of a group that was asked for with it is a new look and isn't in here.
+The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook.
 
 - **FM keeps a group.** FM takes no notice of players that are sent with the order to save a group: it keeps those who are ticked in it at that moment, and with nobody ticked it does nothing. Outlier only sent them. Now they are ticked first (written into the group's `SelectedPlayers`, as the table of FM's own editor does), FM's count of them is waited for, and only then it is told to keep them (`MentorWrite.Ticked`). Log: "mentoring: 3 players are ticked", "FM counts 3 ticked", "keep its 3 players", "FM has it".
 - **The list can be pressed at once.** After the first player the page was drawn just before it was known that FM had said everything, and not again after it: the list stayed dead until something else changed.
 - **In a group the one with the most influence on the others stands first**, then whoever is influenced least (`MentorRule.Order`). Somebody who is being replaced stays the one who is when the order changes (`Follow`).
 - **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
-- Tests: `MentorTests`. The code before it: 8693bb6.
+- **A group as a picture** (drawing of 1 Jan 2027, 18:30: "Add a bit more life into it, then it's good"). A press on a group's name, or its third player, puts its players where the list was, with an arrow each way between every two: colour and width say how much. Whoever has the most influence stands at the top and their picture is larger. They pop in one after the other, light runs along each arrow from the one who has the influence, more of it and faster the greater it is; rings and glow are in the club's colour, its badge lies behind. A press on a player chooses another for that place, "Players" brings the list back (`TrainingGraph`).
+- The light is a few small boxes that are only moved (`Bx.Way`, `ClubView.Goes`), while the page is looked at; nothing is laid out or drawn again for it, and it asks FM for no more frames. Outlier's fades off: no light, and nothing pops in.
+- Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-graph". The code before it: 8693bb6.
 
 ## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
 

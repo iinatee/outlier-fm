@@ -34,7 +34,7 @@ internal static class MentorWrite
 
     internal static string NewId() => "new:" + ++_no;
     // FM's number of a group that had another, or none, when it was pressed
-    private static string Known(string id) { for (int i = 0; i < 50 && Is.TryGetValue(id, out string now) && now != id; i++) id = now; return id; }
+    internal static string Known(string id) { for (int i = 0; i < 50 && Is.TryGetValue(id, out string now) && now != id; i++) id = now; return id; }
     private static List<MentorSet> Known(List<MentorSet> all) { var o = all.Select(g => g.Copy()).ToList(); foreach (var g in o) g.Id = Known(g.Id); return o; }
 
     // What the page shows now: FM's groups with those that aren't full yet, or what was pressed and FM is being told

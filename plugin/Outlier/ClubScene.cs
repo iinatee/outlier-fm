@@ -77,6 +77,7 @@ internal sealed class Bx
     public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
     public bool Pop;                           // with Fade: it grows to its size as it comes, a little past it and back
     public bool Counts; public float[] Steps;  // with Fade: a tile whose number (the text with Steps) goes up by one at each of these times (seconds) until it is what the text says
+    public float[] Way; public float Takes, Ahead;      // it goes along these points (x and y by turns, in the box it stands in) in Takes seconds, again and again, Ahead of it by so much of the way (WayRule)
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public float? Flush;                       // a layer within a tile (0: of a page of its own): what is in it lands on the very dot it would land on as the tile's own, outline and rounding included (Zoom)
     public List<Bx> Kids;
@@ -91,6 +92,7 @@ internal sealed class Bx
         GripY *= k; GripH *= k; if (Grips != null) Grips = Grips.ConvertAll(g => g with { X = g.X * k, W = g.W * k });
         if (k == 1) return Flushed();
         X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k; To *= k;
+        if (Way != null) Way = Array.ConvertAll(Way, v => v * k);
         if (Draw is { } d) Draw = p => d(new Lens(p, k));
         Pie?.Zoom(k);
         if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }

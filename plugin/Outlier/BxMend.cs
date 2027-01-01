@@ -75,6 +75,7 @@ internal static class BxMend
         if (b.Art != null) s.Append('a').Append(b.Art);
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic).Append('/').Append(b.Shirt.Dye?[2] ?? 0);
         if (b.Sig != null && (b.Live == null || b.Draw == null)) s.Append('g').Append(b.Sig);
+        if (b.Way != null) { s.Append('w').Append(b.Takes).Append("/").Append(b.Ahead); foreach (float v in b.Way) s.Append(',').Append((int)v); }
         if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
         if (b.Do != null) s.Append('d').Append(b.Do); if (b.Alt != null) s.Append('R').Append(b.Alt);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);

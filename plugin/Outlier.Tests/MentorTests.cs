@@ -105,6 +105,28 @@ public class MentorTests
         f = Few(("x", "", 0), ("p", "Driven", 0), ("q", "Driven", 0), ("r", "", 0), ("s", "", 0)); f.Sway[("p", "x")] = f.Sway[("q", "x")] = 2; f.Groups.Add(Of("x")); f.Groups.Add(Of("p", "r", "s")); Assert.StartsWith("q p", First("0:1")); Assert.DoesNotContain("p", MentorRule.Choice(f, "0:1", "free").Select(m => m.Id));
     }
 
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void A_group_that_is_chosen_shows_who_influences_whom(float w, float h)
+    {
+        var f = Trainings.Facts(); MentorRule.Order(f); var g = f.Groups[0]; f.Sway[(g.Ids[0], g.Ids[1])] = 2; f.Sway[(g.Ids[1], g.Ids[0])] = 0; var page = TrainingGroups.Mentoring(f, new TrainLook { Open = g.Id }, w, h); var all = All(page).ToList();
+        Assert.Contains(all, b => b.Text == "Group 1 Influence".ToUpperInvariant() || b.Text == "Group 1 Influence"); Assert.DoesNotContain(all, b => b.Do?.StartsWith("only:") == true); Bx Arrow(int a, int b) => page.Kids.Single(k => k.Key.EndsWith($"{a}>{b}")); Assert.Equal(6, page.Kids.Count(k => k.Key.Contains('>')));
+        // as many lights run along it as it has steps, from the one who has the influence to the other
+        var way = Arrow(0, 1).Kids.Where(b => b.Way != null).ToList(); Assert.Equal(2, way.Count); Assert.DoesNotContain(Arrow(1, 0).Kids, b => b.Way != null); var p = way[0].Way; Assert.True(p[1] < p[^1]); Assert.Contains(All(Arrow(0, 1)), b => b.Text == "Average"); for (int k = 0; k < 3; k++) Assert.Equal(2, all.Count(b => b.Do == $"place:0:{k}"));
+        foreach (var k in page.Kids.Where(k => k.Key.StartsWith("graph"))) { Assert.InRange(k.X, 0, w - k.W); Assert.InRange(k.Y, 0, h - k.H); } Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Distinct().Count());
+        // the names lie clear of the pictures
+        var faces = page.Kids.Where(k => k.Pop).ToList(); foreach (var n in page.Kids.Where(k => k.Key.Contains("name"))) Assert.DoesNotContain(faces, c => n.Y < c.Y + c.H && c.Y < n.Y + n.H && n.X < c.X + c.W && c.X < n.X + n.W);
+        // a place that is being chosen for has the list; two players have a place left; one is nothing to draw
+        Assert.DoesNotContain(TrainingGroups.Mentoring(f, new TrainLook { Open = g.Id, Place = "0:1", Swayed = true }, w, h).Kids, k => k.Key.StartsWith("graph")); Assert.Equal(2, TrainingGroups.Mentoring(f, new TrainLook { Open = "g3" }, w, h).Kids.Count(k => k.Key.Contains('>'))); f.Groups[3].Ids[1] = ""; Assert.Equal(-1, MentorRule.Open(f, "g3")); Assert.Equal(-1, MentorRule.Open(f, "gone"));
+    }
+
+    [Fact]
+    public void What_runs_along_a_line_starts_again_at_its_end()
+    {
+        var way = new float[] { 0, 0, 10, 0, 10, 20 }; Assert.Equal((5f, 0f), (WayRule.At(way, 1, 4, 0).X, WayRule.At(way, 1, 4, 0).Y)); var q = WayRule.At(way, 1, 4, 0.5f); Assert.Equal((10f, 10f), (q.X, q.Y)); Assert.Equal(0, WayRule.At(way, 4, 4, 0).A); Assert.Equal(WayRule.At(way, 1, 4, 0), WayRule.At(way, 9, 4, 0));
+        Assert.Equal(20, new Bx { Way = way }.Zoom(2).Way[2]); Assert.NotEqual(BxMend.Sign(new Bx { Way = way }), BxMend.Sign(new Bx { Way = new float[] { 0, 0, 10, 0, 10, 21 } }));
+    }
+
     [Fact]
     public void Where_FM_says_nothing_of_players_in_no_group_together_their_standing_is_shown()
     {

@@ -173,7 +173,7 @@ internal sealed partial class ClubView
     // Some of what is still to be made. True when nothing is left.
     public bool Pump(double ms)
     {
-        if (_fading.Count > 0) Fades();
+        if (_fading.Count > 0) Fades(); if (_going.Count > 0) Goes();
         for (int i = _scrolling.Count - 1; i >= 0; i--)
         {
             // a list takes its old place once FM has laid it out
@@ -257,6 +257,14 @@ internal sealed partial class ClubView
         try { Root.RemoveFromHierarchy(); } catch { }
     }
 
+    // What goes along a line (Bx.Way): only moved, never laid out or drawn again, and only while its page is looked at. It is no reason for FM to draw more frames (Moving). Not with Outlier's fades off
+    private readonly List<(Tile T, VisualElement El, Bx B)> _going = new();
+    private void Goes()
+    {
+        if (!Outlier.Fade.Enabled) return; double now = Beat.Clock;
+        foreach (var (_, e, b) in _going) { var (x, y, a) = WayRule.At(b.Way, now, b.Takes, b.Ahead); e.style.translate = new StyleTranslate(new Translate(x, y)); e.style.opacity = a; }
+    }
+
     // A tile that comes on: over the one it replaces, which stays whole beneath a panel with a ground of its own and goes as fast where there is none
     internal const float FadeFor = 0.12f;
     private readonly List<(Tile New, Tile Old, double From)> _fading = new();
@@ -297,7 +305,7 @@ internal sealed partial class ClubView
     {
         // it was still coming on: what it was to replace goes with it
         for (int i = _fading.Count - 1; i >= 0; i--) if (ReferenceEquals(_fading[i].New, t)) { var was = _fading[i].Old; _fading.RemoveAt(i); if (was != null) Drop(was); }
-        t.Left.Clear(); Leave(t); foreach (var q in t.Parts) Drop(q, false); t.Parts.Clear();
+        if (_going.Count > 0) _going.RemoveAll(g => ReferenceEquals(g.T, t)); t.Left.Clear(); Leave(t); foreach (var q in t.Parts) Drop(q, false); t.Parts.Clear();
         _scrolling.Remove(t); if (t.Turned) _turn = 0;
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
         foreach (var i in t.Icons) PlayerIcon.Gone(i);
@@ -390,6 +398,7 @@ internal sealed partial class ClubView
             Mark(b.Pick, e, bar);
         }
         if (b.Lit) Lit(t, e, b);
+        if (b.Way != null) { e.usageHints = UsageHints.DynamicTransform; s.left = -b.W / 2; s.top = -b.H / 2; s.opacity = 0; _going.Add((t, e, b)); }
         if (b.Kids == null && b.Row == null) return;
         var home = e;
         if (b.Scrolls)
