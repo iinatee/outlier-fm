@@ -124,10 +124,10 @@ public class MatchBreakTests
     public void WhatFollowsAReportHasTheMatchBesideIt()
     {
         var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); string[] Keys(string of) => day[of].Kids.Select(k => k.Key).ToArray(); List<string> Says(string of) => All(day[of]).Select(k => k.Text).ToList();
-        foreach (string of in new[] { "day-t-half", "day-t-full" }) foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }) Assert.Contains(k, Keys(of));
+        foreach (string of in new[] { "day-t-half", "day-t-full" }) foreach (string k in new[] { "board1", "board2", "factsb", "sum", "m10", "s0" }) Assert.Contains(k, Keys(of)); var half = MatchReports.Spoken().First(q => q.Item1 == "day-t-half").Item3; half.Open = "facts"; var facts = MatchGrid.Speak(half, true, 2258, 883).Kids.Select(k => k.Key).ToList(); foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "hshots", "ashots" }) Assert.Contains(k, facts);
         foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 - 2 Roda JC", Says("day-i-over")); Assert.Contains("Talk reaction", Says("day-i-over")); Assert.DoesNotContain("Talk reaction", Says("day-i-over-left"));
         // the first look at the talk has the match, and the places of all the rest
-        Assert.Equal(new[] { "ground", "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }, Keys("day-t-half-first"));
+        Assert.Equal(11, Keys("day-t-half-first").Count(k => k.StartsWith("m"))); foreach (string k in new[] { "ground", "board1", "board2", "talk", "sum" }) Assert.Contains(k, Keys("day-t-half-first"));
     }
 
     // FM names a second man beside some events: he set the goal up only where FM gives him an assist

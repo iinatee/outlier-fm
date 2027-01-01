@@ -217,6 +217,7 @@
     <Compile Include="../../tools/club-preview/Meetings.cs" Link="Preview/Meetings.cs" />
     <Compile Include="../../tools/club-preview/PressRooms.cs" Link="Preview/PressRooms.cs" />
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
+    <Compile Include="../Outlier/MatchGridDressing.cs" Link="Plugin/MatchGridDressing.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
     <Compile Include="../Outlier/IntensityRule.cs" Link="Plugin/IntensityRule.cs" />

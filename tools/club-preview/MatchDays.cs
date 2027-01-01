@@ -27,6 +27,11 @@ internal static class MatchDays
             yield return ("card-table-" + n, MatchCardsPlan.League(f, w, h + 54));
         }
     }
+    // The team talk alone ("talk" and, if wanted, the page's size)
+    internal static IEnumerable<(string, Bx)> Talks(float w, float h)
+    {
+        foreach (var q in Pages(w, h)) if (q.Item1.StartsWith("day-t-")) yield return q; foreach (bool half in new[] { false, true }) { var f = half ? MatchReports.Spoken().First(q => q.Item1 == "day-t-half").Item3 : Roda(); f.Open = MatchGrid.FactsOpen; yield return (half ? "day-t-half-facts" : "day-t-facts", MatchGrid.Speak(f, true, w, h)); f.Open = "more"; yield return (half ? "day-t-half-more" : "day-t-more", MatchGrid.Speak(f, true, w, h)); }
+    }
     // Team Selection while somebody picked can't play (screens/fm-windows/v1): as it opens, all replaced, one of them not taken by FM, a place in the eleven that is empty, a long list
     internal static IEnumerable<(string, GapFacts)> Gaps()
     {

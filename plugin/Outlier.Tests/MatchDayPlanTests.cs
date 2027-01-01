@@ -32,8 +32,10 @@ public class MatchDayPlanTests
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
             if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say" or "before";       // what others lie on
             static bool Clear(Bx page) { var past = page.Kids.Single(k => k.Key == "past"); var leave = page.Kids.Single(k => k.Key == "leave"); return past.Kids.Where(k => k.Sig == "spoken").All(k => past.Y + k.Y + k.H <= leave.Y) && leave.Y + leave.H <= past.Y + past.H; }      // the way out stands in the talk's own panel, under what was said
+            // the team talk's lockers, its panel, its count and the bench carry what comes and goes as tiles of their own, each wholly inside
+            bool On(Bx a, Bx b) => name.StartsWith("day-t-") && (a.Key is "talk" or "sum" || a.Key[0] is 'm' or 's' && a.Key[1..].All(char.IsDigit) && b.Pop) && b.X >= a.X && b.Y >= a.Y && b.X + b.W <= a.X + a.W && b.Y + b.H <= a.Y + a.H;
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (!On(a, b) && !On(b, a) && a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
         Said();
         void Inside(string at, Bx b, float iw, float ih)
@@ -95,7 +97,7 @@ public class MatchDayPlanTests
     public void NothingIsSaidToBeMissingBeforeFmHasAnswered()
     {
         for (int p = 0; p < 3; p++)
-            foreach (bool ready in new[] { true, false }) Assert.DoesNotContain(All(p == 0 ? MatchDayPlan.Build(new DayFacts(), 2258, 891) : MatchGrid.Speak(new DayFacts { Ready = ready }, p == 1, 2258, 883)).Where(b => b.Text != null), b => b.Text.StartsWith("No") || b.Text.StartsWith("You haven't"));
+            foreach (bool ready in new[] { true, false }) Assert.DoesNotContain(All(p == 0 ? MatchDayPlan.Build(new DayFacts(), 2258, 891) : MatchGrid.Speak(new DayFacts { Ready = ready }, p == 1, 2258, 883)).Where(b => b.Text != null), b => b.Text.StartsWith("No") && b.Text != "No reaction" || b.Text.StartsWith("You haven't"));
     }
 
     // In a match FM's units are smaller: the same page larger, every part of it by as much
@@ -107,7 +109,7 @@ public class MatchDayPlanTests
         static bool Says(Bx b) => b.Do != null && b.Do.StartsWith("say:opt") && b.W > 0;
         // an interview has one answer to a question; in a talk FM greys out what it no longer takes, and only that
         static IEnumerable<Bx> In(Bx page, string key) => All(page.Kids.Single(k => k.Key == key));
-        Assert.DoesNotContain(In(Page("day-i-over-said"), "asks"), Says); Assert.DoesNotContain(In(Page("day-t-after"), "says"), Says); Assert.Single(All(Page("day-t-after")), b => b.Text == "Your team talk");
+        Assert.DoesNotContain(In(Page("day-i-over-said"), "asks"), Says); Assert.DoesNotContain(In(Page("day-t-after"), "says"), Says); Assert.Single(In(Page("day-t-after"), "says"), b => b.Sig == "said");
         foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
     }
 
@@ -121,7 +123,7 @@ public class MatchDayPlanTests
         // nobody chosen: every group can be, and it says that one has to be
         Assert.Equal(new[] { "grp:0", "grp:1", "grp:2", "grp:3" }, Do("day-t-given").Where(d => d.StartsWith("grp:"))); Assert.Contains("Select a group to talk to", Says("day-t-given")); Assert.Contains("Before the match", Says("day-t-given"));
         // the attackers chosen: their four lines take a press, the other groups too, and how the squad took its talk stays
-        Assert.Equal(4, Do("day-t-group").Count(d => d.StartsWith("say:"))); Assert.Equal(new[] { "grp:0", "grp:1", "grp:3" }, Do("day-t-group").Where(d => d.StartsWith("grp:"))); Assert.Contains("Before the match, attackers", Says("day-t-group")); Assert.Contains("PLAYER REACTIONS", Says("day-t-group"));
+        Assert.Equal(4, Do("day-t-group").Count(d => d.StartsWith("say:"))); Assert.Equal(new[] { "grp:0", "grp:1", "grp:3" }, Do("day-t-group").Where(d => d.StartsWith("grp:"))); Assert.Contains("Attackers listening", Says("day-t-group")); Assert.Contains(day["day-t-group"].Kids, k => k.Key.StartsWith("r"));
         // single players: the lists take the ticks, and with two chosen the lines take a press
         Assert.Contains(Do("day-t-alone"), d => d.StartsWith("say:")); Assert.Contains("2 players selected", string.Join("|", Says("day-t-alone")));
         foreach (string of in new[] { "Defenders", "Midfielders", "Attackers" }) { var f = MatchDays.OneGroup(); f.Group = System.Array.IndexOf(f.Groups, of); f.GroupKey = of; Assert.Equal(4, All(MatchGrid.Speak(f, true, 2258, 883)).Count(b => b.Do?.StartsWith("say:") == true && b.W > 0)); }
@@ -137,7 +139,7 @@ public class MatchDayPlanTests
         var all = new[] { "Squad", "Defenders", "Midfielders", "Attackers", "Individuals" }; var four = all.Skip(1).ToArray(); bool[] Open(int n) => new bool[n];
         Assert.Equal(0, DayRule.Listening(all, Open(5), -1)); Assert.Equal(-1, DayRule.Listening(all, new[] { true, false, false, false, false }, -1)); Assert.Equal(-1, DayRule.Listening(four, Open(4), -1));
         Assert.Equal(2, DayRule.Listening(four, Open(4), 2)); Assert.Equal(3, DayRule.Listening(all, Open(5), 3)); Assert.Equal(-1, DayRule.Listening(System.Array.Empty<string>(), System.Array.Empty<bool>(), -1));
-        var f = MatchDays.Alone(); foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; f.Says.Clear(); Assert.Equal("Select players in the lists on the right", MatchGrid.Unsaid(f)); Assert.EndsWith("no players selected", MatchGrid.Listens(f));
+        var f = MatchDays.Alone(); foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; f.Says.Clear(); Assert.Equal("Select the players to talk to", MatchGrid.Unsaid(f)); Assert.Equal("No players selected", MatchGrid.Listening(f));
         f = MatchDays.OneGroup(); f.Says.Clear(); Assert.Equal("No team talk left for this group", MatchGrid.Unsaid(f)); f.Turning = true; Assert.Equal("", MatchGrid.Unsaid(f));
     }
 
@@ -146,44 +148,48 @@ public class MatchDayPlanTests
     public void AtHalfTimeTheScoreAndTheMatchsMarksAreSaid()
     {
         var day = MatchDays.Pages(2258, 891).ToDictionary(p => p.Item1, p => All(p.Item2).Where(b => b.Text != null).Select(b => b.Text).ToList());
-        Assert.Contains("Half-time, squad", day["day-t-break"]); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
-        Assert.Contains("Normal", day["day-t-break"]);
+        Assert.Contains(day["day-t-break"], s => s.StartsWith("Half-time, ")); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
+        Assert.Contains(All(MatchDays.Pages(2258, 891).Single(p => p.Item1 == "day-t-break").Item2), b => b.Pop && b.Tip.Any(t => t.Item2 == "Normal"));
         Assert.Contains("Applied", day["day-n-break"]); Assert.DoesNotContain("Applied", day["day-n-roda"]); Assert.Contains("Always mark tightly", day["day-n-roda"]);
         var f = new DayFacts { Settled = true }; Assert.DoesNotContain(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team selected");
         f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team selected");
     }
 
-    // 0.45.1 in FM (27 Dec 2026): "14 Others" stood outside its box and in the green of those it had moved, though thirteen of them had shown nothing
+    // The owner, 1 Jan 2027, of 0.55.0: "Player reactions need to be clearer what the reaction is and in a standardised layout."
     [Fact]
-    public void TheReactionsFillTheirRowAndNobodyIsPutAmongOthersThanTheirs()
+    public void EveryReactionIsOneOfFiveInTheSamePlaceAndAllAreCounted()
     {
-        foreach (var f in new[] { MatchDays.Heard(), MatchDays.Wordy(), MatchDays.After(), MatchDays.Given() })
+        foreach (var f in new[] { MatchDays.Heard(), MatchDays.Wordy(), MatchDays.After(), MatchDays.Given() }) foreach (var (w, h) in new[] { (2258f, 883f), (1680f, 883f), (1680f, 800f) })
         {
-            var t = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == "taken"); var bars = t.Kids.Where(k => k.Y == 42 && k.H == 8).ToList();
-            Assert.InRange(bars[^1].X + bars[^1].W, t.W - 1, t.W + 0.1f); Assert.InRange(bars.Count, 1, 6);
-            var words = t.Kids.Where(k => k.Text != null && k.Y == 55).Select(k => k.Text).ToList(); var men = f.Us.Eleven.Concat(f.Us.Bench).ToList(); Assert.Equal(men.Count, words.Where((_, i) => i % 2 == 0).Sum(int.Parse));
-        }
-        var l = All(MatchGrid.Speak(MatchDays.Heard(), true, 2258, 883).Kids.Single(k => k.Key == "taken")).Where(k => k.Text != null && k.Y == 55).Select(k => k.Text).ToList();
-        Assert.Equal(new[] { "3", "Looked happy", "3", "Seemed pleased", "1", "Seemed relaxed", "1", "Seemed motivated", "2", "Other positive", "13", "No reaction" }, l);
-    }
-
-    // "Appeared more confi..." (27 Dec 2026): FM's words are whole, on two lines where one isn't enough
-    [Fact]
-    public void AReactionIsWholeInTheList()
-    {
-        foreach (var f in new[] { MatchDays.Heard(), MatchDays.Wordy() }) foreach (string key in new[] { "people", "others" })
-        {
-            var rows = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == key).Kids.Where(k => k.Live != null && k.Live.StartsWith("w")).ToList(); var men = key == "people" ? f.Us.Eleven : f.Us.Bench; Assert.Equal(men.Count, rows.Count);
-            for (int i = 0; i < rows.Count; i++) Assert.Equal(men[i].Took, string.Join(" ", new[] { "t", "u", "v" }.Select(c => rows[i].Kids.SingleOrDefault(k => k.Live == $"m{i}{c}")?.Text ?? "").Where(q => q != "")));
+            var page = MatchGrid.Speak(f, true, w, h); var men = f.Us.Eleven.Concat(f.Us.Bench).Where(MatchGrid.Told).ToList(); var pills = page.Kids.Where(k => k.Pop).ToList(); Assert.Equal(men.Count, pills.Count);
+            foreach (var row in pills.GroupBy(p => p.Key[0])) { Assert.Single(row.Select(p => (p.W, p.H)).Distinct()); Assert.Single(row.Select(p => p.Kids.Single(k => k.Text != null).Size).Distinct()); }
+            for (int i = 0; i < men.Count; i++) { Assert.Equal(MatchGrid.Ways[MatchGrid.Way(men[i])], pills[i].Kids.Single(k => k.Text != null).Text); Assert.Equal(men[i].Took, pills[i].Tip.Single().Item2); }
+            var counts = Enumerable.Range(0, 5).Select(i => page.Kids.Single(k => k.Key == "c" + i).Kids.Single()).ToList(); Assert.Equal(men.Count, counts.Sum(c => int.Parse(c.Text))); Assert.Equal(men.Count, counts.Sum(c => c.Steps?.Length ?? 0));
+            // one after the other, all within a second and a half, and much sooner for who clicks quickly
+            Assert.Equal(pills.Count, pills.Select(p => p.Late).Distinct().Count()); Assert.True(pills.Max(p => p.Late + p.Slow) < 1.7f); f.Brisk = true; Assert.True(MatchGrid.Speak(f, true, w, h).Kids.Where(k => k.Pop).Max(p => p.Late + p.Slow) < 0.8f); f.Brisk = false; Assert.All(MatchGrid.Speak(f, true, w, h, true).Kids, k => Assert.False(k.Fade));
         }
     }
+    [Theory]
+    [InlineData("Looked fired-up", 5, 0)] [InlineData("Appeared inspired", 7, 0)] [InlineData("Seemed pleased", 6, 1)] [InlineData("No reaction", 4, 2)] [InlineData("Looked nervous", 21, 3)] [InlineData("Became demotivated", 21, 4)]
+    public void AReactionIsPutUnderTheRightOne(string said, int level, int way) => Assert.Equal(way, MatchGrid.Way(new DayMan { Took = said, TookLevel = level }));
+    // it grows past its size and comes back to it, and ends just there
+    [Fact]
+    public void WhatPopsInEndsAtItsSize() { Assert.Equal(0.55f, PopRule.Size(0), 0.001f); Assert.Equal(1, PopRule.Size(1), 0.001f); Assert.InRange(Enumerable.Range(0, 101).Max(i => PopRule.Size(i / 100f)), 1.01f, 1.08f); }
+    // "No functionality should be removed": what was beside the talk is a press away, and goes again with the next
+    [Fact]
+    public void TheMatchFactsAreAPressAway()
+    {
+        var f = MatchDays.Roda(); var page = MatchGrid.Speak(f, true, 2258, 883); Assert.Contains(page.Kids, k => k.Do == "menu:facts"); Assert.DoesNotContain(page.Kids, k => k.Key == "table");
+        page = Facts(f); foreach (string k in new[] { "table", "met", "last", "theirs", "shape", "them" }) Assert.Contains(page.Kids, b => b.Key == k); Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Distinct().Count()); Assert.Equal("menu:", page.Kids.Single(k => k.Key == "shade").Do);
+    }
+    private static Bx Facts(DayFacts f, float h = 883) { f.Open = "facts"; var p = MatchGrid.Speak(f, true, 2258, h); f.Open = ""; return p; }
 
     // "Won all 5" stood over four matches: the fifth had given its place to who is missing
     [Fact]
     public void TheRunIsOfTheMatchesInTheList()
     {
-        var t = MatchGrid.Speak(MatchDays.Heard(), true, 2258, 883).Kids.Single(k => k.Key == "last"); int n = All(t).Count(k => k.Text is "2 - 0" or "3 - 1" or "1 - 0"); Assert.Equal(4, n); Assert.Contains(All(t), k => k.Text == "Won all 4");
-        var f = MatchDays.Heard(); f.Us.H.Out.Clear(); t = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == "last"); Assert.Contains(All(t), k => k.Text == "Won all 5");
+        var t = Facts(MatchDays.Heard()).Kids.Single(k => k.Key == "last"); int n = All(t).Count(k => k.Text is "2 - 0" or "3 - 1" or "1 - 0"); Assert.Equal(4, n); Assert.Contains(All(t), k => k.Text == "Won all 4");
+        var f = MatchDays.Heard(); f.Us.H.Out.Clear(); t = Facts(f).Kids.Single(k => k.Key == "last"); Assert.Contains(All(t), k => k.Text == "Won all 5");
     }
 
     // Nothing that is pressed makes a panel again: what an answer, a tick, another group or a reaction changes is changed on the elements that are there (ClubView.Fresh)
@@ -194,8 +200,8 @@ public class MatchDayPlanTests
         {
             var f = talk ? MatchDays.Alone() : MatchDays.Press(MatchDays.Roda()); Dictionary<string, string> Look() => MatchGrid.Speak(f, talk, 2258, 883).Kids.ToDictionary(k => k.Key, Shape); var was = Look();
             f.Said = talk ? f.Says[1].Text : f.Says[0].In[1].Text; if (talk) Same("an answer"); else Same("an answer", "yours"); if (!talk) continue;
-            f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Us.Eleven[3].Took = "Appeared more confident and happier"; f.Us.Eleven[3].TookLevel = 7; f.Us.Bench[2].Took = "Nothing specific noted"; f.Us.Bench[2].TookLevel = 4; Same("long words for one", "ground", "taken"); f.Group = 2; Same("another group", "ground", "taken");
-            void Same(string what, params string[] but) { var now = Look(); foreach (var (k, v) in now) if (!but.Contains(k)) Check(was.TryGetValue(k, out var w) && w == v, $"{what}: {k}"); }
+            f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Us.Eleven[3].Took = "Appeared more confident and happier"; f.Us.Eleven[3].TookLevel = 7; f.Us.Bench[2].Took = "Nothing specific noted"; f.Us.Bench[2].TookLevel = 4; Same("long words for one", "ground", "taken"); f.Group = 2; var told = Look(); f.Group = 1; f.GroupKey = "Defenders"; foreach (var (k, v) in Look()) Check(told[k] == v, $"a group chosen after the reactions: {k}");
+            void Same(string what, params string[] but) { var now = Look(); foreach (var (k, v) in now) if (!but.Contains(k) && !(talk && k.Length < 4 && k[0] is 'r' or 'q' or 'c' && k.Length < 4)) Check(was.TryGetValue(k, out var w) && w == v, $"{what}: {k}"); }
         }
         Said();
         // what makes ClubView make a tile again (its Sign, as far as these pages use it)
@@ -245,7 +251,7 @@ public class MatchDayPlanTests
         foreach (float h in new[] { 883f, 884, 888, 891 })
         {
             var news = Tile(MatchDayPlan.Build(MatchDays.Clubs(clubs), 2258, h)); Assert.Equal(Enumerable.Range(1, clubs).Select(n => n.ToString()), Places(news, 8));
-            var talk = Tile(MatchGrid.Speak(MatchDays.Clubs(clubs), true, 2258, h)); Assert.Equal(Enumerable.Range(1, clubs).Select(n => n.ToString()), Places(talk, 5));
+            var talk = Tile(Facts(MatchDays.Clubs(clubs), h)); Assert.Equal(Enumerable.Range(1, clubs).Select(n => n.ToString()), Places(talk, 5));
             foreach (var t in new[] { news, talk }) { var rows = t.Kids.Where(k => k.Kids != null && k.W > t.W - 5 && k.H < 40).ToList(); Assert.Equal(clubs, rows.Count); Assert.All(rows, r => Assert.True(r.H >= 19 && r.Y + r.H <= t.H + 0.5f, $"{clubs} clubs at {h}: a row of {r.H} at {r.Y} in {t.H}")); }
         }
     }
@@ -254,7 +260,7 @@ public class MatchDayPlanTests
     public void ALargerLeagueShowsThePartWithUsInIt()
     {
         var f = MatchDays.Clubs(24); foreach (var r in f.Table) r.Ours = r.Pos == 22;
-        foreach (var t in new[] { Tile(MatchDayPlan.Build(f, 2258, 884)), Tile(MatchGrid.Speak(f, true, 2258, 884)) }) { var rows = t.Kids.Where(k => k.Kids != null && k.W > t.W - 5 && k.H < 40).ToList(); Assert.InRange(rows.Count, 15, 20); Assert.All(rows, r => Assert.True(r.H >= 19)); Assert.Contains(All(t), k => k.Text == "22"); }
+        foreach (var t in new[] { Tile(MatchDayPlan.Build(f, 2258, 884)), Tile(Facts(f, 884)) }) { var rows = t.Kids.Where(k => k.Kids != null && k.W > t.W - 5 && k.H < 40).ToList(); Assert.InRange(rows.Count, 15, 20); Assert.All(rows, r => Assert.True(r.H >= 19)); Assert.Contains(All(t), k => k.Text == "22"); }
     }
     private static Bx Tile(Bx page) => page.Kids.Single(k => k.Key == "table");
     private static IEnumerable<string> Places(Bx t, float x) => t.Kids.Where(k => k.Kids != null).SelectMany(k => k.Kids).Where(k => k.X == x && k.Text is { Length: > 0 } s && s.All(char.IsDigit)).Select(k => k.Text);
