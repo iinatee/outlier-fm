@@ -37,18 +37,24 @@ internal sealed class SquadArea
         foreach (var p in players)
         {
             var m = new AreaMan { P = new Named { Name = p.Name, Raw = p.Raw, Ref = p.Obj }, Id = (i++).ToString(Sheet.Inv) + p.Name, Place = p.Pos ?? "", Set = p.Template?.Short, Part = GroupPeers.Key(p.Template), Mins = p.Minutes }; _f.Men.Add(m);
-            if (m.Part == null || !(p.Minutes >= League.MinMinutes) || (m.Ranks = _f.Pool.ForScore(m.Part, p.Values)) == null) continue;
-            m.Row = p.Values; m.Areas = _f.Pool.Areas(m.Part, m.Ranks, p.Minutes, m.Set); m.Score = League.Home.Score(m.Set, p.Values, m.Set)?.Score;      // by exact position, whatever the measures are set to
-             yield return true;
+            if (m.Part == null || m.Set == null || p.Values == null || !(p.Minutes >= League.MinMinutes)) continue;
+            try { Rate(m, p); } catch (Exception x) { m.Areas = null; m.Score = null; if (_notes++ < 8) Out.Line($"squadarea: one player isn't rated: {x.Message} {ClubPage.Where(x)}"); }      // one without, not the whole squad
+            yield return true;
         }
         _f.Man = _f.Men.Find(m => m.P.Name == _man)?.Id ?? ""; Draw(true); _heads.Show(new Bx { W = _tw, H = SquadAreaPlan.HeadRow }.With(SquadAreaPlan.Heads(_tw)));
         while (!(_table.Pump(2) & _player.Pump(1) & _heads.Pump(1) & _name.Pump(1))) yield return true;
         if (_notes++ < 4) Out.Line($"squadarea: {_f.Men.Count(m => m.Areas != null)} of {_f.Men.Count} players by area, {_table.Made + _player.Made} elements, {_tw:0} and {_mw:0} wide, {_tall:0} high");
     }
 
+    private void Rate(AreaMan m, Squad.Player p)
+    {
+        if ((m.Ranks = _f.Pool.ForScore(m.Part, p.Values)) == null) return; m.Row = p.Values; m.Score = League.Home.Score(m.Set, p.Values, m.Set)?.Score;      // by exact position, whatever the measures are set to
+        m.Areas = _f.Pool.Areas(m.Part, m.Ranks, p.Minutes, m.Set);
+    }
+
     private void Draw(bool table)
     {
-        var him = SquadAreaPlan.Chosen(_f); var t = SquadAreaPlan.Table(_f, _tw); _table.Show(t); var m = SquadAreaPlan.Man(_f, him, _mw); _player.Show(m); _name.Show(SquadAreaPlan.ManBar(him, _mw)); _edges = SquadAreaPlan.Edges(t); _more = true;
+        var him = SquadAreaPlan.Chosen(_f); var t = SquadAreaPlan.Table(_f, _tw); _table.Show(t); var m = SquadAreaPlan.Man(_f, him, _mw); _player.Show(m); _name.Show(new Bx { W = _mw, H = SquadAreaPlan.HeadRow }.With(SquadAreaPlan.ManBar(him, _mw))); _edges = SquadAreaPlan.Edges(t); _more = true;
         // pressed far down the list: beside it, under the heads that stay, not above the view
         float over = table ? 0 : _over(); if (!table) _at = Math.Clamp(over > 0 ? over + SquadAreaPlan.HeadRow + 8 : 0, 0, Math.Max(0, Math.Max(t.H, m.H) - m.H)); _right.style.top = _at; _left.style.height = t.H; _right.style.height = m.H;
         float tall = Math.Max(t.H, _at + m.H); if (tall != _tall) { _tall = tall; Root.style.height = tall + _foot; }

@@ -56,12 +56,21 @@ def person(p, parent, **style):
     return p.instance(has, WHO, 'OlrDutyPerson', flex_direction='row', align_items='center', **EVEN)
 
 
+CONFIRM = 1733778041                                   # EventFmxResponsibilitySettingsChangeConfirm
+
+
+def confirms(t, rid):
+    """the commands that an instance of FM's buttons sets in them"""
+    own = [t.refs[o['m_SerializedData']['rid']]['data'].get('Events') for o in t.refs[rid]['data']['m_SerializedDataOverride']]
+    return [int.from_bytes(bytes(e['m_bytes'][-4:]), 'little') for e in own if isinstance(e, dict) and len(e.get('m_bytes') or ()) > 40]
+
+
 def foot(p, parent):
     """Undo, Redo, Reset, Confirm: FM's, which say themselves when there is nothing to do"""
     row = p.box(parent, 'OlrDutyFoot', flex_direction='row', align_items='center', justify_content='flex-end', height=FOOT, flex_shrink=0, padding_top=GAP)
     # a switch, for the plugin hears of the page by it (Fade's hook)
     turns = switch(p, row, 'teamsettings.CanRevert', 'OlrDutyChanges', flex_shrink=0, margin_right=SIDE)
-    p.box(turns, 'OlrDutyNoChanges'); p.words(turns, 'Changes not confirmed', WORD, color=SOFT, **PLAIN)
+    p.box(turns, 'OlrDutyNoChanges'); p.words(turns, 'Not in force until you press Confirm', BRIGHT, font_size=14.0, **PLAIN)
     return row
 
 
@@ -200,7 +209,11 @@ def overview(ctx):
     room = p.box(frame, 'OlrDutyRoom', **EVEN); _move(t, fm, room); put(p, fm, name='OlrDutyFm'); p.style.put(fm, margin_bottom=FOOT, **EVEN)
     p.box(room, 'OlrDutyPage', position='absolute', left=0.0, top=0.0, width=0.0, height=0.0)
     ends = foot(p, frame); p.style.put(ends, position='absolute', right=0.0, bottom=0.0)      # over the page's lower right corner, which it leaves free
-    p.instance(ends, SESSION, 'OlrDutySession', flex_shrink=0)
+    # the very buttons of Delegation, with what FM sets in them there: its Confirm is the one for responsibilities (EventFmxResponsibilitySettingsChangeConfirm), and the
+    # template's own another (EventFmxConfirmTeamSettings, for advice and reports). Until 0.57 this tab had that one
+    src = p.tree(DELEGATION); theirs = _only([r for r in src.named(SESSION[0]) if (src.refs[r].get('data') or {}).get('m_TemplateAlias')], "Delegation's buttons")
+    ours = p.whole(ends, DELEGATION, theirs, []); put(p, ours, name='OlrDutySession'); p.style.put(ours, flex_shrink=0)
+    if CONFIRM not in confirms(t, ours): raise LookupError("FM's Confirm for responsibilities is not among them")
     rows = _only([r for r in t.refs if _kind(t, r) == 'StreamedObjectList'], 'what one has'); put(p, rows, name='OlrDutyRows')
     p.save(); return "room for the plugin's page, FM's under it"
 

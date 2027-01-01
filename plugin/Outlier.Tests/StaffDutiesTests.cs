@@ -321,6 +321,13 @@ public class StaffDutiesTests
     }
 
     [Fact]
+    public void TheLogSaysWhoseAnAreasResponsibilitiesAre()
+    {
+        var l = Look(); string s = Plan.Mine(l.Areas, 0); Assert.StartsWith(l.Areas[0].Name + ": ", s); Assert.Equal(l.Areas[0].All.Count(), s.Split("; ").Length); Assert.All(Names, n => Assert.DoesNotContain(n, s));
+        Assert.Equal("nothing", Plan.Mine(l.Areas, 99));
+    }
+
+    [Fact]
     public void AReputationHasFmsWord() => Assert.Equal(new[] { -1, -1, 27110, 27110, 27111, 27112, 27114, 27114, 27115, -1 }, new[] { double.NaN, 0, 1, 3249, 3250, 5999, 8000, 8999, 10000, 10001 }.Select(StaffCardPlan.Standing));
 
     // The job they have, by its name: which attributes are shown and which are lit goes by it

@@ -83,7 +83,7 @@ internal sealed partial class ClubView
 
     public void Show(Bx page)
     {
-        BlackBox.Made(_part);
+        BlackBox.Made(_part); if (page.Called() is > 0 and var n && _unnamed++ < 3) Out.Line($"{_part}: {n} tiles of {page.Kids.Count} without a name, called by their place");
         PageScale.Shrink(page, _small); _order = page.Kids.Select(k => k.Key).ToList();
         foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
@@ -95,10 +95,11 @@ internal sealed partial class ClubView
         foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
     }
 
+    private int _unnamed;
     private List<string> _order = new();       // the tiles of the page from the lowest to the topmost
 
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
-    public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
+    public bool Renew(Bx b) { b.Key ??= "piece"; int n = _making.Count; Take(b); return _making.Count > n; }
     public bool Has(string key) => _shown.ContainsKey(key);
     // Where a tile stands on the screen; null: it isn't there, or FM hasn't laid it out yet
     public Rect? Where(string key) => _shown.TryGetValue(key, out var t) && t.El.worldBound is { width: > 1 } r ? r : null;
