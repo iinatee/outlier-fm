@@ -90,7 +90,7 @@ public class RecruitRuleTests
         // the budget as FM's Finances say it
         f.Purse.Transfer = 151599410;
         Assert.Contains(("Transfer budget", "\u00a3151M"), RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today)[2].Tip);
-        var bare = Recruits.Sparse();
+        var bare = Recruits.Sparse(); bare.Found[0].Mins = double.NaN;
         rows = RecruitRule.Worth(bare.Of("ST"), bare.Found[0], bare.Purse, bare.Today);
         Assert.All(rows.Where(r => r.Label != "Ability"), r => Assert.Equal(DealRule.Tone.None, r.Tone));
     }
@@ -235,5 +235,46 @@ public class RecruitRuleTests
         Assert.Contains(l, q => q.Item2 == "B-, 1 day ago");
         Assert.DoesNotContain(l, q => q.Item1 is "Data score" or "Position");
         Assert.Null(RecruitDraw.Facts(new Prospect(), "\u00a3"));
+    }
+
+    // ---- the data score of those found (1 Jan 2027: "data scores seem bugged still - some just aren't showing")
+
+    [Theory]
+    [InlineData(76, 900, "", "76", "")]
+    [InlineData(-1, 140, "", "140 min", "140 league minutes this season. A data score needs 300.")]
+    [InlineData(-1, 1, "", "1 min", "1 league minute this season. A data score needs 300.")]
+    [InlineData(-1, 0, "", "0 min", "No league minutes this season. A data score needs 300.")]
+    [InlineData(-1, 299.6, "", "299 min", "299 league minutes this season. A data score needs 300.")]      // never 300: with those there is a score
+    [InlineData(-1, 900, RecruitRule.Reading, "\u2026", "The players of this league are being read.")]
+    [InlineData(-1, double.NaN, RecruitRule.Reading, "\u2026", "The players of this league are being read.")]
+    [InlineData(-1, double.NaN, "", "-", "FM has no match figures for this player.")]
+    [InlineData(-1, 900, RecruitRule.NoLeague, "-", "FM has no match figures for this league.")]
+    public void AcellWithoutAscoreSaysWhy(int score, double mins, string no, string text, string why)
+    {
+        var p = new Prospect { Score = score, Mins = mins, NoData = no };
+        Assert.Equal((text, why), RecruitRule.ScoreCell(p));
+    }
+
+    [Fact]
+    public void TheLeagueOfTheOneChosenIsReadFirst()
+    {
+        var f = Recruits.Full();
+        var all = f.Needs.SelectMany(n => n.Targets).Distinct().ToList();
+        var league = all.Select((p, i) => (p, i)).ToDictionary(q => q.p, q => "League " + q.i);
+        var last = f.Needs[^1].Targets[^1]; var shown = f.Needs[1];
+        string Next(string sel, string pos, Func<Prospect, string> of) => RecruitRule.NextLeague(f, sel, pos, of);
+        Assert.Equal(league[last], Next(last.Id, shown.At.Key, p => league[p]));
+        Assert.Equal(league[shown.Targets[0]], Next("", shown.At.Key, p => league[p]));                          // then the position on the page
+        Assert.Equal(league[f.Needs[0].Targets[0]], Next("", "", p => league[p]));                               // then where we need someone most
+        Assert.Equal(league[last], Next("", shown.At.Key, p => ReferenceEquals(p, last) ? league[p] : null));    // null: waits for nothing
+        Assert.Null(Next(last.Id, "", _ => null));
+        Assert.Equal("", Next("", "", p => ReferenceEquals(p, last) ? "" : null));                               // one FM names no league for is a turn too
+    }
+
+    [Fact]
+    public void ThoseWithoutAplaceInOurTacticHaveTheirTurnLast()
+    {
+        var f = Recruits.Full(); var odd = new Prospect { Id = "odd" }; odd.P.Name = "Odd Man"; f.Found.Add(odd);
+        Assert.Equal("X", RecruitRule.NextLeague(f, "", "", p => ReferenceEquals(p, odd) ? "X" : null));
     }
 }

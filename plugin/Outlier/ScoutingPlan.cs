@@ -13,12 +13,12 @@ internal static class ScoutingPlan
     private const float CoverH = 170, LeftW = 400, RightW = 486;
 
     // The reports' columns (after 0.53: chosen by a right click): those of Targets, as wide as they are here, and the position a player was found for
-    internal static readonly ColList OfReports = new("reports", new[] { "scouts", "for", "name", "age", "club", "ability", "rank", "value", "wage", "report" }, new[]
+    internal static readonly ColList OfReports = new("reports", new[] { "scouts", "for", "name", "age", "club", "ability", "score", "rank", "value", "wage", "report" }, new[]
     {
         new ListCol { Key = "for", Name = "Found for", Head = "For", Group = PlayerCols.Player, Want = 58, Least = 58, Tells = "The position of yours" },
     }.Concat(TargetsPlan.Own.Select(c => c.Key switch
     {
-        "scouts" => Named(c.As_(44, 44), "Grade"), "name" => c.As_(216, 196, 0.0001f), "age" => c.As_(32, 28), "club" => c.As_(170, 150, 1), "rank" => First(c.As_(148, 144)), "value" => c.As_(142, 108), "wage" => c.As_(60, 52), "report" => Named(c.As_(96, 80).At(1), "Report"), _ => c,
+        "scouts" => Named(c.As_(44, 44), "Grade"), "name" => c.As_(216, 196, 0.0001f), "age" => c.As_(32, 28), "club" => c.As_(170, 150, 1), "score" => c.As_(54, 48), "rank" => First(c.As_(148, 144)), "value" => c.As_(142, 108), "wage" => c.As_(60, 52), "report" => Named(c.As_(96, 80).At(1), "Report"), _ => c,
     })).Concat(PlayerCols.Right), "name");
     private static ListCol Named(ListCol c, string head) { c.Head = head; return c; }
     private static ListCol First(ListCol c) { c.Goes = 1; return c; }
