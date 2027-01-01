@@ -173,6 +173,16 @@ public class MatchDayPlanTests
     [InlineData("Looked fired-up", 5, 0)] [InlineData("Appeared inspired", 7, 0)] [InlineData("Seemed pleased", 6, 1)] [InlineData("No reaction", 4, 2)] [InlineData("Looked nervous", 21, 3)] [InlineData("Became demotivated", 21, 4)]
     public void AReactionIsPutUnderTheRightOne(string said, int level, int way) => Assert.Equal(way, MatchGrid.Way(new DayMan { Took = said, TookLevel = level }));
     // it grows past its size and comes back to it, and ends just there
+    // the centre-backs stood the other way round at half time
+    [Fact]
+    public void TheFormationIsTheSameWayRoundAtABreak()
+    {
+        var pages = MatchDays.Talks(2258, 883).ToDictionary(p => p.Item1, p => p.Item2);
+        Dictionary<string, (float, float)> Dots(string page) { var b = pages[page].Kids.Single(k => k.Key == "board1"); var g = b.Kids.Single(k => k.Sig == "board"); return g.Kids.Where(k => k.Live?[0] == 'n').ToDictionary(k => k.Text, k => (k.X, k.Y)); }
+        var before = Dots("day-t-after"); var half = Dots("day-t-half"); var both = before.Keys.Intersect(half.Keys).ToList(); Assert.True(both.Count >= 10);
+        foreach (string no in both) Assert.Equal(before[no], half[no]);
+    }
+
     [Fact]
     public void WhatPopsInEndsAtItsSize() { Assert.Equal(0.55f, PopRule.Size(0), 0.001f); Assert.Equal(1, PopRule.Size(1), 0.001f); Assert.InRange(Enumerable.Range(0, 101).Max(i => PopRule.Size(i / 100f)), 1.01f, 1.08f); }
     // "No functionality should be removed": what was beside the talk is a press away, and goes again with the next

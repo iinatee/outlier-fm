@@ -12,7 +12,7 @@ The owner on 0.55.0: "Player reactions need to be clearer what the reaction is a
 - **Nothing is gone**: the panels that stood beside the talk (table, meetings, last matches, the opposition; from a break on momentum, figures, events and shots) come over the room with "Match facts". One by one: a press on a player's card.
 - After a press only what changed is made again, as before. The interview is as it was.
 - Least sure: whether FM's reactions come all in one reading (else they pop in in two goes), and what the room's drawing costs when the page opens.
-- `MatchGridDressing`. Tests: `MatchDayPlanTests`, `MatchBreakTests`. Pictures: `tools/club-preview`, "talk". Off with `MatchDayPages`, as before. The code before it: d74e4b1c.
+- `MatchGridDressing` (the page), `MatchRoomArt` (the picture). Tests: `MatchDayPlanTests`, `MatchBreakTests`. Pictures: `tools/club-preview`, "talk". Off with `MatchDayPages`, as before. The code before it: d74e4b1c.
 
 ## 1 Jan 2027: Match day after 0.55.0: goalscorer, instructions, graph headings, hover, small formations (NOT YET SEEN IN GAME)
 
