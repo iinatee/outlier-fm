@@ -130,12 +130,83 @@ public class ColumnTests
     [InlineData(2030, 867)] [InlineData(1980, 800)]
     public void The_menu_is_whole_wherever_it_opens_and_every_group_of_it_has_room(float w, float h)
     {
-        foreach (var list in new[] { Ind, Dev, DataCols.OfData, TargetsPlan.OfTargets, ScoutingPlan.OfReports, TrainingPeople.OfIntensity }) foreach (string g in ColumnMenu.Groups(list)) foreach (var (x, y, col) in new[] { (5f, 5f, ""), (w - 3, h - 3, list.Standard[^1]), (700f, 90f, list.Standard[1]) })
+        foreach (var list in new[] { Ind, Dev, DataCols.OfData, TargetsPlan.OfTargets, ScoutingPlan.OfReports, TrainingPeople.OfIntensity }.Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists)) foreach (string g in ColumnMenu.Groups(list)) foreach (var (x, y, col) in new[] { (5f, 5f, ""), (w - 3, h - 3, list.Standard[^1]), (700f, 90f, list.Standard[1]) })
         {
             var b = new ColumnBook(); if (g == "Contract") for (int i = 1; i < 9; i++) b.Turn(list, list.All[^i].Key); var m = ColumnMenu.Draw(w, h, b, list, new ColPick { Open = true, X = x, Y = y, Col = col, Group = g }, 1300, 10, "player details"); var q = m.Kids[0]; Assert.True(q.X >= 0 && q.Y >= 0 && q.X + q.W <= w && q.Y + q.H <= h);
-            foreach (var t in All(q).Where(t => !string.IsNullOrEmpty(t.Text))) Assert.True(t.W > 0 && (t.Narrow || Sheet.Wide(t.Text, t.Size, t.Bold) <= t.W + 1), $"{g}: {t.Text}"); var rows = All(q).Single(t => t.Scrolls); Assert.Equal(list.All.Count(c => c.Group == g && c.Key != "name"), rows.Rows);
+            foreach (var t in All(q).Where(t => !string.IsNullOrEmpty(t.Text))) Assert.True(t.W > 0 && (t.Narrow || Sheet.Wide(t.Text, t.Size, t.Bold) <= t.W + 1), $"{g}: {t.Text}"); var rows = All(q).Single(t => t.Scrolls); Assert.Equal(list.All.Count(c => c.Group == g && c.Key != list.First), rows.Rows);
             foreach (var t in All(q).Where(t => t.Do != null)) Assert.StartsWith("cols:", t.Do);
         }
+    }
+
+    // ---- Contracts, Finances > Wages and Transfer History, which draw themselves (OwnCols)
+
+    private static readonly ColList[] Drawn = { OwnCols.OfContracts, OwnCols.OfWages, OwnCols.DealsIn, OwnCols.DealsSold, OwnCols.DealsLoan };
+
+    [Fact]
+    public void The_lists_that_draw_themselves_stand_side_by_side_and_find_each_column()
+    {
+        foreach (var l in Drawn) for (int from = 0; from < l.All.Length; from += 3) foreach (float w in new[] { 600f, 940f, 1320f, 1990f })
+        {
+            var b = new ColumnBook(); foreach (var c in l.All.Skip(from).Take(6)) b.Turn(l, c.Key); var at = OwnCols.Placed(b.Shown(l), w);
+            Assert.Contains(at, c => c.C.Key == l.First); Assert.Equal(0, at[0].X); Assert.True(at[^1].X + at[^1].W <= w + 0.5f, $"{l.Id} {w}");
+            for (int i = 0; i < at.Count; i++) { Assert.True(at[i].W >= at[i].C.Least - 1 && Sheet.Wide(at[i].C.Heading, 12, true) <= at[i].W, $"{l.Id} {at[i].C.Key} {at[i].W} least {at[i].C.Least} at {w}"); if (i > 0) Assert.Equal((double)(at[i - 1].X + at[i - 1].W), at[i].X, 2); Assert.Equal(at[i].C.Key, OwnCols.At(at, at[i].X + 1)); }
+        }
+    }
+
+    [Fact]
+    public void Each_column_of_a_deal_is_the_pages_own_or_one_added()
+    {
+        foreach (var c in Enum.GetValues<TransferPlan.Col>().Where(c => c != TransferPlan.Col.More)) { Assert.Equal(c, OwnCols.Plain(OwnCols.Key(c))); Assert.NotNull(OwnCols.DealsIn.Of(OwnCols.Key(c))); }
+        foreach (string k in new[] { "best", "addons", "wage", "more", "" }) if (k != "more") Assert.Null(OwnCols.Plain(k));
+        foreach (var (l, fee) in new[] { (OwnCols.DealsIn, true), (OwnCols.DealsSold, true), (OwnCols.DealsLoan, false) }) foreach (bool stats in new[] { false, true }) foreach (float w in new[] { 700f, 1000f, 1900f })
+        {
+            var b = new ColumnBook(); var now = TransferPlan.Columns(w, fee, stats).Select(c => OwnCols.Key(c.Col)).ToList(); b.Comes(l, now); Assert.Equal(now, b.Shown(l).Select(c => c.Key)); Assert.False(b.Own(l));
+            b.Turn(l, "wage"); Assert.Equal(now.Append("wage"), b.Shown(l).Select(c => c.Key)); b.Turn(l, "wage"); Assert.False(b.Own(l));
+        }
+    }
+
+    [Fact]
+    public void Sorted_back_keeps_those_without_a_value_last()
+    {
+        var v = new Dictionary<string, ColVal> { ["a"] = new() { Num = 2, Text = "2" }, ["b"] = new(), ["c"] = new() { Num = 9, Text = "9" }, ["d"] = new() { Num = 2, Text = "2" } };
+        Assert.Equal("c,a,d,b", string.Join(",", OwnCols.Sorted(v.Keys, k => v[k], false, false))); Assert.EndsWith(",b", string.Join(",", OwnCols.Sorted(v.Keys, k => v[k], false, true))); Assert.StartsWith("a,c", string.Join(",", OwnCols.Sorted(new[] { "b", "c", "a" }, k => v[k], true, false)));
+    }
+
+    // ---- a competition's table, and its teams compared
+
+    [Theory]
+    [InlineData(2061, 889)] [InlineData(1980, 760)] [InlineData(2560, 1000)]
+    public void A_league_table_with_any_columns_has_no_cut_line_and_every_team(float w, float h)
+    {
+        foreach (var (name, t) in Comps.Tables()) foreach (var seven in Enumerable.Range(0, 5).Select(i => CompTablePlan.OfTable.All.Skip(1 + i * 5).Take(7).ToList()))
+        {
+            if (t.F.Table.Count == 0) continue; var a = CompTablePlan.Tile(w, h); float tw = a.W - 2, th = a.H - 56; var v = new TableLook(); CompTablePlan.Own(t, v, tw); foreach (string k in CompTablePlan.Comes(t).Skip(1)) v.Cols.Turn(CompTablePlan.OfTable, k); foreach (var c in seven) v.Cols.Turn(CompTablePlan.OfTable, c.Key);
+            var page = CompTablePlan.Table(t, tw, th, v); Assert.Equal(t.F.Table.Count, page.Kids.Count(k => k.Key.StartsWith("row"))); Assert.NotNull(CompTablePlan.Own(t, v, tw));
+            foreach (var line in page.Kids) { if (line.Key != "key") Line(name, line); foreach (var b in All(line).Skip(1)) { if (!string.IsNullOrEmpty(b.Text) && !b.Narrow) Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) / 1.04f <= b.W + 1, $"{name}: '{b.Text}' in {b.W}"); } }
+            foreach (var c in CompTablePlan.Own(t, v, tw)) Assert.Equal(c.C.Key, CompTablePlan.ColumnAt(t, v, tw, c.X + c.W / 2)); var row = page.Kids.Find(k => k.Key == "row0"); var team = CompTablePlan.Own(t, v, tw).Find(c => c.C.Key == "team"); Assert.False(row.AltAt(team.X + 20, 5)); Assert.True(row.AltAt(team.X + team.W + 20, 5)); Assert.True(row.AltAt(20, 5));
+        }
+        static void Line(string at, Bx row) { var l = (row.Kids ?? new()).Where(k => k.Text != null || k.Badge != null || k.Kids != null).ToList(); foreach (var x in l) { Assert.True(x.X >= -1 && x.X + x.W <= row.W + 1, $"{at} {row.Key}: {x.Key ?? x.Text}"); foreach (var y in l) if (x != y) Assert.False(x.X + 0.5f < y.X + y.W && y.X + 0.5f < x.X + x.W, $"{at} {row.Key}: {x.Key ?? x.Text} ({x.X} {x.W}) and {y.Key ?? y.Text} ({y.X} {y.W})"); } }
+    }
+
+    [Fact]
+    public void A_league_table_without_a_choice_stands_as_it_did()
+    {
+        static string Said(Bx b) => string.Join("|", All(b).Where(q => q.Text != null).Select(q => $"{q.Text} {q.W}"));
+        foreach (var (name, t) in Comps.Tables()) { var a = CompTablePlan.Table(t, 1384, 815); var b = CompTablePlan.Table(t, 1384, 815, new TableLook()); if (t.F.Table.Count > 0) foreach (var k in a.Kids.Where(k => k.Key != "key")) Assert.Equal(Said(k), Said(b.Kids.Find(q => q.Key == k.Key))); Assert.Equal("points", CompTablePlan.ColumnAt(t, new TableLook(), 1384, CompTablePlan.Where(t, 1384).Pts + 10)); }
+    }
+
+    [Fact]
+    public void Teams_are_compared_by_the_columns_chosen_and_a_cup_in_two_halves_by_its_own()
+    {
+        var f = Stats.League(); foreach (string tab in CompStatsRule.Tabs) for (int from = 0; from < 26; from += 4) foreach (float w in new[] { 1980f, 2061f, 2560f })
+        {
+            var list = CompStatsRule.ListOfTab(tab); var v = new CsPick { Tab = tab, Cols = new() }; var std = CompStatsRule.ColumnsOf(f, tab); Assert.Equal(std.Select(c => c.Key), CompStatsRule.ColumnsOf(f, tab, v.Cols).Select(c => c.Key));
+            foreach (var c in std) v.Cols.Turn(list, c.Key); foreach (var c in CompStatsRule.All.Skip(from).Take(4)) v.Cols.Turn(list, c.Key); Assert.Equal(CompStatsRule.All.Skip(from).Take(4).Select(c => c.Key), CompStatsRule.ColumnsOf(f, tab, v.Cols).Select(c => c.Key));
+            var page = CompStatsPlan.Build(f, v, w, 889); var t = page.Kids.Find(k => k.Key == "teams"); Assert.Equal("cols:open", t.Alt); Assert.False(t.AltAt(200, 300)); Assert.True(t.AltAt(600, 300));
+            foreach (var b in All(t).Where(b => !string.IsNullOrEmpty(b.Text) && !b.Narrow)) Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) / 1.04f <= b.W + 1, $"{tab} {from} {w}: '{b.Text}' in {b.W}"); foreach (var b in t.Kids) Assert.True(b.X >= 0 && b.X + b.W <= t.W && b.W > 0);
+            Assert.Equal(CompStatsRule.All[from].Key, CompStatsPlan.ColumnAt(f, v, w, 480));
+        }
+        var cup = Stats.Cup(); var q = new CsPick { Cols = new() }; q.Cols.Turn(CompStatsRule.ListOfTab("Overview"), "shots"); Assert.Equal(new[] { "gf", "ga" }, CompStatsRule.ColumnsOf(cup, "Overview", q.Cols).Select(c => c.Key)); Assert.Null(CompStatsPlan.Build(cup, q, 2061, 889).Kids.Find(k => k.Key == "teams").Alt);
     }
 
     // ---- the pages with columns of every kind

@@ -140,7 +140,7 @@ public class CompStatsTests
         Assert.True(CompStatsPlan.Press(f, v, "tab:Passing")); Assert.Equal(Passing, v.Tab);
         Assert.True(CompStatsPlan.Press(f, v, "list:goals")); Assert.Equal("goals", v.List); Assert.True(CompStatsPlan.Press(f, v, "list:")); Assert.Equal("", v.List);
         Assert.False(CompStatsPlan.Press(f, v, "list:nothing")); Assert.False(CompStatsPlan.Press(f, v, "comp:1")); Assert.False(CompStatsPlan.Press(f, v, "tab:Nothing"));
-        foreach (var (name, page) in Stats.Pages()) foreach (string s in Dos(page)) if (!s.StartsWith("comp:")) Assert.True(CompStatsPlan.Press(f, new CsPick(), s), name + " " + s);
+        foreach (var (name, page) in Stats.Pages()) foreach (string s in Dos(page)) if (!s.StartsWith("comp:") && !s.StartsWith("cols:")) Assert.True(CompStatsPlan.Press(f, new CsPick(), s), name + " " + s);
         static IEnumerable<string> Dos(Bx b) => (b.Kids ?? new()).SelectMany(k => Dos(k).Concat(k.Do == null ? Array.Empty<string>() : new[] { k.Do }));
     }
 

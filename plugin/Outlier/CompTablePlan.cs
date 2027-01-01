@@ -15,10 +15,11 @@ internal sealed class TableFacts
     public readonly CompFacts F = new();       // the table, its zones, the matches, your team
     public bool Nations, Form, Data;           // the columns it has: whose table it is, and what FM could say
     public bool Near;                          // no figures, but each team's last and next match (its F.Games): they take that room
+    public bool NoFigures, NoMatches;          // a view FM has no figures for, or no last and next match (CompTableCols)
     public bool Fixtures;                      // FM's own page of fixtures can be opened from here
 }
 
-internal static class CompTablePlan
+internal static partial class CompTablePlan
 {
     internal const float MinW = 1980, MinH = 760, Left = 14, Top = 8, Right = 16, Gap = 16, DrawnW = 1386, Heads = 26, Key = 40;
     internal const int Most = 40;              // teams: more than that can't be read without scrolling
@@ -122,15 +123,17 @@ internal static class CompTablePlan
     }
 
     // The part under FM's drop-downs. Every row is a tile of its own: a late answer makes one row again, not the table
-    internal static Bx Table(TableFacts t, float w, float h)
+    internal static Bx Table(TableFacts t, float w, float h, TableLook v = null)
     {
         var f = t.F;
         var page = new Bx { W = w, H = h };
         if (f.Table.Count == 0) return page;
-        var c = Where(t, w);
+        var c = Where(t, w); var own = Own(t, v, w); var ranks = own == null ? null : Ranks(t, own);
         var top = page.Add(new Bx { Key = "heads", W = w, H = Heads });
         void Head(float x, float cw, string s, sbyte align = 1) => T(top, x, 5, cw, s, 12, Mute, false, align);
-        Head(16, 40, "Pos", -1); Head(c.Name, 100, "Team", -1);
+        float nameX = own?.Find(q => q.C.Key == First_).X ?? c.Name, nameW = own?.Find(q => q.C.Key == First_).W ?? c.NameW; if (v != null) Hears(top, v, 0, -1);
+        Head(16, 40, "Pos", -1); if (own != null) { OwnHeads(top, own); goto rows; }
+        Head(c.Name, 100, "Team", -1);
         if (t.Nations) Head(c.Nation, 70, "Nation", -1);
         foreach (var (x, s) in new[] { (c.Pld, "Pld"), (c.W, "W"), (c.D, "D"), (c.L, "L"), (c.For, "For"), (c.Ag, "Ag"), (c.Gd + 4, "GD"), (c.Pts, "Pts") }) Head(x - 4, c.Step + 4, s);
         if (t.Form) Head(c.Form, 60, "Form", -1);
@@ -141,17 +144,20 @@ internal static class CompTablePlan
             Head(c.Last, 100, "Last match", -1); Head(c.Next, 100, "Next match", -1);
             foreach (float x in new[] { c.Last, c.Next }) top.Add(new Bx { X = x - 14, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
         }
+    rows:
         int n = f.Table.Count;
-        float row = Math.Min(44, (h - Heads - Key) / n);
+        float row = RowOf(t, h);
         var by = t.Data ? new[] { f.Table.Select(r => r.Xg).ToArray(), f.Table.Select(r => r.Xga).ToArray(), f.Table.Select(Diff).ToArray(), f.Table.Select(r => r.Ball).ToArray() } : null;
-        for (int i = 0; i < n; i++) Row(page.Add(new Bx { Key = "row" + i, Y = Heads + i * row, W = w, H = row }), t, f.Table[i], c, i, row, n, by);
-        if (t.Data) top.Add(new Bx { X = c.Bar, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
+        for (int i = 0; i < n; i++) { var b = page.Add(new Bx { Key = "row" + i, Y = Heads + i * row, W = w, H = row }); Row(b, t, f.Table[i], c, i, row, n, by, own, ranks); if (v != null) Hears(b, v, nameX, nameW); }
+        if (t.Data && own == null) top.Add(new Bx { X = c.Bar, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
         var key = page.Add(new Bx { Key = "key", Y = h - Key, W = w, H = Key });
-        Legend(key, f, 0, w, Key);
+        float used = v == null ? 0 : ColButton(key, w); if (used > 0) Hair(key, w - used, 0, used, 0.12f);
+        Legend(key, f, 0, w - used, Key);
+        if (v != null && ColMenu(t, v, w, h) is { } menu) page.Add(menu);
         return page;
     }
 
-    private static void Row(Bx b, TableFacts t, CompRow r, Columns c, int i, float row, int n, double[][] by)
+    private static void Row(Bx b, TableFacts t, CompRow r, Columns c, int i, float row, int n, double[][] by, List<ColAt> own, Dictionary<string, double[]> ranks)
     {
         float z = Math.Min(n < 25 ? 14 : 13, row * 0.66f), badge = Math.Min(n < 25 ? 22 : 17, row - 3), mid = row / 2;
         if (r.Ours) { b.Fill = UsMark; b.FillA = UsWash; }
@@ -160,40 +166,19 @@ internal static class CompTablePlan
         At(b, 16, mid, 30, r.Pos > 0 ? r.Pos.ToString(Inv) : "", z, White, true);
         Moved(b, 51, mid, r.Move);
         Badge(b, 76, mid, badge, r.Team);
+        if (own != null) { OwnCells(b, t, r, own, row, z, badge, n, ranks); return; }
         Club(b, c.Name, mid, c.NameW, r.Team, Math.Min(z + 1, row * 0.7f), r.Ours);
         if (r.Fate != "") At(b, c.Fate, mid, 28, r.Fate, 12, Soft, true, 1);
-        if (t.Nations && r.Code != "")
-        {
-            if (r.Nation.Ref != null) Badge(b, c.Nation, mid, Math.Min(16, row - 4), r.Nation);
-            At(b, c.Nation + 22, mid, 44, r.Code, Math.Min(12.5f, z), Soft);
-        }
+        if (t.Nations) Country(b, r, c.Nation, mid, row, z);
         void Cell(float x, float w, string s, uint ink, bool bold = false, float size = 0) { if (s != "") At(b, x, mid, w, s, size > 0 ? size : z, ink, bold, 1); }
         Cell(c.Pld, c.Step, r.Played, Num); Cell(c.W, c.Step, r.Won, Num); Cell(c.D, c.Step, r.Drawn, Num); Cell(c.L, c.Step, r.Lost, Num); Cell(c.For, c.Step, r.For, Num); Cell(c.Ag, c.Step, r.Against, Num);
         Cell(c.Gd, c.Step + 4, Signed(r.Diff), r.Diff is "" or "0" ? Soft : r.Diff[0] == '-' ? Down : Up);
         Cell(c.Pts, c.Step, r.Points, White, true, Math.Min(z + 2, row * 0.72f));
-        if (t.Form)
-        {
-            float d = n < 25 ? 20 : 17, dh = Math.Min(d - 1, row - 3);
-            for (int k = 0; k < r.Form.Length && k < 5; k++)
-                Result(b, c.Form + k * (d + 4), mid - dh / 2, d, r.Form[k] switch { 'W' => 1, 'L' => -1, _ => 0 }, dh);
-        }
+        if (t.Form) Results(b, r, c.Form, mid, row, n);
         if (t.Near && !t.Data)
         {
             foreach (float x in new[] { c.Last, c.Next }) b.Add(new Bx { X = x - 14, W = 1, H = row, Fill = Edge });
-            if (Match(t.F, r.Team, true) is { } was)
-            {
-                bool home = was.Home.Name == r.Team.Name;
-                MatchLinkRule.Score(b, c.Last, mid, 40, Math.Min(24, row - 2), Theirs(was.Score, home), was.Link, z, White, true, -1);
-                Side(c.Last + 42, home ? was.Away : was.Home, home, c.Next - 24 - c.Last - 42);
-            }
-            if (Match(t.F, r.Team, false) is { } next) { bool home = next.Home.Name == r.Team.Name; Side(c.Next, home ? next.Away : next.Home, home, b.W - 14 - c.Next); }
-            void Side(float x, Named who, bool home, float w)
-            {
-                w = Math.Min(w, 184);
-                Badge(b, x, mid, badge, who);
-                Club(b, x + 24, mid, w - 24 - 20, who, z, t.F.IsUs(who), -1, Num);
-                At(b, x + w - 16, mid, 16, home ? "H" : "A", 11.5f, Mute, false, 0);
-            }
+            Was(b, t, r, c.Last, c.Next - 24 - c.Last, mid, row, z, badge); Coming(b, t, r, c.Next, b.W - 14 - c.Next, mid, z, badge);
         }
         if (by == null) return;
         b.Add(new Bx { X = c.Bar, W = 1, H = row, Fill = Edge });
@@ -201,6 +186,37 @@ internal static class CompTablePlan
         Cell(c.Xga, 56, One(r.Xga), Heat(r.Xga, by[1], true), true);
         Cell(c.Xgd, 56, One(Diff(r), true), Heat(Diff(r), by[2], false), true);
         Cell(c.Ball, 56, double.IsNaN(r.Ball) ? "-" : r.Ball.ToString("0", Inv) + "%", Heat(r.Ball, by[3], false), true);
+    }
+
+    private static void Country(Bx b, CompRow r, float x, float mid, float row, float z)
+    {
+        if (r.Code == "") return;
+        if (r.Nation.Ref != null) Badge(b, x, mid, Math.Min(16, row - 4), r.Nation);
+        At(b, x + 22, mid, 44, r.Code, Math.Min(12.5f, z), Soft);
+    }
+    private static void Results(Bx b, CompRow r, float x, float mid, float row, int n)
+    {
+        float d = n < 25 ? 20 : 17, dh = Math.Min(d - 1, row - 3);
+        for (int k = 0; k < r.Form.Length && k < 5; k++)
+            Result(b, x + k * (d + 4), mid - dh / 2, d, r.Form[k] switch { 'W' => 1, 'L' => -1, _ => 0 }, dh);
+    }
+    private static void Was(Bx b, TableFacts t, CompRow r, float x, float w, float mid, float row, float z, float badge)
+    {
+        if (Match(t.F, r.Team, true) is not { } was) return;
+        bool home = was.Home.Name == r.Team.Name;
+        MatchLinkRule.Score(b, x, mid, 40, Math.Min(24, row - 2), Theirs(was.Score, home), was.Link, z, White, true, -1);
+        Against(b, t, x + 42, home ? was.Away : was.Home, home, w - 42, mid, z, badge);
+    }
+    private static void Coming(Bx b, TableFacts t, CompRow r, float x, float w, float mid, float z, float badge)
+    {
+        if (Match(t.F, r.Team, false) is { } next) { bool home = next.Home.Name == r.Team.Name; Against(b, t, x, home ? next.Away : next.Home, home, w, mid, z, badge); }
+    }
+    private static void Against(Bx b, TableFacts t, float x, Named who, bool home, float w, float mid, float z, float badge)
+    {
+        w = Math.Min(w, 184);
+        Badge(b, x, mid, badge, who);
+        Club(b, x + 24, mid, w - 24 - 20, who, z, t.F.IsUs(who), -1, Num);
+        At(b, x + w - 16, mid, 16, home ? "H" : "A", 11.5f, Mute, false, 0);
     }
 
     // A team's latest match, or its next

@@ -9,7 +9,7 @@ namespace Outlier;
 internal static class OwnCols
 {
     private static ListCol C(string key, string name, string head, float want, float least, string group, sbyte align = -1, float grows = 0, float most = 0, string tells = "") =>
-        new() { Key = key, Name = name, Head = head, Group = group, Want = want, Least = Math.Max(least, grows > 0 ? 0 : Head(head == "" ? name : head)), Align = align, Grows = grows, Most = most, Tells = tells };
+        new() { Key = key, Name = name, Head = head, Group = group, Want = Math.Max(want, grows > 0 ? 0 : Head(head == "" ? name : head)), Least = Math.Max(least, grows > 0 ? 0 : Head(head == "" ? name : head)), Align = align, Grows = grows, Most = most, Tells = tells };
     private static float Head(string s) => (float)Math.Ceiling(Sheet.Wide(s, 12, true)) + 14;
 
     // Columns of any player's between a list's own, which stand side by side: letters of a size, and what is before them. read: with Outlier's figures, which are of one's own players only

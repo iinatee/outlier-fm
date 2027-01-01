@@ -125,6 +125,7 @@
     <Compile Include="../../tools/club-preview/MatchDays.cs" Link="Plugin/MatchDays.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
+    <Compile Include="../Outlier/CompTableCols.cs" Link="Plugin/CompTableCols.cs" />
     <Compile Include="../Outlier/CompTiesPlan.cs" Link="Plugin/CompTiesPlan.cs" />
     <Compile Include="../Outlier/MatchLinkRule.cs" Link="Plugin/MatchLinkRule.cs" />
     <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
