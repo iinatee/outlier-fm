@@ -324,6 +324,29 @@ public class PagePictureTests
         Assert.Empty(PagePictureRule.Match(now, Array.Empty<(string, int)>()));
     }
 
+    // The owner on 0.55.0: "the tactics screen in particular bugged when loading a team that had been changed prior to a match in the 'team selection screen'". In the log of 0.54.0 the picture
+    // of Tactics from before the match stood for 0.7 s over the new one, and the one from before three matches for 1.1 s
+    [Theory]
+    [InlineData("TacticalPlannerTool", 3, 3, 1, 1, false)]        // as it was left: nothing has happened
+    [InlineData("TacticalPlannerTool", 3, 4, 1, 1, true)]         // the game went on: somebody may be hurt
+    [InlineData("TacticalPlannerTool", 3, 3, 1, 2, true)]         // Team Selection was open, and left again without a match
+    [InlineData("TacticalPlannerTool", 3, 6, 1, 4, true)]
+    [InlineData("TeamSquadReport", 3, 3, 1, 1, false)]
+    [InlineData("TeamSquadReport", 3, 4, 1, 1, false)]            // the same players
+    [InlineData("TeamSquadReport", 3, 4, 1, 2, true)]             // it says who is picked
+    [InlineData("TrainingScreen", 3, 9, 1, 5, false)]
+    [InlineData(null, 3, 9, 1, 5, false)]
+    public void A_picture_of_the_team_goes_once_the_team_may_be_another(string page, int taken, int today, int then, int now, bool old)
+        => Assert.Equal(old, PagePictureRule.Old(page, taken, today, then, now));
+
+    [Fact]
+    public void What_lets_a_page_go_makes_its_picture_of_the_team_old_too()
+    {
+        string keep = System.IO.File.ReadAllText(Find("plugin", "Outlier", "PageKeep.cs")), pic = System.IO.File.ReadAllText(Find("plugin", "Outlier", "PagePicture.cs"));
+        Assert.Contains("PagePicture.Changed(k.Of.Page.Name)", keep);
+        Assert.Contains("PagePictureRule.Old(pic.Name, pic.Day, _day, pic.Team, _team)", pic);
+    }
+
     // The hook library must never be asked for more than the hooks there are (0.39.0): what this needs it hears from them
     [Fact]
     public void It_hooks_nothing_of_its_own()

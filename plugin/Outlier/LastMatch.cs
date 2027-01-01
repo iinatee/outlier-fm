@@ -1083,6 +1083,19 @@ internal static class LastMatch
         return s;
     }
 
+    // The tab of Player Statistics on the page whose Key Findings are up (lastmatch.py)
+    internal static VisualElement Men()
+    {
+        if (!On) return null;
+        foreach (var o in All.Values)
+        {
+            if (o.Kind != "zones" || !ClubStage.Showing(o.E)) continue;
+            VisualElement up = o.E; for (int i = 0; i < 40 && up != null && up.Q(Prefix + "result", (string)null) == null; i++) up = up.hierarchy.parent;
+            return up?.Q(Prefix + "men", (string)null);
+        }
+        return null;
+    }
+
     private static TextElement Result(G o)
     {
         VisualElement up = o.Tile;

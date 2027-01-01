@@ -32,7 +32,7 @@ public class PrefPlanTests : IDisposable
         yield return ("layouts", new() { Page = 4 }); yield return ("layouts, FM's", new() { Page = 4, Home = 5, Continue = 7, Shows = _ => false });
         for (int i = 0; i < 5; i++) yield return ("not saved " + i, new() { Page = i, Unsaved = true, X = 900, Y = 60 });
     }
-    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+    internal static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
     // FM's window at 21:9 and 16:9 (1320 x 651 on the owner's), larger, and the least it is drawn in
     [Theory]
@@ -67,7 +67,7 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr|training)|list|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|frame:(circle|rectangle)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr|training)|list|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // The owner 29 Dec 2026 19:12: "You can't select the outlier preferences tab from the game start screen". FM opens another window there, made of the same template
@@ -82,21 +82,21 @@ public class PrefPlanTests : IDisposable
         var t = Scale.Training; List<string> Do() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Do != null).Select(b => b.Do).ToList();
         List<string> Says() => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating, Training = true })).Where(b => b.Text != null).Select(b => b.Text).ToList();
         for (int i = 1; i < 8; i++) { Assert.Contains($"limit:{i}:1", Do()); Assert.Contains($"limit:{i}:-1", Do()); Assert.Contains("step:" + i, Do()); }
-        Assert.Contains("8.00 and higher", Says()); Assert.Contains("7.70\u20137.99", Says()); Assert.Contains("Under 6.20", Says()); Assert.DoesNotContain("list", Do());
-        Assert.True(t.Limit(7, -1)); Assert.Contains("7.95 and higher", Says()); Assert.Contains("7.70\u20137.94", Says()); Assert.Contains("list", Do());
+        Assert.Contains("8.80 and higher", Says()); Assert.Contains("8.00\u20138.79", Says()); Assert.Contains("Under 6.20", Says()); Assert.DoesNotContain("list", Do());
+        Assert.True(t.Limit(7, -1)); Assert.Contains("8.75 and higher", Says()); Assert.Contains("8.00\u20138.74", Says()); Assert.Contains("list", Do());
         t.Limits(); Assert.DoesNotContain("list", Do()); t.Set(7, 3); Assert.Contains("list", Do()); t.Drop(); Assert.DoesNotContain("list", Do());
     }
 
     [Fact]
     public void What_is_changed_for_training_changes_nothing_else_and_is_read_back()
     {
-        var t = Scale.Training; uint?[] Match() => new[] { 6.1f, 6.9f, 7.4f, 8.2f }.Select(r => InkRule.Rgb(InkRule.Kind.Pill, r)).ToArray(); var match = Match(); uint attr = Scale.Attr(20), pct = Scale.Band(100), was = Ratings.TrainingInk(7.95f).Value, top = Ratings.TrainingInk(8f).Value;
-        Assert.NotEqual(was, top); Assert.True(t.Limit(7, -1)); Assert.Equal(top, Ratings.TrainingInk(7.95f)); t.Set(7, 11);
-        Assert.Equal(Ratings.TrainingInk(8f), Scale.Live(top)); Assert.NotEqual(top, Ratings.TrainingInk(8f));                     // what stands on the screen gets the new colour
+        var t = Scale.Training; uint?[] Match() => new[] { 6.1f, 6.9f, 7.4f, 8.2f }.Select(r => InkRule.Rgb(InkRule.Kind.Pill, r)).ToArray(); var match = Match(); uint attr = Scale.Attr(20), pct = Scale.Band(100), was = Ratings.TrainingInk(8.75f).Value, top = Ratings.TrainingInk(8.8f).Value;
+        Assert.NotEqual(was, top); Assert.True(t.Limit(7, -1)); Assert.Equal(top, Ratings.TrainingInk(8.75f)); t.Set(7, 11);
+        Assert.Equal(Ratings.TrainingInk(8.8f), Scale.Live(top)); Assert.NotEqual(top, Ratings.TrainingInk(8.8f));                     // what stands on the screen gets the new colour
         Assert.Equal(match, Match()); Assert.Equal((attr, pct), (Scale.Attr(20), Scale.Band(100))); Assert.False(Scale.Attributes.Moved || Scale.Percentiles.Moved);
-        string line = t.Save(), from = t.SaveLimits(); Assert.Equal("gradient, 800=12", line); Assert.Equal("620, 650, 680, 710, 740, 770, 795", from);
-        t.Limits(); t.Drop(); Assert.Equal(was, Ratings.TrainingInk(7.95f)); Assert.True(t.LoadLimits(from) && t.Load(line)); Assert.Equal((line, from), (t.Save(), t.SaveLimits()));
-        Assert.False(t.LoadLimits("620, 650, 680, 710, 740, 770, 1001")); Assert.False(t.Moved); Assert.False(t.LoadLimits("620, 610, 680, 710, 740, 770, 800"));
+        string line = t.Save(), from = t.SaveLimits(); Assert.Equal("gradient, 880=12", line); Assert.Equal("620, 650, 690, 730, 770, 800, 875", from);
+        t.Limits(); t.Drop(); Assert.Equal(was, Ratings.TrainingInk(8.75f)); Assert.True(t.LoadLimits(from) && t.Load(line)); Assert.Equal((line, from), (t.Save(), t.SaveLimits()));
+        Assert.False(t.LoadLimits("620, 650, 690, 730, 770, 800, 1001")); Assert.False(t.Moved); Assert.False(t.LoadLimits("620, 610, 690, 730, 770, 800, 880"));
         // as far as it goes: every step keeps a rating of its own, and none begins over 10
         while (t.Limit(7, 1)) { } Assert.Equal(1000, t.From[7]); while (t.Limit(6, 1)) { } Assert.Equal(995, t.From[6]);
     }
@@ -115,7 +115,7 @@ public class PrefPlanTests : IDisposable
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint", "view" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
-        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }.Prepend("dugout").ToArray(), on[2]);
+        Assert.Equal(new[] { "frame", "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }.Prepend("dugout").ToArray(), on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);
     }
 

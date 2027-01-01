@@ -63,6 +63,7 @@ internal sealed class TrainAdvice { public string Text = ""; public bool Good, K
 // A player as the pages about people say it. Fields that come from one of FM's own drop-downs keep only the words of what is chosen
 internal sealed class TrainMan
 {
+    public List<TrainTrait> Offers = new(); public Dictionary<string, NxgnItem> Drops = new(); public NxgnItem Stop; public object TraitsAct; public bool OffersIn;      // the traits FM lets him start on and unlearn, how to stop, and the action of FM's they are entries of
     public Named P = new(), Nation = new() { Kind = 3 }; public string Id = "", Status = "", Position = "", Words = "", Focus = "", Role = "", Oop = "", Intensity = "", Happiness = "", Injury = "", Tells = "";      // Words: how heavy the workload is; Tells: FM's line on who this is
     public double Age = double.NaN, Rating = double.NaN, Condition = double.NaN; public object Src, Training; public int LevelNo = -1; public bool Auto; public List<TrainLevel> Choices = new();      // Choices: the intensities FM offers for this player
     public DealRule.Stars Now, Then; public string Mentor = "";
@@ -74,11 +75,15 @@ internal sealed class TrainMan
 internal sealed class TrainChange { public string Name = ""; public double Value = double.NaN, Level = double.NaN; public bool Up; }
 internal sealed class TrainAttrs { public string Name = ""; public List<TrainAttr> All = new(); }
 // Mark: what it is for the role trained for, FM's own number (AttributeHighlightType): 1 and 4 preferable, 2 and 5 key, 3 trained by the focus
-internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; public int Mark; public bool Key => Mark is 2 or 5; public bool Prefers => Mark is 1 or 4; }
+internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; public int Mark, Oop;      // FM's marks for the role trained for with the ball, and for the one without it: 1 and 4 preferable, 2 and 5 key, 3 focus
+    public bool Key(bool oop) => (oop ? Oop : Mark) is 2 or 5; public bool Prefers(bool oop) => (oop ? Oop : Mark) is 1 or 4; }
+
+// A trait FM lets a player start on: where it stands in FM's groups, why it would suit him (our reading; "" where it isn't recommended), and how well
+internal sealed class TrainTrait { public string Name = "", Group = "", Why = ""; public int Score; public object Data; }
 
 internal sealed class TrainGroup
 {
-    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Ids = { "", "", "" };      // Ids: theirs, as in Kin
+    public string Name = "", Id = ""; public object Src, IdValue; public Named[] Who = { new(), new(), new() }; public string[] Ids = { "", "", "" }; public bool Draft;      // Ids: theirs, as in Kin. Draft: only on the page, FM has no such group
 }
 
 internal sealed class TrainLevel { public int No = -1; public string Name = ""; public object Value; }
@@ -109,8 +114,11 @@ internal sealed class TrainFacts
 internal sealed class TrainLook
 {
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
-    public int Month = -1, Undo, Turn, Files = -1;      // Turn: another one, and the list of players goes to the one chosen; Files: schedule files in the folder FM loads them from, -1 not known
+    public int Month = -1, Undo, Turn, Still = -1, Files = -1; public int Turns => Turn == Still ? 0 : Turn;      // Turn: another one, and the list of players goes to the one chosen; Still: not for this one, it stands where it was left (PagePlaces); Files: schedule files in the folder FM loads them from, -1 not known
+    public List<(string Group, string Name)> Came = new(); public string Word = "";      // the schedules FM has loaded from a file since the week's menu was last opened, and what is said of it
     public string Place = "", Only = ""; public bool Swayed;      // Mentoring: the place someone is being chosen for ("3:2"), which players are shown ("free", "young"); Swayed: the influence of those there are to choose from has been read
-    public bool AllAdvice, Sending; public string Sort = "", Filter = "";
+    public string Shown = ""; public string Traits = "";      // which group of traits is open on the Traits tab
+    public bool AllAdvice, Sending, Oop;      // Oop: the attributes lit are those of the role out of possession
+    public string Sort = "", Filter = "";
     public ColumnBook Cols = new(); public ColPick Pick = new(); public float Levels = 0, Rules = 740;      // which columns the lists show; the menu of them
 }

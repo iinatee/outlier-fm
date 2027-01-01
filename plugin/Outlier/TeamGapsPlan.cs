@@ -104,6 +104,11 @@ internal static class GapRule
 
 internal static class TeamGapsPlan
 {
+    // After 0.55.0: FM's page comes first. What is read ahead for the box are 240 asks, and while they went out Team Selection never counted as filled: it stood out of sight to the last moment it
+    // may, 0.2 s longer. opening: it isn't there yet; since: FM opened it so long ago
+    internal const float Lets = 1.5f;
+    internal static bool Starts(bool opening, float since) => !opening || since >= Lets;
+
     internal const float BoxW = 1040, HeadH = 46, RowH = 66, FootH = 66;
     private const float ListAt = 134, Side = 18, ChipW = 58, FaceA = 92, NameA = 143, Arrow = 384, FaceB = 426, NameB = 477, StarsAt = 757, TickAt = 884, ButtonW = 104, Right = BoxW - 2 - Side;
     internal static float High(int rows, float h) => ListAt + Math.Min(rows * RowH, (float)Math.Floor((h - 60 - ListAt - FootH) / RowH) * RowH) + FootH;

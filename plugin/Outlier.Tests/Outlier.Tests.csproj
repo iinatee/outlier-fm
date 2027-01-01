@@ -24,7 +24,11 @@
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
     <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
-    <Compile Include="../Outlier/EveryoneRule.cs" Link="Plugin/EveryoneRule.cs" />
+    <Compile Include="../Outlier/GroupRule.cs" Link="Plugin/GroupRule.cs" />
+    <Compile Include="../Outlier/LastMatchMenPlan.cs" Link="Plugin/LastMatchMenPlan.cs" />
+    <Compile Include="../Outlier/SquadAreaPlan.cs" Link="Plugin/SquadAreaPlan.cs" />
+    <Compile Include="../../tools/club-preview/MatchMen.cs" Link="Preview/MatchMen.cs" />
+    <Compile Include="../../tools/club-preview/SquadAreas.cs" Link="Preview/SquadAreas.cs" />
     <Compile Include="../Outlier/HiddenRule.cs;../Outlier/PlayerMemory.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
     <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />
@@ -50,6 +54,7 @@
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
     <Compile Include="../Outlier/FaceSharp.cs" Link="Plugin/FaceSharp.cs" />
+    <Compile Include="../Outlier/PitchFrameRule.cs" Link="Plugin/PitchFrameRule.cs" />
     <Compile Include="../Outlier/PlaceRule.cs" Link="Plugin/PlaceRule.cs" />
     <Compile Include="../Outlier/TacticStarsRule.cs" Link="Plugin/TacticStarsRule.cs" />
     <Compile Include="../Outlier/NameSpots.cs" Link="Plugin/NameSpots.cs" />
@@ -90,6 +95,7 @@
     <Compile Include="../Outlier/GlideRule.cs" Link="Plugin/GlideRule.cs" />
     <Compile Include="../Outlier/NewsSiteRule.cs" Link="Plugin/NewsSiteRule.cs" />
     <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
+    <Compile Include="../Outlier/PagePlacesRule.cs" Link="Plugin/PagePlacesRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
@@ -160,7 +166,7 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
-    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
+    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />

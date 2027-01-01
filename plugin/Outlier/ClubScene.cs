@@ -12,6 +12,8 @@ namespace Outlier;
 //
 // Every place and size is given, nothing flows: FM's layout has no text to measure and no sizes to work out, and a late answer
 // changes one tile, not the page.
+internal readonly record struct Grip(string Key, string Name, float X, float W, string Do, bool Stays);      // a column's heading; Stays: it can't be taken; Do: what a press without a move does
+
 internal sealed class Bx
 {
     // The tile that key's lies right under: the next one of the page's own order (from the lowest up) that is up. null: none, it is the topmost, or not one of the page's
@@ -43,8 +45,14 @@ internal sealed class Bx
     // What the right mouse button does: Do's words with the place in the page after them ("cols:open:812:64"). AltAt: only where it says so, in the tile's own units; elsewhere the press goes on
     // to what lies there, so that FM's own menu on a player's name stays. Only on a tile
     public string Alt; public Func<float, float, bool> AltAt;
+    // Where a tile's columns have their headings, to be taken by the mouse and put somewhere else (ColumnDrag); GripY and GripH: the band they stand in
+    public List<Grip> Grips; public float GripY, GripH;
+    // A tile, and the rows of its list, whose boxes stay as they are when only some of them changed: those that moved are moved, and only new ones are made (BxMend; a player's row has six of FM's
+    // own buttons, and a column more had all hundred and fifty of them made and bound again). Not with Live, Fade or a pizza in it
+    public bool Mends, Apart; public object Made, Part;      // ClubView's: Apart: a part of its own; Made: the element; Part: what goes with it
     public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
+    public bool Solid;                         // a press on it doesn't reach what lies under it: a card over the page that can be pressed
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
@@ -72,10 +80,12 @@ internal sealed class Bx
 
     internal Bx About(string glow, string of) { Glow = glow; Of = From = of; return this; }
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+    internal Bx With(Bx b) { Add(b); return this; }
     // The whole of it k times as large. In a match FM has another scale (1.063 dots to a unit where the menus have 1.524: his log of 0.17, 23 Dec
     // 2026), so a page laid out for the menus' units would be small print there. Outlines stay one unit wide.
     internal Bx Zoom(float k)
     {
+        GripY *= k; GripH *= k; if (Grips != null) Grips = Grips.ConvertAll(g => g with { X = g.X * k, W = g.W * k });
         if (k == 1) return this;
         X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k; To *= k;
         if (Draw is { } d) Draw = p => d(new Lens(p, k));

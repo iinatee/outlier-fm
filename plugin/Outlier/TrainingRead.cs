@@ -10,13 +10,13 @@ namespace Outlier;
 // schedules, the advice for a week, the players, each player's progress, one player's detail, the mentoring groups, the intensities and the coaches. A part is asked for when a page
 // that shows it is open (Want), once more after a Continue, and once more after a press changed it (Again): FM works an answer out once for as long as an ask is open, so a part that
 // has been read is let go, and read anew with new asks. The first time a page fills as FM answers; later the old stands until all of the new is there.
-internal static class TrainingRead
+internal static partial class TrainingRead
 {
     private sealed class Part
     {
         public string Key = ""; public ClubAsk A; public Action Put; public Func<bool> More, Waits;      // More: what is asked once the first of it is in; true: something was
         // Waits: something of it that FM gives late, and isn't waited for as a rule, is plainly still to come
-        public float At; public bool Live; public int Seen = -1, Asked;
+        public float At, Cap = TrainingRead.Cap; public bool Live; public int Seen = -1, Asked;
     }
 
     internal static TrainFacts F = new();
@@ -93,9 +93,11 @@ internal static class TrainingRead
             case "men": Men(p); return true;
             case "report": return Report(p, of);
             case "detail": return Detail(p, of);
+            case "traits": return Traits(p, of);
             case "groups": Groups(p); return true;
             case "kin": AllKin(p); return true;
             case "sway": return Sways(p, of);
+            case "pull": return Pulls(p);
             case "levels": Levels(p); return true;
             case "coaches": Coaches(p); return true;
         }
@@ -110,10 +112,10 @@ internal static class TrainingRead
         {
             if (!p.A.Empty) p.A.Pump(until);
             if (p.Live && p.A.Version != p.Seen) { p.Seen = p.A.Version; p.Put?.Invoke(); Version++; }
-            if (!p.A.Settled(now, p.A.Version > 0 && now - p.At > Shorter, Cap)) continue;
+            if (!p.A.Settled(now, p.A.Version > 0 && now - p.At > Shorter, p.Cap)) continue;
             if (p.More != null) { var more = p.More; p.More = null; if (more()) continue; }
             if (p.Waits != null && now - p.At < LateWait && p.Waits()) continue;
-            p.Put?.Invoke(); if (p.Key.StartsWith("month:")) { Hush(p.Key); p.Seen = p.A.Version; Late.Add((p, now + LateFor)); } else p.A.End(); Open.Remove(p.Key); bool first = !In(p.Key); ReadAt[p.Key] = now; Version++;
+            p.Put?.Invoke(); if (p.Key.StartsWith("month:") || p.Cap < Cap) { Hush(p.Key); p.Seen = p.A.Version; Late.Add((p, now + LateFor)); } else p.A.End(); Open.Remove(p.Key); bool first = !In(p.Key); ReadAt[p.Key] = now; Version++;
             if (first && Said.Add(p.Key.Split(':')[0])) Note($"{p.Key.Split(':')[0]} read in {(now - p.At) * 1000:0} ms, {p.A.Count} asks{(p.A.AllIn ? "" : ", unanswered: " + p.A.Missing)}");
         }
     }
@@ -358,6 +360,7 @@ internal static class TrainingRead
                 m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue; if (!m.Nation.Is && was.Nation.Is) m.Nation = was.Nation;
                 if (!m.ReportIn && was.ReportIn) { m.Changes = was.Changes; m.Line = was.Line; m.Summary = was.Summary; m.Report = was.Report; m.ReportIn = true; }
                 if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.Tells = was.Tells; m.Trait = was.Trait; m.Traits = was.Traits; m.Foot = was.Foot; m.FootCan = was.FootCan; m.DetailIn = true; }
+                if (!m.OffersIn && was.OffersIn) { m.Offers = was.Offers; m.Drops = was.Drops; m.Stop = was.Stop; m.TraitsAct = was.TraitsAct; m.OffersIn = true; }
             }
             F.Men = men; F.MenIn |= men.Count > 0 || p.More == null && a.AllIn; Mentors();
         };
@@ -409,7 +412,7 @@ internal static class TrainingRead
     private static readonly List<(float At, string Id)> _later = new();
     internal static void Later(float now)
     {
-        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); _watched = null;
+        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); if (In("traits:" + id)) Old.Add("traits:" + id); _watched = null;
     }
     private static bool Before(string which, string s)
     {
@@ -469,6 +472,8 @@ internal static class TrainingRead
 
     // The one looked at on Individual Training
     private static readonly string[] Groups_ = { "Goalkeeping", "TechnicalGoalkeeping", "Technical", "Mental", "Physical", "SetPieces" };
+    private sealed class Role { public TypedValue Value; public string Name = ""; public bool With, Known; }
+    private static int _lit;
     private static bool Detail(Part p, string id)
     {
         if (ManOf(id) is not { Src: TypedValue src }) return false; var a = p.A; a.At = At(); var all = Groups_.Select(g => new TrainAttrs { Name = g switch { "TechnicalGoalkeeping" => "Technical", "SetPieces" => "Set Pieces", _ => g } }).ToArray(); var pros = new List<string>(); var cons = new List<string>(); string words = "", glad = ""; bool keeper = false;
@@ -487,6 +492,19 @@ internal static class TrainingRead
                 }, true, at, 24);
             }
         }
+        // what is lit for the role out of possession: the same lists, asked with that role. FM's progress report offers both kinds of roles in one list (AvailableRolesDropdown), and the one
+        // trained is found there by its name; where it isn't, FM is given the role as the training page holds it
+        var roles = new List<Role>(); TypedValue own = null; string ownName = ""; var lit = new Dictionary<string, int>();
+        a.List(src, "PlayerTraining.AvailableRolesDropdown", rows => { roles.Clear(); foreach (var r in rows) { var x = new Role(); roles.Add(x); a.Ask(r, "PropertyValue", v => x.Value = Fm.Rewrap(v), false); a.Text(r, "PropertyValue.TacticsRoleName", s => x.Name = s, false); a.Ask(r, "PropertyValue.IsInPossession", v => { x.Known = true; x.With = ClubAsk.Yes(v); }, false); } }, false, most: 80);
+        a.Ask(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole", v => { if (v.Get() != null) own = Fm.Rewrap(v); }, false); a.Text(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole.Name", s => ownName = s, false);
+        p.More = () =>
+        {
+            var at0 = roles.Find(r => r.Known && !r.With && r.Value != null && r.Name != "" && string.Equals(r.Name, ownName, StringComparison.OrdinalIgnoreCase)); var role = at0?.Value ?? own;
+            if (_lit++ < 6) Out.Line($"training: the role out of possession: {(at0 != null ? "found among" : own != null ? "as the page holds it, not among" : "none, with")} {roles.Count} roles, {roles.Count(r => r.Known && !r.With)} of them without the ball");
+            if (role == null) return false; var at = At(("rolemask", role)); var groups = Groups_.Where((g, i) => all[i].All.Count > 0).ToList(); if (groups.Count == 0) return false;
+            foreach (var g in groups) a.List(src, "Attributes" + g, rows => { foreach (var r in rows) { string n = ""; int mark = -1; void Set() { if (n != "" && mark >= 0) lit[n] = mark; } a.Text(r, "AttributeTypeInfo.Name", s => { n = s; Set(); }, false, at); a.Num(r, "AttributeTypeInfo.AttributeHighlightCategory", v => { mark = v is >= 0 and <= 5 ? (int)v : 0; Set(); }, false, at); } }, false, at, 24);
+            return true;
+        };
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() != null) Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
         var traits = new List<string>(); string trait = ""; double no = double.NaN; bool foot = false, can = true; const string pt = "PlayerTraining.";
@@ -494,9 +512,10 @@ internal static class TrainingRead
         a.List(src, "PlayerTraits", rows => { traits.Clear(); foreach (var r in rows) a.Text(r, "Text", s => { if (s != "" && !traits.Contains(s)) traits.Add(s); }, false); }, false, most: 24);
         p.Put = () =>
         {
-            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = no < 0 ? "" : trait; m.Traits = traits; m.Foot = foot; m.FootCan = can;
+            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = Taught(id, no < 0 ? "" : trait); m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
-            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words;
+            foreach (var x in use.SelectMany(g => g.All)) x.Oop = lit.GetValueOrDefault(x.Name);
+            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words; if (m.OffersIn) TraitRule.Suggest(m.Offers, m);
         };
         return true;
     }
@@ -519,18 +538,18 @@ internal static class TrainingRead
                 a.List(r, "Players", ones => { for (int i = 0; i < ones.Count && i < 3; i++) if (!who.ContainsKey(i)) { var m = who[i] = new MentorMan { Src = Fm.Rewrap(ones[i]) }; a.Named(ones[i], "", m.P); Kin(a, ones[i], m); a.Text(ones[i], "PositionCombinedString", s => m.Position = s, false); a.Num(ones[i], "Age", n => m.Age = n, false); } }, most: 3);
             }
         }, most: 40);
-        // how much each influences each of the others, once it is known who they are
-        bool Sways() { bool any = false; foreach (var (_, who) in all) foreach (var (i, m) in who) foreach (var (k, o) in who) if (i != k && m.No != null && o.No != null) { any = true; Sway(a, m, o); } return any; } p.More = Sways;
         p.Put = () =>
         {
             foreach (var (g, who) in all) foreach (var (i, m) in who) if (m.P.Is) { g.Who[i] = m.P; Keep(g.Ids[i] = Id(m.P), m); }
-            F.Groups = all.Select(q => q.G).Where(g => g.Who.Any(w => w.Is)).ToList(); F.GroupsIn |= all.Count > 0 || a.AllIn; MentorWrite.Read(F); Mentors();
+            // (a group without players stays: it takes one of FM's five places, and can be filled or deleted. Where FM has not said who is in one, what was known of it stands)
+            if (!a.AllIn) foreach (var (g, _) in all) if (g.Ids.All(s => s == "") && MentorWrite.Was(g.Id) is { } was) { g.Who = was.Who; g.Ids = was.Ids; }
+            F.Groups = all.Select(q => q.G).Where(g => g.Id != "").ToList(); F.GroupsIn |= all.Count > 0 || a.AllIn; MentorWrite.Read(F); Mentors();
         };
     }
     // What FM says of a player as a mentor
     private static void Kin(ClubAsk a, TypedValue r, MentorMan m)
     {
-        a.Text(r, "Personality", s => m.Nature = s, false); a.Text(r, "HierarchyInfluenceCategoryString", s => m.Standing = s, false); a.Num(r, "HierarchyInfluenceCategory", n => m.Weight = Math.Clamp((int)n, 0, 3), false); a.Ask(r, "UniqueId", v => m.No ??= Fm.Rewrap(v));
+        a.Text(r, "Personality", s => m.Nature = s); a.Text(r, "HierarchyInfluenceCategoryString", s => m.Standing = s); a.Num(r, "HierarchyInfluenceCategory", n => m.Weight = Math.Clamp((int)n, 0, 3)); a.Ask(r, "UniqueId", v => m.No ??= Fm.Rewrap(v));
     }
     private static void Keep(string id, MentorMan m)
     {
@@ -541,12 +560,12 @@ internal static class TrainingRead
     private static void Sway(ClubAsk a, MentorMan from, MentorMan on) => a.Num(Team, Tt + "MentoringGroupRelationshipScore", n =>
     {
         int k = (int)Math.Clamp(n, 0, 3); F.Sway[(Id(from.P), Id(on.P))] = k; if (_sways++ < 12) Note($"influence of one ({from.Standing}, {from.Age:0}) on another ({on.Standing}, {on.Age:0}): {k}");
-    }, false, At(("mentoringgroupplayeroneid", from.No as TypedValue), ("mentoringgroupplayertwoid", on.No as TypedValue)));
+    }, true, At(("mentoringgroupplayeroneid", from.No as TypedValue), ("mentoringgroupplayertwoid", on.No as TypedValue)));
 
     // The same of everyone in training
     private static void AllKin(Part p)
     {
-        var a = p.A; a.At = At(); var all = new List<(string Id, MentorMan M)>(); foreach (var q in F.Men) if (q.Src is TypedValue src) { var m = new MentorMan { P = q.P, Src = Fm.Rewrap(src), Position = q.Position, Age = q.Age }; all.Add((q.Id, m)); Kin(a, src, m); }
+        var a = p.A; a.At = At(); var all = new List<(string Id, MentorMan M)>(); foreach (var q in F.Men) if (q.Src is TypedValue src) { var m = new MentorMan { P = q.P, Src = Fm.Rewrap(src), Position = q.Position, Age = q.Age }; all.Add((q.Id, m)); Kin(a, src, m); } p.Cap = 2.5f;
         p.Put = () => { foreach (var (id, m) in all) Keep(id, m); };
     }
     // How everyone would do beside those already in a group: both ways
@@ -554,7 +573,13 @@ internal static class TrainingRead
     {
         var others = of.Split('\t').Select(id => F.Kin.TryGetValue(id, out var m) ? m : null).Where(m => m?.No != null).ToList(); if (others.Count == 0) return false; var a = p.A; a.At = At(); int n = 0;
         foreach (var q in F.Men) if (F.Kin.TryGetValue(q.Id, out var m) && m.No != null) foreach (var o in others) if (o != m && Id(o.P) != q.Id) { n += 2; Sway(a, m, o); Sway(a, o, m); }
-        if (n == 0) return false; float from = Time.realtimeSinceStartup; p.Waits = () => Time.realtimeSinceStartup - from < 1f && F.Men.Any(q => !others.Any(o => Id(o.P) == q.Id) && !F.Sway.ContainsKey((q.Id, Id(others[0].P)))); return true;
+        p.Cap = 1.2f; return n > 0;
+    }
+    // How much each influences each of the others in their own group, both ways; what was known is asked again with it
+    private static bool Pulls(Part p)
+    {
+        var a = p.A; a.At = At(); int n = 0; MentorMan Of(string id) => id != "" && F.Kin.TryGetValue(id, out var m) && m.No != null ? m : null;
+        foreach (var g in F.Groups) foreach (string x in g.Ids) foreach (string y in g.Ids) if (x != y && Of(x) is { } from && Of(y) is { } on) { n++; Sway(a, from, on); } p.Cap = 1.2f; return n > 0;
     }
     private static void Mentors() { foreach (var m in F.Men) m.Mentor = F.Groups.Find(g => g.Ids.Contains(m.Id) || g.Who.Any(w => w.Is && w.Name == m.P.Name))?.Name ?? ""; }
 

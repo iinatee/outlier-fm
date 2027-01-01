@@ -14,6 +14,144 @@ The owner on 0.55.0. Plugin only, no new hook.
 - Drawn only, not built: the team talk in a dressing room (`tools/club-preview/TalkRooms.cs`).
 - Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: Columns moved by dragging, ready-made sets, a Reset button and no stutter (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets throughout. All columns should be slightly highlighted and show a hover cursor when actionable.", "Need a reset button." and "List stutters when adding columns." Plugin only, no new hook. In every list with columns of one's own: Individual Training, Development, Intensity, Targets, Scouting reports, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table and the teams in Competition Analytics.
+
+- **Drag a heading** and let it go between two others: its name goes with the mouse and a line shows where it will land. A press without a move sorts, as before (now on letting go). The name or team column stays where it is, except in the lists where something may stand before it (`ColumnDrag`).
+- **Each heading has a ground of its own**, a little lighter than the page, brighter under the mouse and with the hand. Its tip says whether it sorts and moves.
+- **Ready-made sets**, the first group of the menu, which "Columns" now opens on: season so far, fitness, contract and value, ability, attributes for five kinds of player, stats for four; results, form, expected goals, per game and defence for a league table; a set per tab and a mixed one for the teams. As many columns as there is room for, the most telling first (`ColumnSets`).
+- **Reset** beside "Columns" while a list isn't as it comes. The menu's own says "Reset columns".
+- **The stutter**: a new column made the whole list again, and with it about 150 of FM's own buttons (praise, focus, roles), once for the column and again for each answer. The three Training lists now keep what is up: what moved is moved, and only the new cells are made (`BxMend`, `ClubViewMend`). If anything but that is other, the list is made as before.
+- Log: "columns:". Tests: `BxMendTests`, `ColumnTests`. Back to the standard columns everywhere: delete `BepInEx/config/outlier-columns.txt`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Talks in a window are there at once when clicked through quickly (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, on clicking quickly through talks: "Stuttery and make you feel like the game is going to crash". Second time (28 Dec, 23:34). Plugin only, no new hook.
+
+- **The cause in the logs of 0.53 to 0.55: a wait of Outlier's own.** A talk's words were ready about 55 ms after FM opened its window, and then the window stood unseen until FM's own opening movement was over: 250 ms, in 39 talks of 39, and a fade of 160 ms after that. Presses in that time were dropped. Only an agent's second window, which goes on in the first, was there in 70 ms.
+- **Now the window lies over everything as soon as it is made**, fades in over 100 ms and can be pressed at once. It goes into FM's panel when that stands (`MatchDay.Loosed`, `Lands`). A press before then is passed on to FM once its window has stopped. A window left to FM comes as before.
+- **Kept pages go later.** A talk makes FM say that something has changed, and the kept Squad or Tactics page was then taken apart, 28 to 42 ms in one frame, often as the talk left. Not while a talk in a window is open, or within 0.6 s of it.
+- **What is left is FM's**: a frame of 83 to 161 ms after about half of the answers in player talks (17 of 33 in the three logs), with none of Outlier's code in it. What FM does then isn't in the log. The next log has each frame of such a moment, and how many pages were kept: "frames after the answer", "frames as it leaves".
+- Tests: `PressRoomTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Last Match's Player Statistics as a page of its own, and the squad by area in Key Findings (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, of FM's table under Last Match: "Wildly unhelpful screen", and of the Data Hub: "I want a truer, more expansive and intricate analysis throughout." Both drawings of 1 Jan, 16:05: "Build both as drawn". Skin (one name in a template) and plugin, no new hook.
+
+- **Last Match > Player Statistics**: who led the team in six things; everybody who played, by part of the team, with each figure of the match over a bar and a white mark at what they usually have in as many minutes this season; who wasn't used; and one player in full beside what is usual for them and the median of their part of the team in the league. A press on a row chooses the player, the names of the two teams switch between them.
+- **What the colours mean**: how the figure would rank over a season among the league's players of the same part. Nobody is ranked on less than 30 minutes, nothing is called usual on less than 180 minutes of the season, and a team outside the league has neither, and the page says so.
+- The players' figures are asked of the match once, as its report asks for them, while Key Findings is being looked at. Without them, without room or after a fault FM's table stands there.
+- **Key Findings > Squad data by area**: how every player stands in each area of the data score among the league's defenders, midfielders, attackers or goalkeepers, and beside it every figure behind the player who is pressed, with all those players as dots and the median. "Key figures" beside it is the table as it was. The headings stay in view while the list scrolls, and the player comes up at the height that was pressed.
+- The data score stays by exact position, whatever the measures are set to.
+- NOT PROVEN: how high FM makes the players' tab once its tables are put away (the log gives the page's size), and that FM's `DistanceRanPer90` is in kilometres as `DistanceRan` is.
+- Code: `LastMatchMen`, `LastMatchMenPlan`, `LastMatch.Men`, `builder/lastmatch.py` (#olr-lm-men); `SquadArea`, `SquadAreaPlan`, `KeyFindings.ByArea`. Off with `[Views] LastMatchPlayers`. Log: "lastmatchmen:", "squadarea:". Tests: `LastMatchMenTests`, `test_lastmatch.py`; pictures: `tools/club-preview` ("men", "area"). The code before it: c6c46f2d.
+
+## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
+
+- **Four parts of the team**: goalkeepers; defenders (centre-backs, full-backs, wing-backs); midfielders (holding, central, attacking); attackers (wingers, strikers). They are FM's own: the numbers of dots in its graphs fit these and no other split (82 defenders, 65 midfielders, 62 attackers, beside 84, 69 and 61 in Outlier's read).
+- **Player Analytics** has FM's own dots again, which are just these players ("TACKLING - MIDFIELDERS"). They are there at once, with nothing to wait for.
+- **Why 0.55's figures differed from FM's** (tackles attempted 1.22 for 1.5, headers 6.77 for 8.12, possession lost 10.72 for 12.19): FM's graphs count the league's games, Outlier's read counts all competitions. All of one player's FM figures are whole numbers of actions in 421 minutes, all of Outlier's in 781. With FM's dots they are FM's figures again.
+- **Key Findings**: the players' pizzas, and the squad table's percentiles, strengths and weaknesses, are among the player's part of the team, and the lines over them say so. These figures are still of all competitions. Which measures a row shows and the data score still follow the exact position.
+- The log line of a finding's figures ("FM's/ours") had ours on both sides; now FM's are kept before ours take their place.
+- Code: `GroupRule` (the parts), `GroupPeers` (the pool), `KeyFindings`. `Everyone` and `EveryoneRule` are gone. Log: "grouppeers:". Tests: `GroupRuleTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Mentoring takes players again, and leaves nothing behind (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, 15:45: "Doesn't work, it lets you initially add a player, but then removes them. Then the screen reverts to FM's." Plugin only, no new hook.
+
+- **Why FM refused.** FM's editor can only be confirmed with exactly three players (its Confirm asks for a count of 3). Outlier told FM of a group as soon as it had one. Now a group stays on the page, marked "Not in FM yet", until the third player is in, and only then is FM told. A player taken out of a full group ends that group in FM; the other two stay on the page. What isn't full is gone when the save is loaded anew.
+- **The empty groups left behind.** Each of the three tries had FM make a group, and nothing deleted it. Outlier also left out groups without players, so it gave the same name again and counted them out of the five. They are shown now, can be filled and have Delete. Where FM doesn't take a change, everything is put back as it was before the press: a group made for it is deleted, one that had to go first is made again.
+- **"-" for every influence, and no personality outside the groups.** They were asked for but not waited for, and the asks were taken back in the same frame. They are waited for now (influence at most 1.2 s), and what comes later is taken too.
+- The players are sent as FM's own list for the group gives them, where it has them. Groups that go do so first, and are seen to be gone before their players are used again.
+- NOT PROVEN: that FM takes a full group this way, and which of two players the influence speaks of.
+- Code: `MentorRule.ForFm`, `Drafts`, `With`, `Steps`; `MentorWrite`; `TrainingRead.Pulls`, `Sways`, `AllKin`. Log: "mentoring:". Tests: `MentorTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: A data score for everyone found, on Targets and Scouting (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "data scores seem bugged still - some just aren't showing". Plugin only, no new hook.
+
+- **Cause.** A player found by the scouts, a focus or the shortlist had a score only if the Player Database list had read that league in this session, or after a click on him or her. In the owner's log 51 players were found and 16 of them came from the data list; the others had a dash until they were clicked.
+- **Everyone found is read now**, league by league, the league of the chosen player first. Before the pages are opened this runs in quiet moments, a millisecond a frame; while one of them is on the screen as much as for a hover card. A score stays on the page until a newer one is there, also after a Continue.
+- **No empty place without a reason.** Under 300 league minutes there is no score, as on every screen of Outlier's; the minutes played stand there instead ("140 min"), and the mouse says why. Three dots: the league is being read. A dash: FM has no match figures.
+- **Scouting's reports have the data score** among their standard columns. At the least width the other columns give way for it.
+- A list on the screen doesn't change its order while scores come in; it is put in order once the page is left.
+- `OtherLeagues` has a second pace: a league nobody on the screen waits for is read in quiet moments only.
+- Code: `RecruitScores`, `RecruitRule.ScoreCell` and `NextLeague`, `RecruitPages.Scores`, `OtherLeagues.For(seen)`. Log: "recruit: data scores of". Off with `[Views] Recruitment`. Tests: `RecruitRuleTests`, `ColumnTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Player pictures on the Tactics pitch: a larger circle, or a rectangle (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Better. The circle framing the player could be slightly larger and an option to change it to a rectangle to fit this commonly used style", with a picture of 250 x 250 whose player stands on a light card of 179 x 222 with round corners and nothing round it. In a circle the card's edges show inside the frame. Gameworld bundle and plugin, no new hook.
+
+- **The circle** is 38 wide instead of 34 (`pitch.py`), which is all FM's rows allow: it starts where the box of the row above ends. The pencil, the card and the injury mark stay where they were; the mark out of ten in a match is 1 further right.
+- **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
+- The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
+
+## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
+
+The owner's test of 0.55.0. Plugin only, no new hook.
+
+"I noticed that the tactics screen in particular bugged when loading a team that had been changed prior to a match in the 'team selection screen'."
+
+- **It was Outlier's picture of Tactics.** A page that was open before comes with the picture of how it was left, until FM has made it anew. For Tactics that was the line-up from before Team Selection and the match: in the log of 31 December it stood for 0.71 s after one match and for 1.06 s after three, with the new players on the way under it and no click going through. Only News' pictures went with the days. Now a picture of Tactics goes with each Continue, and where the team may have been changed: Team Selection was open, a match was played, or something let go of a kept Tactics (`PagePictureRule.Old`, `PagePicture.Changed`). One of Squad goes with Team Selection and a match, as it says who is picked. The page before stays until the new one is whole then, as for a page never seen.
+- **Players no longer slide as the page opens.** FM lays the pitch out two or three times on its way, and the markers glided from one to the other, by 2 to 6 dots. They glide where a role is changed, or where somebody comes, goes or is moved on a pitch that stays as it is (`PlaceRule.Glides`).
+- **Team Selection is there about 0.2 s sooner.** What Outlier reads ahead for its box of weak spots, 240 questions to FM, went out while FM filled the page, which so never counted as full and stood out of sight to the last moment it may (0.87 and 0.96 s in the log). They wait for the page now, 1.5 s at most (`TeamGapsPlan.Starts`).
+
+"Works, but it should bring you back to the same place in the list - outlier screens should do this throughout."
+
+- **Individual Training** went to the chosen player at every visit, over the place that had just been put back. It does now only for a player it is opened for, and where it isn't known how it was left (`TrainingPages.Stands`).
+- **Every other list, Outlier's and FM's** (`PagePlaces`): how a page is left is noted as the next one is asked for, under FM's number for that visit, which Back keeps, and under what the page is about. The page that comes, by Back, the list on the left, a tab or a link, is put back before it is seen. Then it is looked after until somebody scrolls or presses something, 12 s at most, for lists that are made again as more is read. Before, that was done only where a picture of the page was kept, and with what the picture knew: not for pages of which it can't be told what they are about, and from before the last scrolling where a tooltip lay over the page.
+- News and the fixtures start at the top again once the game has gone on, and Messages always does: what is new is there. A page that is opened for something in it goes to that.
+- A list of Outlier's needs nothing for this but to be a ScrollView with the same name at each visit.
+- `[Views] ListPlaces` switches it off. Log: "places:". Tests: `PagePlacesRuleTests`, `PagePictureTests`, `PlaceRuleTests`, `TeamGapsTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: The staff pop-up can be looked at for another role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, where the pop-up with every attribute works: "You should be able to change the staff role the attributes are highlighted for". Every staff pop-up, both shapes, no new hook.
+
+- **Press a job in the list** and the attributes that count for it are lit, in place of those for the job they have. Its row is lit and the heading says "Role: Chief Scout". The pop-up stays while the mouse is on it. Opened again it starts with their own job.
+- **Four buttons over the list**, Managerial, Coaching, Scouting and Medical, so all 19 jobs can be reached. Until now only one kind stood there. The card keeps its size; each line of the career is 4 units less high for it.
+- **On every FM screen** (`builder/staffpopup.py`) it is FM's own choice, which its card had and ours had left out: the table writes the row pressed to `selectedstaff`. That name now belongs to the whole card and is nothing until a row is pressed, and the lists of attributes stand twice, by `person.ContextJob.JobType` and by `selectedstaff.JobType`; FM makes only the one that shows. The buttons are those of FM's page of a member of staff. `perf_budget.REPLACES` goes from 100 to 135 for it.
+- **On Responsibilities and Staff offers** the card is the plugin's. It used to go as soon as the mouse left the icon. Now it stays on the way to it (up to a second, `TipRule.Reach`) and while the mouse is on it (`Tip.Stays`), and a press doesn't reach the page below (`Bx.Solid`). FM is asked once what counts for a role (`AttributeHighlightCategory` 2, with the role's `JobType` as `jobtype`) and that is kept. The list begins with the kind their own job is of.
+- To look at in FM: that nothing is lit wrongly when the pop-up of the next person is opened after a press, and that the plugin's card can be reached from the icon without going away.
+- Log: "staffcard: role". Tests: `test_staffpopup`, `StaffDutiesTests`, `TipRuleTests`. The code before it: d40dc0f.
+
+## 1 Jan 2027: The in-game editor's pages as one: every section in view, no lists of sections (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, with four pictures: "Ain't great. The screens feel really fragmented.", then "Build it as drawn" (`screens/ingame-editor/v2`). Templates and sheet only, no plugin code. In 21:9 and 16:9.
+
+- **Every section of a page is in view at once, as a card**: no list of sections at the left and no second row of buttons. FM has no template for that, so three stand over ones it doesn't use (`PAGE`, `SECTION`, `CARD` in `ingameeditor.py`). A page longer than the screen scrolls.
+- **One strip at the top**: face or badge, name and the page's tabs beside each other. The quick actions are a card at the right.
+- **Fields stand in three columns**, a record of up to four in one. FM counts them. How far a number may go is "0 to 20" in place of "Between 0 and 20."
+- **A list has Add and Clear beside its name**, and the fields of the chosen line under it. The chosen line is lit in place of a circle before it. An empty one says "None yet". Each keeps its own choice, as `selectedfield` is a name of the list's own in FM too.
+- **Attributes**: key, hidden and positions or roles beside each other, traits, fitness, clubs and bans under them.
+- **Kits** stay one at a time: their names as tabs, the parts with large pictures, the style large, the fields in two columns.
+- **Mended**: colour fields were cut at the right (FM's 200 wide round our box of 250) and had a dark edge; the dots between the sections went with their list. Dropped: FM's "Select and change the value in the input box to edit the attribute", on every card of attributes.
+- Only FM shows: how long a page takes with all its sections made at once, what its sections hold, scrolling.
+- Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
+
+## 1 Jan 2027: The Traits tab fills its space: recommended traits, and every trait with one press (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can we make use of the empty space rather than the horrible actions pop up. I'd like a 'recommended traits' option.", and on the drawing: "Build it as drawn". Plugin only, no new hook.
+
+- **Recommended for the role**: up to four, each with the attributes it lives on. Which they are is Outlier's own reading (`TraitRule`), not FM's: the trait fits the training role in possession, those attributes are no weakness of the player, and it doesn't go against a trait already there. A tooltip says whose reading it is. It goes by the English names of roles and traits; in another language nothing is recommended, the rest works.
+- **Current traits**, each with "Unlearn", and **all traits** in FM's own groups, each with "Train". The one in training says "Learning" or "Unlearning", with "Stop" where FM offers that.
+- "Trait Training" above opens this tab, no menu of FM's. "Actions" stays for rest, reports and the like.
+- **How**: FM's action `PersonTrainingNewPreferredMove` is read with its entries, as FM's menu reads it, and the entry pressed is sent on with `PluginContextActionsModule.HandleActionEvent`. Entries FM has switched off have no button. Where FM gives none at all, FM's own list stands there.
+- Off with `[Views] Training`. Log: "training: traits:". Tests: `TraitTests`. The code before it: ef71096.
+
+## 1 Jan 2027: Training: import, one pop-up on praise, 8.80 apart from 8.00, attributes lit for either role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Nothing actually imports.", "Still two pop ups", "Should be a clearer difference between 8.00 and 8.8+", "The highlighted attributes should be the attributes relevant to the player's selected training role, adjustable between IP/OOP." Plugin only, no new hook.
+
+- **Import Schedule works in the week's menu.** FM's Load puts a schedule file straight among the club's own schedules and says nothing unless it fails. Outlier opened FM's page for a custom schedule first and waited there for a change that never shows. Now FM's window of files opens over the Overview; once it is gone the week's menu comes back, with the new schedule first and marked "New", or "No schedule was added". Files are found in FM's folder "schedules" only, not in "training".
+- **Praise and Criticise** have FM's own hover only. Outlier's is gone.
+- **Training ratings**: the steps start at 6.20, 6.50, 6.90, 7.30, 7.70, 8.00 and 8.80 (the last was 8.00), and the top two differ in lightness as well as colour, in every set of colours. Limits somebody set in Preferences stay; those that were only the old standard become the new.
+- **Lit attributes**: "IP" and "OOP" beside the tabs choose which training role they are lit for. FM is asked with the role out of possession as the `rolemask` as well.
+- Off with `[Views] Training`. Log: "training:". Tests: `TrainingTests`, `RatingsTests`, `PrefPlanTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
@@ -2375,3 +2513,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | The Continue pop-up shows the same stretch of days all through a holiday (the owner 29 Dec 2026, on a month's holiday with 0.52: "the fixtures clumped and them disappeared rather than showing a displaying a consistent frame of time"). NOT YET SEEN IN GAME. FM keeps one card up for the whole holiday, so Outlier's panel stood for 126 s on one reading of twelve days. Past those only the days with a match of yours were known, and they were drawn side by side as if one followed the other; then they ran out. **Now** every look draws days in a row from today on, each match on its own day; a day FM hasn't told of yet shows its date and nothing else. **Read on:** once two of the days read are gone, the days, training, matches, table, news and injuries are read again under the panel, 1 ms a frame, and taken over in one step; the time, the messages and the results of the day stay. Four days more than are shown are read, so the row is full meanwhile. The league's lists of the best are left as they are until the game stops | `ContinuePlan.cs` (`From`, `Known`, `Take`), `ContinueCard.cs` (`Onward`) | the holiday played through in `ContinuePlanTests` for four looks (the old code fails it as the run's pictures showed); log "continue: 2 days on with the panel up: read again in .. ms"
 | A click on a result on a competition's pages opens its match (run of 0.52.0, 29 Dec 2026: on the Premier League's overview it did nothing; the results there had never been given a link). NOT YET SEEN IN GAME. The score is FM's own link to the match, as on Breaking News, where that was seen working on 28 Dec. It is lit under the mouse, and the names beside it go on opening the clubs. The same on a cup's overview (ties already played), a cup's rounds under Stages, the results beside a league's table and the Last match column. A press beside the figures is made on the link by its number 0.4 s after the mouse is let go, if nothing has opened by then. A score FM gives no link for is only read, as before. Log: "matchlink:" | `MatchLinkRule.cs`, `MatchLink.cs`, `CompSite.cs`, `CompTable.cs` | `MatchLinkTests` |
 | The news and the messages on the Continue pop-up move on during a holiday (0.53's run, 29 Dec 2026: both stood on the first day's for two weeks, the days above them moved on). NOT YET SEEN IN GAME. **Messages:** FM answers once for the messages since the last stop and doesn't say when more come in. They are asked for again as each day begins, and so are the day's results; the newest is shown, and takes the old one's place in one step. **News:** FM keeps its top story for weeks. What is less than two days old now goes first, in FM's order, then the rest by age. On a holiday the news that has come in since (HumanIncomingNews, as on FM's own card) is read with the days, every second day | `ContinuePlan.cs` (`Hours`, `Fresh`, `Newest`), `ContinueCard.cs` (`Messages`, `Come`, `Today`) | `ContinuePlanTests`; log "continue: 2 days on ..., n news came in, the first now .., n messages"
+| A holiday's news and messages on the Continue pop-up, and Home behind it (the owner on 0.55.0, 1 Jan 2027: "News doesn't update on the continue pop up or in background, continue pop up message count is wrong"). NOT YET SEEN IN GAME. The row above about this did not work in 0.55. **Messages:** "12 new messages" stood beside 93 unread in the page list. FM's own card, out of sight, holds the list of what came since the last stop open, and FM works a value out anew only once nobody has it open. The pop-up now says the page list's own number ("93 unread messages") and asks for the newest unread message by itself each time that number changes: let go, three frames, asked again. **News:** each of FM's lists read there stood still for the whole holiday. Two others that nothing on the screen holds open are tried as well, and the log gives the age of the first story of each. While FM has nothing of the last two days, your own results are the news ("Roda JC Kerkrade beat PSV Eindhoven 2 - 1"). **Home:** it was read before the holiday and again only after it. Now it is read again for each day the game moves on, a millisecond a frame, and FM's news tile, which stands still too, has the pop-up's news over it until the card is gone | `ContinueCard.cs`, `ContinuePlan.cs`, `ContinueMore.cs`, `HomeSite.cs`, `HomePlan.cs`, `Mail.cs` | `ContinuePlanTests`, `HomePlanTests`; log "continue: 2 days on ..., news top .., competition .., HumanTeamStories .., OtherStories ..", "continue: n unread: the newest is another one", "home: read n times while the game went on" |
+| A competition's colour can be seen on the days of the Continue pop-up (the owner on 0.55.0, 1 Jan 2027: "Competition colours are a little unclear"). NOT YET SEEN IN GAME. It was an edge four points wide in the competition's second colour, which for the Eredivisie was a dark purple on dark blue. Now the one of its two colours that is seen best is taken and made brighter where it has to be; the card is in a shade of it, the edge stands out on the card and the competition's name is in a light tone of it. The same in every look that shows matches | `ContinuePlan.cs`, `ContinueMore.cs`, `ClubInk.cs` | `ContinuePlanTests` |

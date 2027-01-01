@@ -20,27 +20,47 @@ public class MentorTests
         Assert.Equal("1:abc 2:de", Says(MentorRule.Put(Two(), 1, 2, "d", "new:1")));      // already in it
         var made = MentorRule.Put(Two(), 4, 0, "x", "new:1"); Assert.Equal("1:abc 2:de new:1:x", Says(made)); Assert.Equal("Mentoring Group 3", made[2].Name); Assert.Equal("2:1", MentorRule.Next(made, 2)); Assert.Equal("", MentorRule.Next(made, 0));
         Assert.Equal("1:ac 2:de", Says(MentorRule.Out(Two(), 0, 1))); Assert.Equal("2:de", Says(MentorRule.Drop(Two(), "1"))); Assert.Equal("1:abc", Says(MentorRule.Out(MentorRule.Out(Two(), 1, 0), 1, 0)));
+        // one that FM has without players stays, is counted, and is filled like any other
+        var left = new List<MentorSet> { G("1", "a", "b", "c"), G("2") }; Assert.Equal("1:axc 2:", Says(MentorRule.Put(left, 0, 1, "x", "n"))); Assert.Equal("1:abc 2:x", Says(MentorRule.Put(left, 1, 0, "x", "n"))); Assert.Equal("Mentoring Group 3", MentorRule.Put(left, 2, 0, "x", "n")[2].Name); Assert.False(MentorRule.Same(left, MentorRule.Drop(left, "2")));
         var five = Enumerable.Range(1, 5).Select(i => G(i.ToString(), "p" + i)).ToList(); Assert.Equal(5, MentorRule.Put(five, 5, 0, "x", "new:1").Count);
         Assert.Equal("1:abc 2:de", Says(Two()));
+    }
+
+    private static string Told(List<MentorSet> has, List<MentorSet> wants) => Says(MentorRule.Steps(has, MentorRule.ForFm(has, wants)));
+
+    // 0.55.0: FM was told of a group of one, refused it, and had an empty group left over each time
+    [Fact]
+    public void FM_is_only_told_of_groups_of_three()
+    {
+        var has = new List<MentorSet> { G("1", "a", "b", "c"), G("2") };
+        Assert.Equal("", Told(has, MentorRule.Put(has, 2, 0, "x", "new:1"))); Assert.Equal("", Told(has, MentorRule.Put(has, 1, 0, "x", "n"))); Assert.Equal("Set-2:xyz", Told(has, new() { G("1", "a", "b", "c"), G("2", "x", "y", "z") }));
+        Assert.Equal("Make-new:1:xyz", Told(has, new() { has[0], has[1], G("new:1", "x", "y", "z") })); Assert.Equal("Set-1:axc", Told(has, MentorRule.Put(has, 0, 1, "x", "n"))); Assert.Equal("Drop-2:", Told(has, MentorRule.Drop(has, "2")));
+        // one who is taken out leaves two, which FM can't have; as they are back at three the group is made anew
+        var two = MentorRule.Out(has, 0, 1); Assert.Equal("Drop-1:abc", Told(has, two)); var rest = MentorRule.ForFm(has, two); Assert.Equal("2:", Says(rest)); var drafts = MentorRule.Drafts(rest, two); Assert.Equal("1:ac", Says(drafts));
+        Assert.Equal("1:ac 2:", Says(MentorRule.With(rest, drafts, new() { "1", "2" }))); Assert.Equal("Make-1:acx", Told(rest, MentorRule.Put(two, 0, 2, "x", "n")));
+        // whoever FM has put into a full group is in no other
+        Assert.Equal("3:axy 1:c", Says(MentorRule.With(new() { G("3", "a", "x", "y") }, drafts, null)));
     }
 
     // FM has nobody in two groups: whoever goes to another one has left the first before
     [Fact]
     public void FM_is_told_in_an_order_in_which_nobody_is_in_two_groups()
     {
-        Assert.Empty(MentorRule.Steps(Two(), new() { G("2", "e", "d"), G("1", "c", "a", "b") })); Assert.Equal("Set-2:dex", Says(MentorRule.Steps(Two(), MentorRule.Put(Two(), 1, 2, "x", "n"))));
-        Assert.Equal("Set-1:bc Set-2:dea", Says(MentorRule.Steps(Two(), MentorRule.Put(Two(), 1, 2, "a", "n")))); Assert.Equal("Drop-1:abc Make-new:1:a", Says(MentorRule.Steps(new() { G("1", "a", "b", "c") }, new() { G("new:1", "a") })));
-        var all = new[] { "a", "b", "c", "d", "e", "f", "g" }; var any = new Random(7);
+        var all = "abcdefghijklmnopqr".Select(c => c.ToString()).ToArray(); var any = new Random(7);
         for (int i = 0; i < 3000; i++)
         {
-            List<MentorSet> Some(string more) { var left = all.OrderBy(_ => any.Next()).ToList(); var o = new List<MentorSet>(); foreach (string id in new[] { "1", "2", more }) { int n = any.Next(0, 4); var who = left.Take(n).ToList(); left.RemoveRange(0, who.Count); if (who.Count > 0) o.Add(G(id, who.ToArray())); } return o; }
-            var has = Some("3"); var wants = Some("new:1"); var now = has.ToDictionary(g => g.Id, g => g.Who.ToList());
-            foreach (var s in MentorRule.Steps(has, wants))
+            List<MentorSet> Some(bool fm, params string[] ids) { var left = all.OrderBy(_ => any.Next()).ToList(); var o = new List<MentorSet>(); foreach (string id in ids) { int n = any.Next(0, 5); if (n == 4) continue; if (fm && n < 3) n = 0; if (!fm && n == 0) continue; o.Add(G(id, left.Take(n).ToArray())); left.RemoveRange(0, n); } return o; }
+            var has = Some(true, "1", "2", "3", "4"); var wants = Some(false, "1", "2", "3", "new:1", "new:2"); var target = MentorRule.ForFm(has, wants); var now = has.ToDictionary(g => g.Id, g => g.Who.ToList());
+            foreach (var s in MentorRule.Steps(has, target))
             {
-                if (s.What == MentorRule.Do.Drop) Assert.True(now.Remove(s.To.Id)); else { Assert.Equal(s.What == MentorRule.Do.Make, !now.ContainsKey(s.To.Id)); now[s.To.Id] = s.To.Who.ToList(); }
-                var who = now.Values.SelectMany(w => w).ToList(); Assert.True(who.Count == who.Distinct().Count(), $"{Says(has)} to {Says(wants)}: {Says(MentorRule.Steps(has, wants))}"); Assert.InRange(now.Count, 0, MentorRule.Most);
+                if (s.What == MentorRule.Do.Drop) Assert.True(now.Remove(s.To.Id)); else { Assert.Equal(3, s.To.Who.Count); Assert.Equal(s.What == MentorRule.Do.Make, !now.ContainsKey(s.To.Id)); now[s.To.Id] = s.To.Who.ToList(); }
+                var who = now.Values.SelectMany(w => w).ToList(); Assert.True(who.Count == who.Distinct().Count(), $"{Says(has)} to {Says(wants)}"); Assert.InRange(now.Count, 0, MentorRule.Most);
             }
-            Assert.True(MentorRule.Same(wants, now.Select(g => new MentorSet { Id = g.Key, Who = g.Value }).ToList()));
+            var done = now.Select(g => new MentorSet { Id = g.Key, Who = g.Value }).ToList(); Assert.True(MentorRule.Same(target, done)); Assert.Empty(MentorRule.Steps(done, MentorRule.ForFm(done, wants)));
+            // and the page shows just what was wanted, with FM's empty ones
+            var page = MentorRule.With(done, MentorRule.Drafts(done, wants), wants.Select(w => w.Id).ToList()); static List<MentorSet> Sorted(IEnumerable<MentorSet> l) => l.Select(g => new MentorSet { Id = g.Id, Who = g.Who.OrderBy(s => s).ToList() }).ToList(); Assert.Equal(Says(Sorted(wants)), Says(Sorted(page.Where(g => g.Who.Count > 0))));
+            // put back: what was made for it goes, what was full is full again
+            var back = MentorRule.ForFm(done, has); foreach (var s in MentorRule.Steps(done, back)) Assert.True(s.What == MentorRule.Do.Drop || s.To.Who.Count == 3); Assert.True(back.All(b => has.Any(h => h.Id == b.Id)));
         }
     }
 

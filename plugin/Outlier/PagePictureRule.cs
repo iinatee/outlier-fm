@@ -208,6 +208,20 @@ internal sealed class PagePictureRule
     // Where the squares are along one side of the page
     public static int Spot(int i, int of, int length) => (int)((i + 0.5) / of * Math.Max(0, length - Side));
 
+    // ---- is it still right? -----------------------------------------------------------------------------------------------------------------
+
+    // After 0.55.0 (owner 1 Jan 2027: "I noticed that the tactics screen in particular bugged when loading a team that had been changed prior to a match in the 'team selection
+    // screen'."): a picture of Tactics is one of who plays. In the log of 0.54.0 the eleven from before the match stood for 0.7 s over the new one, and the one from before three matches for
+    // 1.1 s, and no click went through. So it goes with each Continue (somebody may be hurt), and where the team may have been changed: Team Selection was open, a match was played. Squad says who
+    // is picked, and goes with those two. The page that is left stays until the new one is whole then, as for a page never seen. taken, today: how often the game had gone on; then, now: how
+    // often the team may have been changed
+    public static bool Old(string page, int taken, int today, int then, int now) => page switch
+    {
+        "TacticalPlannerTool" => taken != today || then != now,
+        "TeamSquadReport" => then != now,
+        _ => false,
+    };
+
     // ---- as it was left ---------------------------------------------------------------------------------------------------------------------
 
     // FM's names for which tab of a page is open. (Others that have "tab" in them ask a page for something as it opens.)

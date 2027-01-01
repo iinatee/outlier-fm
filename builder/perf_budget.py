@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 341_500,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 343_200,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -47,7 +47,7 @@ BUDGET = {
                                       # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own;
                                       # after 0.50: the mark of the open page as an element that moves, 0.8 KB: how it looks, and FM's lit row and tab without theirs
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_707,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_730,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -70,7 +70,8 @@ BUDGET = {
                                       # for 0.49: 13 more for the in-game editor, five by classes only its pages have, and eight for an
                                       # attribute's number in its edit box, which has a colour of its own that keeps the row's out;
                                       # and 20 for the page list as a strip of icons (1.6 KB, until then 16:9's alone: MORE_169), all by classes
-                                      # and ids that only that list and what holds the pages have)
+                                      # and ids that only that list and what holds the pages have,
+                                      # and 23 for the in-game editor as cards (1.7 KB: its tabs, and the kits' list, which is FM's one list in another shape), by classes only it has)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
@@ -128,7 +129,7 @@ REPLACES = {'report-player-banner-max': 145, 'report-player-banner-tooltip': 73,
             'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (owner 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (owner 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
-            'NonPlayerReportPreviewTooltip': 100,        # the staff pop-up as one card (staffpopup.py), in place of a grid with its tile and FM's banner; made while the mouse is on the icon
+            'NonPlayerReportPreviewTooltip': 135,        # the staff pop-up as one card (staffpopup.py), in place of a grid with its tile and FM's banner; two of each list of attributes, of which FM makes one (by their job or the one pressed); made while the mouse is on the icon
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in

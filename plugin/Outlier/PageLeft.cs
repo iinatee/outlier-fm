@@ -20,6 +20,7 @@ internal sealed class PageLeft
     private int _hub = -1, _tab = -1; private string _name;
     private readonly List<(string Place, int Number)> _lists = new(); private readonly List<float> _at = new();
 
+    internal bool OnHub => _hub >= 0;
     internal bool Any => _hub > 0 || _tab >= 0 || _lists.Count > 0;
     internal string Said => $"{(_hub > 0 ? $"tab {_hub}" : _tab >= 0 ? $"tab {_tab}" : "its first tab")}{(_lists.Count > 0 ? $", {_lists.Count} scrolled" : "")}";
 
@@ -56,8 +57,8 @@ internal sealed class PageLeft
     // The Data Hub's comes by itself
     internal bool TabThere => _hub <= 0 || (_hub == CompStats.HubTab ? CompStats.HubOn : Expand.TabOnScreen() == _hub);
 
-    // Its lists. False: not all of them are long enough yet
-    internal bool PutLists(VisualElement page)
+    // Its lists. False: not all of them are long enough yet. far: one that is shorter now goes to its end
+    internal bool PutLists(VisualElement page, bool far = false)
     {
         if (_lists.Count == 0) return true;
         var now = Lists(page, out var places); var which = PagePictureRule.Match(places, _lists); bool all = true;
@@ -65,7 +66,7 @@ internal sealed class PageLeft
         {
             if (which[i] < 0) { all = false; continue; }
             var s = now[which[i]]; float to = s.lowValue + _at[i];
-            if (s.highValue < to - 2f) { all = false; continue; }
+            if (s.highValue < to - 2f) { all = false; if (!far || !(s.highValue > s.lowValue) || float.IsInfinity(s.highValue)) continue; to = s.highValue; }
             if (Math.Abs(s.value - to) > 1f) s.value = to;
         }
         return all;
@@ -77,7 +78,7 @@ internal sealed class PageLeft
         var o = new List<Scroller>(); var at = new List<string>();
         page.Query(null, "unity-scroller--vertical").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
         {
-            if (o.Count >= 40 || e.TryCast<Scroller>() is not { } s || !ClubStage.Showing(e)) return;
+            if (o.Count >= 60 || e.TryCast<Scroller>() is not { } s || !ClubStage.Showing(e.hierarchy.parent)) return;      // the bar itself is out of sight where all of a list fits, or where it has none to be seen
             string place = ""; int named = 0;
             for (var a = e.hierarchy.parent; a != null && a.Pointer != page.Pointer && named < 4; a = a.hierarchy.parent) if (!string.IsNullOrEmpty(a.name)) { place += "/" + a.name; named++; }
             o.Add(s); at.Add(place);

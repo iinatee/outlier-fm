@@ -34,6 +34,17 @@ public class TipRuleTests
         }
     }
 
+    // The staff card can be pressed: it stays while the mouse goes to it from the icon, and not while the mouse goes down the list of icons
+    [Fact]
+    public void ACardThatCanBePressedIsReached()
+    {
+        var icon = (60f, 440f, 76f, 462f); var card = (356f, 300f, 1550f, 814f);
+        Assert.Equal(2, Reach(1400, 400, icon, card)); Assert.Equal(1, Reach(68, 450, icon, card)); Assert.Equal(1, Reach(200, 450, icon, card)); Assert.Equal(1, Reach(340, 330, icon, card));
+        Assert.Equal(0, Reach(68, 480, icon, card)); Assert.Equal(0, Reach(120, 560, icon, card)); Assert.Equal(0, Reach(30, 450, icon, card)); Assert.Equal(0, Reach(1600, 450, icon, card));
+        // under it, over it and at its left
+        Assert.Equal(1, Reach(70, 466, icon, (8, 470, 1200, 900))); Assert.Equal(1, Reach(70, 436, icon, (8, 8, 1200, 432))); Assert.Equal(1, Reach(900, 450, (1000, 440, 1016, 462), (100, 300, 800, 800))); Assert.Equal(0, Reach(70, 466, icon, (8, 8, 1200, 432)));
+    }
+
     [Fact]
     public void TheLeftPanelsHintStandsOnTheOffersSide()
     {

@@ -37,7 +37,7 @@ internal sealed class FmButton
     private const float Wait = 0.7f, Again = 0.25f;
     private readonly VisualElement _box, _holder;
     private readonly FmAct _act;
-    private readonly float _w, _h, _letters;
+    private float _w, _h; private readonly float _letters;
     private readonly List<object> _keep;
     private readonly Action<string> _do;
     private readonly List<IBindingRoot> _roots = new();
@@ -463,5 +463,8 @@ internal sealed class FmButton
         for (int i = _holder.childCount - 1; i >= 0; i--) _holder[i].RemoveFromHierarchy();
     }
 
+    // Its place is another size now (a list with other columns): FM's button is the same one
+    internal bool Is(VisualElement box) => ReferenceEquals(_box, box);
+    internal void Size(float w, float h) { _w = w; _h = h; if (_fm != null) Fit(_fm); }
     internal void Drop() { Unbind(); Tip.NotHot(_box); }      // one that waits for its second press does so in the one made in its place
 }

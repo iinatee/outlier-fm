@@ -11,6 +11,14 @@ public class TeamGapsTests
     private static IEnumerable<Bx> All(Bx b) => new[] { b }.Concat((b.Kids ?? new()).SelectMany(All));
     private static readonly Dictionary<int, int> Masks = new() { [0] = 1, [5] = 64, [6] = 1024 };
 
+    // In the log of 0.55.0 Team Selection was out of sight for 0.9 s: Outlier's own 240 asks for this box kept it from counting as filled
+    [Theory]
+    [InlineData(true, 0.1f, false)]
+    [InlineData(true, 1.4f, false)]
+    [InlineData(true, 1.6f, true)]
+    [InlineData(false, 0.1f, true)]
+    public void It_reads_ahead_once_the_page_is_there(bool opening, float since, bool starts) => Assert.Equal(starts, TeamGapsPlan.Starts(opening, since));
+
     [Fact]
     public void OnlyThoseWhoCannotPlayAndEmptyPlacesInTheElevenAreListed()
     {

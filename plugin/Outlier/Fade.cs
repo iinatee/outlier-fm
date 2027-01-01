@@ -230,8 +230,7 @@ internal static class Fade
             return;
         }
         if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TrainingPages.Tool) { try { TrainingPages.ToolOpened(panel); } catch (Exception e) { Out.Line("training: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == TacticLoaded.Window) { try { TrainingPages.FilesOpened(panel); TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
             try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
@@ -359,6 +358,9 @@ internal static class Fade
         if (!own) Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
         return true;
     }
+
+    // ... and how long its fade is to take, known only later
+    public static void Paced(VisualElement el, float dur) { foreach (var r in Runs) if (r.El.Pointer == el.Pointer && r.Ready != null) r.Dur = Enabled ? dur : 0.001f; }
 
     // After 0.50.0: something on a page that is on show already comes in where it belongs, at its own pace. It isn't part of what the page is waited for (There)
     public static bool HoldLater(VisualElement el, Func<bool> ready, float cap, float dur)

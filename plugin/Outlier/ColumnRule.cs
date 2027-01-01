@@ -78,6 +78,13 @@ internal static class ColumnRule
     // The column at a place, the gap after it being its own; "" left of all or right of the last one's end
     internal static string At(IReadOnlyList<ColAt> cols, float x) { for (int i = 0; i < cols.Count; i++) if (x >= cols[i].X && x < (i + 1 < cols.Count ? cols[i + 1].X : cols[i].X + cols[i].W + 14)) return cols[i].C.Key; return ""; }
 
+    // Where a heading that is carried lands: before which column ("": after the last), and where the line for that stands; null: where it is already. Nothing goes before a first one that stays
+    internal static (string Before, float X) Lands(IReadOnlyList<Grip> all, string key, float x)
+    {
+        int from = -1, to = 0; for (int i = 0; i < all.Count; i++) { if (all[i].Key == key) from = i; if (x > all[i].X + all[i].W / 2) to = i + 1; } if (from < 0) return (null, 0); if (to == 0 && all[0].Stays) to = 1;
+        if (to == from || to == from + 1) return (null, 0); return to < all.Count ? (all[to].Key, to == 0 ? all[0].X : (all[to - 1].X + all[to - 1].W + all[to].X) / 2) : ("", all[^1].X + all[^1].W);
+    }
+
     // ---- sorted by a column of any player
 
     internal const string By = "col:";
@@ -128,6 +135,12 @@ internal sealed class ColumnBook
     }
     public bool Can(ColList l, string key, int by) { var k = Keys(l); int i = k.IndexOf(key), from = l.Leads ? 1 : 0; return i >= from && i + by >= from && i + by < k.Count; }
     public bool Move(ColList l, string key, int by) { if (!Can(l, key, by)) return false; var k = Keys(l); int i = k.IndexOf(key); k.RemoveAt(i); k.Insert(i + by, key); Set(l, k); return true; }
+    public bool Put(ColList l, string key, string before)
+    {
+        var k = Keys(l); if (key == before || l.Leads && (key == l.First || before == l.First) || !k.Remove(key)) return false; int at = before == "" ? k.Count : k.IndexOf(before); if (at < 0) return false; k.Insert(at, key); Set(l, k); return true;
+    }
+    // All of them others at once (ColumnSets)
+    public bool Choose(ColList l, IEnumerable<string> keys) { var k = keys.Where(q => l.Of(q) != null).Distinct().ToList(); if (!k.Contains(l.First)) k.Insert(0, l.First); if (k.SequenceEqual(Keys(l))) return false; Set(l, k); return true; }
     public void Reset(ColList l) { if (_all.Remove(l.Id)) Version++; }
     public void Side(ColList l) { if (!_all.TryGetValue(l.Id, out var c)) _all[l.Id] = c = new(); c.Alone = !c.Alone; if (c.Keys == null && !c.Alone) _all.Remove(l.Id); Version++; }
 
