@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Match day after 0.55.0: goalscorer, instructions, graph headings, hover, small formations (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0. Plugin only, no new hook.
+
+- **Who scored** ("Some goals have the wrong player called after they're scored. It'll commonly show the defender involved rather than the goalscorer.", "In the match highlight when the player popped up."): FM's pop-up takes its men from the line of commentary. When the players' own figures give the goal to another man of that side, he is put in, with who set it up; an own goal is left alone. Why FM names the defender is not proven. `GoalRule`, `GoalName`. Log: "goalname:".
+- **Team instructions** ("I think it's just not quite clear what is selected somehow?"): what is set is white everywhere, and every instruction has a scale of its choices along its foot with the chosen one lit. The arrows keep their colours. `MatchGrid.Steps`.
+- **Club name still** ("Club name move when opening a graph."): badge, name and bar stand in one place on the team's panel and on an opened graph, from one set of numbers.
+- **Player hover** at the bottom left of each man of the squad bar, beside morale.
+- **Small formations** ("Small formations need to be cleaner when positions are tight.", then "The clearer small formations don't look any better?"): each line stands straight and evenly over the width, wing-backs and defensive midfielders are one line, no plates behind names, one size, fainter pitch. With very long names a line of three or fewer moves up or down as a whole; who still has no room shows the shirt's number. `MatchGrid.Portraits`.
+- Drawn only, not built: the team talk in a dressing room (`tools/club-preview/TalkRooms.cs`).
+- Tests: `GoalRuleTests`, `SmallFormationTests`, `ClubHeadTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

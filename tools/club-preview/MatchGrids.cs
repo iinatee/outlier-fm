@@ -16,6 +16,11 @@ internal static class MatchGrids
     }
     internal static IEnumerable<(string, Bx)> More()
     {
+        // the small formation in tight systems, side by side
+        {
+            var d = new Bx { W = 960, H = 450, Fill = 0x0D1218 }; int k = 0; foreach (string shape in new[] { "GK DR DC DC DL DM DM AMR AMC AML ST", "GK DC DC DC WBR DM DM WBL AMC AMC ST", "GK DR DC DC DC DL MC MC MC ST ST", "GK DR DC DC DL DM MC MC AMC ST ST", "GK DR DC DC DL DM DM AMC AMC ST ST", "GK DR DC DC DL DM MC MC AMR AML ST" })
+            { var g = Late(); var p = shape.Split(' '); for (int i = 0; i < 11; i++) g.Now.Away.Men[i].Pos = Spots.Mask(p[i]); var t = MatchGrid.Part(g, "ashape", W, H); var q = t.Key != null ? t : t.Kids[0]; q.X = 10 + k % 3 * 317; q.Y = 10 + k / 3 * 222; q.Key = "s" + k++; d.Add(q); } yield return ("small-shapes", d);
+        }
         var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late())); { var d = Whole(Roled(Late()), null); d.Fill = null; d.Kids.RemoveAll(k => k.Key == "x"); yield return ("draw-page", d); }
         { foreach (var (v, _) in MatchGrid.Views) { var g = Roled(Late()); var d = Whole(g, null); d.Fill = null; foreach (bool home in new[] { true, false }) { var (x, y, w, h) = MatchGrid.ManAt(W, H, home); var o = Wide(g, home, v, w, h).Kids[0]; o.X = x; o.Y = y + 48; o.Key = "opened" + home; d.Add(o); } yield return ("draw-open-" + v, d); } }
         foreach (bool sums in new[] { false, true }) { var g = Roled(Late()); if (sums) { g.Grid.Stats = true; g.Grid.Full = 1; } else { g.Grid.Large = true; g.Grid.On = 1; } var d = Whole(g, null); d.Fill = null; yield return (sums ? "draw-page-large-sums" : "draw-page-large", d); }
