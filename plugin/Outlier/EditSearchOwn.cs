@@ -19,6 +19,8 @@ namespace Outlier;
 //    than the page says. Its first word, "Where", goes to the first row that shows.
 //  * The arrows move a rule by one in FM's whole order. Where that only passed an attribute that isn't shown, the same arrow is
 //    pressed once more, or the press would seem to do nothing.
+//  * A name too long for its two lines is said shorter, or in smaller letters, and whole in a tooltip (after 0.57.0: "Assistant manager's
+//    opinion of this player's best tactical role (In possession)" took three lines, cut at the top and the foot of its row).
 // What FM's list has in all (All, Fms) is what "added" and the ticks in Add Condition go by.
 internal static class EditSearchOwn
 {
@@ -26,7 +28,7 @@ internal static class EditSearchOwn
     private const string UpArrow = "change-order-up-button", DownArrow = "change-order-down-button";
     private const int Most = 40;                                 // times a list is given in five seconds, with nothing pressed, before it is left to FM (GiveAgain)
 
-    private sealed class Dressed { public VisualElement Of, Either, Where, Up, Down; public bool First, NoUp, NoDown; }
+    private sealed class Dressed { public VisualElement Of, Either, Where, Up, Down; public TextElement Name; public string Fms, Ours; public bool First, NoUp, NoDown, Tipped; }
 
     private static StreamedListView _conditions, _attributes;
     private static TextElement _title;                           // "Conditions (3)"
@@ -35,7 +37,9 @@ internal static class EditSearchOwn
     private static int[] _shown;                                 // the places in FM's list of the rows that show; null: all of them, FM's own list
     private static readonly HashSet<int> Or = new();             // places in FM's list of attributes with "Or" before them
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> OrAsks = new(), NameAsks = new(), FirstAsk = new();
-    private static (IntPtr, int, int, int) _firstRule; private static bool _firstAnd;      // the first rule that shows, and whether FM has "And" before it
+    private static (IntPtr, int, int, int Key) _firstRule; private static bool? _firstAnd; private static float _firstAsked;      // the first rule that shows, and whether FM has "And" before it; null: not said yet
+    // By FM's number of a rule: "And" before it (true) or "Or", as FM last said. Its lists come anew with every change and all is asked again: until it is answered this stands
+    private static readonly Dictionary<int, bool> Before = new();
     private static int _toldFirst;
     private static readonly Dictionary<IntPtr, Dressed> Rows = new();
     private static string[] _names, _their;                      // of the rules in both lists
@@ -55,6 +59,7 @@ internal static class EditSearchOwn
     private static int _pressRow = -1, _times;                   // the row whose arrow is to be pressed once more
 
     internal static bool On => _on;
+    internal static string Moved => _pressed.ToString("0.00", Sheet.Inv);      // another with every press on an arrow (EditSearchStill)
     // while it is on: what the search has in all, attributes too. -1: FM hasn't given its list
     internal static int All => _fms == null ? -1 : Fm.N(_fms);
     internal static Il2CppSystem.Collections.IList Fms => _fms;
@@ -95,7 +100,7 @@ internal static class EditSearchOwn
     internal static void Drop()
     {
         _on = false;
-        Fm.Release(OrAsks); Fm.Release(NameAsks); ForgetFirst(); Or.Clear(); _names = _their = null;
+        Fm.Release(OrAsks); Fm.Release(NameAsks); ForgetFirst(); Or.Clear(); Before.Clear(); _names = _their = null;
         try { foreach (var r in Rows.Values) Undress(r); if (_title != null && _said != null && _title.text == _said) _title.text = _words; } catch { }
         Rows.Clear(); _title = null;
     }
@@ -138,6 +143,13 @@ internal static class EditSearchOwn
         Round();
         if (!_on) return;
         try { Title(); Dress(); Onward(); } catch (Exception e) { Leave("FM's own list stays: " + Settings.FirstLine(e.Message)); }
+    }
+
+    // Each frame while FM fills the rows (EditSearchStill): what is ours in them is right before they are seen
+    internal static void Tick()
+    {
+        if (!_on) return;
+        try { Title(); Dress(); } catch (Exception e) { Leave("FM's own list stays: " + Settings.FirstLine(e.Message)); }
     }
 
     // For as long as the page is open
@@ -223,12 +235,13 @@ internal static class EditSearchOwn
         Fm.Release(OrAsks); float asked = Time.realtimeSinceStartup;
         for (int i = 1; i < them.Length; i++)                    // the first has no word before it
         {
-            int at = i;
+            int at = i, key = them[i] ? Key(_fms[i]) : 0;
             if (!them[i] || Fm.AsTyped(_fms[i]) is not { } rule) continue;
             OrAsks.Add(Fm.Request(rule, "LogicalOperatorSelection", v =>
             {
                 // on is "And" (the switch in FM's own row too), and FM may say "off" first, before it knows
                 if (v == null || EditSearchRule.And(ClubAsk.Number(v), ClubAsk.Str(v)) is not { } and) return;
+                Keep(key, and);
                 if (and) { if (Time.realtimeSinceStartup - asked < 1f && Or.Remove(at)) _again = true; }
                 else if (Or.Add(at)) { _again = true; if (_ors++ < 6) Log($"the attribute at place {at} has \"Or\" before it: it stays among the conditions"); }
             }));
@@ -240,7 +253,13 @@ internal static class EditSearchOwn
         int n = Fm.N(_fms);
         if (Attributes(n) is not { } them) return;
         string which = string.Concat(them.Select(x => x ? '1' : '0')), of = _fms.Pointer + ":" + which;
-        if (of != _asked) { if (!_asked.EndsWith(":" + which, StringComparison.Ordinal)) Or.Clear(); _asked = of; AskOr(them); }
+        if (of != _asked)
+        {
+            // as FM last said of each, until it says it again: with one more condition those with "Or" went from here for a moment and came back
+            _asked = of; Or.Clear();
+            for (int i = 1; i < n; i++) if (them[i] && Before.TryGetValue(Key(_fms[i]), out bool and) && !and) Or.Add(i);
+            AskOr(them);
+        }
         var show = EditSearchRule.Own(them, Or);
         var left = new bool[n];
         if (show != null) { Array.Fill(left, true); foreach (int i in show) left[i] = false; }
@@ -313,47 +332,79 @@ internal static class EditSearchOwn
         if (t != want) _title.text = want;
     }
 
-    // FM's first rule has "Where" before it and no arrow up, its last none down. Where those are left out, the first and the last that show
+    // FM's first rule has "Where" before it and no arrow up, its last none down. Where those are left out, the first and the last that show. And each
+    // name in the room it has
     private static void Dress()
     {
         int n = _shown?.Length ?? 0;
         bool first = n > 0 && _shown[0] > 0, last = n > 0 && _shown[n - 1] < All - 1;
         if (!first) ForgetFirst();
-        if (!first && !last && Rows.Count == 0) return;
         if (first) AskFirst(_fms[_shown[0]]);
         var rows = _conditions.Query<VisualElement>((string)null, Row).ToList();
+        if (Rows.Count > 60) foreach (var gone in Rows.Where(x => x.Value.Of.panel == null).Select(x => x.Key).ToList()) Rows.Remove(gone);      // FM made others in their place
         for (int i = 0; i < rows.Count; i++)
         {
-            int at = At(rows[i]);
-            bool up = first && at == 0, down = last && at == n - 1;
             if (!Rows.TryGetValue(rows[i].Pointer, out var r))
-            {
-                if (!up && !down) continue;
                 r = Rows[rows[i].Pointer] = new Dressed { Of = rows[i], Up = rows[i].Q(UpArrow, (string)null), Down = rows[i].Q(DownArrow, (string)null) };
-            }
+            Called(r);
+            int at = first || last ? At(rows[i]) : -1;
+            bool up = first && at == 0, down = last && at == n - 1;
             // "Where" never came on 0.49.0 with attributes ticked before the first condition, though the arrow was dimmed. The two words may
             // not be there yet when the row is first looked at: looked for until they are
             if (up && r.Either == null) r.Either = rows[i].Q("OlrEither", (string)null) ?? rows[i].Q((string)null, "olr-es-either");
             bool lit = up && r.Either?.TryCast<SICheckBox>() is { value: true };
-            bool where = up && r.Either != null && (lit || _firstAnd);           // an "Or" is still said
-            if (up && r.First != where && _toldFirst++ < 4) Log($"the first that shows is at place {_shown[0]}: FM says {(_firstAnd ? "\"And\"" : "\"Or\" or nothing yet")}, its switch is {(lit ? "on" : "off")}, so it has {(where ? "\"Where\"" : "the two words")}");
+            bool where = up && r.Either != null && EditSearchRule.Where(_firstAnd, lit, Time.realtimeSinceStartup - _firstAsked);      // an "Or" is still said
+            if (up && r.First != where && _toldFirst++ < 4) Log($"the first that shows is at place {_shown[0]}: FM says {(_firstAnd switch { true => "\"And\"", false => "\"Or\"", _ => "nothing yet" })}, its switch is {(lit ? "on" : "off")}, so it has {(where ? "\"Where\"" : "the two words")}");
             if (r.First != where) { r.First = where; Word(r); }
             if (r.NoUp != up) { r.NoUp = up; Still(r.Up, up); }
             if (r.NoDown != down) { r.NoDown = down; Still(r.Down, down); }
         }
     }
 
-    // with nothing hidden before it the word can be changed: what FM said of it doesn't hold any more
-    private static void ForgetFirst() { if (FirstAsk.Count > 0) Fm.Release(FirstAsk); _firstRule = default; _firstAnd = false; }
+    // ---- a name in its two lines ----
 
-    // What FM has before the first rule that shows. While "Where" stands there it can't be changed, so an answer holds until another rule is first
+    private static readonly Dictionary<(string, int), (string Text, float Size)> Names = new();      // and the width they are for
+
+    private static void Called(Dressed r)
+    {
+        r.Name ??= r.Of.Q("condition-name-text", (string)null)?.TryCast<TextElement>();
+        if (r.Name == null || r.Name.text is not { Length: > 0 } t || t == r.Ours) return;
+        float room = r.Name.hierarchy.parent.layout.width;
+        if (!(room > 20f)) return;                               // not laid out yet: in the next frame
+        if (!Names.TryGetValue((t, (int)room), out var say))
+        {
+            if (Names.Count > 400) Names.Clear();
+            bool slim = r.Of.ClassListContains(Slim); float full = slim ? EditSearchRule.NameSlim : EditSearchRule.NameSize, has = r.Name.resolvedStyle.fontSize;
+            if (!(has > 1f)) return;
+            say = Names[(t, (int)room)] = EditSearchRule.Called(t, room - 1f, slim, s => r.Name.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * full / has);
+            if (say.Text != t && _toldNames2++ < 6) Log($"\"{t}\" is said as \"{say.Text}\"");
+        }
+        r.Fms = t; r.Ours = say.Text;
+        r.Name.style.fontSize = say.Size > 0f ? say.Size : StyleKeyword.Null;
+        if (say.Text == t) return;
+        r.Name.text = say.Text;
+        if (r.Tipped) return;
+        r.Tipped = true;
+        Tip.Add(r.Name.hierarchy.parent, (_, _) => r.Name.text == r.Ours && r.Ours != r.Fms ? new Tip.Info { Title = r.Fms, Accent = KeyFindings.Hex(Olr.Accent) } : null);
+    }
+    private static int _toldNames2;
+
+    // with nothing hidden before it the word can be changed: what FM said of it doesn't hold any more
+    private static void ForgetFirst() { if (FirstAsk.Count > 0) Fm.Release(FirstAsk); _firstRule = default; _firstAnd = null; }
+
+    private static void Keep(int key, bool and) { if (key == 0) return; if (Before.Count > 300) Before.Clear(); Before[key] = and; }
+
+    // What FM has before the first rule that shows. Its list comes anew with every change and FM is asked again (an answer from before a pick isn't put
+    // right), so what it said last of that rule stands until it has answered
     private static void AskFirst(Il2CppSystem.Object rule)
     {
-        var which = (_fms.Pointer, _many, _shown[0], Key(rule));             // not by the rule's own pointer: FM's list may hand it over in a new box each time
+        int key = Key(rule); var which = (_fms.Pointer, _many, _shown[0], key);             // not by the rule's own pointer: FM's list may hand it over in a new box each time
         if (rule == null || which == _firstRule) return;
-        Fm.Release(FirstAsk); _firstRule = which; _firstAnd = false;
+        Fm.Release(FirstAsk);
+        if (key == 0 || key != _firstRule.Key) { _firstAnd = Before.TryGetValue(key, out bool was) ? was : null; _firstAsked = Time.realtimeSinceStartup; }
+        _firstRule = which;
         if (Fm.AsTyped(rule) is not { } of) return;
-        FirstAsk.Add(Fm.Request(of, "LogicalOperatorSelection", v => { if (v != null && EditSearchRule.And(ClubAsk.Number(v), ClubAsk.Str(v)) is { } and) _firstAnd = and; }));
+        FirstAsk.Add(Fm.Request(of, "LogicalOperatorSelection", v => { if (v != null && EditSearchRule.And(ClubAsk.Number(v), ClubAsk.Str(v)) is { } and) { _firstAnd = and; Keep(key, and); } }));
     }
 
     private static void Undress(Dressed r)
@@ -362,6 +413,7 @@ internal static class EditSearchOwn
         if (r.NoUp) { r.NoUp = false; Still(r.Up, false); }
         if (r.NoDown) { r.NoDown = false; Still(r.Down, false); }
         r.Where?.RemoveFromHierarchy();
+        if (r.Name != null && r.Ours != null) { r.Name.style.fontSize = StyleKeyword.Null; if (r.Ours != r.Fms && r.Name.text == r.Ours) r.Name.text = r.Fms; }
     }
 
     // the row's place in the list

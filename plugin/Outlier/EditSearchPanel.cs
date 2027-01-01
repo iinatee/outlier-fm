@@ -201,6 +201,7 @@ internal static class EditSearchPanel
     private static IntPtr _heard;
 
     internal static bool IsOpen => _open || _typing;
+    internal static bool Lies => _open || _typing && _found != null && _found.style.display.value == DisplayStyle.Flex;      // one of its lists lies over the page
     internal static bool HasBox => _box != null;
     internal static bool IsSet(Item item) => Used.Contains(item.Of);
 
@@ -222,7 +223,7 @@ internal static class EditSearchPanel
         _heard = _root.Pointer;
         if (_press == null)
         {
-            Action<PointerDownEvent> press = e => { try { if (IsOpen && (!Ours(e.target?.TryCast<VisualElement>()) || Blank(e.position))) Shut(); } catch (Exception x) { Fault(x); } };
+            Action<PointerDownEvent> press = e => { EditSearchStill.Pressed(); try { if (IsOpen && (!Ours(e.target?.TryCast<VisualElement>()) || Blank(e.position))) Shut(); } catch (Exception x) { Fault(x); } };
             _press = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(press);
             Kept.Add(press); Kept.Add(_press);
         }

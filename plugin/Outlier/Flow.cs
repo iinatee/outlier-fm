@@ -29,7 +29,7 @@ internal static class Flow
     private static bool _failed;
     private static void Before()
     {
-        EditSearchOwn.Round(); EditSearchGroups.Round(); SearchGroups.Round();      // what this round brought is on the screen with this frame
+        EditSearchOwn.Round(); EditSearchGroups.Round(); EditSearchStill.Round(); SearchGroups.Round();      // what this round brought is on the screen with this frame
         if (_failed) return;
         try
         {
