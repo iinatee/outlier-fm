@@ -52,7 +52,7 @@ internal static partial class ContinuePlan
     // Badge, name and when of the next match in one row of 60, with their last five at its right end
     private static void Meet(Bx t, ContinueFacts f, float y, float w)
     {
-        if (f.Next == null) { T(t, 0, y + 18, w, "No match in the days ahead", 14, Mute); return; }
+        if (f.Next == null) { T(t, 0, y + 18, w, f.None("No match in the days ahead"), 14, Mute); return; }
         t.Add(new Bx { Y = y, W = 60, H = 60, Badge = f.Next.Opp });
         float fw = f.NextForm == "" ? 0 : 140, tw = w - 76 - fw - 8;
         var (name, z) = NameFor(f.Next.Opp, tw / 0.92f, 20, true);
@@ -159,7 +159,7 @@ internal static partial class ContinuePlan
             page.Add(new Bx { Key = "rule" + i, X = Whole(x - gap / 2), Y = top + 14, W = 1, H = h - top - 28, Fill = Sheet.Line, FillA = 0.14f });
             t = page.Add(new Bx { Key = keys[i], X = x, Y = mid - 32, W = cw, H = 64 });
             if (i == 0) Meet(t, f, 2, cw);
-            else if (i == 1) { if (f.News.Count > 0) Story(t, f.News[0], 0, 0, cw, 64, 56); else T(t, 0, 22, cw, "No news yet", 14, Mute); }
+            else if (i == 1) { if (f.News.Count > 0) Story(t, f.News[0], 0, 0, cw, 64, 56); else T(t, 0, 22, cw, f.None("No news yet"), 14, Mute); }
             else Latest(t, f, cw, 32, accent);
             x += cw + gap;
         }
@@ -187,7 +187,7 @@ internal static partial class ContinuePlan
     {
         const float hero = 262;
         var t = page.Add(new Bx { Key = "next", X = 1, Y = y, W = w - 2, H = hero, Fill = Olr.Tile });
-        if (f.Next == null) T(t, 0, hero / 2 - 14, w - 2, "No match in the days ahead", 18, Soft, false, 0);
+        if (f.Next == null) T(t, 0, hero / 2 - 14, w - 2, f.None("No match in the days ahead"), 18, Soft, false, 0);
         else
         {
             bool away = f.Next.At == "A"; float cx = (w - 2) / 2, half = cx - 150 - 40;
@@ -263,7 +263,7 @@ internal static partial class ContinuePlan
     {
         float w = t.W;
         var later = f.Known.SelectMany(d => d.Games.Where(g => g.Ours && g.Result == "" && !ReferenceEquals(g, f.Next)).Select(g => (d.Date, G: g))).Take(most).ToList();
-        if (later.Count == 0) { T(t, 0, y + 4, w, "No other match in the days ahead", 14, Mute); return y + 34; }
+        if (later.Count == 0) { T(t, 0, y + 4, w, f.None("No other match in the days ahead"), 14, Mute); return y + 34; }
         foreach (var (d, g) in later)
         {
             t.Add(new Bx { Y = y + 5, W = 30, H = 30, Badge = g.Opp });
@@ -329,7 +329,7 @@ internal static partial class ContinuePlan
     {
         var c = Columns(page, w, y, h, new[] { "lead", "stories", "in" }, new[] { 0.44f, 0.28f, 0.28f });
         var t = c[0]; float tw = t.W;
-        if (f.News.Count == 0) { Title(t, "News"); T(t, 0, 40, tw, "No news yet", 14, Mute); }
+        if (f.News.Count == 0) { Title(t, "News"); T(t, 0, 40, tw, f.None("No news yet"), 14, Mute); }
         else
         {
             var s = f.News[0]; const float z = 32, ph = 330;
@@ -342,7 +342,7 @@ internal static partial class ContinuePlan
         }
         t = c[1]; Title(t, "More news");
         int n = Math.Min(5, f.News.Count - 1); float row = Math.Min(122, (t.H - 34) / Math.Max(1, n));
-        if (n <= 0) T(t, 0, 40, t.W, "No other events today", 14, Mute);
+        if (n <= 0) T(t, 0, 40, t.W, f.None("No other events today"), 14, Mute);
         for (int i = 0; i < n; i++) { if (i > 0) Hair(t, 0, 34 + i * row, t.W, 0.12f); Story(t, f.News[i + 1], 0, 34 + i * row, t.W, row, 84); }
         Beside(c[2], f, accent);
     }

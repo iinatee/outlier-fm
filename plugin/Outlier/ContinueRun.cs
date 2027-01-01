@@ -77,8 +77,9 @@ internal static partial class ContinueCard
         long flags = (long)module.m_gameStateFlags;
         bool on = ContinueRule.GoesOn(State, flags);
         if (_runs < 12) Note($"Continue pressed: state {_state} (the button says {_bound}), flags {flags}{(on ? "" : ": it opens a screen, left to FM")}");
-        if (!on || !Early || !Wanted || _own == null || MatchMode.Live || _at is not (At.Off or At.Going)) return false;
-        if (!PutUp(0f)) return false;
+        if (!on || !Early || !Wanted || MatchMode.Live || _at is not (At.Off or At.Going)) return false;
+        if (!Begin(Time.realtimeSinceStartup)) { Note("your club isn't known yet: this one is left to FM"); return false; }
+        if (!PutUp(0f)) { Note("the panel could not be put up: this one is left to FM"); return false; }
         Calm.Screen("Continue pressed");
         _held = module; _module = module; _press = press;
         _holdFrom = _pressAt = Time.realtimeSinceStartup; _whole = 0;
@@ -197,10 +198,10 @@ internal static partial class ContinueCard
         try
         {
             Tiles(card);
-            if (!Wanted || _own == null) { Leave(); if (Wanted && _said++ < 6) Note("nothing read yet: FM's tiles shown"); return; }
+            if (!Wanted || !Begin(now)) { Leave(); if (Wanted) Note("your club isn't known yet: FM's tiles shown"); return; }
             Told("FM's card came");
             _home = false;
-            if (_at is At.Off or At.Going) { if (!PutUp(0f)) { Leave(); return; } Listen(); }
+            if (_at is At.Off or At.Going) { if (!PutUp(0f)) { Note("the panel could not be put up: FM's tiles shown"); Leave(); return; } Listen(); }
             else if (_live == null) Listen();
             _tiles.style.display = DisplayStyle.None;
             _layer = card.hierarchy.parent is { name: "ProcessingCard" } p ? p : card;

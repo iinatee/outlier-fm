@@ -63,6 +63,7 @@ internal static partial class HomeSite
     private static VisualElement _mail;                          // FM's Messages tile on it
     private static ClubView _page;
     private static Reading _r, _next;
+    internal static HomeFacts Told => _r is { Final: true } ? _r.F : null;      // for the Continue pop-up, should it have read nothing yet
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
     private static bool _broken, _held, _ours, _shown, _listening, _changed, _stale;
     private static float _w, _h, _k = 1, _since, _look, _drawnAt, _goneAt = -1f, _linkAt, _staleAt;

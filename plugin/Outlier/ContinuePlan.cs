@@ -141,6 +141,36 @@ internal sealed class ContinueFacts
         return l.Take(2).ToList();
     }
 
+    public bool Filling;                         // the first reading after a load is still on its way: nothing is said to be missing
+    public string None(string said) => Filling ? "" : said;
+
+    // Continue pressed before anything was read: what Home knows already, until the reading is in (Fill)
+    internal static ContinueFacts FromHome(HomeFacts h)
+    {
+        var f = new ContinueFacts { Filling = true };
+        if (h == null) return f;
+        f.Club = h.Us.Team; f.Comp = h.League; f.Colour = h.Colour; f.Today = f.Of = h.Today; f.Table.AddRange(h.Table);
+        static string Form(List<int> l) => string.Concat(l.Select(r => r > 0 ? 'W' : r < 0 ? 'L' : 'D'));
+        f.OurForm = Form(h.Us.Form);
+        foreach (var g in h.Games)
+        {
+            var on = TransferPlan.DateOf(g.Day); if (on.Year <= 0 || ContinuePlan.Number(on) < ContinuePlan.Number(f.Today)) continue;
+            var d = f.Days.FirstOrDefault(q => q.Date == on); if (d == null) f.Days.Add(d = new ContinueDay { Date = on, Open = true });
+            d.Games.Add(new ContinueGame { Opp = g.Opp, Comp = g.Comp, At = g.Neutral ? "N" : g.Home ? "H" : "A", Time = g.Time, Result = g.Over ? g.Score : "" });
+        }
+        f.Coming();
+        if (f.Next != null && f.Next.Opp.Name == h.Opp.Team.Name) f.NextForm = Form(h.Opp.Form);
+        return f;
+    }
+
+    // The first reading, come while the panel was up
+    public void Fill(ContinueFacts r)
+    {
+        if (r.Club.Is) Club = r.Club; if (r.Comp.Is) Comp = r.Comp;
+        if (Today.Year == 0) Today = r.Today; if (Minutes < 0) Minutes = r.Minutes;
+        Take(r); Filling = false;
+    }
+
     // A reading made while the panel is up. The day, the time and what has come in since the press are heard on their own, and stay
     public void Take(ContinueFacts r)
     {
@@ -377,7 +407,7 @@ internal static partial class ContinuePlan
     {
         Title(t, "Next match", When(f, true));
         float w = t.W, y = 36;
-        if (f.Next == null) { T(t, 0, 40, w, "No match in the days ahead", 14, Mute); Out(t, f, 76, t.H); return; }
+        if (f.Next == null) { T(t, 0, 40, w, f.None("No match in the days ahead"), 14, Mute); Out(t, f, 76, t.H); return; }
         bool away = f.Next.At == "A";
         float half = Whole(w * 0.46f);
         void Side(float x, Named n, string form)
@@ -463,7 +493,7 @@ internal static partial class ContinuePlan
             y += 6;
         }
         int rows = Math.Min(f.News.Count, (int)((end - y) / least));
-        if (rows <= 0) { if (f.News.Count == 0 && notes.Count + scores.Count == 0) T(t, 0, y, w, "Nothing yet", 14, Mute); return; }
+        if (rows <= 0) { if (f.News.Count == 0 && notes.Count + scores.Count == 0) T(t, 0, y, w, f.None("Nothing yet"), 14, Mute); return; }
         float row = Math.Min(92, (end - y) / rows), pic = Math.Min(68, row - 12);
         for (int i = 0; i < rows; i++, y += row)
         {
@@ -615,7 +645,7 @@ internal static partial class ContinuePlan
     {
         float w = t.W, top = 28 + 22;
         Title(t, f.Comp.Is ? f.Comp.Name : "Table");
-        if (f.Table.Count == 0) { T(t, 0, 40, w, "No table yet", 14, Mute); return; }
+        if (f.Table.Count == 0) { T(t, 0, 40, w, f.None("No table yet"), 14, Mute); return; }
         float pts = w - 40, gd = pts - 48, lost = gd - 40, drawn = lost - 36, won = drawn - 36, pld = (all ? won : gd) - 40;
         var heads = new List<(float X, string S)> { (pld, "Pld"), (gd, "GD"), (pts, "Pts") };
         if (all) heads.AddRange(new[] { (won, "W"), (drawn, "D"), (lost, "L") });
@@ -652,7 +682,7 @@ internal static partial class ContinuePlan
             var t = page.Add(new Bx { Key = new[] { "next", "news", "in" }[i], X = x, Y = y, W = cw, H = h });
             if (i == 0)
             {
-                if (f.Next == null) T(t, 0, mid - 10, cw, "No match in the days ahead", 14, Mute);
+                if (f.Next == null) T(t, 0, mid - 10, cw, f.None("No match in the days ahead"), 14, Mute);
                 else
                 {
                     t.Add(new Bx { Y = mid - 30, W = 60, H = 60, Badge = f.Next.Opp });
@@ -667,7 +697,7 @@ internal static partial class ContinuePlan
             else if (i == 1)
             {
                 if (f.News.Count > 0) Story(t, f.News[0], 0, 0, cw, h, 62);
-                else T(t, 0, mid - 10, cw, "No news yet", 14, Mute);
+                else T(t, 0, mid - 10, cw, f.None("No news yet"), 14, Mute);
             }
             else
             {

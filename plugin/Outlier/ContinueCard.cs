@@ -19,7 +19,8 @@ namespace Outlier;
 //  * While it is up only the clock, the day, the messages and today's results are asked for.
 //  * It lies over everything FM has on screen, from the press to the page after it (ContinueRun.cs); FM's card is out of sight below it.
 //    Its X presses FM's own.
-//  * FM's tiles show as before: until the first reading is in, on a small screen, or on a fault.
+//  * FM's tiles show as before only while your club isn't known, on a small screen, or on a fault. Before the first reading is in the panel
+//    starts with what Home knows and is filled while it is up (Begin; the owner on 0.58.1: "I have low strip selected?").
 // [Views] ContinuePanel. Log: "continue:".
 internal static partial class ContinueCard
 {
@@ -34,7 +35,8 @@ internal static partial class ContinueCard
     private sealed class Reading
     {
         public float Rest = -1f;   // since when all else is in
-        public readonly ContinueFacts F = new();
+        public readonly ContinueFacts F;
+        public Reading(ContinueFacts f = null) => F = f ?? new();
         public readonly ClubAsk A = new(Part);
         public readonly Queue<Action> Groups = new();
         public readonly List<DayRow> Days = new();
@@ -78,7 +80,7 @@ internal static partial class ContinueCard
     {
         Cut("another save"); Leave();
         Fm.Release(Heard); _button = null; _bound = -1;
-        _own?.A.End(); _next?.A.End(); _own = _next = null; _stale = false; _voids = 0;
+        _own?.A.End(); _next?.A.End(); _own = _next = null; _stale = _bare = _listed = false; _voids = 0; _reads = _said = _runs = _ups = 0; _againAt = 0;
         _nextAt = Time.realtimeSinceStartup + 1.5f;
     }
     internal static void Stale() { _stale = true; _voids = 0; }
@@ -223,6 +225,7 @@ internal static partial class ContinueCard
     // it, a millisecond a frame. FM answers while it works (0.52's run). The lists of the league's best are left as they are till it stops
     private static void Onward(float now)
     {
+        if (_bare && _next == null && now >= _againAt && ClubOurs.Team != null && ClubOurs.Human != null && !MatchMode.Live) { _next = Start(now, true); return; }
         if (_next is { Up: false } && Moved() >= Gone) { _next.A.End(); _next = null; }        // begun before the press, of a day long gone
         if (_next == null)
         {
@@ -231,15 +234,36 @@ internal static partial class ContinueCard
             return;
         }
         var r = _next;
-        if (!r.Up || !Filled(r, now, Idle.ForPage(1), false)) return;
+        if (!r.Up || !Filled(r, now, Idle.ForPage(_bare ? 3 : 1), false)) return;
         Whole(r); r.A.End(); _next = null;
-        bool good = r.F.Today.Year > 0 && r.Games.Count > 0;
+        bool good = r.F.Today.Year > 0 && (r.Games.Count > 0 || _bare && r.F.Table.Count > 0);
+        if (_bare)
+        {
+            Note($"{(good ? "filled" : "FM says too little, asked again")} with the panel up, {(now - r.From) * 1000:0} ms after it was begun, {r.A.Count} asks: {r.Games.Count} matches, {r.F.Table.Count} teams, {r.Training.Count(d => d.Told)} days of training; not answered: {r.A.Missing}");
+            if (!good) { _againAt = now + 2f; return; }
+            _bare = false; _stale = true; _againAt = now + 1f; _own.F.Fill(r.F); _gen++;       // (the league's lists and the colours wait for the next, out of sight)
+            return;
+        }
         if (_ups++ < 6) Note($"{Moved()} days on with the panel up: {(good ? "read again" : "FM says too little, asked again later")} in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {r.Training.Count(d => d.Told)} of {r.Training.Count} days of training, {r.Games.Count} matches, news {string.Join(", ", new[] { ("top", r.Top.FirstOrDefault()), ("competition", r.Own.FirstOrDefault()) }.Concat(r.Tried.Select(x => (x.List, x.Story))).Select(x => $"{x.Item1} {(x.Item2 == null ? "none" : x.Item2.Age)}"))}; {r.F.Past.Count} results, {_own.F.Unread} unread; not answered: {r.A.Missing}");
         if (!good) { _againAt = now + 8f; return; }
         _againAt = now + 1f;
         _own.F.Take(r.F); _gen++;
     }
     private static float _againAt;
+
+    // Something to show, whatever has been read. After a load the reading out of sight waited for a quiet moment, and whoever pressed Continue
+    // or opened a page every few seconds never gave it one: FM's card came at every Continue of a career (0.58.1). False: your club isn't known
+    private static bool _bare, _listed;
+    private static bool Begin(float now)
+    {
+        if (_own != null) return true;
+        if (ClubOurs.Club == null || ClubOurs.Team == null || ClubOurs.Human == null) { ClubOurs.Now(now); return false; }
+        var h = HomeSite.Told; _own = new Reading(ContinueFacts.FromHome(h)) { From = now }; _bare = true;
+        if (_next == null) _next = Start(now, true); else _next.Up = true;
+        if (h == null) { _own.F.Club = _next.F.Club; _own.F.Comp = _next.F.Comp; _own.F.Colour = _next.F.Colour; _own.F.Today = _own.F.Of = _next.F.Today; _own.F.Minutes = _next.F.Minutes; }
+        Note($"nothing read yet: up with {(h == null ? "the days" : "what Home knows")}, the rest is read under it");
+        return true;
+    }
     private static int _ups;
     private static int Moved()
     {
@@ -259,21 +283,28 @@ internal static partial class ContinueCard
                 if (_view.Busy && Idle.Take(now, out _)) _view.Pump(1);
             }
             else if (_own != null && now >= _mountAt && Calm.MayRead(Part)) { _mountAt = now + 5f; Mount(); }
-            if (now < _nextAt || _own != null && !_stale && now - _own.From < Old) return;
-            if (League.BeforeCareer || MatchMode.Live || !Calm.MayRead(Part) || !ClubOurs.Now(now)) return;
-            _stale = false;
+            // read before the league was: once more for its lists
+            bool lists = League.Ready && _own is { BoardsOf: < 0 } && !_listed && now - _own.From > 10f;
+            if (now < _nextAt || !First && !_stale && !lists && now - _own.From < Old) return;
+            if (League.BeforeCareer || MatchMode.Live || !First && !Calm.MayRead(Part) || !ClubOurs.Now(now)) return;
+            _stale = false; _listed |= lists;
             _next = Start(now);
             return;
         }
         var r = _next;
-        if (!Calm.MayRead(Part)) { r.From += Beat.Delta; return; }
-        if (!Idle.Take(now, out long until)) return;
-        if (!Filled(r, now, until, true)) return;
+        bool first = First; long until;
+        if (first) until = Idle.ForPage(2);                         // not put off: the next Continue may come at any moment
+        else
+        {
+            if (!Calm.MayRead(Part)) { r.From += Beat.Delta; return; }
+            if (!Idle.Take(now, out until)) return;
+        }
+        if (!Filled(r, now, until, !first)) return;
         Whole(r);
         if (r.F.Today.Year == 0 || r.F.Table.Count + r.Games.Count == 0)
         {
             Note($"FM says too little about your club ({r.A.Count} asks; date \"{r.Now}\"; not answered: {r.A.Missing}): asked again later");
-            r.A.End(); _next = null; _nextAt = now + (_voids++ < 4 ? 8f : 300f);
+            r.A.End(); _next = null; _nextAt = now + (_voids++ < 4 ? first ? 2f : 8f : first ? 20f : 300f);
             return;
         }
         if (_reads++ < 4)
@@ -285,8 +316,9 @@ internal static partial class ContinueCard
         if (r.F.Boards.Count == 0 && _own != null) r.F.Boards.AddRange(_own.F.Boards);       // the league is still being read again
         if (r.F.Fm.Count == 0 && _own != null) r.F.Fm.AddRange(_own.F.Fm);
         if (_own != null && _own.F.Colour != r.F.Colour) Leave();     // the ground lies under the rest: made again with it
-        _own = r; _next = null; _painted = -1;
+        _own = r; _next = null; _painted = -1; _bare = false;
     }
+    private static bool First => _own == null || _bare;
     private static int _reads;
 
     // Asks on; true once FM has said what it will. lists: the league's lists too

@@ -239,6 +239,28 @@ public class ContinuePlanTests
         }
     }
 
+    // The owner on 0.58.1, FM's large card in front: "I have low strip selected?" Nothing had been read since the load
+    [Fact]
+    public void Before_anything_is_read_the_pop_up_shows_what_Home_knows_and_says_nothing_is_missing()
+    {
+        string[] gone = { "No match in the days ahead", "Nothing yet", "No table yet", "No news yet", "No other match in the days ahead", "No other events today" };
+        var h = Homes.Days();
+        foreach (var bare in new[] { ContinueFacts.FromHome(null), ContinueFacts.FromHome(h) })
+            for (int look = 0; look < Look_.Count; look++) foreach (var (_, w, high) in Continues.Screens)
+            {
+                var p = ContinuePlan.Place(look, w, high); var said = All(ContinuePlan.Build(bare, look, p.W, p.H)).Select(k => k.B.Text).Where(t => t != null).ToList();
+                Assert.DoesNotContain(said, t => gone.Contains(t));
+            }
+        var f = ContinueFacts.FromHome(h); Assert.Equal(h.Us.Team.Name, f.Club.Name); Assert.Equal(h.Table.Count, f.Table.Count); Assert.Equal(h.Next.Opp.Name, f.Next.Opp.Name); Assert.Equal(h.Us.Form.Count, f.OurForm.Length);
+        var strip = ContinuePlan.Place(Look_.Strip, 2258, 945); Assert.Contains(h.Next.Opp.Name, All(ContinuePlan.Build(f, Look_.Strip, strip.W, strip.H)).Select(k => k.B.Text));
+
+        // then the reading comes: all of it is there, and what was heard meanwhile stays
+        var r = Continues.Day(); f = ContinueFacts.FromHome(null); f.Today = (2033, 10, 7); f.Minutes = 600; f.Unread = 9; f.Fill(r);
+        Assert.False(f.Filling); Assert.Equal((2033, 10, 7), f.Today); Assert.Equal(600, f.Minutes); Assert.Equal(9, f.Unread);
+        Assert.Equal(r.Club.Name, f.Club.Name); Assert.Equal(r.Table.Count, f.Table.Count); Assert.Equal(r.Days.Count, f.Days.Count); Assert.Equal("No news yet", f.None("No news yet"));
+        f = ContinueFacts.FromHome(null); f.Fill(r); Assert.Equal(r.Today, f.Today); Assert.Equal(r.Minutes, f.Minutes);
+    }
+
     // The owner 29 Dec 2026: "Can this show the training schedule a bit cleaner?"
     [Theory, InlineData(Look_.Full), InlineData(Look_.Strip)]
     public void A_days_three_sessions_stand_in_order_in_their_kinds_colours_and_rest_is_words(int look)
