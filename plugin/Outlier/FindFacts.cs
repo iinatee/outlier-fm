@@ -13,21 +13,18 @@ internal enum Want : byte { Now, Future, Cover }
 [Flags] internal enum Src : byte { None = 0, Scouts = 1, Shortlist = 2, Leagues = 4, Free = 8, All = 15 }
 // Who is left out
 [Flags] internal enum Cut : byte { None = 0, Price = 1, Hurt = 2, Permit = 4, Joins = 8, Turned = 16, All = 31 }
-internal enum DealWay : byte { Any, Buy, Loan }
 // What FM was found to answer of a player: what it doesn't isn't on the page at all
-[Flags] internal enum Told { None = 0, Attributes = 1, Known = 2, Missed = 4, Back = 8, Permit = 16, Joins = 32, Person = 64, Status = 128, Pros = 256 }
+[Flags] internal enum Told { None = 0, Attributes = 1, Known = 2, Back = 8, Permit = 16, Joins = 32, Person = 64, Pros = 256 }
 
 // What is asked only of those near the top of a position's list, and of our own there
 internal sealed class Depth
 {
     public readonly Dictionary<string, (double Lo, double Hi)> At = new();      // attributes by name ("First Touch"), from the least to the most FM is sure of
     public double Known = double.NaN;                              // how much your scouts know of the player, of 100
-    public double Missed = double.NaN;                             // matches missed through injury, of 100
     public int Back = -1; public string Hurt = "";                 // days until fit again, and what it is
     public string Permit = ""; public int Allowed;                 // FM's words for the work permit; 1 granted or not needed, -1 unlikely, 0 neither or not known
-    public int? Joins;                                             // 1 would like to, 0 not sure, -1 would not; null: FM doesn't say
-    public string Person = "", Status = "";
-    public bool ForSale, ForLoan;
+    public int? Joins;                                             // 2 very much, 1 would like to, 0 has to be convinced, -1 would not; null: FM doesn't say
+    public string Person = "";
     public readonly List<string> Pros = new(), Cons = new();       // the scouts' own words, of the chosen one
     public bool Asked, In;                                         // In: FM has had its time to answer
     public readonly HashSet<string> For = new();                   // the attributes that were asked for
@@ -38,45 +35,48 @@ internal sealed class Depth
 internal sealed class TacticRole { public long Mask; public bool With; public string Name = ""; public string[] Keys = Array.Empty<string>(); public bool Own; }      // Own: the tactic's
 
 // The players of the picked leagues at a position, counted: most of them are never asked about
-internal sealed class Crowd { public int All, Over; }              // Over: dearer than the budget
+internal sealed class Crowd { public int All; }
 
 internal sealed class FindView
 {
     public string Tab = "find";                                    // find, compare, scouts
     public Want Want; public int[] W = FindRule.Weights(Want.Now);
-    public Src From = Src.All; public Cut Cuts = Cut.All; public DealWay Way;
+    public Src From = Src.All; public Cut Cuts = Cut.All;
     public readonly List<string> With = new();                     // in Compare, up to three
     public int Mine;                                               // which of ours is first there
     public readonly HashSet<string> Turned = new(), Settled = new();      // turned down; reports decided on
     public readonly HashSet<string> Fms = new();                   // on FM's own list of those you aren't interested in
     public readonly HashSet<string> Back = new();                  // taken back from that one, for as long as the save is open
     internal bool No(string id) => Turned.Contains(id) || Fms.Contains(id);
-    public readonly Dictionary<string, (long In, long Out)> Roles = new();       // by position, where it isn't the tactic's
-    public string Open = "";                                       // what hangs open: leagues, way, in, out
+    public readonly Dictionary<string, (long In, long Out)> Roles = new();       // by place, where it isn't the tactic's
+    public double Most = double.NaN; public int Age;               // the highest fee (NaN: the whole budget), the highest age (0: any)
+    public int Show;                                               // of the list: 0 the best, 1 those better than ours, 2 those as good, 3 those nobody has scouted yet
+    public string Last = "";                                       // the place looked at last: another one begins with no limits of its own
+    public string Open = "";                                       // what hangs open: role, out, when, fee, age, more, leagues
     public string Sort = "";                                       // the column the list goes by; "": best first
     public List<string> Order = new(); public string OrderOf = "";       // the list as it stands: it isn't put in order again under the mouse
-    public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int Most = 20; public bool Busy;      // Busy: a league is being read
+    public List<string> Seen = new();                              // those of it on the page just now, from the top
+    public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int MostLeagues = 20; public bool Busy;      // Busy: a league is being read
 
-    // ---- kept between sessions ("want=1;w=1,1,1,3,2;from=15;cut=31;way=0")
-    internal string Keep() => $"want={(int)Want};w={string.Join(",", W)};from={(int)From};cut={(int)Cuts};way={(int)Way}";
+    // ---- kept between sessions ("want=1;from=15;cut=31"). The limits aren't: they belong to one search
+    internal string Keep() => $"want={(int)Want};from={(int)From};cut={(int)Cuts}";
     internal void Take(string s)
     {
         foreach (var part in (s ?? "").Split(';'))
         {
             int at = part.IndexOf('='); if (at < 0) continue;
             string k = part.Substring(0, at).Trim(), v = part.Substring(at + 1).Trim();
-            if (k == "w") { var w = v.Split(',').Select(x => int.TryParse(x, out int n) && n is >= 0 and <= 3 ? n : -1).ToArray(); if (w.Length == 5 && !w.Contains(-1)) W = w; continue; }
             if (!int.TryParse(v, out int i)) continue;
             switch (k)
             {
-                case "want": if (i is >= 0 and <= 2) Want = (Want)i; break;
+                case "want": if (i is >= 0 and <= 2) { Want = (Want)i; W = FindRule.Weights(Want); } break;
                 case "from": From = (Src)i & Src.All; break;
                 case "cut": Cuts = (Cut)i & Cut.All; break;
-                case "way": if (i is >= 0 and <= 2) Way = (DealWay)i; break;
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = ""; Mine = 0; Order = new(); OrderOf = ""; }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = ""; Leagues = new(); Fresh(); }
+    internal void Fresh() { Most = double.NaN; Age = 0; Show = 0; Cuts |= Cut.Price; }
 }
 
 // Who was turned down, by career: an id means another player in another save. A line a career, the last one played at the end

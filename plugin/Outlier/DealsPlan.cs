@@ -477,7 +477,7 @@ internal static class DealsPlan
         var t = Panel(page, "offer", x, y, w, h, "Transfer Targets");
         const float px = Pad, rh = 58; float iw = w - 2 - px * 2, at = 72;
         T(t, px, 44, iw, "The best target for each position you need, most urgent first", 13, Soft);
-        var l = f.Needs.Where(n => n.Targets.Count > 0).Select(n => (N: n, P: n.Targets[0])).ToList();
+        var l = f.Kinds.Where(n => n.Targets.Count > 0).Select(n => (N: n, P: n.Targets[0])).ToList();
         if (l.Count == 0) { T(t, px, at, iw, f.FoundIn ? "No targets yet. They come from scouting, data and your shortlist." : Wait(f, "Reading your targets\u2026"), 14, f.FoundIn ? Txt : Mute); return; }
         l = l.Take((int)((h - 2 - at - 10) / rh)).ToList();
         // the room between the face and the button, to each column what its longest asks for: a name is not cut while a club's has room to spare

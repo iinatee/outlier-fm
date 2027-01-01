@@ -7,21 +7,20 @@ using SI.Core;
 
 namespace Outlier;
 
-// What Find Players knows beyond the lists (RecruitRead), asked of FM for those near the top of a position's list only: an ask costs
-// little, several thousand of them don't. After the reading of the lists, in this order:
+// What Find Players knows beyond the lists (RecruitRead), asked of FM for those near the top of a place's list only: what was asked of FM since
+// it was started is what makes a day slow to pass, so little is asked, and nothing while the page is not on the screen. In this order:
 //
-//  1. the roles of the tactic's positions and the attributes they need (FM's own key attributes), once a session for each role;
-//  2. the position on the page: the one chosen, ours there, then the list from the top, with more players of the picked leagues than
-//     the lists brought; then the scouts' reports;
-//  3. the first of every other position, so that a press on the pitch has its answer at once.
+//  1. the eleven places of the tactic: who is picked, and the role there with the ball and without it; for the roles with the ball the
+//     attributes FM marks as the key ones, once a session each (IpRule and OopRule have ours for where FM marks none);
+//  2. the place on the page: our own there, then the list from the top, with more players of the picked leagues than the lists brought;
+//  3. the first few of every other place, for the numbers on the team. This one also once ahead, in quiet moments, before the page is first seen.
 //
-// In quiet moments a millisecond a frame, more while the page is on the screen. What came stays until a newer answer is whole: nothing
-// on the page is taken away while it is read again. Which questions FM answers isn't known of all of them: what it doesn't answer isn't
-// on the page (Recruiting.Told), and the log says which did. Read only. Log: "find:".
+// What came stays until a newer answer is whole: nothing on the page is taken away while it is read again. What FM doesn't answer isn't on the
+// page (Recruiting.Told), and the log says what it did. Once the page is left everything still open with FM is let go. Read only. Log: "find:".
 internal static class FindRead
 {
-    private const int Ahead = 12, Best = 24, Others = 8, AtOnce = 24, AtOnceSeen = 50;
-    private const float GiveUp = 1.6f, Look = 0.25f, Tell = 0.35f, RolesAgain = 30f;
+    private const int Ahead = 8, Best = 24, Others = 3, AtOnce = 12, AtOnceSeen = 50, Stale = 7;      // Stale: days after which someone is asked about again for the team's numbers
+    private const float GiveUp = 1.6f, Look = 0.25f, Tell = 0.35f, RolesAgain = 60f;
 
     private sealed class Man
     {
@@ -36,6 +35,7 @@ internal static class FindRead
     private static readonly List<Man> Open = new();
     private static readonly Queue<Man> Todo = new();
     private static readonly Dictionary<Prospect, HashSet<string>> Asked = new(ReferenceEqualityComparer.Instance);        // and which attributes of each
+    private static readonly HashSet<Prospect> Again = new(ReferenceEqualityComparer.Instance);       // those asked about once more
     private static readonly HashSet<Prospect> Worded = new(ReferenceEqualityComparer.Instance);
     private static readonly Dictionary<string, Depth> Kept = new();      // as it was read last, by player
     private static readonly List<Prospect> More = new();                 // brought here from the picked leagues
@@ -43,7 +43,7 @@ internal static class FindRead
     private static readonly HashSet<string> Interest = new(), Permits = new();      // FM's words, for the log
     private static ClubAsk.Place _at;
     private static float _look, _toldAt, _from;
-    private static bool _news, _shown, _whole;
+    private static bool _news, _shown, _whole, _ahead;            // _ahead: what is read before the page is first seen has been
     private static int _notes, _asks, _men, _plan = -1, _errors;
     private static string _lookedFor = "";
     private static readonly Dictionary<string, int> Topped = new();      // what the best of the leagues were taken by, per position
@@ -52,19 +52,28 @@ internal static class FindRead
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line("find: " + s); }
 
-    internal static void End()
-    {
-        foreach (var m in Open) m.A?.End();
-        Open.Clear(); Todo.Clear(); Asked.Clear(); Worded.Clear(); Met.Clear(); Topped.Clear(); _lookedFor = ""; _r?.End(); _r = null; _offering.Clear(); _of = null; _at = null; _plan = -1; _whole = false; _crowdOf = null; _crowdAt = -1;
-    }
+    internal static void End() { Clear(); _of = null; _at = null; _crowdOf = null; _crowdAt = -1; _lookedFor = ""; }
     // A day is about to pass: who was being asked about is asked again after it, with the new day's reading
-    internal static void DayGoes()
+    internal static void DayGoes() => Clear();
+    private static void Clear()
     {
         foreach (var m in Open) m.A?.End();
-        Open.Clear(); Todo.Clear(); Asked.Clear(); Worded.Clear(); Met.Clear(); Topped.Clear(); _plan = -1; _whole = false;
-        if (_r != null) { _r.End(); _r = null; _offering.Clear(); _roleAt = -100f; }
+        Open.Clear(); Todo.Clear(); Asked.Clear(); Again.Clear(); Worded.Clear(); Met.Clear(); Topped.Clear(); _plan = -1; _whole = false; Unasked();
     }
-    internal static void NewSave() { End(); Kept.Clear(); More.Clear(); Crowd.Clear(); Roles.Clear(); _seats.Clear(); _told = Told.None; _roleAt = -100f; _career = ""; _shown = false; }
+    private static void Unasked() { if (_r == null) return; _r.End(); _r = null; _offering.Clear(); _roleAt = -100f; foreach (var j in Roles) if (j.Marked.Count == 0 && !j.Heard) j.Asked = false; }
+    // The page is left: nothing of it stays open with FM. Who hadn't answered yet is asked when it is next seen
+    private static void Leave()
+    {
+        int open = Open.Count + (_r != null ? 1 : 0), left = Open.Sum(m => m.A.Count) + (_r?.Count ?? 0);
+        foreach (var m in Open.Concat(Todo))
+        {
+            m.A?.End();
+            if (m.Words) Worded.Remove(m.P); else if (m.Who != null) Met.Remove(m.Who.Id); else if (m.Part && Asked.TryGetValue(m.P, out var had)) had.ExceptWith(m.Keys); else { Asked.Remove(m.P); Again.Remove(m.P); }
+        }
+        Open.Clear(); Todo.Clear(); Topped.Clear(); _plan = -1; _whole = false; _ahead = true; Unasked();
+        if (open > 0) Note($"the page is left: {left} questions let go");
+    }
+    internal static void NewSave() { End(); Kept.Clear(); More.Clear(); Crowd.Clear(); Roles.Clear(); _seats.Clear(); _told = Told.None; _roleAt = -100f; _career = ""; _shown = _ahead = false; }
 
     // ---- the picked leagues -----------------------------------------------------------------------------------------------------------------
 
@@ -83,7 +92,7 @@ internal static class FindRead
             if (n == null || (w.Raw != "" ? raw.Contains(w.Raw) : names.Contains(w.Name))) continue;
             if (!Crowd.TryGetValue(n.At.Key, out var l)) { Crowd[n.At.Key] = l = new(); f.Crowds[n.At.Key] = new Crowd(); }
             l.Add((w, w.Score, w.ValueNum, w.Age));
-            var c = f.Crowds[n.At.Key]; c.All++; if (!double.IsNaN(f.Purse.Transfer) && w.ValueNum > Math.Max(0, f.Purse.Transfer)) c.Over++;
+            f.Crowds[n.At.Key].All++;
         }
         return Crowd;
     }
@@ -96,14 +105,12 @@ internal static class FindRead
         End();
         if (f == null) return false;
         _of = f; _from = UnityEngine.Time.realtimeSinceStartup; _asks = _men = 0;
-        bool some = false; var still = new HashSet<string>(RecruitStore.Broken ? Array.Empty<string>() : RecruitStore.Listed().Select(w => w.Id));
+        bool some = Places(f); var still = new HashSet<string>(RecruitStore.Broken ? Array.Empty<string>() : RecruitStore.Listed().Select(w => w.Id));
         foreach (var p in More.ToList()) if (still.Contains(p.Id) && ReferenceEquals(RecruitRule.Join(f, p), p)) some = true; else More.Remove(p);      // of a league still picked
         foreach (var p in f.Found.Concat(f.Own))
         {
             if (p.Id == "" || !Kept.TryGetValue(p.Id, out var d)) continue;
-            p.More = d;
-            // the lists are read several times a day, and what is asked here doesn't change within one
-            if (f.Today.Year > 0 && d.Day == f.Today) Asked[p] = new HashSet<string>(d.For);
+            p.More = d; if (f.Today.Year > 0) Asked[p] = new HashSet<string>(d.For);      // (asked again once it is too old: Want)
         }
         f.Told = _told;
         Hand(f);
@@ -118,14 +125,14 @@ internal static class FindRead
     {
         if (f == null || !f.Done || f.Needs.Count == 0 || _errors > 5 || MatchMode.Live) return false;
         if (!ReferenceEquals(_of, f)) { if (Fill(f)) RecruitRule.Share(f); _news = true; }
-        bool came = shown && !_shown; _shown = shown;
+        bool came = shown && !_shown, gone = !shown && _shown; _shown = shown; if (gone) Leave();
         if (shown && _career == "" || came) Turned(v.Find);
         long until;
         if (shown) until = Idle.ForPage(2.5);
-        else if (!Calm.MayRead("find players") || !Idle.Take(now, out until)) return Said(now);
+        else if (_ahead || !Calm.MayRead("find players") || !Idle.Take(now, out until)) return Said(now);
         try
         {
-            if ((came || _seats.Count == 0) && _r == null && now - _roleAt > RolesAgain) AskRoles(f, v.Find, now);
+            if ((came || _seats.Count == 0) && _r == null && now - _roleAt > RolesAgain) AskRoles(v.Find, now);
             StepRoles(f, now, until);
             for (int i = 0; i < Open.Count; i++) if (!Open[i].A.Empty && System.Diagnostics.Stopwatch.GetTimestamp() < until) Open[i].A.Pump(until);
             while (Todo.Count > 0 && Open.Count < (shown ? AtOnceSeen : AtOnce) && System.Diagnostics.Stopwatch.GetTimestamp() < until) Begin(f, Todo.Dequeue(), now, until);
@@ -134,12 +141,12 @@ internal static class FindRead
                 var m = Open[i]; if (!m.A.Settled(now, false, GiveUp)) continue;
                 Open.RemoveAt(i); _asks += m.A.Count; m.A.End(); Came(f, m);
             }
-            if (now >= _look && Todo.Count == 0 && (_r == null || _seats.Count > 0 || Roles.Count > 0 || now - _roleAt > 3f))
+            if (now >= _look && Todo.Count == 0 && (_r == null || _seats.Count > 1 || now - _roleAt > 3f))
             {
                 _look = now + Look;
                 if (now >= _crowdNext) { _crowdNext = now + 3f; _crowdWas = RecruitStore.FactsVersion; }
-                int plan = HashCode.Combine(stamp, _men, RecruitStore.Version, _crowdWas);
-                if (plan != _plan || !_whole && Open.Count == 0) { _plan = plan; Plan(f, v, now); }
+                int plan = HashCode.Combine(stamp, _men, RecruitStore.Version, _crowdWas, shown);
+                if (plan != _plan || !_whole && Open.Count == 0) { _plan = plan; Plan(f, v, now, shown); }
             }
         }
         catch (Exception e) { _errors++; Note($"{Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }
@@ -154,58 +161,73 @@ internal static class FindRead
 
     // ---- who is asked about ---------------------------------------------------------------------------------------------------------------------
 
-    private static void Plan(Recruiting f, RecruitView v, float now)
+    private static void Plan(Recruiting f, RecruitView v, float now, bool shown)
     {
-        var here = f.Of(v.Pos) ?? f.Needs[0]; var all = Everybody(f); int had = Todo.Count;
-        For(f, v, here, all, FindRule.MostShown, true);
-        bool done = Todo.Count == had && !Open.Exists(m => m.Who != null || here.Targets.Contains(m.P) || here.Own.Contains(m.P));
-        // something else is looked for, and some of it has to be asked first: the list is put in order once more when that is in
-        string of = $"{here.At.Key}|{string.Join(",", v.Find.W)}|{v.Find.From}|{v.Find.Cuts}|{v.Find.Way}|{string.Join(",", FindRule.Keys(here, v.Find))}";
-        if (of != _lookedFor) { _lookedFor = of; if (!done && here.Read) { here.Read = false; _news = true; } }
-        if (done && !here.Read) { here.Read = true; _news = true; }
-        // what the scouts wrote, of the one beside the list and those compared
-        foreach (var p in new[] { FindPlan.Chosen(f, v).Sel?.P }.Concat(FindPlan.With(f, v.Find))) if (p != null && !p.Ours && Worded.Add(p)) Todo.Enqueue(new Man { P = p, Words = true });
-        if (Todo.Count > had) return;                               // the rest once these are in
-        foreach (var (n, p) in FindRule.News(f, v.Find).Take(24).Concat(FindRule.Watched(f).Take(24))) Want(p, FindRule.Keys(n, v.Find));
+        var q = v.Find; var all = Everybody(f); int had = Todo.Count; var with = FindPlan.With(f, q);
+        var here = !shown || q.Tab == "scouts" ? null : q.Tab == "compare" ? with.Count == 0 ? null : f.NeedOf(with[0], v.Pos != "" ? v.Pos : q.Last) : f.Of(v.Pos);
+        if (here != null)
+        {
+            For(f, v, here, all, FindRule.MostShown, true);
+            bool done = Todo.Count == had && !Open.Exists(m => m.Who != null || here.Targets.Contains(m.P) || here.Own.Contains(m.P));
+            // something else is looked for, and some of it has to be asked first: the list is put in order once more when that is in
+            string of = $"{here.Key}|{string.Join(",", q.W)}|{q.From}|{q.Cuts}|{q.Most}|{q.Age}|{string.Join(",", FindRule.Keys(here, q))}";
+            if (of != _lookedFor) { _lookedFor = of; if (!done && here.Read) { here.Read = false; _news = true; } }
+            if (done && !here.Read) { here.Read = true; _news = true; }
+            // what the scouts wrote, of the one beside the list and those compared
+            foreach (var p in new[] { FindPlan.Chosen(f, v).Sel?.P }.Concat(with)) if (p != null && !p.Ours && Worded.Add(p)) Todo.Enqueue(new Man { P = p, Words = true });
+            if (Todo.Count > had) return;                           // the rest once these are in
+        }
+        if (shown && q.Tab == "scouts") foreach (var (n, p) in FindRule.News(f, q).Take(24).Concat(FindRule.Watched(f).Take(24))) Want(f, p, FindRule.Keys(n, q), Stale);
         foreach (var n in f.Needs)
         {
             if (n == here || n.Read) continue;
             int was = Todo.Count; For(f, v, n, all, Ahead, false);
-            if (Todo.Count == was && Open.Count == 0) n.Read = true;
+            if (Todo.Count == was && Open.Count == 0) { n.Read = true; _news = true; }
             if (Todo.Count >= AtOnce) return;
         }
         if (_whole || Todo.Count > had || Open.Count > 0) return;
-        _whole = true;
-        var told = f.Found.Where(p => p.More.In).ToList(); int With(Func<Depth, bool> q) => told.Count(p => q(p.More));
-        Note($"{_men} players asked about in {now - _from:0.0} s, {_asks} asks; of {told.Count}: attributes {With(d => d.At.Count > 0)}, how well known {With(d => !double.IsNaN(d.Known))}, matches missed {With(d => !double.IsNaN(d.Missed))}, work permit {With(d => d.Permit != "" || d.Allowed != 0)} "
-            + $"({string.Join(", ", Permits.Take(8))}), interest {With(d => d.Joins != null)} ({string.Join(", ", Interest.Take(12))}), personality {With(d => d.Person != "")}, status {With(d => d.Status != "")}, listed {With(d => d.ForSale)} and for loan {With(d => d.ForLoan)}, injured {With(d => d.Back >= 0)}; without a club {f.Found.Count(p => p.Free)}; "
+        _whole = _ahead = true;
+        var told = f.Found.Where(p => p.More.In).ToList(); int Of(Func<Depth, bool> is_) => told.Count(p => is_(p.More));
+        Note($"{_men} players asked about in {now - _from:0.0} s, {_asks} asks{(shown ? "" : ", ahead")}; of {told.Count}: attributes {Of(d => d.At.Count > 0)}, how well known {Of(d => !double.IsNaN(d.Known))}, work permit {Of(d => d.Permit != "")} "
+            + $"({string.Join(", ", Permits.Take(8))}), interest {Of(d => d.Joins != null)} ({string.Join(", ", Interest.Take(12))}), personality {Of(d => d.Person != "")}, injured {Of(d => d.Back >= 0)}; without a club {f.Found.Count(p => p.Free)}; "
             + $"{More.Count} more from the leagues, {f.Crowds.Values.Sum(c => c.All)} in them");
     }
 
-    // One position: ours there, the list from the top, and the best of the picked leagues who aren't in it yet
+    // One place: ours there, the list from the top, and the best of the picked leagues who aren't in it yet. here: the one on the page
     private static void For(Recruiting f, RecruitView v, Need n, IReadOnlyDictionary<string, List<(RecruitPlan.Who Who, int Score, double Price, double Age)>> all, int most, bool here)
     {
-        var keys = FindRule.Keys(n, v.Find); var s = new FindRule.Seek(f, n, v.Find);
-        if (here && v.Sel != "" && n.Targets.Find(p => p.Id == v.Sel) is { } sel) Want(sel, keys);
-        foreach (var p in RecruitRule.Here(n).Take(here ? 8 : 1)) Want(p, keys);
-        foreach (var p in FindPlan.With(f, v.Find)) if (here) Want(p, keys);
-        foreach (var c in s.Left.OrderByDescending(c => c.Total).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).Take(most)) Want(c.P, keys);
-        if (!all.TryGetValue(n.At.Key, out var crowd) || (v.Find.From & Src.Leagues) == 0) return;
-        bool dear = (v.Find.Cuts & Cut.Price) == 0 || v.Find.Way == DealWay.Loan; int by = HashCode.Combine(_crowdAt, string.Join(",", v.Find.W), dear, here);
+        var q = v.Find; var keys = FindRule.Keys(n, q); int old = here ? 0 : Stale;
+        if (!here)
+        {
+            // for the number of better ones on the team no more than that takes
+            var near = FindRule.Near(f, n, q, most); foreach (var (p, even) in near) Want(f, p, even ? keys : None, old); if (n.Man != null) Want(f, n.Man, near.Exists(x => x.Even) ? keys : None, old);
+        }
+        else
+        {
+            if (v.Sel != "" && n.Targets.Find(p => p.Id == v.Sel) is { } sel) Want(f, sel, keys, old);
+            foreach (var p in RecruitRule.Ours(n).Take(q.Tab == "compare" ? 8 : 4).Concat(FindPlan.With(f, q))) Want(f, p, keys, old);
+            foreach (var c in new FindRule.Seek(f, n, q).Left.OrderByDescending(c => c.Total).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).Take(most)) Want(f, c.P, keys, old);
+        }
+        if (!all.TryGetValue(n.At.Key, out var crowd) || (q.From & Src.Leagues) == 0) return;
+        double limit = !here ? FindRule.Budget(f.Purse) : (q.Cuts & Cut.Price) == 0 ? double.NaN : FindRule.Limit(q, f.Purse); int by = HashCode.Combine(_crowdAt, string.Join(",", q.W), limit, here ? q.Age : 0, here);
         if (Topped.TryGetValue(n.At.Key, out int was) && was == by) return; Topped[n.At.Key] = by;
         HashSet<string> ids = null;
-        foreach (var w in FindRule.Top(crowd, v.Find.W, f.Purse, dear, here ? Best : Ahead / 2, here ? Others : 2))
+        foreach (var w in FindRule.Top(crowd, q.W, f.Purse, limit, here ? q.Age : 0, here ? Best : Ahead / 2, here ? Others : 0))
         {
             if (w.Id == "" || !Met.Add(w.Id)) continue;
             ids ??= new HashSet<string>(f.Found.Select(p => p.Id)); if (ids.Contains(w.Id) || (w.Tag as RecruitStore.Man)?.Src is not { } src) continue;
             var p = new Prospect { By = By.Data, Id = w.Id }; p.P.Name = w.Name; p.P.Raw = w.Raw; p.Tag = p.P.Ref = src.Get();
-            Todo.Enqueue(new Man { P = p, Src = src, Keys = keys, Who = w });
+            Todo.Enqueue(new Man { P = p, Src = src, Keys = None, Who = w });      // (the attributes once FM has said that somebody knows the player)
         }
     }
 
-    private static void Want(Prospect p, string[] keys)
+    // old: how many days what is known of someone may be from
+    private static readonly string[] None = Array.Empty<string>();
+    private static void Want(Recruiting f, Prospect p, string[] keys, int old)
     {
-        if (!Asked.TryGetValue(p, out var had)) { Asked[p] = new HashSet<string>(keys); Todo.Enqueue(new Man { P = p, Keys = keys }); return; }
+        if (!FindRule.Telling(p)) keys = None;
+        bool again = p.More.In && f.Today.Year > 0 && p.More.Day.Year > 0 && MeetRule.Days(f.Today) - MeetRule.Days(p.More.Day) > old && Again.Add(p);
+        if (!Asked.TryGetValue(p, out var had) || again) { var l = new HashSet<string>(keys); if (had != null) l.UnionWith(had); Asked[p] = l; Todo.Enqueue(new Man { P = p, Keys = l.ToArray() }); return; }
         var more = keys.Where(had.Add).ToArray();
         if (more.Length > 0) Todo.Enqueue(new Man { P = p, Keys = more, Part = true });
     }
@@ -232,24 +254,16 @@ internal static class FindRead
             a.Text(src, "Name", _ => { });
             RecruitRead.Facts(a, src, p, false, false, _ => { });
         }
-        a.Text(src, "InjuriesPercentageMissedString", s => { double n = OwnRule.Figure(s); if (n is >= 0 and <= 100) { d.Missed = n; f.Told |= Told.Missed; } });
         bool hurt = false; a.Ask(src, "IsInjured", x => { if (!ClubAsk.Yes(x) || hurt) return; hurt = true; Hurt(a, src, d, f); });
         if (p.Ours) { a.Pump(until); return; }
         double is_ = double.NaN, of = double.NaN;
         void Known() { if (is_ >= 0 && of > 0) { d.Known = Math.Clamp(is_ / of * 100, 0, 100); f.Told |= Told.Known; } }
         a.Num(src, "ScoutingKnowledgeLevel.ActualValue", n => { is_ = n; Known(); }); a.Num(src, "ScoutingKnowledgeLevel.MaxValue", n => { of = n; Known(); });
-        bool? needed = null; string chance = "";
-        void Permit() { d.Allowed = FindRule.Allowed(needed, chance); d.Permit = needed == false ? "Not needed" : chance; if (needed != null || d.Allowed != 0) f.Told |= Told.Permit; }
-        a.Ask(src, "RequiresPlayingWorkPermit", x => { string s = ClubAsk.Str(x); if (double.IsNaN(ClubAsk.Number(x)) && !s.Equals("true", StringComparison.OrdinalIgnoreCase) && !s.Equals("false", StringComparison.OrdinalIgnoreCase)) return; needed = ClubAsk.Yes(x); Permit(); });
-        a.Text(src, "WorkPermitChance", s => { if (s == "") return; if (Permits.Count < 20) Permits.Add(s); if (s.Any(char.IsLetter) || s.Contains('%')) { chance = s; Permit(); } });
+        a.Text(src, "WorkPermitChance", s => { if (s == "") return; if (Permits.Count < 20) Permits.Add(s); d.Allowed = FindRule.Allowed(s); d.Permit = s.Equals("N/A", StringComparison.OrdinalIgnoreCase) ? "Not needed" : s; f.Told |= Told.Permit; });
         void Interested(string s) { if (s == "") return; if (Interest.Count < 20) Interest.Add(s); if (FindRule.Joins(s) is { } j) { d.Joins = j; f.Told |= Told.Joins; } }
         const string report = "PlayerReportForContextTeam.ScoutedTransferInfo.ExpectedTransferInterest.";
         a.Text(src, report + "ShortString", Interested); a.Text(src, report + "LongString", s => { if (d.Joins == null) Interested(s); }, false);
         a.Text(src, "Personality", s => { if (s == "") return; d.Person = s; f.Told |= Told.Person; });
-        string status = "", loan = "";
-        void Listed() { (d.ForSale, d.ForLoan) = FindRule.Offered(status, loan); }
-        a.Text(src, "TransferStatusDetails.TransferStatusDescription", s => { if (s == "") return; status = s; d.Status = s; f.Told |= Told.Status; Listed(); });
-        a.Text(src, "LoanStatusDetails.TransferStatusDescription", s => { loan = s; Listed(); }, false);
         a.Pump(until);
     }
     private static void Hurt(ClubAsk a, TypedValue src, Depth d, Recruiting f)
@@ -262,7 +276,7 @@ internal static class FindRead
     {
         const string of = "PlayerReportForContextTeam.ScoutedProConsList.";
         foreach (var (list, into) in new[] { ("ProsList", d.Pros), ("ConsList", d.Cons) })
-            a.List(src, of + list, rows => { into.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; into.Add(""); a.Text(rows[i], "ProConsShortString", s => { if (k < into.Count) into[k] = s; }); } }, true, null, 8);
+            a.List(src, of + list, rows => { into.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; into.Add(""); a.Text(rows[i], "ProConsLongString", s => { if (k < into.Count && s != "") into[k] = s; }); a.Text(rows[i], "ProConsShortString", s => { if (k < into.Count && into[k] == "") into[k] = s; }, false); } }, true, null, 8);
     }
 
     // FM has had its time for a player: what came stands in the place of what was known before
@@ -282,30 +296,40 @@ internal static class FindRead
         Posn.Nearest(f.Needs, p.Mask, Posn.Parse(p.Words))?.Targets.Add(p);
     }
 
-    // ---- the roles -----------------------------------------------------------------------------------------------------------------------------------
+    // ---- the places and their roles --------------------------------------------------------------------------------------------------------------
 
-    private sealed class Seat { public TypedValue Row, Who; public int Slot = -1; public readonly int[] Where = new int[2]; public readonly double[] No = { double.NaN, double.NaN }; public readonly TypedValue[] Role = new TypedValue[2]; public readonly string[] Name = { "", "" }; }
-    private sealed class Job { public bool With; public double No = double.NaN; public string Name = ""; public TypedValue Value; public List<string> Keys = new(); public bool Asked; }
+    private sealed class Seat { public readonly TeamPlace P = new(); public TypedValue Who; public readonly double[] No = { double.NaN, double.NaN }; public readonly TypedValue[] Role = new TypedValue[2]; }
+    // A role by FM's number, with the attributes FM marks as its key ones: the same for everybody
+    private sealed class Job { public bool With; public long No; public TypedValue Value, Who; public readonly List<string> Marked = new(); public bool Asked, Heard; }
     private static ClubAsk _r;
     private static TypedValue _tactic;
     private static readonly List<Seat> _seats = new();
     private static List<Seat> _next;
-    private static readonly Dictionary<(int Slot, bool With), List<Job>> _offers = new();
-    private static readonly List<Job> Roles = new();                     // every role met, with what it needs: the same for everybody
+    private static readonly List<Job> Roles = new();
     private static float _roleAt = -100f, _roleStage;
-    private static int _stage, _way = 1;
+    private static int _stage;
     private static readonly Queue<Action> _offering = new();
     private static readonly List<string> _private = new();
 
+    // The tactic's eleven places as they were read last; none before they have been
+    internal static IReadOnlyList<TeamPlace> Eleven => _seats.Count == 11 ? _seats.Select(s => s.P).ToList() : Array.Empty<TeamPlace>();
+    // They stand in the facts. True: they are others than before, and the players have to be shared out again
+    private static bool Places(Recruiting f)
+    {
+        if (_seats.Count != 11 || f.Own.Count == 0 || f.Team == RecruitRule.Signed(Eleven) || !RecruitRule.FromTactic(f, Eleven)) return false;
+        RecruitRule.Settle(f); _crowdOf = null; Topped.Clear(); _plan = -1; return true;
+    }
+
     private static ClubAsk.Place Names(params (string, TypedValue)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, more.Append(("teamrequestingreport", ClubOurs.Team)).ToArray());
 
-    private static void AskRoles(Recruiting f, FindView q, float now)
+    private static void AskRoles(FindView q, float now)
     {
         _roleAt = _roleStage = now; _stage = 1; _next = new(); _tactic = null; var a = _r = new ClubAsk("find roles");
         a.At = Names(("inpossession", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
+        static (string Id, string Name) Man(TypedValue x) { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)); if (s != "") _private.Add(s); return (Faces.Id(raw, s) ?? "", s); }
         // FM's own list of those you aren't interested in, which its player menu puts them on
         _refused = null; _refusedOf = q;
-        a.List(ClubOurs.Human, "NotInterestedList", rows => { var l = _refused = new HashSet<string>(); foreach (var r in rows) a.Ask(r, "Name", x => { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)), id = Faces.Id(raw, s) ?? ""; if (id == "") return; _private.Add(s); l.Add(id); }, false); }, false, null, 120);
+        a.List(ClubOurs.Human, "NotInterestedList", rows => { var l = _refused = new HashSet<string>(); foreach (var r in rows) a.Ask(r, "Name", x => { if (Man(x).Id is { Length: > 0 } id) l.Add(id); }, false); }, false, null, 120);
         a.Ask(ClubOurs.Team, "Tactic", v =>
         {
             if (_tactic != null || v.Get() == null) return;
@@ -315,14 +339,15 @@ internal static class FindRead
                 if (_stage != 1) return; _next.Clear();
                 foreach (var row in rows)
                 {
-                    var s = new Seat { Row = row }; _next.Add(s);
-                    a.Num(row, "TeamSelectionIndex", n => s.Slot = (int)n, true, at); a.Ask(row, "Player", x => s.Who = x.Get() == null ? null : Fm.Rewrap(x), false, at);
+                    var s = new Seat(); _next.Add(s);
+                    a.Num(row, "TeamSelectionIndex", n => s.P.Slot = (int)n, true, at);
+                    // (a place nobody is picked for has a player too, one without a number)
+                    a.Ask(row, "Player", x => { s.Who = x.Get() == null || ClubAsk.Record(x) is { Kind: >= 0, No: < 0 } ? null : Fm.Rewrap(x); if (s.Who == null) s.P.Id = s.P.Name = ""; else a.Ask(s.Who, "Name", y => (s.P.Id, s.P.Name) = Man(y), true, at); }, false, at);
                     for (int i = 0; i < 2; i++)
                     {
                         int side = i; string of = side == 0 ? "IP" : "OOP";
-                        a.Ask(row, of + "Position", x => { double n = ClubAsk.Number(x); s.Where[side] = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(x)) : (int)n; }, true, at);
+                        a.Ask(row, of + "Position", x => { double n = ClubAsk.Number(x); int mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(x)) : (int)n; if (side == 0) s.P.With = mask; else s.P.Without = mask; }, true, at);
                         a.Ask(row, of + "Role", x => { s.Role[side] = TypedValue.CreateCopyFrom(x); s.No[side] = ClubAsk.Number(x); }, true, at);
-                        a.Text(row, of + "Role.TacticsRoleName", x => { if (x != "") s.Name[side] = x; }, false, at); a.Text(row, of + "Role.Name", x => { if (x != "" && s.Name[side] == "") s.Name[side] = x; }, false, at);
                     }
                 }
             }, true, at, 11);
@@ -335,27 +360,20 @@ internal static class FindRead
         while (_offering.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until) { _offering.Dequeue()(); _roleStage = now; }
         if (!_r.Empty) _r.Pump(until);
         if (_offering.Count > 0 || !_r.Settled(now, false, GiveUp) || now - _roleStage < 0.1f) return;
-        _roleStage = now;
-        switch (_stage)
+        _roleStage = now; _asks += _r.Count; _r.End(); _r = null;
+        if (_stage == 1)
         {
-            case 1:
-                _asks += _r.Count; _r.End(); _r = null; Refused(); if (_private.Count > 0) { Out.AddPrivate(_private.Distinct().ToList()); _private.Clear(); }
-                if (_next.Count(s => s.Slot >= 0 && s.Where[0] + s.Where[1] != 0) < 8) { if (_seats.Count == 0) { Note($"the tactic's places didn't come ({_next.Count}): roles by position only"); _seats.Add(new Seat()); } return; }      // those read before stay
-                _seats.Clear(); _seats.AddRange(_next); _stage = 2; _r = new ClubAsk("find roles") { At = Names() };
-                // what else can be played in each of our positions: asked of the first place in it
-                _offers.Clear(); var at = FindRule.Stand(f.Needs, _seats.Select(s => (s.Where[0], s.Where[1])).ToList());
-                foreach (int n in at.Where(i => i >= 0).Distinct()) { var s = _seats[Array.IndexOf(at, n)]; _offering.Enqueue(() => Offer(s, true)); _offering.Enqueue(() => Offer(s, false)); }
-                return;
-            case 2:
-                foreach (var l in _offers.Values) foreach (var j in l.ToList()) { var r = Role(j.With, j.No, j.Name, j.Value); if (r == null) l.Remove(j); else l[l.IndexOf(j)] = r; }
-                foreach (var s in _seats) for (int i = 0; i < 2; i++) if (s.Role[i] != null) Role(i == 0, s.No[i], s.Name[i], s.Role[i]);
-                Hand(f); _news = true; _stage = 3; _asks += _r.Count; _r.End(); _r = new ClubAsk("find roles") { At = Names() }; Needs(f); return;
-            case 3:
-                Hand(f); _news = true; _asks += _r.Count; _r.End(); _r = null; int with = Roles.Count(j => j.Keys.Count >= 4);
-                // FM names no key attributes: as its training page marks them for a role, which is known to answer
-                if (with == 0 && _way == 1 && Roles.Count > 0) { _way = 2; foreach (var j in Roles) j.Asked = false; _r = new ClubAsk("find roles") { At = Names() }; Needs(f); return; }
-                Say(f, with); return;
+            Refused(); if (_private.Count > 0) { Out.AddPrivate(_private.Distinct().ToList()); _private.Clear(); }
+            if (_next.Count(s => s.P.Slot >= 0 && (s.P.With | s.P.Without) != 0) != 11) { if (_seats.Count == 0) { Note($"the tactic's places didn't come ({_next.Count}): positions as FM's planner or the squad has them"); _seats.Add(new Seat()); } return; }      // those read before stay
+            _seats.Clear(); _seats.AddRange(_next); if (Places(f)) { RecruitRule.Share(f); Everybody(f); }
+            foreach (var s in _seats) for (int i = 0; i < 2; i++) Known(i == 0, s.No[i], s.Role[i], s.Who);
+            Hand(f); _news = true; _stage = 2;
+            // FM marks the attributes of a role with the ball only
+            foreach (var j in Roles) if (j.With && !j.Asked && j.Who != null && j.Value != null && _tactic != null) { j.Asked = true; var job = j; _offering.Enqueue(() => Marks(job)); }
+            if (_offering.Count > 0) { _r = new ClubAsk("find roles") { At = Names() }; return; }
         }
+        else foreach (var j in Roles) j.Heard |= j.Asked;
+        Hand(f); _news = true; Say(f);
     }
     // FM's list as it is now: who was taken off it there is looked at again here
     private static HashSet<string> _refused; private static FindView _refusedOf;
@@ -368,88 +386,46 @@ internal static class FindRead
     }
 
     private static string _said = "";
-    private static void Say(Recruiting f, int with)
+    private static void Say(Recruiting f)
     {
-        string s = $"{_seats.Count} places, {Roles.Count} roles ({Roles.Count(j => j.Name != "")} named), what they need known of {with} (way {_way}); positions with roles {f.Needs.Count(n => n.With.Count > 0)} of {f.Needs.Count}";
+        var l = _seats.SelectMany(s => new[] { (true, s.No[0]), (false, s.No[1]) }).Distinct().ToList(); var odd = l.Where(x => RoleNames.Said(x.Item1, x.Item2) == "").ToList();
+        string s = $"{_seats.Count} places, {_seats.Count(x => x.Who != null)} with a player, {f.Needs.Count(n => n.Man != null && (n.Man.Id == n.ManId || n.Man.P.Name == n.ManName))} of them found among ours; {l.Count} roles{(odd.Count == 0 ? "" : $", no name for {string.Join(" ", odd.Select(x => (x.Item1 ? "with " : "without ") + x.Item2))}")}; "
+            + $"what they need: by FM's marks {Roles.Count(j => j.Marked.Count >= Few)}, ours {Roles.Count(j => j.Marked.Count < Few)}";
         if (s != _said) Note(_said = s);
     }
 
-    private static void Offer(Seat s, bool side)
+    private static Job Known(bool with, double no, TypedValue value, TypedValue who)
     {
-        {
-            var at = Names(("inpossession", TypedValue.Create(side)), ("teamselectionindex", TypedValue.Create(s.Slot)), ("tactic", _tactic)); var l = _offers[(s.Slot, side)] = new List<Job>();
-            _r.List(_tactic, "AvailableRolesOnlyDropdown", rows =>
+        if (!(no >= 1 && no < 9e18) || value == null) return null;
+        var j = Roles.Find(r => r.With == with && r.No == (long)no); if (j == null) Roles.Add(j = new Job { With = with, No = (long)no }); j.Value = value; if (who != null) j.Who = who; return j;
+    }
+
+    // The attributes of whoever plays the role, as FM's page of them marks them for it: 2 and 5 are the key ones, 1 and 4 good to have, 3 what the player trains
+    private const int Few = 4;
+    private static readonly string[] Groups = { "Technical", "Mental", "Physical" }, KeeperGroups = { "Goalkeeping", "TechnicalGoalkeeping", "Mental", "Physical" };
+    private static void Marks(Job j)
+    {
+        var at = Names(("inpossession", TypedValue.Create(true)), ("rolemask", j.Value), ("role", j.Value), ("person", j.Who), ("player", j.Who), ("tactic", _tactic)); j.Marked.Clear();
+        foreach (string g in RoleNames.Keeper(j.With, j.No) ? KeeperGroups : Groups)
+            _r.List(j.Who, "Attributes" + g, rows =>
             {
-                l.Clear();
                 foreach (var r in rows)
                 {
-                    var j = new Job { With = side }; l.Add(j);
-                    void Value(TypedValue v) { double n = ClubAsk.Number(v); if (j.Value == null || double.IsNaN(j.No) && !double.IsNaN(n)) { j.Value = double.IsNaN(n) ? Fm.Rewrap(v) : TypedValue.CreateCopyFrom(v); j.No = n; } }
-                    _r.Ask(r, "PropertyValue", Value, true, at); _r.Ask(r, "Role", Value, false, at); _r.Ask(r, "PropertyValue.Role", Value, false, at);
-                    void Name(string x) { if (x != "" && j.Name == "") j.Name = x; }
-                    _r.Text(r, "PropertyValue.TacticsRoleName", Name, true, at); _r.Text(r, "TacticsRoleName", Name, false, at); _r.Text(r, "Name", Name, false, at);
+                    string n = ""; double mark = double.NaN; void Set() { if (n != "" && mark is 2 or 5 && PlayerCols.Like(n) is { } k && !j.Marked.Contains(k)) j.Marked.Add(k); }
+                    _r.Text(r, "AttributeTypeInfo.Name", s => { n = s; Set(); }, true, at); _r.Num(r, "AttributeTypeInfo.AttributeHighlightCategory", x => { mark = x; Set(); }, false, at);
                 }
             }, true, at, 24);
-        }
     }
 
-    // One entry a role, whoever named it; null: neither its number nor its name is known
-    private static Job Role(bool with, double no, string name, TypedValue value)
-    {
-        if (no == 0 || double.IsNaN(no) && name == "" || value == null) return null;
-        var j = Roles.Find(r => r.With == with && (!double.IsNaN(no) && !double.IsNaN(r.No) ? r.No == no : r.Name != "" && string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)));
-        if (j == null) Roles.Add(j = new Job { With = with, No = no, Value = value });
-        if (double.IsNaN(j.No) && !double.IsNaN(no)) { j.No = no; j.Value = value; }
-        if (j.Name == "") j.Name = name;
-        return j;
-    }
-    private static string Called(Job j) => j.Name != "" ? j.Name : FindRule.Plain(RoleNames.Of(j.With, j.No));
-
-    // What each role needs, in FM's words for the attributes
-    private static readonly string[] Groups = { "Technical", "Mental", "Physical", "Goalkeeping" };
-    private static void Needs(Recruiting f)
-    {
-        var who = _seats.Select(s => s.Who).FirstOrDefault(w => w != null) ?? (f.Own.Select(p => p.P.Ref as Il2CppSystem.Object).FirstOrDefault(o => o != null) is { } o ? Fm.AsTyped(o) : null);
-        if (who == null || _tactic == null) return;
-        foreach (var j in Roles)
-        {
-            if (j.Asked || j.Value == null) continue;
-            j.Asked = true; j.Keys.Clear(); var job = j; _offering.Enqueue(() => Needs(job, who));
-        }
-    }
-    private static void Needs(Job j, TypedValue who)
-    {
-        var at = Names(("inpossession", TypedValue.Create(j.With)), ("rolemask", j.Value), ("role", j.Value), ("person", who), ("player", who), ("tactic", _tactic));
-        void Add(string s) { if (PlayerCols.Like(s) is { } k && !j.Keys.Contains(k)) j.Keys.Add(k); }
-        if (_way == 1) { _r.List(_tactic, "KeyAttributesForRole", rows => { foreach (var r in rows) { _r.Text(r, "AttributeTypeInfo.Name", Add, true, at); _r.Text(r, "Name", Add, false, at); } }, true, at, 24); return; }
-        foreach (string g in Groups)
-            _r.List(who, "Attributes" + g, rows => { foreach (var r in rows) { string n = ""; double mark = double.NaN; void Set() { if (n != "" && mark == 3) Add(n); } _r.Text(r, "AttributeTypeInfo.Name", s => { n = s; Set(); }, true, at); _r.Num(r, "AttributeTypeInfo.AttributeHighlightCategory", x => { mark = x; Set(); }, false, at); } }, true, at, 24);
-    }
-
-    // The roles to the positions: those the eleven play there first
+    // The roles to the places: the tactic's first, then the others that can be played there
     private static void Hand(Recruiting f)
     {
-        if (_seats.Count < 2 || Roles.Count == 0) return;
-        var at = FindRule.Stand(f.Needs, _seats.Select(s => (s.Where[0], s.Where[1])).ToList());
-        for (int k = 0; k < f.Needs.Count; k++)
-        {
-            var n = f.Needs[k]; n.With.Clear(); n.Without.Clear();
-            for (int side = 0; side < 2; side++)
-            {
-                bool with = side == 0; var to = with ? n.With : n.Without;
-                void Put(Job j, bool own) { if (j == null || Called(j) == "") return; long mask = Mark(j); if (!to.Exists(r => r.Mask == mask)) to.Add(new TacticRole { Mask = mask, With = with, Name = Called(j), Keys = j.Keys.ToArray(), Own = own }); }
-                var here = Enumerable.Range(0, _seats.Count).Where(i => at[i] == k).Select(i => _seats[i]).ToList();
-                foreach (var s in here) if (s.Role[side] != null) Put(Role(with, s.No[side], s.Name[side], s.Role[side]), true);
-                foreach (var s in here) if (_offers.TryGetValue((s.Slot, with), out var l)) foreach (var j in l) Put(j, false);
-            }
-        }
+        if (_seats.Count < 2) return;
+        var at = FindRule.Seated(f.Needs, _seats.Select(s => s.P).ToList());
+        static long No(double x) => x >= 1 && x < 9e18 ? (long)x : 0;
+        IpRule.Put(f, n => at[f.Needs.IndexOf(n)] is >= 0 and var k ? (No(_seats[k].No[0]), No(_seats[k].No[1])) : (0, 0), Marked);
     }
-    // FM's number of the role, or one made of its name
-    private static long Mark(Job j)
-    {
-        if (!double.IsNaN(j.No)) return (long)j.No;
-        ulong h = 1469598103934665603; foreach (char c in j.Name.ToLowerInvariant()) h = (h ^ c) * 1099511628211; return (long)(h >> 2) | 1;
-    }
+    private static string[] Marked(bool with, long no) => Roles.Find(r => r.With == with && r.No == no) is { } j && j.Marked.Count >= Few ? j.Marked.ToArray() : null;
 
     // ---- who was turned down -------------------------------------------------------------------------------------------------------------------------
 

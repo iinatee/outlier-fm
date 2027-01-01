@@ -14,22 +14,22 @@ internal static partial class FindPlan
 
     private static void ScoutsTab(Bx page, Recruiting f, RecruitView v, float w, float y, float h)
     {
-        var news = NewsOf(f, v.Find); float lw = LeftOf(w), cw = CaseOf(w), x = MidX(w), mw = MidW(w);
+        var news = NewsOf(f, v.Find); float lw = Roomy(w) ? 430 : 412, cw = Roomy(w) ? 470 : 440, x = Left + lw + Space, mw = w - Left * 2 - lw - cw - Space * 2;
         Looking(page, f, v, Left, y, lw, h); Reports(page, f, v, news, x, y, mw, h); Watched(page, f, v, x + mw + Space, y, cw, h);
     }
     // Best first, each judged for the position it belongs to
-    private static List<FindRule.Case> NewsOf(Recruiting f, FindView v) { var of = f.Needs.ToDictionary(n => n, n => new FindRule.Seek(f, n, v)); return FindRule.News(f, v).Select(q => of[q.N].Of(q.P)).OrderByDescending(c => c.Total).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).ToList(); }
+    private static List<FindRule.Case> NewsOf(Recruiting f, FindView v) { var of = f.Kinds.ToDictionary(n => n, n => new FindRule.Seek(f, n, v)); return FindRule.News(f, v).Select(q => of[q.N].Of(q.P)).OrderByDescending(c => c.Total).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).ToList(); }
 
     private static void Looking(Bx page, Recruiting f, RecruitView v, float x, float y, float w, float h)
     {
         var t = Panel(page, "looking", x, y, w, h, "Who Is Looking Where"); float iw = w - 2; const float px = 16, rh = 64; Words(t, iw - 14, 9, "All Focuses", "act:" + Do.Focus);
         // where one is needed most, nobody better found yet first
-        int free = FindRule.Free(f); bool known = f.ScoutsIn && f.Scouts.Count > 0; var gaps = f.Needs.Where(n => n.State >= 1).Select(n => (N: n, K: FindRule.Better(f, n, v.Find))).OrderByDescending(q => q.N.State).ThenBy(q => q.K).Take(3).ToList(); if (gaps.Count == 0) gaps = f.Needs.Take(2).Select(n => (n, FindRule.Better(f, n, v.Find))).ToList();
+        int free = FindRule.Free(f); bool known = f.ScoutsIn && f.Scouts.Count > 0; var gaps = f.Kinds.Where(n => n.State >= 1).Select(n => (N: n, K: FindRule.Better(f, n, v.Find))).OrderByDescending(q => q.N.State).ThenBy(q => q.K).Take(3).ToList(); if (gaps.Count == 0) gaps = f.Kinds.Take(2).Select(n => (n, FindRule.Better(f, n, v.Find))).ToList();
         float foot = known && gaps.Count > 0 ? 46 + gaps.Count * FootLine + 8 : 0, room = h - 2 - HeadH - foot; var hunts = f.Hunts.OrderBy(q => q.Done).ToList();
         if (hunts.Count == 0) T(t, px, HeadH + 26, iw - 2 * px, f.HuntsIn ? "Your scouts have nowhere set to look." : Wait(f, "Reading where your scouts look\u2026"), 14, Soft, false, 0);
         else
         {
-            var seen = new Dictionary<Hunt, (int All, int Better)>(); foreach (var n in f.Needs) { var s = new FindRule.Seek(f, n, v.Find); foreach (var p in n.Targets.Where(p => p.Hunts.Count > 0)) { var c = s.Of(p); foreach (var q in p.Hunts) { var (a, b) = seen.GetValueOrDefault(q); seen[q] = (a + 1, b + (c.Better && (c.Out & v.Find.Cuts) == 0 ? 1 : 0)); } } }
+            var seen = new Dictionary<Hunt, (int All, int Better)>(); foreach (var n in f.Kinds) { var s = new FindRule.Seek(f, n, v.Find); foreach (var p in n.Targets.Where(p => p.Hunts.Count > 0)) { var c = s.Of(p); foreach (var q in p.Hunts) { var (a, b) = seen.GetValueOrDefault(q); seen[q] = (a + 1, b + (c.Better && (c.Out & v.Find.Cuts) == 0 ? 1 : 0)); } } }
             bool roll = hunts.Count * rh > room - 4; var l = t.Add(new Bx { X = 0, Y = HeadH, W = iw, H = room, Scrolls = roll, Sig = "find focuses" }); float at = 0;
             foreach (var q in hunts)
             {
@@ -51,7 +51,7 @@ internal static partial class FindPlan
         var t = Panel(page, "news", x, y, w, h, null); float iw = w - 2, tw = Wide("New Reports", 22, true) + 6; T(t, Pad, 12, tw, "New Reports", 22, White, true); if (news.Count > 0) T(t, Pad + tw + 12, 19, 200, $"{news.Count} to decide on", 14, Soft); const float top = 54; float room = h - 2 - top - 8;
         if (news.Count == 0) { Nothing(t, f.FoundIn ? "No new reports" : Wait(f, "Reading the reports\u2026"), f.FoundIn ? "The next ones come when your scouts are done watching." : ""); return; }
         int a = w > 1040 ? 3 : 2, rows = (news.Count + a - 1) / a; const float gap = 12; float inner = iw - 2 * Pad, cw = (float)Math.Floor((inner - (a - 1) * gap) / a);
-        t.Add(new Bx { X = Pad, Y = top, W = inner + 8, H = room, Scrolls = true, Sig = "find reports", Rows = rows, RowH = CardR + gap, Holds = TrainingPeople.Said(news.Select(c => string.Join("|", c.P.Id, c.Total, c.P.ValueText, c.P.Now.Key, string.Join(",", c.For), string.Join(",", c.Against), Dear(c.P, f, v.Find)))), Row = i =>
+        t.Add(new Bx { X = Pad, Y = top, W = inner + 8, H = room, Scrolls = true, Sig = "find reports", Rows = rows, RowH = CardR + gap, Holds = TrainingPeople.Said(news.Select(c => string.Join("|", c.P.Id, c.Total, c.P.ValueText, c.P.Now.Key, string.Join(",", c.For), string.Join(",", c.Against), Dear(c.P, f)))), Row = i =>
         {
             var r = new Bx { Y = i * (CardR + gap), W = inner, H = CardR }; for (int k = 0; k < a && i * a + k < news.Count; k++) Card(r, f, v, news[i * a + k], k * (cw + gap), cw); return r;
         } });
@@ -60,7 +60,7 @@ internal static partial class FindPlan
     {
         var p = c.P; var b = into.Add(new Bx { X = x, W = w, H = CardR, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 }); const float px = 14; float iw = w - 2, nx = px + 56 + 12, nw = iw - px - 50 - 10 - nx; string id = p.Id;
         b.Add(new Bx { X = px, Y = 12, W = 56, H = 56, Face = p.P }); Name(b, nx, 28, nw, p, 16, f); Pos(b, nx, 54, c.N.At, 52); if (!double.IsNaN(p.Age)) T(b, nx + 61, 44, nw - 61, $"{p.Age:0} years old", 13.5f, Soft); Ring(b, iw - px - 50, 15, 50, c.Total, 18);
-        if (p.Now.Known) Stars(b, px, 90, p.Now, p.Could); else Unknown(b, px, 90, 130, -1, "Ability not known"); string worth = Worth(p); if (worth != "") { float z = 14; while (z > 12 && Wide(worth, z, true) > iw - 2 * px - 110) z -= 0.5f; T(b, px + 110, 80, iw - 2 * px - 110, worth, z, Dear(p, f, v.Find) ? Olr.BadText : White, true, 1); }
+        if (p.Now.Known) Stars(b, px, 90, p.Now, p.Could); else Unknown(b, px, 90, 130, -1, "Ability not known"); string worth = Worth(p); if (worth != "") { float z = 14; while (z > 12 && Wide(worth, z, true) > iw - 2 * px - 110) z -= 0.5f; T(b, px + 110, 80, iw - 2 * px - 110, worth, z, Dear(p, f) ? Olr.BadText : White, true, 1); }
         // three reasons: one of them against, where there is one
         int bad = Math.Min(c.Against.Count, c.For.Count == 0 ? 3 : c.For.Count == 1 ? 2 : 1), good = Math.Min(c.For.Count, 3 - bad); float ry = 110; const float foot = CardR - 2 - 12 - 30;
         foreach (var (sign, s) in c.For.Take(good).Select(q => ('+', q)).Concat(c.Against.Take(bad).Select(q => ('-', q)))) { float n = Needs(s, iw - 2 * px); if (ry + n > foot - 4) continue; ry += Reason(b, px, ry, iw - 2 * px, sign, s); } if (good + bad == 0) T(b, px, ry, iw - 2 * px, "Too little known to say", 14, Soft);

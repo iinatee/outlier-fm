@@ -75,7 +75,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Shirt is { Pic: not null } own) o.Append($"<img class=c src='{pics}/{own.Pic}.png'>");
     else if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
-    if (b.Act is { Bare: false }) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:{15.5f * (Look.Page.W < 1700 ? 0.85f : 1)}px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
+    if (b.Act is { Bare: false }) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:{15.5f * (Look.Page.W < 1400 ? 0.85f : 1)}px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     // OLR_LIT: a pizza's slice as under the mouse, with the words and rows that light up with it
     string lit = Environment.GetEnvironmentVariable("OLR_LIT");
     if (lit != null && b.Of == lit && b.Text != null) b.Ink = Olr.White;

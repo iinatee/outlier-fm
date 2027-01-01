@@ -43,10 +43,10 @@ internal static class RecruitPages
 
     private static readonly RecruitView V = new() { Cols = ColumnStore.Book };
     // Find Players, in the place of FM's recruitment page (the row Scouting of the side list), and of its scout reports, where it opens on Scouts
-    private static readonly Slot Find = New("find players", "RecruitmentScreen", "Back to Scouting", (f, w, h) => Found(f, w, h), true),
+    private static readonly Slot Finder = New("find players", "RecruitmentScreen", "Back to Scouting", (f, w, h) => Found(f, w, h), true),
         Reports = New("scouts", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", (f, w, h) => Found(f, w, h)),
         Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Transfer Activity", (f, w, h) => DealsPlan.Build(f, V, w, h));
-    private static readonly Slot[] Slots_ = { Find, Reports, Deals };
+    private static readonly Slot[] Slots_ = { Finder, Reports, Deals };
 
     private static Slot New(string key, string panel, string back, Func<Recruiting, float, float, Bx> build, bool keep = false)
     {
@@ -76,11 +76,11 @@ internal static class RecruitPages
     // A standing screen of FM's is not announced: a switch in it is turned as it is filled, before it is drawn
     internal static void Turned(VisualElement sw, int index)
     {
-        if (!Wanted || Find.Page != null || Find.Seen) return;
+        if (!Wanted || Finder.Page != null || Finder.Seen) return;
         if (index < 0 || index >= sw.hierarchy.childCount || sw.hierarchy[index].name is not ("FM" or "FMC")) return;
         int up = 0;
         for (var e = sw.hierarchy.parent; e != null && up < 12; e = e.hierarchy.parent, up++)
-            if (e.name == Find.Panel) { Root(e); Notice(Find, e, "filled"); return; }
+            if (e.name == Finder.Panel) { Root(e); Notice(Finder, e, "filled"); return; }
     }
 
     private static void Root(VisualElement e)
@@ -164,7 +164,7 @@ internal static class RecruitPages
         try { Off(); } catch { }
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
-        V.Pos = V.Sel = V.Offer = V.Show = ""; V.Pick.Open = false; V.Find.NewSave(); Cols.NewSave(); _chosenOf = null; _resort = false;
+        V.Pos = V.Sel = V.Offer = V.Show = ""; V.Pick.Open = false; V.Find.NewSave(); Cols.NewSave(); _chosenOf = null; _asked = null; _resort = false;
         RecruitOffers.NewSave(); RecruitScores.NewSave(); FindRead.NewSave(); When.Clear(); _nobody = new Recruiting();
     }
     internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; RecruitOffers.Stale(); }
@@ -183,7 +183,7 @@ internal static class RecruitPages
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
             var f = _own?.F; bool shown = Shown();
-            Chosen(f, now, shown);
+            Asked(f); Chosen(f, now, shown);
             Scores(f, now, shown);
             if (FindRead.Step(f, V, now, shown, HashCode.Combine(_change, RecruitStore.Version))) _change++;
             Columns(f, now, shown);
@@ -191,6 +191,8 @@ internal static class RecruitPages
         catch (Exception e) { Fail(at, e); }
     }
 
+    // The least room a page needs: Find Players by itself is drawn for a 16:9 screen too, its other two parts are made smaller there
+    private static (float W, float H) Least(Slot s) => s == Deals ? (RecruitDraw.MinW, RecruitDraw.MinH) : FindPlan.Least(s == Reports ? "scouts" : V.Find.Tab);
     // FM's page is there: is it ours to fill, and does it fit
     private static void Place(Slot s, float now)
     {
@@ -198,8 +200,9 @@ internal static class RecruitPages
         if (s.Page.panel == null) { if (since > 2f) Drop(s); return; }
         var card = s.Page.Q("Card-frame", (string)null);
         if (card == null) { if (since > FindCard) ToFm(s, "FM's page is not made as expected: left as it is"); return; }
-        if (!ClubStage.Room(card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k)) { if (since > 3f) Drop(s); return; }
-        if (!RecruitDraw.Fits(w, h)) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {RecruitDraw.MinW:0} x {RecruitDraw.MinH:0}: FM's shown"); return; }
+        var (lw, lh) = Least(s);
+        if (!ClubStage.Room(card, lw, lh, out float w, out float h, out float k)) { if (since > 3f) Drop(s); return; }
+        if (w < lw || h < lh) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {lw:0} x {lh:0}: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm(s, "you manage no club: FM's shown"); return; }
         var team = Fm.Rewrap(Fm.Context(card, "team", out _));
         if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm(s, "another team's: FM's shown"); return; }
@@ -224,9 +227,10 @@ internal static class RecruitPages
             else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (s != Deals && (V.Pick.Open || V.Find.Open != "")) { V.Pick.Open = false; V.Find.Open = ""; _change++; } }
             s.Seen = seen;
             if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
-            if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
+            var (lw, lh) = Least(s);
+            if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, lw, lh, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
             {
-                if (!RecruitDraw.Fits(w, h)) { ToFm(s, $"the page became {w:0} x {h:0}: FM's shown"); return; }
+                if (w < lw || h < lh) { ToFm(s, $"the page became {w:0} x {h:0}: FM's shown"); return; }
                 s.Stage.W = w; s.Stage.H = h; s.Stage.K = k; s.Built = -1;
             }
         }
@@ -315,9 +319,9 @@ internal static class RecruitPages
     private static bool _quick, _more;                 // the reading under way is for a page that waits for it; it has what the data list has got since
     private static bool Better => _next != null ? _more : When.Behind && !RecruitStore.Waiting;      // than what is on the pages, in a moment
     private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
-    private static bool Shown() => Find.Seen && !Find.Stage.Away || Reports.Seen && !Reports.Stage.Away;
+    private static bool Shown() => Finder.Seen && !Finder.Stage.Away || Reports.Seen && !Reports.Stage.Away;
     // For the leagues picked (RecruitStore): they are read ahead for this page too, and at a page's pace while it is open
-    internal static bool FindUp => !_broken && (Up(Find) || Up(Reports));
+    internal static bool FindUp => !_broken && (Up(Finder) || Up(Reports));
     internal static bool Leagues => Wanted && (V.Find.From & Src.Leagues) != 0;
 
     // The offers and the budgets, into whatever the pages are drawn from
@@ -398,7 +402,7 @@ internal static class RecruitPages
     private static Bx Found(Recruiting f, float w, float h)
     {
         var q = V.Find;
-        if (q.Open == "leagues") { q.Leagues = RecruitStore.Broken ? new() : RecruitStore.Choices(); q.Most = LeaguePick.Most; }
+        if (q.Open == "leagues" || q.Leagues.Count == 0) { q.Leagues = RecruitStore.Broken ? new() : RecruitStore.Choices(); q.MostLeagues = LeaguePick.Most; }
         q.Picked.Clear(); if (!RecruitStore.Broken) foreach (string k in RecruitStore.Picked) q.Picked.Add(k);
         q.Busy = !RecruitStore.Broken && RecruitStore.Waiting;
         V.Of = Cols.Of; V.Known = Cols.Known;
@@ -502,12 +506,12 @@ internal static class RecruitPages
                     V.Find.Open = "";
                     if (V.Cols.Version != was) ColumnStore.Save(FindPlan.OfFind);
                     break;
-                case "offer": if (V.Offer == of) return; V.Offer = of; break;
-                case "show": if (V.Show == of) return; V.Show = of; break;
+                case "offer" when s == Deals: if (V.Offer == of) return; V.Offer = of; break;
+                case "show" when s == Deals: if (V.Show == of) return; V.Show = of; break;      // (Find Players has lists of its own by that word: FindPress)
                 default:
                     if (s == Deals || f == null) return;
                     var did = FindPress.Do(V, verb, of);
-                    if (did == FindPress.Did.None) return;
+                    if (did == FindPress.Did.None) return; s.Look = 0f;      // (another part of it may need another size)
                     if (did.HasFlag(FindPress.Did.Keep)) try { Store?.Invoke(V.Find.Keep()); } catch { }
                     if (did.HasFlag(FindPress.Did.Turned)) FindRead.Keep(V.Find);
                     if (did.HasFlag(FindPress.Did.League)) RecruitStore.Pick(of);
@@ -524,6 +528,16 @@ internal static class RecruitPages
     {
         if (!_broken && V.Find.Tab != tab) { V.Find.Tab = tab; V.Find.Open = ""; V.Pick.Open = false; _change++; }
         return Rail.Press("RecruitmentButton");
+    }
+
+    // The same for one place of the team, from a page that has one too: the players found for it. place: FM's number of it in the tactic (TeamSelectionIndex, 0 to 10; -1: not known), mask: FM's
+    // bits for where it is, for when the tactic's own places haven't been read; later: somebody for the future. While the team is still being read it waits for that
+    internal static bool Find(int place, int mask, bool later) { _asked = (place, mask, later); Asked(_own?.F); return Open("find"); }
+    private static (int Place, int Mask, bool Later)? _asked;
+    private static void Asked(Recruiting f)
+    {
+        if (_asked is not { } a || f == null || f.Needs.Count == 0) return; _asked = null; if (RecruitRule.PlaceOf(f, a.Place, a.Mask) is not { } n) { Note($"no place {a.Place} ({a.Mask}) in the team"); return; }
+        FindPress.Do(V, "pos", n.Key); var q = V.Find; if (a.Later || q.Want == Want.Future) { q.Want = a.Later ? Want.Future : Want.Now; q.W = FindRule.Weights(q.Want); } _change++;
     }
 
     // What is chosen on Find Players, kept between sessions (Settings)

@@ -28,10 +28,10 @@ public class RecruitRuleTests
     public void TheWeakestPlaceComesFirstAndSaysWhy()
     {
         var f = Recruits.Full();
-        Assert.Equal(7, f.Needs.Count);
-        Assert.Contains("weakest", f.Needs.First(n => n.At.Key is "DM").Why);
+        Assert.Equal(11, f.Needs.Count); Assert.Equal(7, f.Kinds.Count());
+        Assert.Equal("DM-R", f.Needs[0].Key); Assert.Equal("Weakest in your team", f.Needs[0].Why); Assert.Single(f.Needs, n => n.Why == "Weakest in your team");
         Assert.True(f.Needs.FindIndex(n => n.At.Key == "AMC") > f.Needs.FindIndex(n => n.At.Key == "DM"));
-        Assert.Contains("injured", f.Of("WBL").Why);
+        Assert.Equal("Injured", f.Of("WBL").Why); Assert.Equal("Well covered", f.Of("AMC-L").Why);
         Assert.All(f.Needs, n => Assert.NotEqual("", n.Why));
         Assert.True(f.Needs[0].State >= f.Needs[^1].State);
     }
@@ -40,8 +40,9 @@ public class RecruitRuleTests
     public void NobodyIsLostAndNobodyOfOursIsATarget()
     {
         var f = Recruits.Full();
-        Assert.Equal(f.Own.Count, f.Needs.Sum(n => n.Own.Count));
-        Assert.Equal(f.Found.Count, f.Needs.Sum(n => n.Targets.Count));
+        Assert.Equal(f.Own.Count, f.Kinds.Sum(n => n.Own.Count));
+        Assert.Equal(f.Found.Count, f.Kinds.Sum(n => n.Targets.Count));
+        foreach (var n in f.Needs) { Assert.Same(f.Needs.First(q => q.At.Mask == n.At.Mask).Targets, n.Targets); Assert.Contains(n.Man, n.Own); }      // both of two places side by side have the same list
         var own = f.Own[4]; var again = new Prospect { Id = own.Id, By = By.Data }; again.P.Name = own.P.Name;
         Assert.Null(RecruitRule.Join(f, again));
     }
@@ -59,7 +60,7 @@ public class RecruitRuleTests
     [Fact]
     public void StandingBesideOurs()
     {
-        var f = Recruits.Full(); var dm = f.Of("DM");
+        var f = Recruits.Full(); var dm = f.Of("DM-L");
         var s = RecruitRule.Among(dm, dm.Targets.First(t => t.Score == 76));
         Assert.False(s.ByStars); Assert.Equal(1, s.Place); Assert.Equal(4, s.Of); Assert.Equal(65, s.Best);
         s = RecruitRule.Among(dm, dm.Targets.First(t => t.By == By.Scouts));
@@ -112,12 +113,40 @@ public class RecruitRuleTests
         var eleven = new[] { R(1, 6, 6), R(16, 5, 7, "Good"), R(16, 7, 9), R(16, double.NaN, double.NaN), R(32, 4, 4), R(64, 4, 4), R(128, 2, 2), R(1024, 5, 5), R(1024, 5, 5), R(8192, 8, 8), R(0x8000, 6, 6) };
         var f = new Recruiting();
         Assert.True(RecruitRule.FromPlan(f, eleven));
-        Assert.Equal(8, f.Needs.Count); Assert.Equal(11, f.Needs.Sum(n => n.Places));
-        Assert.Equal(3, f.Of("DC").Places); Assert.Equal(3.5, f.Of("DC").Level.Value, 2); Assert.Equal("Good", f.Of("DC").Title);   // of the two FM judged
+        Assert.Equal(11, f.Needs.Count); Assert.Equal(8, f.Kinds.Count()); Assert.Equal(11, f.Needs.Select(n => n.Key).Distinct().Count());
+        Assert.Equal(new[] { "DC-C", "DC-L", "DC-R" }, f.Needs.Where(n => n.Places == 3).Select(n => n.Key).OrderBy(k => k)); Assert.Equal(3, f.Of("DC-L").Level.Value, 2); Assert.Equal("Good", f.Of("DC-L").Title); Assert.False(f.Of("DC-R").Level.Known);      // as FM judged each
         Assert.NotNull(f.Of("ST"));
         Assert.False(RecruitRule.FromPlan(new Recruiting(), eleven.Take(10).ToList()));                 // ten are no eleven
         Assert.False(RecruitRule.FromPlan(new Recruiting(), eleven.Skip(1).Append(R(16, 1, 1)).ToList()));   // nor one without a goalkeeper
         Assert.False(RecruitRule.FromPlan(new Recruiting(), Array.Empty<(int, double, double, string, string)>()));
+    }
+
+    // Every one of the eleven is a place by itself, the left one left whatever order FM has them in (owner 1 Jan 2027, on 0.57.0: "you need to show each position in the tactic ... you're missing a position")
+    [Fact]
+    public void TheTacticsElevenAreElevenPlaces()
+    {
+        var f = new Recruiting(); var l = Recruits.Eleven(); Assert.True(RecruitRule.FromTactic(f, l)); Assert.Equal(11, f.Needs.Count); Assert.Equal(Enumerable.Range(0, 11), f.Needs.Select(n => n.Slot).OrderBy(x => x));
+        (string, string) At(int slot) { var n = f.Needs.Find(q => q.Slot == slot); return (n.Key, n.Name); }
+        Assert.Equal(("DC-R", "Right centre-back"), At(3)); Assert.Equal(("DC-C", "Middle centre-back"), At(4)); Assert.Equal(("DC-L", "Left centre-back"), At(5)); Assert.Equal(("DM-R", "Right defensive midfielder"), At(6)); Assert.Equal(("WBL", "Left wing-back"), At(2)); Assert.Equal(("ST", "Striker"), At(10));
+        // found again by its number, or by where it is: the Squad Planner asks with either
+        Assert.Equal("DM-L", RecruitRule.PlaceOf(f, 7, 0).Key); Assert.Equal("DC-R", RecruitRule.PlaceOf(f, -1, 16 | Spots.RightOf).Key); Assert.Equal("DC-C", RecruitRule.PlaceOf(f, -1, 16).Key); Assert.Equal("ST", RecruitRule.PlaceOf(f, 99, 0x8000).Key); Assert.Null(RecruitRule.PlaceOf(f, -1, 4096));
+        // FM's own bits for two strikers, and two whose sides it doesn't say: in the order it has them
+        l = Recruits.Eleven(); l[8].With = 0x8000; l[10].With = 0x10000; Assert.True(RecruitRule.FromTactic(f, l)); Assert.Equal("ST-R", At(8).Item1); Assert.Equal("ST-L", At(10).Item1);
+        l = Recruits.Eleven(); foreach (var p in l) { p.With &= 0x1FFFF; p.Without &= 0x1FFFF; } Assert.True(RecruitRule.FromTactic(f, l)); Assert.Equal(11, f.Needs.Select(n => n.Key).Distinct().Count());
+        l.RemoveAt(3); string was = f.Team; Assert.False(RecruitRule.FromTactic(f, l)); Assert.Equal(was, f.Team);
+        l = Recruits.Eleven(); Assert.Equal(RecruitRule.Signed(l), RecruitRule.Signed(Recruits.Eleven())); l[5].Id = "l:9"; Assert.NotEqual(RecruitRule.Signed(l), RecruitRule.Signed(Recruits.Eleven()));
+    }
+
+    // Who is picked stands at the place, and the same player at no other; why it needs someone is said of that one
+    [Fact]
+    public void EachPlaceHasItsOwnPlayerAndItsOwnReason()
+    {
+        var f = Recruits.Full(); Prospect Man(string key) => f.Of(key).Man; foreach (var (key, id) in new[] { ("DM-L", 18), ("DM-R", 19), ("DC-L", 5), ("DC-C", 4), ("DC-R", 7), ("ST", 27) }) Assert.Equal("l:" + id, Man(key).Id);
+        Assert.Equal("l:24", Man("AMC-R").Id);              // nobody is picked there: the best of those who aren't
+        Man("DC-L").End = (2034, 1, 30); Man("DC-C").Renewed = true; Man("DC-C").End = (2034, 1, 30); RecruitRule.Weigh(f); Assert.Equal(("Contract ends January", 2), (f.Of("DC-L").Why, f.Of("DC-L").State)); Assert.Equal("Well covered", f.Of("DC-C").Why);
+        var sold = new Dealing { P = Man("ST"), In = false, Code = 11, Fee = "x" }; sold.Club.Name = "Real Almansa"; f.Deals.Add(sold); RecruitRule.Weigh(f); Assert.Equal("ST", f.Needs[0].Key); Assert.Equal(("Joins Real Almansa", 3), (f.Needs[0].Why, f.Needs[0].State));
+        f.Own.RemoveAll(p => p.Mask == 1); RecruitRule.Settle(f); Assert.Equal("Nobody for this place", f.Of("GK").Why); Assert.Null(f.Of("GK").Man);
+        f = Recruits.Full(); f.Own.RemoveAll(p => p.Mask == 32 && p.Id != "l:14"); RecruitRule.Settle(f); Assert.Equal("No cover", f.Of("WBR").Why);
     }
 
     [Fact]

@@ -41,7 +41,8 @@ internal static class OopRule
         string s = (role ?? "").ToLowerInvariant().Replace('-', ' '); bool Has(string w) => s.Contains(w); bool wide = Has("wide");
         string k = Has("keeper") ? "gk" : Has("centre back") || Has("center back") || Has("central defender") ? wide ? "wcb" : "cb" : Has("full back") || Has("fullback") ? "fb" : Has("wing back") || Has("wingback") ? "wb" : Has("defensive midfielder") ? "dm" : Has("attacking midfielder") ? "am"
             : Has("central midfielder") ? "cm" : Has("wide midfielder") ? "wm" : Has("winger") ? "w" : Has("forward") || Has("striker") ? "cf" : "";
-        if (k == "") return (null, -1); var of = Kinds[k]; if (k == "gk") s = s.Replace("keeper", ""); return (of, Array.FindIndex(of.Ways, w => s.Contains(w.Word)));
+        if (k == "") return (null, -1); var of = Kinds[k]; if (k == "gk") s = s.Replace("keeper", ""); if (k == "w") s = s.Replace("inside", "invert");      // (FM's Inside Outlet Winger)
+        return (of, Array.FindIndex(of.Ways, w => s.Contains(w.Word)));
     }
     // FM's number of it, nought where the name isn't known
     internal static long Number(string role) { var (k, way) = Find(role); return k == null ? 0 : RoleNames.Number(false, k.Picture + (way < 0 ? "" : k.Ways[way].End)); }

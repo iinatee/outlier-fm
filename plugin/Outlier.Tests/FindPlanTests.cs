@@ -22,17 +22,49 @@ public class FindPlanTests
             foreach (string what in Deep(page).SelectMany(b => new[] { b.Do, b.Act?.Along }).Where(s => !string.IsNullOrEmpty(s)).Distinct())
             {
                 string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "sort") continue; all++;      // the menu of columns, and what RecruitPages does itself
-                var v = Finds.View("none"); v.Find.Open = v.Find.Sort = v.Find.Tab = "x"; if (Press(v, what) == Did.None) bad.Add($"{name}: {what}");
+                var v = Finds.View("none"); v.Find.Open = v.Find.Sort = v.Find.Tab = "x"; v.Find.Show = 9; if (Press(v, what) == Did.None) bad.Add($"{name}: {what}");
             }
         Assert.True(all > 100); Assert.True(bad.Count == 0, string.Join("\n", bad));
     }
 
     [Fact]
-    public void What_is_wanted_sets_what_counts_and_each_can_be_changed()
+    public void What_is_wanted_sets_what_counts()
     {
-        var v = new RecruitView(); Assert.Equal(new[] { 3, 3, 2, 0, 1 }, v.Find.W); Assert.Equal(Did.Changed | Did.Keep, Press(v, "want:1")); Assert.Equal(new[] { 1, 1, 1, 3, 2 }, v.Find.W);
-        Press(v, "weigh:3"); Assert.Equal(0, v.Find.W[3]); Press(v, "weigh:0"); Assert.Equal(2, v.Find.W[0]); Press(v, "weigh:"); Assert.Equal(new[] { 1, 1, 1, 3, 2 }, v.Find.W);
-        v.Find.W = new[] { 0, 3, 0, 0, 0 }; Press(v, "weigh:1"); Assert.Equal(1, v.Find.W.Sum());
+        var v = new RecruitView(); v.Find.Open = "when"; Assert.Equal(new[] { 3, 3, 2, 0, 1 }, v.Find.W); Assert.Equal(Did.Changed | Did.Keep, Press(v, "want:1")); Assert.Equal(new[] { 1, 1, 1, 3, 2 }, v.Find.W); Assert.Equal("", v.Find.Open); Assert.Equal(Did.None, Press(v, "want:3"));
+    }
+
+    // The team first; a place, its list; the same way back. What one search was limited to isn't carried over to another place, and is still there for the same one
+    [Fact]
+    public void From_the_team_to_a_place_and_back()
+    {
+        var f = Finds.Full(); var v = Finds.View(""); Bx Page() => FindPlan.Build(f, v, 2061, 889); string Keys() => string.Join(" ", Page().Kids.Select(k => k.Key)); Assert.Equal("strip steps team needed origins", Keys());
+        Press(v, "pos:DM-R"); Assert.Equal("strip steps now sentence list rows case", Keys()); Assert.Equal("Right defensive midfielder", FindPlan.At(f, v).Name); Press(v, "most:3000000"); Press(v, "age:25"); Press(v, "show:1"); string sel = FindPlan.Chosen(f, v).Sel?.P.Id;
+        Press(v, "pos:"); Assert.Equal("strip steps team needed origins", Keys()); Press(v, "pos:DM-R"); Assert.Equal((3e6, 25, 1), (v.Find.Most, v.Find.Age, v.Find.Show)); Assert.Equal(sel, FindPlan.Chosen(f, v).Sel?.P.Id);
+        Press(v, "pos:"); Press(v, "pos:ST"); Assert.Equal((double.NaN, 0, 0), (v.Find.Most, v.Find.Age, v.Find.Show)); Assert.Contains(FindPlan.Chosen(f, v).Sel.P, f.Of("ST").Targets);
+        // the tactic has changed: a place that isn't there any more is the nearest of its position, or the team is shown
+        v.Pos = "DM"; Assert.Equal(128, FindPlan.At(f, v).At.Mask); v.Pos = "DL"; Assert.Null(FindPlan.At(f, v)); Assert.Equal("", v.Pos);
+    }
+
+    [Fact]
+    public void The_fee_and_the_lists()
+    {
+        var f = Finds.Full(); var v = Finds.View(); int Count() => FindPlan.Chosen(f, v).List.Count; int all = Count(); Press(v, "most:5000000"); Assert.InRange(Count(), 1, all - 1); Press(v, "most:0"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.True(c.P.Free)); Press(v, "most:"); Assert.Equal(all, Count());
+        Press(v, "age:21"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.True(c.P.Age <= 21)); Press(v, "fresh"); Assert.Equal(all, Count());
+        Press(v, "show:1"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.StartsWith("Better than", c.Verdict)); Press(v, "show:3"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.Equal("Not scouted yet", c.Verdict));
+        Press(v, "show:0"); Press(v, "cut:1"); Assert.True(Count() > all);      // "Show Them": any fee
+        int any = Count(); Press(v, "most:"); Assert.Equal(all, Count()); Press(v, "most:any"); Assert.Equal(any, Count()); string Words() => string.Join(" ", Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "sentence")).Select(b => b.Text).Where(t => t != null)); Assert.Contains("for any fee", Words());
+        Press(v, "most:5000000"); Assert.Contains("for up to \u00a35M", Words()); Press(v, "most:0"); Assert.Contains("on a free transfer", Words()); Press(v, "most:"); f.Purse.Transfer = 0; Assert.Contains("on a free transfer", Words()); f.Purse.Transfer = double.NaN; Assert.Contains("for any fee", Words());
+        v.Find.Open = "fee"; foreach (double m in new[] { double.NaN, 0, 9e6 }) { f.Purse.Transfer = m; foreach (var (press, on) in new[] { ("most:", m > 0 ? "9M" : m == 0 ? "Free" : "Any fee"), ("most:0", "Free"), ("most:any", "Any fee") }) { Press(v, press); v.Find.Open = "fee"; var b = Assert.Single(Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "menu")), b => b.Fill == Olr.Picked); Assert.Contains(on, b.Kids[0].Text); } }      // one of the choices is always the one that holds
+    }
+
+    // Every place by itself: eleven cards, each with its own role, the two beside each other as well (owner 1 Jan 2027, on 0.57.0)
+    [Fact]
+    public void Eleven_places_each_with_its_own_role()
+    {
+        var f = Finds.Full(); var t = FindPlan.Build(f, Finds.View(""), 2061, 889).Kids.Find(k => k.Key == "team"); var cards = t.Kids.Where(k => k.Do != null).ToList(); Assert.Equal(11, cards.Count); Assert.Equal(11, cards.Select(c => c.Do).Distinct().Count());
+        string Says(string place) => string.Join("|", Deep(cards.Find(c => c.Do == "pos:" + place)).Select(b => b.Text)); Assert.Contains("Deep-Lying Playmaker", Says("DM-L")); Assert.Contains("Box-to-Box Playmaker", Says("DM-R")); Assert.Contains("Overlapping", Says("DC-L")); Assert.Contains("Ball-Playing", Says("DC-C"));
+        Assert.Equal(11, f.Needs.Where(n => n.Man != null).Select(n => n.Man).Distinct().Count());
+        foreach (string tab in new[] { "", "DM-L" }) foreach (var (w, h) in new[] { (2061f, 889f), (1650f, 889f), (1483f, 889f), (1440f, 780f) }) Assert.DoesNotContain(Deep(FindPlan.Build(f, Finds.View(tab), w, h)), b => b.Text?.Contains("% known") == true || b.Text == "0% known");
     }
 
     [Fact]
@@ -61,22 +93,24 @@ public class FindPlanTests
     [Fact]
     public void The_order_is_steady_and_a_heading_changes_it()
     {
-        var f = Finds.Full(); var v = Finds.View(); var ids = FindPlan.Chosen(f, v).List.Select(c => c.P.Id).ToList(); var last = f.Of("DM").Targets.Find(p => p.Id == ids[^1]); last.Now = last.Could = DealRule.Stars.Halves(10, 10); last.Score = 99;
+        var f = Finds.Full(); var v = Finds.View(); var ids = FindPlan.Chosen(f, v).List.Select(c => c.P.Id).ToList(); var last = f.Of("DM-L").Targets.Find(p => p.Id == ids[^1]); last.Now = last.Could = DealRule.Stars.Halves(10, 10); last.Score = 99;
         Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:0"); Assert.Equal(ids, FindPlan.Chosen(f, v).List.Select(c => c.P.Id)); Press(v, "want:2"); FindPlan.Chosen(f, v); Press(v, "want:0"); Assert.True(FindPlan.Chosen(f, v).List.FindIndex(c => c.P.Id == ids[^1]) < ids.Count - 1);
         Press(v, "sort:age"); var ages = FindPlan.Chosen(f, v).List.Select(c => c.P.Age).ToList(); Assert.Equal(ages.OrderBy(a => a), ages);
     }
 
-    // Any formation: nobody's place lies over another's
-    [Theory, InlineData("GK,DR,DC,DL,DM,MC,AMR,AML,ST"), InlineData("GK,DC,WBR,WBL,DM,AMC,ST"), InlineData("GK,DR,DC,DL,MR,MC,ML,ST"), InlineData("GK,DR,DC,DL,DM,MC,AMC,ST"), InlineData("GK,DC,WBR,WBL,DM,MC,AMC,AML,AMR,ST")]
-    public void The_places_on_the_pitch_are_clear_of_each_other(string keys)
+    // Any formation, each of the eleven by itself: nobody's card lies over another's, and all are on the pitch
+    [Theory, InlineData("GK DR DL DC DC DM MC MC AMR AML ST"), InlineData("GK DC DC DC WBR WBL DM DM AMC AMC ST"), InlineData("GK DR DL DC DC MR ML MC MC ST ST"), InlineData("GK DR DL DC DC DM DM AMR AML AMC ST"), InlineData("GK DC DC DC WBR WBL MC MC MC ST ST"), InlineData("GK DC DC DC MR ML MC MC ST ST ST"),
+     InlineData("GK DR DL DC DC MC MC MC AMR AML ST"), InlineData("GK DR DL DC DC DM MC AMC ST ST ST"), InlineData("GK DR DL DC DC DC MC MC MC MC ST")]
+    public void The_places_on_the_pitch_are_clear_of_each_other(string eleven)
     {
-        var f = new Recruiting { OwnIn = true }; foreach (string k in keys.Split(',')) { var n = new Need { At = Posn.Named(k), Mask = Posn.Named(k).Mask, Places = k is "DC" ? 3 : 2 }; for (int i = 0; i < 3; i++) { var p = new Prospect { Ours = true, Id = k + i }; p.P.Name = p.P.Raw = "Aldo Brandt"; n.Own.Add(p); } f.Needs.Add(n); }
-        foreach (var (w, h) in new[] { (2061f, 889f), (1980f, 1067f), (1980f, 800f) })
+        var f = new Recruiting { OwnIn = true }; int i = 0, k = 0; var l = eleven.Split(' ').ToList(); Assert.True(RecruitRule.FromTactic(f, l.Select(s => { int of = l.Count(x => x == s), at = l.Take(i).Count(x => x == s); return new TeamPlace { Slot = i++, With = Posn.Named(s).Mask | (of < 2 ? 0 : at * 2 < of - 1 ? Spots.LeftOf : at * 2 > of - 1 ? Spots.RightOf : 0) }; }).ToList()));
+        foreach (var n in f.Needs) { var p = new Prospect { Ours = true, Id = "a" + k++, Mask = n.At.Mask, Words = n.At.Pill }; p.P.Name = p.P.Raw = "Aldo Grabowski-Lindqvist"; f.Own.Add(p); } RecruitRule.Settle(f); IpRule.Put(f, _ => (0, 0));
+        foreach (var (w, h) in new[] { (2061f, 889f), (1650f, 889f), (1483f, 889f), (1440f, 780f) })
         {
-            var t = FindPlan.Build(f, Finds.View(keys.Split(',')[1]), w, h).Kids.Find(k => k.Key == "pitch"); var at = t.Kids.Where(k => k.Do != null).ToList(); Assert.Equal(f.Needs.Count, at.Count);
-            // the pills: what is read. A face may reach a little behind the pill over it
-            var pills = at.Select(b => (b.Do, X: b.X + b.Kids[^1].X, Y: b.Y + b.Kids[^1].Y, b.Kids[^1].W, b.Kids[^1].H)).ToList();
-            for (int i = 0; i < pills.Count; i++) for (int j = i + 1; j < pills.Count; j++) { var (a, b) = (pills[i], pills[j]); Assert.False(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H, $"{w}x{h} {a.Do} and {b.Do}"); }
+            var t = FindPlan.Build(f, Finds.View(""), w, h).Kids.Find(b => b.Key == "team"); var at = t.Kids.Where(b => b.Do != null).ToList(); Assert.Equal(11, at.Count); foreach (var b in at) Assert.True(b.X >= 8 && b.Y >= 6 && b.X + b.W <= t.W - 8 && b.Y + b.H <= t.H - 6, $"{w}x{h} {b.Do} {b.X} {b.Y}");
+            for (int a = 0; a < 11; a++) for (int c = a + 1; c < 11; c++) { var (p, q) = (at[a], at[c]); Assert.False(p.X < q.X + q.W + 4 && q.X < p.X + p.W + 4 && p.Y < q.Y + q.H && q.Y < p.Y + p.H, $"{w}x{h} {p.Do} and {q.Do}"); }
+            // and in the small one beside the list
+            if (w < 1850) continue; foreach (var mini in Deep(FindPlan.Build(f, Finds.View(f.Needs[0].Key), w, h).Kids.Find(b => b.Key == "now")).Where(b => b.Fill == Olr.Pitch)) { var pills = mini.Kids.Where(b => b.TipTitle != null).ToList(); Assert.Equal(11, pills.Count); for (int a = 0; a < 11; a++) for (int c = a + 1; c < 11; c++) { var (p, q) = (pills[a], pills[c]); Assert.False(p.X < q.X + q.W && q.X < p.X + p.W && p.Y < q.Y + q.H && q.Y < p.Y + p.H, $"small: {p.TipTitle} and {q.TipTitle}"); } }
         }
     }
 
@@ -85,14 +119,14 @@ public class FindPlanTests
     public void Choosing_another_player_leaves_the_rest_as_it_is()
     {
         var f = Finds.Full(); var v = Finds.View(); var a = FindPlan.Build(f, v, 2061, 889); Press(v, "sel:" + FindPlan.Chosen(f, v).List[2].P.Id); var b = FindPlan.Build(f, v, 2061, 889);
-        var other = a.Kids.Zip(b.Kids).Where(q => Tree(q.First) != Tree(q.Second)).Select(q => q.First.Key).ToList(); Assert.Equal(new[] { "case" }, other);
+        var other = a.Kids.Zip(b.Kids).Where(q => Tree(q.First) != Tree(q.Second)).Select(q => q.First.Key).ToList(); Assert.Equal(new[] { "steps", "case" }, other);      // the third step has the name
         static string Tree(Bx b) => string.Join(";", Deep(b).Select(q => $"{q.X},{q.Y},{q.W},{q.H},{q.Text},{q.Fill},{q.Sig},{q.Holds},{q.Do}"));
     }
 
     [Fact]
     public void What_is_chosen_is_kept()
     {
-        var v = new FindView(); var q = new RecruitView(); Press(q, "want:2"); Press(q, "weigh:0"); Press(q, "src:8"); Press(q, "cut:2"); Press(q, "way:1"); v.Take(q.Find.Keep());
-        Assert.Equal(q.Find.W, v.W); Assert.Equal((q.Find.Want, q.Find.From, q.Find.Cuts, q.Find.Way), (v.Want, v.From, v.Cuts, v.Way)); v.Take("w=9;from=zz;;want=7"); Assert.Equal(q.Find.W, v.W); Assert.Equal(Want.Cover, v.Want);
+        var v = new FindView(); var q = new RecruitView(); Press(q, "want:2"); Press(q, "src:8"); Press(q, "cut:2"); v.Take(q.Find.Keep());
+        Assert.Equal(q.Find.W, v.W); Assert.Equal((q.Find.Want, q.Find.From, q.Find.Cuts), (v.Want, v.From, v.Cuts)); v.Take("from=zz;;want=7"); Assert.Equal(Want.Cover, v.Want);
     }
 }

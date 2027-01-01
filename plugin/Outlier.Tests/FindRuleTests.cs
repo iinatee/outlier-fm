@@ -24,7 +24,7 @@ public class FindRuleTests
         var f = new Recruiting { Today = (2033, 10, 6), Told = Told.Attributes | Told.Back | Told.Joins | Told.Permit };
         f.Purse.Sign = "\u00a3"; f.Purse.Per = "p/w"; f.Purse.Transfer = 10e6; f.Purse.Wages = 100e3;
         var n = new Need { Mask = 128, At = Posn.Of(128) }; f.Needs.Add(n);
-        var own = With(P("Cis Brandt", 3, 4, 50), 13); own.Ours = true; f.Own.Add(own); n.Own.Add(own);
+        var own = With(P("Cis Brandt", 3, 4, 50), 13); own.Ours = true; f.Own.Add(own); n.Own.Add(own); n.Man = own;
         foreach (var p in found) { f.Found.Add(p); n.Targets.Add(p); }
         return (f, n, new FindView());
     }
@@ -34,8 +34,8 @@ public class FindRuleTests
     public void Each_kind_counts_as_much_as_it_is_given()
     {
         var p = With(P("Jan Smit", 4, 5, 90, 2e6, 10e3, 20), 15);
-        Assert.Equal(92, (int)FindRule.Evidence(0, p, 15, 13, new FindView(), new Purse()));
-        Assert.Equal(94, FindRule.Evidence(1, p, 15, 13, new FindView(), new Purse()));
+        Assert.Equal(92, (int)FindRule.Evidence(0, p, 15, 13, new Purse()));
+        Assert.Equal(94, FindRule.Evidence(1, p, 15, 13, new Purse()));
         int all = Of(p).Total, only = Of(p, v => v.W = new[] { 0, 0, 3, 0, 0 }).Total;
         Assert.Equal(90, only); Assert.InRange(all, 88, 95);
         Assert.Equal(50, Of(p, v => v.W = new int[5]).Total);
@@ -60,16 +60,28 @@ public class FindRuleTests
         Assert.True(Of(P("A B", 3.5)).Better);
         Assert.False(Of(With(P("A B", 3), 12)).Better);
         Assert.True(Of(With(P("A B", 3), 14)).Better);           // as many stars, and the role suits better
-        Assert.Contains("Better than Brandt, your best there", Of(P("A B", 3.5)).For);
-        Assert.Contains("Not as good as Brandt today", Of(P("A B", 2.5)).Against);
+        Assert.Contains("More ability than Brandt", Of(P("A B", 3.5)).For); Assert.Contains("Half a star below Brandt today", Of(P("A B", 2.5)).Against); Assert.Contains("Not as good as Brandt today", Of(P("A B", 2)).Against);
+    }
+
+    // Beside the one who plays there, in one word for the list, and why in a few
+    [Fact]
+    public void How_a_player_stands_beside_ours()
+    {
+        void Is(FindRule.Case c, int level, string verdict) { Assert.Equal((level, verdict), (c.Level, c.Verdict)); Assert.Equal(level, c.Level); }
+        Is(Of(P("A B", 3.5)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 14)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 13)), 1, "As good as Brandt"); Is(Of(P("A B", 2)), 0, "Not as good as Brandt");
+        Is(Of(With(P("A B", 2.5), 14)), 1, "As good as Brandt"); Is(Of(With(P("A B", 2.5), 12)), 0, "Not as good as Brandt"); Is(Of(P("A B", score: 99)), -1, "Not scouted yet");
+        var c = Of(With(P("A B", 3.5, 3.5, 90, 1e6, 1e3), 14)); Assert.Equal("Suits the role better \u00b7 Top 10% on statistics", FindRule.Brief(c)); Assert.DoesNotContain(c.Why, w => w.Contains("Brandt"));      // the line above says who
+        Assert.Equal("Found by your scouts", FindRule.Brief(Of(P("A B", score: 99))));
+        // the four lists: everybody scouted is in the first, and in the one that says how
+        foreach (var (now, at, lists) in new[] { (3.5, 13.0, "01"), (3, 13, "02"), (2, 13, "0"), (double.NaN, 13, "3") }) Assert.Equal(lists, string.Concat(Enumerable.Range(0, 4).Where(k => FindRule.In(Of(With(P("A B", now), at)), k))));
     }
 
     [Fact]
     public void A_position_with_nobody_in_it_has_no_one_to_beat()
     {
-        var p = P("A B", 2); var (f, n, v) = Club(p); n.Own.Clear();
+        var p = P("A B", 2); var (f, n, v) = Club(p); n.Own.Clear(); n.Man = null;
         var c = new FindRule.Seek(f, n, v).Of(p);
-        Assert.True(c.Better); Assert.Equal("You have nobody in this position", c.For[0]); Assert.DoesNotContain(c.For.Concat(c.Against), s => s.Contains("than ,"));
+        Assert.True(c.Better); Assert.Equal("You have nobody there", c.Verdict); Assert.DoesNotContain(c.For.Concat(c.Against), s => s.Contains("than ,"));
     }
 
     [Fact]
@@ -90,7 +102,7 @@ public class FindRuleTests
         n.With.Add(new TacticRole { Mask = 4, Name = "Half back", With = true, Keys = new[] { "Marking", "Positioning", "Passing" } });
         n.With.Add(new TacticRole { Mask = 8, Name = "Playmaker", With = true, Own = true, Keys = new[] { "Passing", "Vision", "Technique" } });
         n.Without.Add(new TacticRole { Mask = 1, Name = "Holding", Own = true, Keys = new[] { "Tackling", "Passing" } });
-        Assert.Equal(new[] { "Passing", "Vision", "Technique", "Tackling" }, FindRule.Keys(n, v));
+        Assert.Equal(new[] { "Passing", "Tackling", "Vision", "Technique" }, FindRule.Keys(n, v));
         v.Roles["DM"] = (4, 0);
         Assert.Equal("Half back", FindRule.Roles(n, v).With.Name); Assert.Equal("Holding", FindRule.Roles(n, v).Without.Name);
         Assert.Contains("Marking", FindRule.Keys(n, v));
@@ -105,7 +117,7 @@ public class FindRuleTests
         var (f, n, v) = Club(dear, hurt, bruised, alien, proud, no); v.Turned.Add("r:No");
         var s = new FindRule.Seek(f, n, v);
         Assert.Equal(new[] { "Bruised" }, s.Left.Select(c => c.P.P.Name));
-        foreach (var (cut, _) in FindRule.Cuts(f.Told, v.Way)) Assert.Equal(1, s.Out(cut));
+        foreach (var (cut, _) in FindRule.Cuts(f.Told)) Assert.Equal(1, s.Out(cut));
         v.Cuts = Cut.All & ~Cut.Price; Assert.Equal(2, new FindRule.Seek(f, n, v).Left.Count);
         Assert.Contains("\u00a32M over your budget", s.Of(dear).Against);
     }
@@ -113,21 +125,24 @@ public class FindRuleTests
     [Fact]
     public void What_FM_does_not_answer_is_no_reason_to_leave_anyone_out()
     {
-        Assert.Equal(new[] { Cut.Price, Cut.Hurt, Cut.Turned }, FindRule.Cuts(Told.None, DealWay.Any).Select(c => c.Of));
-        Assert.Equal(5, FindRule.Cuts(Told.Joins | Told.Permit | Told.Back, DealWay.Any).Count());
+        Assert.Equal(new[] { Cut.Price, Cut.Hurt, Cut.Turned }, FindRule.Cuts(Told.None).Select(c => c.Of));
+        Assert.Equal(5, FindRule.Cuts(Told.Joins | Told.Permit | Told.Back).Count());
         // without the days until fit, someone injured now
         var p = P("A B", 3); p.Injured = true; Assert.Equal(Cut.Hurt, Of(p, null, f => f.Told = Told.None).Out);
         Assert.DoesNotContain("whether they\u2019d join", Of(p, null, f => f.Told = Told.None).Unknown);
     }
 
+    // The fee and the age that are looked for: the budget unless something else is chosen, and no fee at all for free transfers
     [Fact]
-    public void A_loan_goes_by_the_wage()
+    public void Who_is_looked_for_by_fee_and_age()
     {
-        var p = P("A B", 3, lo: 50e6, wage: 20e3);
-        Assert.Equal(Cut.Price, Of(p).Out); Assert.Equal(Cut.None, Of(p, v => v.Way = DealWay.Loan).Out);
-        p.More.ForLoan = true; Assert.Equal(Cut.None, Of(p).Out); Assert.Equal(Cut.Price, Of(p, v => v.Way = DealWay.Buy).Out);
-        Assert.Contains("Available on loan", Of(p, v => v.Way = DealWay.Loan).For);
-        p.Wage = 120e3; Assert.Equal(Cut.Price, Of(p, v => v.Way = DealWay.Loan).Out);
+        var a = P("A", 3, lo: 4e6, age: 20); var b = P("B", 3, lo: 9e6, age: 30); var c = P("C", 3, age: double.NaN); c.Free = true; var d = P("D", 3, lo: 15e6); var (f, n, v) = Club(a, b, c, d);
+        string Left() => string.Concat(new FindRule.Seek(f, n, v).Left.Select(x => x.P.P.Name).OrderBy(x => x)); Assert.Equal("ABC", Left());
+        v.Most = 5e6; Assert.Equal("AC", Left()); v.Most = 0; Assert.Equal("C", Left()); v.Most = 20e6; Assert.Equal("ABCD", Left()); v.Most = double.NaN; v.Cuts &= ~Cut.Price; Assert.Equal("ABCD", Left()); v.Fresh(); Assert.Equal("ABC", Left());
+        v.Age = 21; Assert.Equal("AC", Left());                     // (one whose age isn't known could be)
+        Assert.Equal(new[] { 7.5e6, 5e6, 3e6, 2e6 }, FindRule.Steps(10e6)); Assert.Equal(4, FindRule.Steps(double.NaN).Count); Assert.Empty(FindRule.Steps(0)); foreach (double m in new[] { 1e5, 9.17e6, 46e6, 151.6e6 }) Assert.All(FindRule.Steps(m), x => Assert.True(x < m));
+        // the numbers on the team go by what we have, whatever the last search was limited to
+        var x = P("X", 4, lo: 9e6, age: 27); (f, n, v) = Club(x); v.Most = 1e6; v.Age = 21; Assert.Empty(new FindRule.Seek(f, n, v).Left); Assert.Equal(1, FindRule.Better(f, n, v)); v.Cuts = Cut.None; x.Lo = x.Hi = 11e6; Assert.Equal(0, FindRule.Better(f, n, v));
     }
 
     [Fact]
@@ -136,15 +151,24 @@ public class FindRuleTests
         var scouted = P("Scouted", 3, lo: 1e6); var both = P("Both", 3, lo: 1e6, by: By.Focus | By.Data); var data = P("Data", score: 80, lo: 1e6, by: By.Data);
         var listed = P("Listed", 3, lo: 1e6, by: By.Shortlist); var free = P("Free", 3, by: By.Scouts); free.Free = true; var dear = P("Dear", score: 70, lo: 20e6, by: By.Data);
         both.Hunts.Add(new Hunt { Name = "Central Europe" }); data.League = "Allsvenskan";
-        var (f, n, v) = Club(scouted, both, data, listed, free, dear); f.Crowds["DM"] = new Crowd { All = 50, Over = 12 };
+        var (f, n, v) = Club(scouted, both, data, listed, free, dear); f.Crowds["DM"] = new Crowd { All = 50 };
         var s = new FindRule.Seek(f, n, v);
         Assert.Equal(3, s.From(Src.Scouts)); Assert.Equal(1, s.From(Src.Shortlist)); Assert.Equal(50, s.From(Src.Leagues)); Assert.Equal(1, s.From(Src.Free));
-        Assert.Equal(53, s.Checked);                              // 50 in the leagues, and three who aren't
-        Assert.Equal(12, s.Out(Cut.Price)); Assert.Equal(5, s.Left.Count); Assert.Equal(41, s.Remain);
+        Assert.Equal(1, s.Out(Cut.Price)); Assert.Equal(5, s.Left.Count); Assert.Equal((4, 1), (s.Count(0), s.Count(3)));
         Assert.Equal("Found by scouts, Central Europe", FindRule.FoundBy(both)); Assert.Equal("From your leagues, Allsvenskan", FindRule.FoundBy(data)); Assert.Equal("On your shortlist", FindRule.FoundBy(listed)); Assert.Equal("Found by your scouts", FindRule.FoundBy(scouted));
         v.From = Src.Shortlist | Src.Free; s = new FindRule.Seek(f, n, v);
-        Assert.Equal(2, s.Checked); Assert.Equal(2, s.Remain); Assert.Equal(new[] { "Free", "Listed" }, s.Left.Select(c => c.P.P.Name).OrderBy(x => x));
-        v.From = Src.None; Assert.Empty(new FindRule.Seek(f, n, v).Left); Assert.Equal(0, new FindRule.Seek(f, n, v).Checked);
+        Assert.Equal(new[] { "Free", "Listed" }, s.Left.Select(c => c.P.P.Name).OrderBy(x => x));
+        v.From = Src.None; Assert.Empty(new FindRule.Seek(f, n, v).Left);
+    }
+
+    // For the number on the team only those are read who could change it: as many stars as ours or more, within the budget; the role only where the stars are even
+    [Fact]
+    public void Who_could_be_better_than_ours()
+    {
+        var a = P("A", 4, lo: 1e6); var b = P("B", 3, lo: 1e6); var c = P("C", 2.5, lo: 1e6); var d = P("D", score: 90, lo: 1e6); var e = P("E", 5, lo: 50e6); var (f, n, v) = Club(a, b, c, d, e); v.Most = 1; v.Age = 18;
+        Assert.Equal(new[] { ("A", false), ("B", true) }, FindRule.Near(f, n, v, 8).Select(x => (x.P.P.Name, x.Even))); Assert.Single(FindRule.Near(f, n, v, 1)); n.Man.Now = default; Assert.Empty(FindRule.Near(f, n, v, 8)); n.Man = null; Assert.Equal(new[] { ("A", false), ("B", false), ("C", false) }, FindRule.Near(f, n, v, 8).Select(x => (x.P.P.Name, x.Even)));
+        // nobody is asked for the attributes of somebody who hasn't been scouted
+        Assert.False(FindRule.Telling(d)); d.More.In = true; d.More.Known = 0; Assert.False(FindRule.Telling(d)); d.More.Known = 40; Assert.True(FindRule.Telling(d)); d.More.Known = double.NaN; Assert.True(FindRule.Telling(d)); Assert.True(FindRule.Telling(a));
     }
 
     [Fact]
@@ -164,18 +188,19 @@ public class FindRuleTests
     {
         var all = Enumerable.Range(0, 200).Select(i => (Who: i, Score: i % 100, Price: (i % 50) * 1e6, Age: 17.0 + i % 18)).ToList();
         var m = new Purse { Transfer = 20e6 };
-        var t = FindRule.Top(all, FindRule.Weights(Want.Now), m, false, 24, 8);
+        var t = FindRule.Top(all, FindRule.Weights(Want.Now), m, 20e6, 0, 24, 8);
         Assert.Equal(t.Count, t.Distinct().Count()); Assert.InRange(t.Count, 24, 48); Assert.All(t, i => Assert.True(all[i].Price <= 20e6));
-        Assert.True(t.Take(24).Average(i => all[i].Score) > 60);
-        Assert.Contains(FindRule.Top(all, FindRule.Weights(Want.Now), m, true, 24, 0), i => all[i].Price > 20e6);
+        Assert.True(t.Take(24).Average(i => all[i].Score) > 60); Assert.Equal(24, FindRule.Top(all, FindRule.Weights(Want.Now), m, 20e6, 0, 24, 0).Count);
+        Assert.Contains(FindRule.Top(all, FindRule.Weights(Want.Now), m, double.NaN, 0, 24, 0), i => all[i].Price > 20e6);
+        Assert.All(FindRule.Top(all, FindRule.Weights(Want.Now), m, 20e6, 21, 24, 8), i => Assert.True(all[i].Age <= 21));
     }
 
     [Fact]
     public void The_money_and_the_contract_speak_for_a_player()
     {
         var p = P("A B", 3, lo: 2.5e6, wage: 10e3); p.End = (2034, 6, 30);
-        var c = Of(p); Assert.Contains("Uses 25% of your budget", c.For); Assert.Contains("Contract ends in June 2034", c.For);
-        p.Free = true; Assert.Contains("No transfer fee", Of(p).For); Assert.DoesNotContain("Contract ends in June 2034", Of(p).For);
+        var c = Of(p); Assert.Contains("Costs 25% of your budget", c.For); Assert.Contains("Contract ends in June 2034", c.For);
+        p.Lo = p.Hi = 6e6; Assert.Contains("Costs 60% of your budget", Of(p).Against); p.Free = true; Assert.Contains("No transfer fee", Of(p).For); Assert.DoesNotContain("Contract ends in June 2034", Of(p).For);
         var q = P("A B", 3); q.ValueText = "Not for sale"; Assert.Contains("Not for sale", Of(q).Against);
         q.Wage = 130e3; Assert.Contains("Wage is \u00a330K p/w more than you have left", Of(q).Against);
         Assert.Contains("No wage budget left", Of(q, null, f => f.Purse.Wages = -5e3).Against);
@@ -201,20 +226,10 @@ public class FindRuleTests
     [Fact]
     public void The_choice_is_kept()
     {
-        var v = new FindView { Want = Want.Cover, W = new[] { 0, 1, 2, 3, 0 }, From = Src.Free, Cuts = Cut.None, Way = DealWay.Loan };
+        var v = new FindView { Want = Want.Cover, W = FindRule.Weights(Want.Cover), From = Src.Free, Cuts = Cut.None, Most = 3e6, Age = 21 };
         var w = new FindView(); w.Take(v.Keep());
-        Assert.Equal(v.Keep(), w.Keep());
+        Assert.Equal(v.Keep(), w.Keep()); Assert.Equal(v.W, w.W); Assert.True(double.IsNaN(w.Most)); Assert.Equal(0, w.Age);      // the fee and the age belong to one search
         foreach (var s in new[] { "", null, "w=9,9,9,9,9;want=7;way=-1", "nonsense" }) { var x = new FindView(); x.Take(s); Assert.Equal(new FindView().Keep(), x.Keep()); }
-    }
-
-    [Fact]
-    public void A_row_says_no_more_than_three_things()
-    {
-        foreach (var n in new double[] { 2, 3, 4 }) foreach (var at in new double[] { 9, 13, 17 })
-        {
-            var (f, a) = FindRule.Brief(Of(With(P("A B", n, 5, 80, 1e6, 1e3), at)));
-            Assert.InRange(f.Count + a.Count, 1, 3); Assert.True(a.Count <= 1);
-        }
     }
 
     // ---- what FM's words come to
@@ -224,29 +239,25 @@ public class FindRuleTests
     [InlineData("Might be interested", 0)] [InlineData("Would need persuading", 0)] [InlineData("Slightly interested", 0)]
     [InlineData("Not interested", -1)] [InlineData("Unlikely to join", -1)] [InlineData("No interest", -1)]
     [InlineData("", null)] [InlineData("Unknown", null)] [InlineData("N/A", null)]
+    // as his career has them (log of 1 Jan 2027)
+    [InlineData("Extremely Interested", 2)] [InlineData("Interested", 1)] [InlineData("Slight Interest", 0)] [InlineData("Dubious", 0)] [InlineData("Extremely Doubtful", -1)] [InlineData("None", -1)] [InlineData("Player has no intention of joining", -1)]
     public void WhetherSomeoneWouldCome(string s, int? want) => Assert.Equal(want, FindRule.Joins(s));
 
     [Theory]
-    [InlineData(false, "", 1)] [InlineData(true, "", 0)] [InlineData(null, "", 0)] [InlineData(true, "Unlikely", -1)] [InlineData(true, "Likely", 1)] [InlineData(true, "Not required", 1)]
-    [InlineData(true, "Uncertain", 0)] [InlineData(true, "Not eligible", -1)] [InlineData(true, "Eligible", 1)] [InlineData(true, "20%", -1)] [InlineData(true, "75%", 1)] [InlineData(true, "50%", 0)]
-    public void TheWorkPermit(bool? needed, string s, int want) => Assert.Equal(want, FindRule.Allowed(needed, s));
+    [InlineData("", 0)] [InlineData("Unlikely", -1)] [InlineData("Likely", 1)] [InlineData("Not required", 1)] [InlineData("N/A", 1)] [InlineData("Guaranteed", 1)] [InlineData("None", -1)]
+    [InlineData("Uncertain", 0)] [InlineData("Not eligible", -1)] [InlineData("Eligible", 1)] [InlineData("20%", -1)] [InlineData("75%", 1)] [InlineData("50%", 0)]
+    public void TheWorkPermit(string s, int want) => Assert.Equal(want, FindRule.Allowed(s));
 
-    [Theory]
-    [InlineData("Transfer Listed", "", true, false)] [InlineData("Listed For Loan", "", false, true)] [InlineData("Available For Transfer", "Available For Loan", true, true)]
-    [InlineData("Not For Sale", "Not Available For Loan", false, false)] [InlineData("Not Set", "", false, false)] [InlineData("", "", false, false)] [InlineData("Listed For Transfer Or Loan", "", true, true)]
-    public void WhetherTheClubOffersThem(string a, string b, bool sale, bool loan) => Assert.Equal((sale, loan), FindRule.Offered(a, b));
-
+    // Our places as FM's planner named them, and the tactic's eleven: everyone to a place, each place once
     [Fact]
     public void WhereTheElevenStand()
     {
-        var needs = new[] { "GK", "DC", "DL", "WBR", "MC", "ST" }.Select(k => new Need { Mask = Posn.Named(k).Mask, At = Posn.Named(k) }).ToList();
-        // a goalkeeper; a centre-back; a right-back who is one only without the ball; a winger nobody has a place for: the nearest
-        Assert.Equal(new[] { 0, 1, 3, 2, -1 }, FindRule.Stand(needs, new[] { (1, 1), (16, 16), (2048, 32), (4096, 512), (0, 0) }));
+        var needs = new[] { "GK", "DC", "DL", "WBR", "MC", "ST" }.Select(k => new Need { Mask = Posn.Named(k).Mask, At = Posn.Named(k) }).ToList(); TeamPlace T(int slot, int with) => new() { Slot = slot, With = with };
+        Assert.Equal(new[] { 1, 0, 4, 3, 2, -1 }, FindRule.Seated(needs, new[] { T(3, 16), T(0, 1), T(5, 1024), T(6, 32), T(7, 8) }));
+        // the number of the place comes before where it is, and two in one position go by their sides
+        var two = new List<Need> { new() { Mask = 128, At = Posn.Of(128), Side = -1 }, new() { Mask = 128, At = Posn.Of(128), Side = 1 } }; Assert.Equal(new[] { 1, 0 }, FindRule.Seated(two, new[] { T(4, 128 | Spots.RightOf), T(5, 128 | Spots.LeftOf) }));
+        two[0].Slot = 4; two[1].Slot = 5; Assert.Equal(new[] { 0, 1 }, FindRule.Seated(two, new[] { T(4, 128 | Spots.RightOf), T(5, 128 | Spots.LeftOf) }));
     }
-
-    [Theory]
-    [InlineData("Centre-Back-BallPlaying", "Centre back ball playing")] [InlineData("OPCentralDefender-Stopping", "Central defender stopping")] [InlineData(null, "")]
-    public void ARoleByItsPicture(string file, string want) => Assert.Equal(want, FindRule.Plain(file));
 
     [Fact]
     public void WhoWasTurnedDownIsKeptByCareer()
@@ -264,7 +275,7 @@ public class FindRuleTests
     {
         var p = P("A B", 3); p.Id = "l:7"; var (f, n, v) = Club(p); var r = new RecruitView { Pos = n.At.Key };
         r.Find.Fms.Add("l:7"); v.Fms.Add("l:7");
-        Assert.True((FindRule.Outs(p, v, f.Purse, f.Told) & Cut.Turned) != 0);
+        Assert.True((FindRule.Outs(p, v, FindRule.Budget(f.Purse), f.Told) & Cut.Turned) != 0);
         Assert.True(FindPress.Do(r, "no", "l:7").HasFlag(FindPress.Did.Turned)); Assert.False(r.Find.No("l:7"));
         FindPress.Do(r, "no", "l:7"); Assert.True(r.Find.No("l:7")); Assert.Contains("l:7", r.Find.Turned);
     }

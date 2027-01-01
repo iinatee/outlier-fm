@@ -372,12 +372,12 @@ internal sealed class RecruitRead
             }
             RecruitRule.Ours(F, p);
         }
-        bool plan = RecruitRule.FromPlan(F, _spots.Select(s => (s.Mask, s.Lo, s.Hi, s.Title, s.Body)).ToList());
+        bool team = RecruitRule.FromTactic(F, FindRead.Eleven), plan = !team && RecruitRule.FromPlan(F, _spots.Select(s => (s.Mask, s.Lo, s.Hi, s.Title, s.Body)).ToList());
         RecruitRule.Settle(F);
         F.OwnIn = F.Own.Count > 0;
         Version++;
         Note($"{F.Own.Count(p => !p.LoanOut)} players and {F.Own.Count(p => p.LoanOut)} out on loan after {(now - From) * 1000:0} ms: {F.Own.Count(p => p.Now.Known)} with stars, {F.Own.Count(p => p.HasData)} with a score, {F.Own.Count(p => p.End.Year > 0)} contracts, {F.Own.Count(p => p.Mask != 0)} positions; "
-            + (plan ? $"{F.Needs.Count} positions from FM's planner, {F.Needs.Count(n => n.Level.Known)} with stars" : $"positions from the squad (FM's planner gave {_spots.Count}: {string.Join(" ", _spots.Take(11).Select(s => s.Mask != 0 ? s.Mask.ToString() : $"'{s.Raw}'"))})"));
+            + (team ? "the eleven places of the tactic" : plan ? $"{F.Needs.Count} positions from FM's planner, {F.Needs.Count(n => n.Level.Known)} with stars" : $"positions from the squad (FM's planner gave {_spots.Count}: {string.Join(" ", _spots.Take(11).Select(s => s.Mask != 0 ? s.Mask.ToString() : $"'{s.Raw}'"))})"));
     }
 
     // ---- those found ------------------------------------------------------------------------------------------------------------------------------
@@ -455,7 +455,7 @@ internal sealed class RecruitRead
         // the first of every position by what is looked for now, and one or two by each of the other purposes: more of them once the page
         // is read further (FindRead)
         foreach (var (_, l) in FindRead.Everybody(F))
-            foreach (var w in FindRule.Top(l, _view.W, F.Purse, (_view.Cuts & Cut.Price) == 0 || _view.Way == DealWay.Loan, RecruitRule.MostData, 2))
+            foreach (var w in FindRule.Top(l, _view.W, F.Purse, FindRule.Budget(F.Purse), 0, RecruitRule.MostData, 2))
                 if ((w.Tag as RecruitStore.Man)?.Src is { } src) Find(src, By.Data);
     }
 
@@ -492,7 +492,7 @@ internal sealed class RecruitRead
     private void Pictures()
     {
         int n = 0;
-        foreach (var p in F.Needs.SelectMany((q, i) => q.Targets.Take(i == 0 ? 12 : 4)))
+        foreach (var p in F.Kinds.SelectMany((q, i) => q.Targets.Take(i == 0 ? 12 : 4)))
         {
             if (!p.Known || n++ >= 48) continue;
             var who = p;

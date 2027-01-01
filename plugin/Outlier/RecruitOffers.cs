@@ -327,5 +327,6 @@ internal static class RecruitOffers
         f.DealsIn = true;
         OfferRule.Money(_purse, f.Purse);
         foreach (var d in _deals) OfferRule.Join(d.P, d.In ? f.Found : f.Own);
+        if (f.OwnIn) RecruitRule.Weigh(f);           // one who is sold leaves a place open
     }
 }

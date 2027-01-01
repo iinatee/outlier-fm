@@ -40,14 +40,24 @@ internal sealed class Prospect
     public bool HasData => Score >= 0;
 }
 
-// A position of our tactic
+// Who stands where in the tactic: FM's number of the place (TeamSelectionIndex), the position with the ball and without it (FM's bits, with its own for left and right of the middle), and the player picked
+internal sealed class TeamPlace { public int Slot = -1, With, Without; public string Id = "", Name = ""; }
+
+// A place in our team, or a position where the tactic isn't known. Every one of the eleven is a place of its own, with its own roles and its own player (owner 1 Jan 2027, on 0.57.0: "you need to show
+// each position in the tactic rather than trying to clump positions together"). Those in one position have the same lists of players
 internal sealed class Need
 {
-    public int Mask, Places = 1;                                   // Places: how many play there
+    public int Mask, Places = 1;                                   // Places: how many play in this position
     public Posn.Spot At;
+    public int Slot = -1, Stands, Without_;                        // FM's number of the place; its bits with the ball (Spots.LeftOf, RightOf among them), and without it
+    public sbyte Side;                                             // of those in this position: -1 the left one, 1 the right one, 0 the middle one or alone
+    private string _key;
+    public string Key { get => _key ?? At?.Key ?? ""; set => _key = value; }      // no other place has it
+    public string Name => At == null ? "" : RecruitRule.Upper(Places < 2 || At.X != 0 || _key == null ? At.One : $"{(Side < 0 ? "left" : Side > 0 ? "right" : "middle")} {At.One}");
+    public string ManId = "", ManName = ""; public Prospect Man;   // who is picked there, in the tactic's words, and among our own
     public DealRule.Stars Level;                                   // FM's, for the position
     public string Title = "", Body = "";                           // FM's own analysis of it, in the hint
-    public readonly List<Prospect> Own = new(), Targets = new();   // best first
+    public List<Prospect> Own = new(), Targets = new();            // best first; places in one position share them
     public double Stars = double.NaN;                              // the level in stars
     public double Urgency;
     public readonly List<TacticRole> With = new(), Without = new();       // the roles to be had here in and out of possession, the tactic's first
@@ -109,7 +119,7 @@ internal sealed class Recruiting
     public (int Year, int Month, int Day) Today;
     public readonly Purse Purse = new();
     public readonly List<Prospect> Own = new(), Found = new();     // Found: one entry a player, whoever found him or her
-    public readonly List<Need> Needs = new();
+    public readonly List<Need> Needs = new(); public string Team = "";      // Team: the tactic's places they were made of (RecruitRule.Signed), "" where they come from elsewhere
     public readonly List<Hunt> Hunts = new();
     public readonly List<Spotter> Scouts = new();
     public readonly List<Dealing> Deals = new();
@@ -120,8 +130,10 @@ internal sealed class Recruiting
     public bool OwnIn, FoundIn, HuntsIn, ScoutsIn, DealsIn, WantedIn, ListIn;
     public bool Done;                                              // read to the end: what isn't in by now FM didn't answer
 
-    public Need Of(string key) => Needs.FirstOrDefault(n => n.At.Key == key);
-    public Need NeedOf(Prospect p) => Needs.FirstOrDefault(n => n.Targets.Contains(p) || n.Own.Contains(p));
+    public Need Of(string key) => Needs.FirstOrDefault(n => n.Key == key);
+    public Need NeedOf(Prospect p, string first = "") => Of(first) is { } at && (at.Targets.Contains(p) || at.Own.Contains(p)) ? at : Needs.FirstOrDefault(n => n.Targets.Contains(p) || n.Own.Contains(p));
+    // One of each position: for what is said of all who are found, each of them once
+    public IEnumerable<Need> Kinds => Needs.GroupBy(n => n.At.Mask).Select(g => g.First());
 }
 
 // What is chosen on the pages

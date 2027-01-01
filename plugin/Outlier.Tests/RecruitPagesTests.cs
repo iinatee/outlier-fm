@@ -10,10 +10,11 @@ namespace Outlier.Tests;
 // names and FM's own sentences.
 public class RecruitPagesTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { 1980f, 1067f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { 1980f, 1067f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH },
+        new object[] { 1650f, 889f }, new object[] { 1483f, 889f }, new object[] { FindPlan.FindW, FindPlan.FindH } };      // a 16:9 screen, with the side list as a strip and open, and the least: Find Players isn't made smaller for it
 
     // the staff offers are made of the same pieces (StaffOffersPlan)
-    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Finds.Pages(w, h)).Concat(Hires.Pages(w, h)).Concat(Crews.Pages(Math.Max(w, CrewPlan.MinW), Math.Max(h, CrewPlan.MinH)));      // and so are Staff's (CrewPlan)
+    private static IEnumerable<(string, Bx)> All(float w, float h) => w < RecruitDraw.MinW ? Finds.Pages(w, h) : Recruits.Pages(w, h).Concat(Finds.Pages(w, h)).Concat(Hires.Pages(w, h)).Concat(Crews.Pages(Math.Max(w, CrewPlan.MinW), Math.Max(h, CrewPlan.MinH)));      // and so are Staff's (CrewPlan)
 
     // every box with its place on the page; end: where the list it is in is cut off
     private static IEnumerable<(Bx B, float X, float Y, string Path)> All(Bx b, float x, float y, string path, float end = 1e6f)
@@ -51,7 +52,8 @@ public class RecruitPagesTests
             foreach (var tile in page.Kids)
             {
                 // what the words take, not their box
-                var words = All(tile, tile.X, tile.Y, tile.Key).Where(q => !string.IsNullOrEmpty(q.B.Text) && !q.B.Wrap).Select(q =>
+                var whole = All(tile, tile.X, tile.Y, tile.Key).ToList(); var over = whole.Select((q, i) => (q.B, q.X, q.Y, I: i)).Where(q => q.B.Solid).ToList();      // what hangs open hides what is under it
+                var words = whole.Where((q, i) => !string.IsNullOrEmpty(q.B.Text) && !q.B.Wrap && !over.Exists(o => o.I > i && q.X + q.B.W / 2 > o.X && q.X + q.B.W / 2 < o.X + o.B.W && q.Y + q.B.H / 2 > o.Y && q.Y + q.B.H / 2 < o.Y + o.B.H)).Select(q =>
                 {
                     float tw = Math.Min(q.B.W, Sheet.Wide(q.B.Text, q.B.Size, q.B.Bold) * (q.B.Narrow ? q.B.Size > 16 ? 0.83f : 0.72f : 0.86f)), l = q.B.Align < 0 ? q.X : q.B.Align > 0 ? q.X + q.B.W - tw : q.X + (q.B.W - tw) / 2, m = q.Y + q.B.H / 2;
                     return (L: l, R: l + tw, T: m - q.B.Size * 0.5f, B: m + q.B.Size * 0.5f, S: q.B.Text);
@@ -78,26 +80,26 @@ public class RecruitPagesTests
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));
     }
 
-    // The owner's 0.10.23 picture showed buttons of three kinds beside each other. Under a player in Find Players: two rows of two, one size
+    // The owner's 0.10.23 picture showed buttons of three kinds beside each other. Under a player in Find Players: one row of what to do now, large, and one of the rest, each row of one height, its ends at the card's
     [Theory, MemberData(nameof(Sizes))]
-    public void The_buttons_under_a_player_are_of_one_size(float w, float h)
+    public void The_buttons_under_a_player_stand_in_two_rows(float w, float h)
     {
-        int rows = 0;
+        int rows = 0, sent = 0;
         foreach (var (name, page) in Finds.Pages(w, h))
         {
             var t = page.Kids.FirstOrDefault(k => k.Key == "case"); var line = t?.Kids?.Where(b => b.H == 1 && b.W == t.W - 2 && b.Y > 200).OrderBy(b => b.Y).LastOrDefault(); if (line == null) continue;
-            var all = t.Kids.Where(b => b.Y > line.Y && (b.Act != null || b.Do != null)).OrderBy(b => b.Y).ThenBy(b => b.X).ToList(); if (!all.Exists(b => b.Act?.Id == RecruitDraw.Do.Offer)) continue;
-            rows++;
-            Assert.Equal(4, all.Count); Assert.Equal("Make Offer", all[0].Act.Text); Assert.Contains(all[2].Act.Id, new[] { RecruitDraw.Do.Shortlist, RecruitDraw.Do.OffShortlist });
-            Assert.Single(all.Select(b => (b.W, b.H)).Distinct()); Assert.Equal(all[0].Y, all[1].Y); Assert.Equal(all[2].Y, all[3].Y); Assert.Equal(all[0].X, all[2].X); Assert.Equal(all[1].X, all[3].X);
-            Assert.Equal(9.0, all[1].X - all[0].X - all[0].W, 1); Assert.Equal(9.0, all[2].Y - all[0].Y - all[0].H, 1); Assert.True(all[3].Y + all[3].H < t.H - 6, name);
+            var all = t.Kids.Where(b => b.Y > line.Y && (b.Act != null || b.Do != null)).ToList(); if (!all.Exists(b => b.Act?.Id == RecruitDraw.Do.Offer)) continue;
+            rows++; var two = all.GroupBy(b => b.Y).OrderBy(g => g.Key).Select(g => g.OrderBy(b => b.X).ToList()).ToList(); Assert.Equal(2, two.Count); Assert.InRange(two[0].Count, 1, 2); Assert.InRange(two[1].Count, 2, 3);
+            Assert.Contains(two[0], b => b.Act?.Text == "Make Offer"); Assert.Single(two[0], b => b.Act.Main); Assert.Contains(two[1], b => b.Act?.Id is RecruitDraw.Do.Shortlist or RecruitDraw.Do.OffShortlist); if (two[0][0].Act.Id == RecruitDraw.Do.Scout) sent++;
+            foreach (var l in two) { Assert.Single(l.Select(b => b.H).Distinct()); Assert.Equal(two[0][0].X, l[0].X); Assert.Equal((double)(two[0][^1].X + two[0][^1].W), l[^1].X + l[^1].W, 1); for (int i = 1; i < l.Count; i++) Assert.Equal(10.0, l[i].X - l[i - 1].X - l[i - 1].W, 1); }
+            Assert.True(two[1][0].Y + two[1][0].H < t.H - 6, name);
             foreach (var b in all.Where(b => b.Act != null))
             {
                 Assert.Null(b.Kids); Assert.Null(b.Text); Assert.Null(b.Art); Assert.Null(b.Icon);
                 Assert.DoesNotContain(t.Kids, o => !ReferenceEquals(o, b) && o.X < b.X + b.W && o.X + o.W > b.X && o.Y < b.Y + b.H && o.Y + o.H > b.Y);
             }
         }
-        Assert.True(rows > 0);
+        Assert.True(rows > 0 && sent > 0);
     }
 
     // What is made later lies on top, and takes the mouse where it takes any at all: a hover icon under it would never open its card
@@ -106,7 +108,7 @@ public class RecruitPagesTests
     {
         var bad = new List<string>();
         int icons = 0;
-        foreach (var (name, page) in Recruits.Pages(w, h).Concat(Finds.Pages(w, h)))
+        foreach (var (name, page) in w < RecruitDraw.MinW ? Finds.Pages(w, h) : Recruits.Pages(w, h).Concat(Finds.Pages(w, h)))
         {
             var all = All(page, 0, 0, name).ToList();
             for (int i = 0; i < all.Count; i++)

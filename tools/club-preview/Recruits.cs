@@ -38,6 +38,11 @@ internal static class Recruits
 
     internal static void Found(Recruiting f, int seed, int mask, By by, double age, double now, double could, int end, double wage, double lo, double hi, int score, string grade, int days) => RecruitRule.Join(f, T(seed, mask, by, age, now, could, end, wage, lo, hi, score, grade, days));
 
+    private const int L = Spots.LeftOf, R = Spots.RightOf;
+    // A 5-2-2-1 with the ball, as FM numbers its places; nobody is picked for the one on the right behind the striker
+    internal static List<TeamPlace> Eleven() => new (int Slot, int With, int Without, int Who)[] { (0, 1, 1, 1), (1, 32, 32, 14), (2, 64, 64, 16), (3, 16 | R, 16 | R, 7), (4, 16, 16, 4), (5, 16 | L, 16 | L, 5), (6, 128 | R, 128 | R, 19), (7, 128 | L, 128 | L, 18), (8, 8192 | R, 1024 | R, 0), (9, 8192 | L, 1024 | L, 23), (10, 16384, 16384, 27) }
+        .Select(p => new TeamPlace { Slot = p.Slot, With = p.With, Without = p.Without, Id = p.Who == 0 ? "" : "l:" + p.Who }).ToList();
+
     private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
 
     // every page with every club, at the size of the owner's screen beside the side list, and at the least Outlier's takes
@@ -53,7 +58,6 @@ internal static class Recruits
         var f = new Recruiting { Club = "Our Club", Formation = "5-2-2-1", Today = (2033, 10, 6), OwnIn = true, FoundIn = true, HuntsIn = true, ScoutsIn = true, DealsIn = true, WantedIn = true, ListIn = true };
         var m = f.Purse; m.Sign = "\u00a3"; m.Per = "p/w"; m.Transfer = 9.17e6; m.Wages = 125e3; m.Scouting = 270e3; m.Window = "Opens 4 January"; m.WindowDays = 90; m.KeepsPercent = 25; m.ScoutedThisSeason = 126e3; m.ScoutedThisMonth = 30e3; m.Range = "World";
         m.WagesAfter = 122.7e3;
-        foreach (var (mask, places) in new[] { (1, 1), (16, 3), (32, 1), (64, 1), (128, 2), (8192, 2), (16384, 1) }) f.Needs.Add(new Need { Mask = mask, At = Posn.Of(mask), Places = places });
         int s = 1;
         void O(int mask, double age, double now, double could, int end, double wage, int score = -1, Action<Prospect> more = null) { var p = P(s++, mask, age, now, could, end, wage, score, true); more?.Invoke(p); f.Own.Add(p); }
         O(1, 22, 3.5, 4, 2038, 24.5, 81); O(1, 22, 2.5, 4, 2037, 11.5, 25); O(1, 26, 1.5, 2, 2034, 10.75);
@@ -67,6 +71,8 @@ internal static class Recruits
         for (int i = 0; i < 6; i++) f.Own[i * 3 + 3].Suitors = i < 1 ? 3 : i < 3 ? 2 : 1;
         foreach (var o in f.Own) { o.Lo = 40e6 + o.Age * 1e6; o.Hi = o.Lo + 16e6; o.ValueText = $"\u00a3{o.Lo / 1e6:0}M \u2013 \u00a3{o.Hi / 1e6:0}M"; }
         void F(Prospect p) => RecruitRule.Join(f, p);
+        // the tactic: eleven places, and who is picked
+        RecruitRule.FromTactic(f, Eleven());
         s = 60;
         F(T(s++, 128, By.Data, 20, -1, -1, 2035, 25.7, 16, 21, 76)); F(T(s++, 128, By.Data, 27, -1, -1, 2035, 13.1, 12, 15, 75)); F(T(s++, 128, By.Data | By.Shortlist, 32, -1, -1, 2034, 16.4, 10, 13, 73)); F(T(s++, 128, By.Data, 29, -1, -1, 2036, 20.1, 16, 21, 70));
         F(T(s++, 128, By.Scouts, 18, 2, 5, 2037, 10.7, 4.3, 4.3, -1, "A-", 0)); F(T(s++, 128, By.Data, 30, -1, -1, 2037, 7.4, 3.4, 4.5, 65)); F(T(s++, 128, By.Focus, 22, 2.5, 3, 2036, 60, 41, 41, -1, "C+", 1)); F(T(s++, 128, By.Shortlist, 18, -1, -1, 2036, 4.2, 70, 84));
@@ -132,7 +138,7 @@ internal static class Recruits
         for (int i = 0; i < reports + (reports > 9 ? 10 : 0); i++)
         {
             bool graded = i < reports; double lo = 3 + i * 7 % 60, hi = i % 3 == 0 ? lo : lo + 6;
-            RecruitRule.Join(f, T(300 + i, masks[i * 3 % masks.Length], i % 2 == 0 ? By.Scouts : By.Focus, 18 + i * 5 % 15, graded ? 1.5 + i % 6 * 0.5 : -1, 2 + i % 7 * 0.5, 2034 + i % 5, 4.5 + i * 13 % 90, lo, hi, i % 4 == 0 ? 40 + i : -1, graded ? grades[i * 3 % 10] : ""));
+            RecruitRule.Join(f, T(300 + i, masks[i * 3 % masks.Length], i % 2 == 0 ? By.Scouts : By.Focus, 18 + i * 5 % 15, graded ? 1.5 + i % 6 * 0.5 : -1, 2 + i % 7 * 0.5, 2034 + i % 5, 4.5 + i * 13 % 90, lo, hi, i % 4 == 0 ? 40 + i % 58 : -1, graded ? grades[i * 3 % 10] : ""));
         }
         if (reports < 10) for (int i = 0; i < 9; i++) RecruitRule.Join(f, T(400 + i, masks[i * 3 % masks.Length], i % 3 == 0 ? By.Shortlist : By.Data, 19 + i, -1, -1, 2034 + i % 4, 6 + i * 4, 4 + i * 3, 4 + i * 5, i % 3 == 0 ? -1 : 60 + i * 3));
         foreach (var (name, where, who, n, state) in new[] { ("Central Europe", "Central Europe", "Roel Wessel", 15, "In Progress"), ("Netherlands", "Netherlands", "Roel Wessel", 3, "In Progress"), ("VriendenLoterij Eredivisie", "Eredivisie", "Daan Ashford", 2, "In Progress"), ("Keuken Kampioen Divisie", "Keuken Kampioen Divisie", "Daan Ashford", 0, "In Progress"), ("Tweede Divisie", "Tweede Divisie", "Daan Ashford", 0, "Not Started"), ("VriendenLoterij Eredivisie (4/10/2033)", "Eredivisie", "Daan Ashford", 1, "Completed"), ("Tweede Divisie (4/10/2033)", "Tweede Divisie", "Daan Ashford", 0, "Completed") })

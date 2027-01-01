@@ -16,16 +16,16 @@ internal static partial class FindPlan
 
     private static void Compare(Bx page, Recruiting f, RecruitView v, float w, float y, float h)
     {
-        var q = v.Find; var with = With(f, q).Take(FindRule.MostWith).ToList(); var n = with.Count == 0 ? null : f.NeedOf(with[0]) ?? f.Of(v.Pos);
+        var q = v.Find; var with = With(f, q).Take(FindRule.MostWith).ToList(); var n = with.Count == 0 || f.Needs.Count == 0 ? null : f.NeedOf(with[0], v.Pos != "" ? v.Pos : q.Last) ?? f.Of(q.Last) ?? f.Needs[0];
         if (n == null)
         {
-            var e = Panel(page, "compare", Left, y, w - Left * 2, h, null); T(e, 0, h / 2 - 62, e.W - 2, "Nobody to compare yet", 18, White, true, 0); T(e, 0, h / 2 - 30, e.W - 2, "Add up to three players with Add to Compare.", 14, Soft, false, 0); Button(e, e.W / 2 - 80, h / 2 + 4, 160, "Find Players", "tab:find", true); return;
+            var e = Panel(page, "compare", Left, y, w - Left * 2, h, null); T(e, 0, h / 2 - 62, e.W - 2, "Nobody to compare yet", 18, White, true, 0); T(e, 0, h / 2 - 30, e.W - 2, "Press Compare beside a player to add one. Up to three fit.", 14, Soft, false, 0); Button(e, e.W / 2 - 80, h / 2 + 4, 160, "Find Players", "tab:find", true); return;
         }
-        var s = new FindRule.Seek(f, n, q); var here = RecruitRule.Here(n); var own = here.Count == 0 ? null : here[((q.Mine % here.Count) + here.Count) % here.Count]; var all = own == null ? with : with.Prepend(own).ToList(); var cases = all.Select(s.Of).ToList(); int k = all.Count; float iw = w - Left * 2 - 2; const float px = 16; float half = (iw - 2 * px - 28 - 8) / 2;
+        var s = new FindRule.Seek(f, n, q); var here = RecruitRule.Ours(n); var own = here.Count == 0 ? null : here[((q.Mine % here.Count) + here.Count) % here.Count]; var all = own == null ? with : with.Prepend(own).ToList(); var cases = all.Select(s.Of).ToList(); int k = all.Count; float iw = w - Left * 2 - 2; const float px = 16; float half = (iw - 2 * px - 28 - 8) / 2;
         var (left, right) = (Facts1(f, s, cases), Facts2(f, v, s, cases, half / k - LabelW / k - 14)); var best = left.Concat(right).ToDictionary(r => r, r => Best(r, k)); int lines = best.Values.Count(b => b.Any(x => x)); var wins = Enumerable.Range(0, k).Select(i => best.Values.Count(b => b[i])).ToArray();
 
         // who they are: their cards stay while the tables below are scrolled
-        var t = Panel(page, "compare", Left, y, w - Left * 2, h, null); float tw = Wide(n.At.Title, 22, true) + 6; T(t, px, 10, tw, n.At.Title, 22, White, true); T(t, px + tw + 12, 17, 300, FindRule.Wants[(int)q.Want].Name, 14, Soft);
+        var t = Panel(page, "compare", Left, y, w - Left * 2, h, null); float tw = Wide(n.Name, 22, true) + 6; T(t, px, 10, tw, n.Name, 22, White, true); T(t, px + tw + 12, 17, 300, FindRule.Wants[(int)q.Want].Name, 14, Soft);
         float gap = 12, cw = (iw - 2 * px - (k - 1) * gap) / k;
         for (int i = 0; i < k; i++)
         {
@@ -84,10 +84,10 @@ internal static partial class FindPlan
         var l = new List<Row_> { HeadOf("Cost") }; double[] Of(Func<FindRule.Case, double> of) => cs.Select(of).ToArray(); var told = f.Told;
         void Say(string what, Func<FindRule.Case, string> text, Func<FindRule.Case, double> of = null, bool low = false, Func<FindRule.Case, uint?> ink = null) =>
             l.Add(new Row_ { What = what, Of = of == null ? null : Of(of), Low = low, Cell = (t, i, x, m, w, b) => { string q = text(cs[i]); if (q == "") Unknown(t, x, m, w, -1); else { float z = 14; while (z > 12 && Wide(q, z, b) > w) z -= 0.5f; T(t, x, m - 10, w, z > 12 ? q : Brief2(q, w, z), z, ink?.Invoke(cs[i]) ?? (b ? White : Txt), b); } } });
-        Say("Value", c => Worth(c.P), c => c.P.Ours ? double.NaN : FindRule.Fee(c.P), true, c => Dear(c.P, f, v.Find) ? Olr.BadText : null); Say($"Wage {f.Purse.Per}".Trim(), c => Pay(c.P, f), c => c.P.Wage, true);
-        Say("Contract to", c => c.P.Free ? "No contract" : RecruitRule.MonthYear(c.P.End)); if ((told & Told.Joins) != 0) Say("Would join you", c => c.P.Ours ? "Your player" : c.P.More.Joins switch { 1 => "Yes", 0 => "Not sure", -1 => "No", _ => "" }, ink: c => c.P.Ours ? null : c.P.More.Joins switch { 1 => Olr.GoodText, -1 => Olr.BadText, _ => null });
+        Say("Value", c => Worth(c.P), c => c.P.Ours ? double.NaN : FindRule.Fee(c.P), true, c => Dear(c.P, f) ? Olr.BadText : null); Say($"Wage {f.Purse.Per}".Trim(), c => Pay(c.P, f), c => c.P.Wage, true);
+        Say("Contract to", c => c.P.Free ? "No contract" : RecruitRule.MonthYear(c.P.End)); if ((told & Told.Joins) != 0) Say("Would join you", c => c.P.Ours ? "Your player" : FindRule.Joining(c.P.More.Joins), ink: c => c.P.Ours ? null : c.P.More.Joins switch { >= 1 => Olr.GoodText, 0 => Olr.Gold, < 0 => Olr.BadText, _ => null });
         if ((told & Told.Permit) != 0) Say("Work permit", c => c.P.Ours ? "Has one" : c.P.More.Permit, ink: c => !c.P.Ours && c.P.More.Allowed < 0 ? Olr.BadText : null);
-        l.Add(HeadOf("Reliability")); if ((told & Told.Missed) != 0) Say("Matches missed", c => double.IsNaN(c.P.More.Missed) ? "" : $"{c.P.More.Missed:0}%", c => c.P.More.Missed, true, c => c.P.More.Missed >= 20 ? Olr.BadText : null);
+        l.Add(HeadOf("Reliability"));
         Say("Out now", c => !c.P.Injured ? "No" : c.P.More.Back > 0 ? $"Injured, {FindRule.For(c.P.More.Back)}" : "Injured", ink: c => c.P.Injured ? Olr.BadText : null); Say("League minutes", c => c.P.Mins >= 0 ? N(c.P.Mins) : "", c => c.P.Mins >= 0 ? c.P.Mins : double.NaN);
         Say("League", c => c.P.Free ? "None" : c.P.League); if ((told & Told.Person) != 0) Say("Personality", c => c.P.More.Person); Say("Found by", c => c.P.Ours ? "Your player" : Short(FindRule.FoundBy(c.P))); Say("Known to your scouts", c => c.P.Ours ? "Your player" : double.IsNaN(c.Known) ? "" : $"{c.Known:0}%", c => c.P.Ours ? double.NaN : c.Known, ink: c => c.Known < FindRule.Little ? Olr.Gold : null);
         l.Add(HeadOf("Reasons")); foreach (var (what, sign) in new[] { ("For", '+'), ("Against", '-') })

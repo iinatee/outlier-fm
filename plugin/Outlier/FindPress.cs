@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 
 namespace Outlier;
@@ -16,17 +17,21 @@ internal static class FindPress
         switch (verb)
         {
             case "tab": if (of is not ("find" or "compare" or "scouts") || q.Tab == of) return Did.None; q.Tab = of; q.Open = ""; v.Pick.Open = false; return Did.Changed;
-            case "pos": if (v.Pos == of && q.Open == "") return Did.None; v.Pos = of; v.Sel = ""; q.Open = ""; return Did.Changed;
+            // a place of the team; "": back to all of them. Another place than the one before begins without that search's limits
+            case "pos":
+                if (v.Pos == of && q.Tab == "find" && q.Open == "") return Did.None; v.Pos = of; q.Tab = "find"; q.Open = ""; v.Pick.Open = false; if (of == "" || q.Last == of) return Did.Changed;
+                q.Last = of; v.Sel = ""; q.Fresh(); return Did.Changed;
             case "sel": if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
             case "sort": if (q.Sort == of) return Did.None; q.Sort = of; return Did.Changed;
             case "open": if (q.Open == of) { if (of == "") return Did.None; q.Open = ""; } else q.Open = of; v.Pick.Open = false; return Did.Changed;
-            case "want": if (n is < 0 or > 2) return Did.None; q.Want = (Want)n; q.W = FindRule.Weights(q.Want); return kept;
-            case "weigh":
-                if (of == "") { q.W = FindRule.Weights(q.Want); return kept; } if (n < 0 || n >= q.W.Length) return Did.None;
-                q.W = q.W.ToArray(); q.W[n] = (q.W[n] + 1) % 4; if (q.W.Sum() == 0) q.W[n] = 1; return kept;      // something has to count
+            case "want": if (n is < 0 or > 2) return Did.None; q.Want = (Want)n; q.W = FindRule.Weights(q.Want); q.Open = ""; return kept;
+            case "show": if (n is < 0 or > 3 || q.Show == n) return Did.None; q.Show = n; v.Sel = ""; return Did.Changed;
+            // the fee: "" the whole budget, 0 none at all, any whatever it is. Choosing one means that it counts
+            case "most": q.Open = ""; if (of == "any") { q.Most = double.NaN; q.Cuts &= ~Cut.Price; return Did.Changed; } if (of == "") q.Most = double.NaN; else if (double.TryParse(of, NumberStyles.Float, CultureInfo.InvariantCulture, out double most) && most >= 0) q.Most = most; else return Did.Changed; q.Cuts |= Cut.Price; return Did.Changed;
+            case "fresh": q.Most = double.NaN; q.Age = 0; q.From = Src.All; q.Cuts |= Cut.Price; q.Open = ""; return kept;
+            case "age": if (Array.IndexOf(FindRule.Ages, n) < 0) return Did.None; q.Age = n; q.Open = ""; return Did.Changed;
             case "src": if (n is not (1 or 2 or 4 or 8)) return Did.None; q.From ^= (Src)n; return kept;
             case "cut": if (n is not (1 or 2 or 4 or 8 or 16)) return Did.None; q.Cuts ^= (Cut)n; return kept;
-            case "way": if (n is < 0 or > 2) return Did.None; q.Way = (DealWay)n; q.Open = ""; return kept;
             case "role":
             {
                 int c = of.IndexOf(':'); if (c < 0 || !long.TryParse(of.Substring(c + 1), out long mask) || v.Pos == "") return Did.None; q.Roles.TryGetValue(v.Pos, out var r);
@@ -38,7 +43,7 @@ internal static class FindPress
             case "no":
                 if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
                 // the next one in the list takes the place
-                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { int at = q.Order.IndexOf(of); v.Sel = at >= 0 && at + 1 < q.Order.Count ? q.Order[at + 1] : ""; }
+                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { int at = q.Seen.IndexOf(of); v.Sel = at < 0 ? "" : at + 1 < q.Seen.Count ? q.Seen[at + 1] : at > 0 ? q.Seen[at - 1] : ""; }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;
             case "league": return Did.Changed | Did.League; case "quick": return Did.Changed | Did.Quick;
         }

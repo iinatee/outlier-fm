@@ -81,22 +81,44 @@ internal static class RecruitRule
         return m;
     }
 
-    // The tactic from FM's planner: its eleven positions, two or three of one together. False: these are not an eleven's positions
+    // The team from the tactic: each of the eleven by itself. False: these are not eleven places with one goalkeeper among them
+    internal static bool FromTactic(Recruiting f, IReadOnlyList<TeamPlace> eleven)
+    {
+        var l = eleven.Select(p => (P: p, At: Posn.Of(Base(p.With)) ?? Posn.Of(Base(p.Without)))).Where(x => x.At != null).ToList();
+        if (l.Count != 11 || l.Count(x => x.At.Mask == 1) != 1) return false;
+        f.Team = Signed(eleven); Put(f, l.Select(x => new Need { Mask = x.At.Mask, At = x.At, Slot = x.P.Slot, Stands = x.P.With != 0 ? x.P.With : x.P.Without, Without_ = x.P.Without, ManId = x.P.Id, ManName = x.P.Name }).ToList());
+        return true;
+    }
+    // What tells one eleven from another: where each stands and who it is
+    internal static string Signed(IReadOnlyList<TeamPlace> eleven) => string.Join(" ", eleven.Select(p => $"{p.Slot}:{p.With}:{p.Without}:{p.Id}:{p.Name}"));
+    // The same from FM's planner, which names the positions and how good each is, and nobody in them
     internal static bool FromPlan(Recruiting f, IReadOnlyList<(int Mask, double Lo, double Hi, string Title, string Body)> rows)
     {
         var l = rows.Select(r => (R: r, At: Posn.Of(Base(r.Mask)))).Where(r => r.At != null).ToList();
         if (l.Count != 11 || l.Count(r => r.At.Mask == 1) != 1) return false;
-        f.Needs.Clear();
-        foreach (var g in l.GroupBy(r => r.At.Mask))
-        {
-            var with = g.Where(r => new Stars(r.R.Lo, r.R.Hi).Known).ToList();
-            var n = new Need { Mask = g.Key, At = g.First().At, Places = g.Count() };
-            if (with.Count > 0) n.Level = new Stars(with.Average(r => r.R.Lo), with.Average(r => r.R.Hi));
-            n.Title = g.Select(r => r.R.Title).FirstOrDefault(s => s != "") ?? ""; n.Body = g.Select(r => r.R.Body).FirstOrDefault(s => s != "") ?? "";
-            f.Needs.Add(n);
-        }
+        Put(f, l.Select(r => new Need { Mask = r.At.Mask, At = r.At, Stands = r.R.Mask, Level = new Stars(r.R.Lo, r.R.Hi).Known ? new Stars(r.R.Lo, r.R.Hi) : default, Title = r.R.Title, Body = r.R.Body }).ToList());
         return true;
     }
+    internal static int SideOf(int mask) => (mask & (Spots.LeftOf | 0x10000)) != 0 ? -1 : (mask & (Spots.RightOf | 0x8000)) != 0 ? 1 : 0;
+    // Those in one position: who is the left one of them, and who the right one; what they are called by; and one list of players for all of them
+    private static void Put(Recruiting f, List<Need> l)
+    {
+        f.Needs.Clear();
+        foreach (var g in l.GroupBy(n => n.At.Mask))
+        {
+            var of = g.OrderBy(n => SideOf(n.Stands)).ThenBy(n => n.Slot).ToList(); var first = of[0];
+            for (int i = 0; i < of.Count; i++)
+            {
+                var n = of[i]; n.Places = of.Count; n.Own = first.Own; n.Targets = first.Targets; if (of.Count < 2) continue;
+                n.Side = (sbyte)(i * 2 < of.Count - 1 ? -1 : i * 2 > of.Count - 1 ? 1 : 0); n.Key = $"{n.At.Key}-{(of.Count < 4 ? n.Side < 0 ? "L" : n.Side > 0 ? "R" : "C" : (i + 1).ToString(Inv))}";
+                if (SideOf(n.Stands) == 0 && n.Side != 0) n.Stands |= n.Side < 0 ? Spots.LeftOf : Spots.RightOf;
+            }
+            f.Needs.AddRange(of);
+        }
+    }
+
+    // The place of this number, or the one where these bits are, on the same side of its line if there are several
+    internal static Need PlaceOf(Recruiting f, int place, int mask) => (place < 0 ? null : f.Needs.Find(n => n.Slot == place)) ?? f.Needs.Where(n => (n.At.Mask & Base(mask)) != 0).OrderBy(n => Math.Abs(n.Side - SideOf(mask))).FirstOrDefault();
 
     // Stars FM is unsure of over more than two are no judgement yet
     internal static Stars Sure(double lo, double hi) => Math.Abs(hi - lo) > 4 ? default : new Stars(lo, hi);
@@ -120,64 +142,50 @@ internal static class RecruitRule
             f.Needs.Add(new Need { Mask = g.Key, At = Posn.Of(g.Key), Places = g.Key == 16 && g.Count() > 3 ? 2 : 1 });
     }
 
-    // Our players to their positions, each position's level, why it needs someone, and the order
+    // Our players to their positions and the eleven to their places, how good each is, why it needs someone, and the order
     internal static void Settle(Recruiting f)
     {
         if (f.Needs.Count == 0) FromPlayers(f);
-        foreach (var n in f.Needs) { n.Own.Clear(); n.Urgency = 0; }
+        foreach (var n in f.Needs) { n.Own.Clear(); n.Urgency = 0; n.Man = null; }
         foreach (var p in f.Own) Posn.Nearest(f.Needs, p.Mask, Posn.Parse(p.Words))?.Own.Add(p);
+        foreach (var n in f.Kinds) n.Own.Sort(Better);
+        // who is picked; a place nobody is picked for has the best of those who aren't
+        var on = new HashSet<Prospect>(ReferenceEqualityComparer.Instance);
+        foreach (var n in f.Needs) { n.Man = f.Own.Find(p => n.ManId != "" && p.Id == n.ManId) ?? f.Own.Find(p => n.ManName != "" && p.P.Name == n.ManName); if (n.Man != null && !on.Add(n.Man)) n.Man = null; }
+        foreach (var n in f.Needs) if (n.Man == null) { n.Man = Here(n).Find(p => !on.Contains(p)); if (n.Man != null) on.Add(n.Man); }
+        foreach (var n in f.Needs) n.Stars = n.Man != null && !double.IsNaN(n.Man.Now.Value) ? n.Man.Now.Value : n.Level.Known ? n.Level.Value : double.NaN;
+        Weigh(f);
+    }
+    // Why each place needs someone, and which needs one most. Anew once the offers are in: who is sold leaves a place open
+    internal static void Weigh(Recruiting f)
+    {
+        var on = new HashSet<Prospect>(f.Needs.Where(n => n.Man != null).Select(n => n.Man), ReferenceEqualityComparer.Instance);
+        var known = f.Needs.Where(n => !double.IsNaN(n.Stars)).Select(n => n.Stars).ToList(); double team = known.Count > 0 ? known.Average() : double.NaN, low = known.Count > 0 ? known.Min() : double.NaN;
         foreach (var n in f.Needs)
         {
-            n.Own.Sort(Better);
-            var here = Here(n);
-            var best = here.Where(p => !double.IsNaN(p.Now.Value)).Take(n.Places).Select(p => p.Now.Value).ToList();
-            n.Stars = n.Level.Known ? n.Level.Value : best.Count > 0 ? best.Average() : double.NaN;
+            var why = new List<(double Much, string Words)>(); var p = n.Man; int cover = f.Own.Count(o => !o.LoanOut && !on.Contains(o) && ((Posn.Parse(o.Words) | o.Mask) & n.At.Mask) != 0);
+            if (p == null) why.Add((3, "Nobody for this place"));
+            else
+            {
+                if (Sold(f, p) is { } to) why.Add((2.4, to.Is ? $"Joins {to.Name}" : "Is leaving"));
+                if (p.Injured) why.Add((cover == 0 ? 1.5 : 0.7, cover == 0 ? "Injured, no cover" : "Injured"));
+                int left = p.Renewed ? int.MaxValue : Gap(f.Today, p.End); if (left <= 12) why.Add((left <= 6 ? 1.3 : 1.05, $"Contract ends {(p.End.Month is >= 1 and <= 12 ? Months[p.End.Month] : p.End.Year.ToString(Inv))}"));
+                if (cover == 0) why.Add((n.At.Mask == 1 ? 0.8 : 0.95, "No cover"));
+                double below = double.IsNaN(team) || double.IsNaN(n.Stars) ? 0 : team - n.Stars; if (below > 0.4) why.Add((below * 1.2, n.Stars <= low + 0.01 && known.Count(s => s <= low + 0.01) == 1 ? "Weakest in your team" : "Below your team\u2019s level"));
+            }
+            n.Urgency = why.Count == 0 ? 0 : why.Max(w => w.Much) + 0.25 * (why.Sum(w => w.Much) - why.Max(w => w.Much)); double most = why.Count == 0 ? 0 : why.Max(w => w.Much);
+            n.State = most >= 2 ? 3 : most >= 0.9 ? 2 : most >= 0.45 ? 1 : 0; n.Why = why.Count == 0 ? p == null ? "" : "Well covered" : why.OrderByDescending(w => w.Much).First().Words;
         }
-        var known = f.Needs.Where(n => !double.IsNaN(n.Stars)).Select(n => n.Stars).ToList();
-        double team = known.Count > 0 ? known.Average() : double.NaN, low = known.Count > 0 ? known.Min() : double.NaN, high = known.Count > 0 ? known.Max() : double.NaN;
-        foreach (var n in f.Needs) Judge(f, n, team, low, high);
-        var order = f.Needs.OrderByDescending(n => n.Urgency).ThenBy(n => double.IsNaN(n.Stars) ? 9 : n.Stars).ThenBy(n => n.At.Mask).ToList();
+        var order = f.Needs.OrderByDescending(n => n.State).ThenByDescending(n => n.Urgency).ThenBy(n => double.IsNaN(n.Stars) ? 9 : n.Stars).ThenBy(n => n.At.Mask).ThenBy(n => n.Side).ToList();
         f.Needs.Clear(); f.Needs.AddRange(order);
-        for (int i = 0; i < f.Needs.Count; i++)
-        {
-            var n = f.Needs[i];
-            n.State = n.Urgency >= 1.2 && i == 0 ? 3 : n.Urgency >= 0.9 ? 2 : n.Urgency >= 0.15 ? 1 : 0;
-        }
     }
+    // The club one of ours goes to, where the deal is done; null: nobody has bought the player
+    private static Named Sold(Recruiting f, Prospect p) => f.Deals.Find(d => !d.In && !d.Loan && d.Code is 11 or 12 && Same(d.P, p))?.Club;
 
     // Those who can play now: not lent to another club
     internal static List<Prospect> Here(Need n) => n.Own.Where(p => !p.LoanOut).ToList();
-
-    private static void Judge(Recruiting f, Need n, double team, double low, double high)
-    {
-        var here = Here(n);
-        int want = n.At.Mask == 1 ? 3 : n.Places * 2, miss = Math.Max(0, want - here.Count);
-        var why = new List<(double Much, string Words)>();
-        double top = here.Count > 0 ? here[0].Now.Value : double.NaN;
-        if (here.Count == 0) why.Add((3, "No players in this position"));
-        else if (miss > 0) why.Add((0.55 * miss, here.Count == 1 ? $"{Count(1)} player only, {here[0].Last}" : $"{Count(here.Count)} players for {(n.Places > 1 ? Count(n.Places).ToLowerInvariant() + " places" : "the place and its cover")}"));
-        if (here.Count > 0 && here[0].Injured) why.Add((0.8, "First choice injured" + (here.Count == 1 ? ", and no cover" : "")));
-        double below = double.IsNaN(team) || double.IsNaN(n.Stars) ? 0 : team - n.Stars;
-        if (below > 0.01)
-        {
-            string s = n.Stars <= low + 0.01 ? "Your weakest position" : "Below the team\u2019s average";
-            if (!double.IsNaN(top)) s += $". Nobody above {StarText(top)}";
-            why.Add((below * 1.6, s));
-        }
-        // contracts among those who play
-        var ends = here.Take(Math.Max(want, 3)).Where(p => !p.Renewed && Gap(f.Today, p.End) <= 21).ToList();
-        if (ends.Count == 1) why.Add((n.Own.IndexOf(ends[0]) < n.Places ? 0.7 : 0.25, $"{Of(ends[0].Last)} contract ends in {MonthYear(ends[0].End)}"));
-        else if (ends.Count > 1) why.Add((0.35 * ends.Count, $"{Count(ends.Count)} contracts end by {MonthYear(ends.OrderByDescending(p => p.End).First().End)}"));
-        foreach (var (much, _) in why) n.Urgency += much;
-        if (below < 0) n.Urgency += below * 0.5;                    // a strong position can wait
-        if (why.Count > 0 && why.Max(w => w.Much) >= 0.15) { n.Why = why.OrderByDescending(w => w.Much).First().Words; return; }
-        double second = here.Count > n.Places ? here[n.Places].Now.Value : double.NaN;
-        var later = here.Where(p => p.End.Year > 0).GroupBy(p => p.End.Year).OrderByDescending(g => g.Count()).FirstOrDefault();
-        n.Why = !double.IsNaN(n.Stars) && n.Stars >= high - 0.01 ? "Your strongest position"
-            : !double.IsNaN(second) && top - second >= 1 ? $"{here[0].Last} is well ahead of the cover"
-            : later != null && later.Count() >= 3 ? $"{Count(later.Count())} contracts end together in {later.Key}"
-            : $"{Count(here.Count)} players, about the team\u2019s average";
-    }
+    // The one picked for the place, then the others there
+    internal static List<Prospect> Ours(Need n) { var l = Here(n); if (n.Man != null) { l.RemoveAll(p => ReferenceEquals(p, n.Man)); l.Insert(0, n.Man); } return l; }
 
     // One entry a player of ours: FM's list of the squad has some who are out on loan too, and its list of those has them again
     internal static void Ours(Recruiting f, Prospect p)
@@ -219,7 +227,7 @@ internal static class RecruitRule
     {
         foreach (var n in f.Needs) n.Targets.Clear();
         foreach (var p in f.Found) if (p.Known) Posn.Nearest(f.Needs, p.Mask, Posn.Parse(p.Words))?.Targets.Add(p);
-        foreach (var n in f.Needs)
+        foreach (var n in f.Kinds)
         {
             var order = n.Targets.Select(p => (P: p, V: Worthiness(n, p))).OrderByDescending(x => x.V).ThenBy(x => x.P.P.Name, StringComparer.Ordinal).ToList();
             n.Targets.Clear(); n.Targets.AddRange(order.Select(x => x.P));
