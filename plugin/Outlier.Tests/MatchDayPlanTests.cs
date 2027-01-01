@@ -202,6 +202,20 @@ public class MatchDayPlanTests
         f.Open = MatchGrid.FactsOpen; foreach (string k in new[] { "table", "people", "others", "shade", "shut" }) Assert.Contains(k, Keys()); f.Open = MatchGrid.SaidOpen; Assert.Contains("told", Keys()); page = MatchGrid.Speak(f, false, 2258, 883); Assert.Equal("menu:", page.Kids.Single(k => k.Key == "shade").Do);
         var words = string.Join(" ", All(page.Kids.Single(k => k.Key == "told")).Select(k => k.Text)); foreach (var (q, a) in f.Past) { Assert.Contains(q, words); Assert.Contains(a, words); }
     }
+    // The crowd at the tunnel's end was over 2,000 shapes, one for each of its people: FM draws each on its own, as the page opens
+    [Fact]
+    public void TheTunnelIsNotDrawnPersonByPerson()
+    {
+        var f = MatchDays.Press(MatchDays.Roda()); var c = new Count(); MatchGrid.Speak(f, false, 2258, 883).Kids.Single(k => k.Key == "ground").Draw(c); Assert.InRange(c.Rects, 1500, 4000); Assert.InRange(c.Shapes, 400, 1100);
+    }
+    private sealed class Count : IPen
+    {
+        public int Shapes, Rects; private (uint, float)? _of;
+        public void Rect(float x, float y, float w, float h, uint c, float a) { Rects++; if (_of != (c, a)) Shapes++; _of = (c, a); }
+        private void One() { Shapes++; _of = null; }
+        public void Disc(float x, float y, float r, uint c, float a) => One(); public void Line(float x0, float y0, float x1, float y1, uint c, float a, float width, bool dashed) => One(); public void Path(float[] xy, uint c, float a, float width, bool closed) => One();
+        public void Area(float[] xy, uint c, float a) => One(); public void Ring(float x, float y, float r, uint c, float a, float width) => One();
+    }
     private static Bx Facts(DayFacts f, float h = 883) { f.Open = "facts"; var p = MatchGrid.Speak(f, true, 2258, h); f.Open = ""; return p; }
 
     // "Won all 5" stood over four matches: the fifth had given its place to who is missing
