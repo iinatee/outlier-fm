@@ -80,8 +80,8 @@ internal static partial class MatchNow
             var l = g.Wide[i]; bool home = i == 0; string want = f.Grid.Wide[i]; if (!here) { l.Show(false); l.On = 0; l.What = ""; l.Ready = false; continue; } if (want == "" && l.What == "") continue;
             if (l.Host == null) { Made(p, l, home ? "olr-match-wide-h" : "olr-match-wide-a", what => { if (_p == p && _m != null) Clicked(p, what); }, p.Card?.Host); var c = l.Host.style; c.borderTopLeftRadius = c.borderTopRightRadius = c.borderBottomLeftRadius = c.borderBottomRightRadius = 6; }
             if (want != "" && want != l.What) { l.What = want; l.New = true; l.At = 0; } var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
-            if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; l.Sized = false; }
-            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
+            if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.X + l.W; r.height = l.Y + l.H; l.Sized = false; }
+            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large, tx, ty).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
             bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } l.Ready = false; continue; }
             l.Ready = true;
         }
@@ -96,8 +96,10 @@ internal static partial class MatchNow
             var l = g.Wide[i]; if (!l.Ready || l.Host == null) continue; bool home = i == 0; string want = f.Grid.Wide[i]; if (l.What == "") continue; var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
             float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? step : -step), 0, 1); if (l.Seen && l.On == was && l.Sized) continue; l.Sized = true;      // the bar made low or high gives it another height while it stands open
             if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; l.Ready = false; continue; }
-            var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = MatchGrid.Eased(l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
-            var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 2.5f); l.Show(true);
+            var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = MatchGrid.Eased(l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style;
+            // on whole dots all the way, or the name in it goes up and down by a dot as it opens (owner 1 Jan 2027, of 0.56.0: "The name still moves slightly upwards when graphs are opened.")
+            float dots = PageShot.Dots(p.Host), hx = PageScale.Dot(p.X + x, dots), hy = PageScale.Dot(p.Y + y, dots); s.left = hx; s.top = hy; s.width = At(sw, tw); s.height = At(sh, th);
+            var o = l.View.Root.style; o.left = p.X - hx; o.top = p.Y - hy;      // the match page's own corner s.opacity = Math.Min(1, l.On * 2.5f); l.Show(true);
         }
         // the live match and the match stats, each by itself: one goes back while the other comes
         float to = f.Grid.Large ? 1 : 0, full = f.Grid.Stats ? 1 : 0; bool live = f.Grid.On != to, stats = f.Grid.Full != full; if (!live && !stats) { g.Growing = false; return; } g.Growing = true; if (g.Again || p.View.Busy) return;      // first the page as it is about to be, with the panels under it on it

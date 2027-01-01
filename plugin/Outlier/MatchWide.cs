@@ -23,7 +23,7 @@ internal static class MatchWide
         var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "shut:" + side;      // a press on nothing in particular closes it
         float iw = w - 2, ih = h - 2;
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
-        Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
+        Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih, Flush = -1 }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
         Tabs(bar, on, side, ih - Bar, iw); float end = ih - Bar;
         var went = s.Rest.Where(m => m.Off > 0 || m.On > 0 || m.Came).OrderBy(NowRule.Stands).ToList(); var all = s.Men.Concat(went).ToList(); var man = all.Find(m => m.No == who); uint ink = MatchNowPlan.Mark(f.Now, home);
         // figures under it: one row, or two where the panel is higher than the pitch can be
@@ -217,7 +217,8 @@ internal static class MatchWide
     internal static string Fault;
     internal static Bx Whole(StageFacts f, bool home, string on, float w, float h) { try { return Build(f, home, on, w, h); } catch (Exception e) { Fault = $"{on}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0].Trim()}"; return null; } }
     // The parts of a page as tiles of their own, for a view that is lived on: only what has changed is made again
-    internal static Bx Parts(Bx page) { var t = page.Kids[0]; var l = t.Kids; t.Kids = new(); foreach (var k in l) { k.X += t.X + 1; k.Y += t.Y + 1; page.Add(k); } return page; }
+    // x, y: where it stands on the match page; laid out from that page's own corner, all in it is rounded as it is in the small panel
+    internal static Bx Parts(Bx page, float x = 0, float y = 0) { var t = page.Kids[0]; var l = t.Kids; t.Kids = new(); t.X += x; t.Y += y; page.W += x; page.H += y; foreach (var k in l) { k.X += t.X; k.Y += t.Y; if (k.Flush != null) k.Flush = 0; else { k.X++; k.Y++; } page.Add(k); } return page; }
     internal static int[] Thirds(float[] map) { var t = new double[3]; for (int r = 0; r < 65; r++) for (int c = 0; c < 100; c++) t[Math.Min(2, c * 3 / 100)] += map[r * 100 + c]; double all = t.Sum(); if (all <= 0) return new int[3]; int x = (int)Math.Round(t[0] * 100 / all), z = (int)Math.Round(t[2] * 100 / all); return new[] { x, 100 - x - z, z }; }
     private static void Scale(Bx t, float x, float y, float w, uint ink, NowMan man)
     {
