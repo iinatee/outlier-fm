@@ -38,6 +38,16 @@ The owner on 0.56.0. Plugin only, no new hook.
 - **Instruction lists** ("Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."): on Tactics in a match the list lay over its own field, so a second press chose something. It opens under the field now, and over it only where the screen ends; never on it. A second press on the arrow closes it. The instructions beside the match did so already; outside a match there is no list, every choice is on the page.
 - Tests: `ClubHeadTests`, `MatchGridTests.AnInstructionsListOpensUnderItsFieldAndNeverOverIt`. The code before it: 8693bb61.
 
+## 1 Jan 2027: Mentoring after 0.56.0: FM keeps the group, the list answers at once, both in order (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook. The graph of a group that was asked for with it is a new look and isn't in here.
+
+- **FM keeps a group.** FM takes no notice of players that are sent with the order to save a group: it keeps those who are ticked in it at that moment, and with nobody ticked it does nothing. Outlier only sent them. Now they are ticked first (written into the group's `SelectedPlayers`, as the table of FM's own editor does), FM's count of them is waited for, and only then it is told to keep them (`MentorWrite.Ticked`). Log: "mentoring: 3 players are ticked", "FM counts 3 ticked", "keep its 3 players", "FM has it".
+- **The list can be pressed at once.** After the first player the page was drawn just before it was known that FM had said everything, and not again after it: the list stayed dead until something else changed.
+- **In a group the one with the most influence on the others stands first**, then whoever is influenced least (`MentorRule.Order`). Somebody who is being replaced stays the one who is when the order changes (`Follow`).
+- **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
+- Tests: `MentorTests`. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

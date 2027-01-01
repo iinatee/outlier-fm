@@ -67,11 +67,11 @@ internal static class TrainingGroups
             RecruitDraw.Head2(t, 16, 7.5f, "Players"); Tab($"{MentorRule.Young} and under", "only:young", l.Only == "young"); Tab("Not in a group", "only:free", l.Only == "free"); Tab("All", "only:", l.Only == ""); List(t, f, MentorRule.Shown(f, l.Only), iw, h, "men" + l.Only, null, f.MenIn); return;
         }
         bool full = a.Group < f.Groups.Count && f.Groups[a.Group].Ids[a.Place] != ""; Tab("Cancel", "place:", false); if (full) Tab("Remove from group", "out", false); Tab("Not in a group", "only:free", l.Only == "free"); Tab("All", "only:", l.Only == "");
-        RecruitDraw.Head2(t, 16, 7.5f, $"Choose a player for {MentorRule.Short(a.Group < f.Groups.Count ? f.Groups[a.Group].Name : "", a.Group)}"); var others = MentorRule.Others(f, l.Place); var men = MentorRule.Choice(f, l.Place, l.Only, l.Swayed);
-        if (others.Count == 0 || l.Swayed && !MentorRule.Told(f, f.Men.Select(m => m.Id), others)) { List(t, f, men, iw, h, "choose" + l.Place + l.Only, l.Swayed ? "into:" : "", f.MenIn); return; }
+        RecruitDraw.Head2(t, 16, 7.5f, $"Choose a player for {MentorRule.Short(a.Group < f.Groups.Count ? f.Groups[a.Group].Name : "", a.Group)}"); var others = MentorRule.Others(f, l.Place); var men = MentorRule.Choice(f, l.Place, l.Only);
+        if (others.Count == 0 || l.Swayed && !MentorRule.Told(f, f.Men.Select(m => m.Id), others)) { List(t, f, men, iw, h, "choose" + l.Place + l.Only, "into:", f.MenIn); return; }
         float sw = 2 * 2 * 66 + 12, sx = iw - 14 - sw, px = 16 + R((sx - 16) * 0.60f), ax = px - 44, head = 46, each = 66 * 2 / (float)others.Count; T(t, 16, HeadH + 14, 100, "Player", 12, Mute); T(t, ax, HeadH + 14, 40, "Age", 12, Mute); T(t, px, HeadH + 14, sx - px, "Personality", 12, Mute); float[] half = { sx, sx + 132 + 12 };
         for (int k = 0; k < 2; k++) { T(t, half[k], HeadH + 5, 132, k == 0 ? "Influence on" : "Influenced by", 12, Mute, false, 0); for (int i = 0; i < others.Count; i++) T(t, half[k] + i * each, HeadH + 23, each - 2, Fitted(OfferFigures.Surname(f.Kin.TryGetValue(others[i], out var o) ? o.P.Name : ""), each - 3, 12), 12, Soft, false, 0); }
-        Rows(t, f, men, HeadH + head, iw, h, 49, "sway" + l.Place + l.Only, l.Swayed ? "into:" : "", m =>
+        Rows(t, f, men, HeadH + head, iw, h, 49, "sway" + l.Place + l.Only, "into:", m =>
         string.Join(",", others.Select(o => MentorRule.Sway(f, m.Id, o) + "/" + MentorRule.Sway(f, o, m.Id))), (m, r) =>
         {
             r.Add(new Bx { X = 16, Y = 8, W = 32, H = 32, Face = m.P }); Player(r, 58, 15, ax - 62, m.P, 0, 13.5f, true); string g = MentorRule.Group(f, m.Id) is { } q ? MentorRule.Short(q.Name, f.Groups.IndexOf(q)) : "No group"; T(r, 58 + FaceIcon + 5, 26, ax - 84, TrainingPlan.Fitted(m.Position == "" ? g : $"{g}, {m.Position}", ax - 86, 12), 12, Mute);
