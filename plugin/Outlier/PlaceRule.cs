@@ -101,6 +101,11 @@ internal static class PlaceRule
         return known > 0f && Math.Abs(mid - known) <= known * 0.06f ? known : mid;
     }
 
+    // May they glide to where they go now? Where a role was changed (other), and where the pitch is as it was: then somebody came, left or was moved, and the others make room. Not for FM's
+    // layout: as it opens the page it lays the pitch out two or three times, and men moved by 2 to 6 dots on a page that had just come (log of 0.55.0)
+    internal static bool Glides((float W, float H, float Tall) was, (float W, float H, float Tall) now, bool other)
+        => was.W > 0f && (other || Math.Abs(was.W - now.W) < 0.5f && Math.Abs(was.H - now.H) < 0.5f && Math.Abs(was.Tall - now.Tall) < 0.05f);
+
     // The glide to a new place: a spring that doesn't swing. It starts from rest, slows down before it is there, and where a second role is
     // picked on the way it bends towards the new place at the speed it has. off is how far the marker still is from its place, speed in
     // dots a second. The seconds are those of frames that were drawn: FM takes 0.1 to 0.25 s over the frame in which a role changes, and

@@ -22,6 +22,7 @@ The owner on 0.55.0, on clicking quickly through talks: "Stuttery and make you f
 - **Kept pages go later.** A talk makes FM say that something has changed, and the kept Squad or Tactics page was then taken apart, 28 to 42 ms in one frame, often as the talk left. Not while a talk in a window is open, or within 0.6 s of it.
 - **What is left is FM's**: a frame of 83 to 161 ms after about half of the answers in player talks (17 of 33 in the three logs), with none of Outlier's code in it. What FM does then isn't in the log. The next log has each frame of such a moment, and how many pages were kept: "frames after the answer", "frames as it leaves".
 - Tests: `PressRoomTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
@@ -63,6 +64,24 @@ The owner on 0.55.0: "Better. The circle framing the player could be slightly la
 - **The circle** is 38 wide instead of 34 (`pitch.py`), which is all FM's rows allow: it starts where the box of the row above ends. The pencil, the card and the injury mark stay where they were; the mark out of ten in a match is 1 further right.
 - **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
 - The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
+
+## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
+
+The owner's test of 0.55.0. Plugin only, no new hook.
+
+"I noticed that the tactics screen in particular bugged when loading a team that had been changed prior to a match in the 'team selection screen'."
+
+- **It was Outlier's picture of Tactics.** A page that was open before comes with the picture of how it was left, until FM has made it anew. For Tactics that was the line-up from before Team Selection and the match: in the log of 31 December it stood for 0.71 s after one match and for 1.06 s after three, with the new players on the way under it and no click going through. Only News' pictures went with the days. Now a picture of Tactics goes with each Continue, and where the team may have been changed: Team Selection was open, a match was played, or something let go of a kept Tactics (`PagePictureRule.Old`, `PagePicture.Changed`). One of Squad goes with Team Selection and a match, as it says who is picked. The page before stays until the new one is whole then, as for a page never seen.
+- **Players no longer slide as the page opens.** FM lays the pitch out two or three times on its way, and the markers glided from one to the other, by 2 to 6 dots. They glide where a role is changed, or where somebody comes, goes or is moved on a pitch that stays as it is (`PlaceRule.Glides`).
+- **Team Selection is there about 0.2 s sooner.** What Outlier reads ahead for its box of weak spots, 240 questions to FM, went out while FM filled the page, which so never counted as full and stood out of sight to the last moment it may (0.87 and 0.96 s in the log). They wait for the page now, 1.5 s at most (`TeamGapsPlan.Starts`).
+
+"Works, but it should bring you back to the same place in the list - outlier screens should do this throughout."
+
+- **Individual Training** went to the chosen player at every visit, over the place that had just been put back. It does now only for a player it is opened for, and where it isn't known how it was left (`TrainingPages.Stands`).
+- **Every other list, Outlier's and FM's** (`PagePlaces`): how a page is left is noted as the next one is asked for, under FM's number for that visit, which Back keeps, and under what the page is about. The page that comes, by Back, the list on the left, a tab or a link, is put back before it is seen. Then it is looked after until somebody scrolls or presses something, 12 s at most, for lists that are made again as more is read. Before, that was done only where a picture of the page was kept, and with what the picture knew: not for pages of which it can't be told what they are about, and from before the last scrolling where a tooltip lay over the page.
+- News and the fixtures start at the top again once the game has gone on, and Messages always does: what is new is there. A page that is opened for something in it goes to that.
+- A list of Outlier's needs nothing for this but to be a ScrollView with the same name at each visit.
+- `[Views] ListPlaces` switches it off. Log: "places:". Tests: `PagePlacesRuleTests`, `PagePictureTests`, `PlaceRuleTests`, `TeamGapsTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
