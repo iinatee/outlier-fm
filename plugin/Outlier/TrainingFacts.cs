@@ -116,6 +116,7 @@ internal sealed class TrainLook
     public string Menu = "", Week = "", Copied = "", Man = "", Dev = "", Tab = "", Kinds = "", Said = "";      // Menu: what list is open ("slot:20260824:1", "plan:20260824", "month"); Said: what FM refused
     public int Month = -1, Undo, Turn, Still = -1, Files = -1; public int Turns => Turn == Still ? 0 : Turn;      // Turn: another one, and the list of players goes to the one chosen; Still: not for this one, it stands where it was left (PagePlaces); Files: schedule files in the folder FM loads them from, -1 not known
     public List<(string Group, string Name)> Came = new(); public string Word = "";      // the schedules FM has loaded from a file since the week's menu was last opened, and what is said of it
+    public bool Refused;      // Mentoring: FM didn't save the last change
     public string Open = "";      // Mentoring: the group whose picture is open, by its Id
     public string Place = "", Held = "", Only = ""; public bool Swayed;      // Mentoring: the place someone is being chosen for ("3:2"), which players are shown ("free", "young"); Swayed: the influence of those there are to choose from has been read
     public string Shown = ""; public string Traits = "";      // which group of traits is open on the Traits tab

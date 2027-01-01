@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Mentoring after 0.57.0: a new group gets its players, and a refusal is said plainly (NOT YET SEEN IN GAME)
+
+The log of the owner's run of 0.57.0: "3 players are ticked", then "FM counts 0 ticked", and the new group was taken away again. Plugin only, no new hook.
+
+- **The cause, read in FM's code.** FM's editor ticks a player by writing the list of ticked rows into the group's `SelectedPlayers` (`StreamedListView.SetSelectedItemsBinding`), which goes to the game at once. Outlier wrote the same list, but with the key `BindingUtils.Request` gives back, and that is the key of the thing asked about (`RequestBuilder.Root`), not of the value asked for. The list was written over our own note of the group, and the game never heard of it. A Request is also let go after its first answer.
+- **The way now.** The group stands on a node of our own (`Fm.Hold`), and `SelectedPlayers`, `Count` and `IsValid` are bound on it and stay open (`Fm.Live`, FM's own `Bindings.Bind`), as in the editor. The ticks are written with the key of `SelectedPlayers` itself. The game says `Count` and `IsValid` again with every tick, and it is told to keep the group only when it has counted everybody.
+- **If FM still doesn't save it**, the page says so until something else is pressed ("FM did not save this group. The last change was undone."), with "Open FM's editor" beside it.
+- Log: "mentoring: 3 players are ticked; FM counted 0 before, the list now has 3", "FM counts 3 ticked, 40 ms later, and would let them be confirmed", "keep its 3 players", "FM has it". Tests: `tests/test_contexts.py`. The code before it: 774ad63.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.
