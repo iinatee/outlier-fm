@@ -1083,18 +1083,20 @@ internal static class LastMatch
         return s;
     }
 
-    // The tab of Player Statistics on the page whose Key Findings are up (lastmatch.py)
-    internal static VisualElement Men()
+    // Last Match's page, whichever of its two tabs is up: what holds both the six graphs and the result over them. FM makes a tab's content only when it is opened
+    // (SwitchElement), so neither tab can be asked about the other (0.56.0: Player Statistics never started)
+    internal static VisualElement Page()
     {
         if (!On) return null;
         foreach (var o in All.Values)
         {
-            if (o.Kind != "zones" || !ClubStage.Showing(o.E)) continue;
+            if (o.Kind != "zones" || o.E.panel == null) continue;
             VisualElement up = o.E; for (int i = 0; i < 40 && up != null && up.Q(Prefix + "result", (string)null) == null; i++) up = up.hierarchy.parent;
-            return up?.Q(Prefix + "men", (string)null);
+            if (up != null && ClubStage.Showing(up)) return up;
         }
         return null;
     }
+    internal const string MenTab = Prefix + "men";      // lastmatch.py
 
     private static TextElement Result(G o)
     {

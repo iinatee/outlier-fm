@@ -23,6 +23,7 @@ internal static class SquadAreas
         {
             if (w < 2000 && who != "") continue; var f = Facts(); f.Man = who; var (tw, mw) = SquadAreaPlan.Widths(w); var a = SquadAreaPlan.Table(f, tw); var b = SquadAreaPlan.Man(f, SquadAreaPlan.Chosen(f), mw);
             var page = new Bx { W = w, H = Math.Max(a.H, b.H), Pick = a.Pick }; a.Key = "a"; a.Pick = null; b.Key = "b"; b.X = tw + 52; page.Add(a); page.Add(b); yield return ($"area-{w:0}{who}", page);
+            var bar = new Bx { W = w, H = SquadAreaPlan.HeadRow }; bar.Add(SquadAreaPlan.Heads(tw)); var n = SquadAreaPlan.ManBar(SquadAreaPlan.Chosen(f), mw); n.X = tw + 52; bar.Add(n); yield return ($"area-bar-{w:0}{who}", bar);
         }
     }
 }

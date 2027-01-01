@@ -74,8 +74,35 @@ public class MentorTests
         Bx Card(int k) => All(page).Single(b => b.Do == $"place:0:{k}"); Assert.Contains(All(Card(1)), b => b.Text == "Significant"); Assert.DoesNotContain(All(Card(0)), b => b.Text == "Significant" && f.Sway[(g.Ids[2], g.Ids[0])] != 3);
         var into = All(TrainingGroups.Mentoring(f, new TrainLook { Place = "3:2", Swayed = true }, w, h)).Where(b => b.Do?.StartsWith("into:") == true).Select(b => b.Do.Substring(5)).ToList();
         Assert.Equal(f.Men.Select(m => m.Id).Except(f.Groups[3].Ids).OrderBy(s => s), into.OrderBy(s => s));
-        // nobody is pressed while the order can still change under the mouse
-        Assert.DoesNotContain(All(TrainingGroups.Mentoring(f, new TrainLook { Place = "3:2" }, w, h)), b => b.Do?.StartsWith("into:") == true);
+        // and at once, also while FM is still being asked how they would do together (0.56.0: the list stayed dead until something else on the page changed)
+        Assert.Equal(into.Count, All(TrainingGroups.Mentoring(f, new TrainLook { Place = "3:2" }, w, h)).Count(b => b.Do?.StartsWith("into:") == true));
+    }
+
+    private static TrainFacts Few(params (string Id, string Nature, int Weight)[] men)
+    {
+        var f = new TrainFacts { GroupsIn = true, MenIn = true }; foreach (var (id, nature, weight) in men) { f.Men.Add(new TrainMan { Id = id, P = new Named { Name = id } }); f.Kin[id] = new MentorMan { P = new Named { Name = id }, Nature = nature, Weight = weight }; } return f;
+    }
+    private static TrainGroup Of(params string[] who) { var g = new TrainGroup { Id = "1", Name = "Mentoring Group 1" }; for (int i = 0; i < who.Length; i++) { g.Ids[i] = who[i]; g.Who[i] = new Named { Name = who[i] }; } return g; }
+
+    [Fact]
+    public void In_a_group_the_one_with_the_most_influence_stands_first_and_who_is_being_replaced_stays_so()
+    {
+        var f = Few(("a", "", 0), ("b", "", 0), ("c", "", 0)); f.Groups.Add(Of("a", "b", "c")); f.Sway[("c", "a")] = 2; f.Sway[("c", "b")] = 1; f.Sway[("b", "a")] = 1; f.Sway[("a", "b")] = 0;
+        Assert.Equal("1:2", MentorRule.At("1:2") is { } q ? $"{q.Group}:{q.Place}" : ""); Assert.True(MentorRule.Order(f)); Assert.Equal(new[] { "c", "b", "a" }, f.Groups[0].Ids); Assert.Equal(new[] { "c", "b", "a" }, f.Groups[0].Who.Select(p => p.Name)); Assert.False(MentorRule.Order(f));
+        Assert.Equal("0:2", MentorRule.Follow(f, "0:0", "a")); Assert.Equal("", MentorRule.Follow(f, "0:0", "gone")); Assert.Equal("0:2", MentorRule.Follow(f, "0:2", "")); Assert.Equal("", MentorRule.Follow(f, "", "a"));
+        // an empty place stays the last, and what is wanted stands in the same order at once
+        f.Groups[0] = Of("a", "b"); Assert.True(MentorRule.Order(f)); Assert.Equal(new[] { "b", "a", "" }, f.Groups[0].Ids); Assert.Equal(new[] { "c", "b", "a" }, MentorRule.As(new() { G("1", "a", "b", "c") }, f)[0].Ids);
+    }
+
+    [Fact]
+    public void The_list_begins_with_whoever_is_best_for_the_group()
+    {
+        // nobody in it yet: who could lead one
+        var f = Few(("young", "Slack", 0), ("plain", "Balanced", 0), ("leader", "Model Citizen", 3), ("loud", "Casual", 3)); string First(string place) => string.Join(" ", MentorRule.Choice(f, place, "").Select(m => m.Id)); Assert.StartsWith("leader ", First("0:0"));
+        // the good example before the same influence from a bad one, and that after someone who does nothing for it
+        f.Groups.Add(Of("young")); f.Sway[("leader", "young")] = 2; f.Sway[("loud", "young")] = 2; Assert.Equal("leader plain loud", First("0:1"));
+        // who would have to leave a full group comes after an equal who is free
+        f = Few(("x", "", 0), ("p", "Driven", 0), ("q", "Driven", 0), ("r", "", 0), ("s", "", 0)); f.Sway[("p", "x")] = f.Sway[("q", "x")] = 2; f.Groups.Add(Of("x")); f.Groups.Add(Of("p", "r", "s")); Assert.StartsWith("q p", First("0:1")); Assert.DoesNotContain("p", MentorRule.Choice(f, "0:1", "free").Select(m => m.Id));
     }
 
     [Fact]

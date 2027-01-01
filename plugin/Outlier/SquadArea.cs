@@ -15,17 +15,18 @@ internal sealed class SquadArea
     private static string _man = ""; private static int _notes;      // who was chosen last, for as long as FM runs
 
     internal readonly VisualElement Root = new() { name = "olr-squad-area" }, Bar = new() { name = "olr-squad-area-pinned" };
-    private readonly VisualElement _left = new(), _right = new(); private readonly ClubView _table, _player, _heads; private readonly AreaFacts _f = new() { Ink = Sheet.UsMark, Least = League.MinMinutes };
-    private readonly float _tw, _mw; private readonly Func<float> _over; private float _tall, _at; private bool _more;
+    private readonly VisualElement _left = new(), _right = new(); private readonly ClubView _table, _player, _heads, _name; private readonly AreaFacts _f = new() { Ink = Sheet.UsMark, Least = League.MinMinutes };
+    private readonly float _tw, _mw; private readonly Func<float> _over; private readonly Func<VisualElement> _in; private ScrollView _sv; private float _tall, _at; private bool _more;
+    private readonly VisualElement _named = new(); private bool _nameUp; private float[] _edges = Array.Empty<float>(); private float _was = float.NaN, _still, _goal = float.NaN, _from, _began, _foot; private int _way; private (float, float, float) _fit;
 
     // over: how far the table's top is above the view's (less than nothing: it is lower)
-    internal SquadArea(float w, Func<float> over)
+    internal SquadArea(float w, Func<float> over, Func<VisualElement> view)
     {
-        _over = over; (_tw, _mw) = SquadAreaPlan.Widths(w); ClubStage.Dress(Root); ClubStage.Dress(Bar);
-        _table = new ClubView("olr-squad-area-table", Part, Clicked); _player = new ClubView("olr-squad-area-man", Part, Clicked); _heads = new ClubView("olr-squad-area-heads", Part, Clicked);
+        _over = over; _in = view; (_tw, _mw) = SquadAreaPlan.Widths(w); ClubStage.Dress(Root); ClubStage.Dress(Bar);
+        _table = new ClubView("olr-squad-area-table", Part, Clicked); _player = new ClubView("olr-squad-area-man", Part, Clicked); _heads = new ClubView("olr-squad-area-heads", Part, Clicked); _name = new ClubView("olr-squad-area-name", Part, Clicked);
         Put(Root, _left, 0, _tw); Put(Root, _right, _tw + 52, _mw); _left.Add(_table.Root); _right.Add(_player.Root); _right.style.top = 0;
         var rule = new VisualElement { pickingMode = PickingMode.Ignore }; var s = rule.style; s.position = Position.Absolute; s.left = _tw + 26; s.top = 4; s.bottom = 4; s.width = 1; s.backgroundColor = KeyFindings.Hex(Olr.Rule); Root.Add(rule);
-        var hold = new VisualElement(); Put(Bar, hold, 0, _tw); hold.style.height = SquadAreaPlan.HeadRow; hold.Add(_heads.Root); Bar.style.height = SquadAreaPlan.HeadRow;
+        var hold = new VisualElement(); Put(Bar, hold, 0, _tw); hold.style.height = SquadAreaPlan.HeadRow; hold.Add(_heads.Root); Put(Bar, _named, _tw + 52, _mw); _named.style.height = SquadAreaPlan.HeadRow; _named.style.display = DisplayStyle.None; _named.Add(_name.Root); Bar.style.height = SquadAreaPlan.HeadRow;
     }
     private static void Put(VisualElement on, VisualElement e, float x, float w) { e.pickingMode = PickingMode.Ignore; var s = e.style; s.position = Position.Absolute; s.left = x; s.width = w; s.top = 0; on.Add(e); }
 
@@ -41,16 +42,16 @@ internal sealed class SquadArea
              yield return true;
         }
         _f.Man = _f.Men.Find(m => m.P.Name == _man)?.Id ?? ""; Draw(true); _heads.Show(new Bx { W = _tw, H = SquadAreaPlan.HeadRow }.With(SquadAreaPlan.Heads(_tw)));
-        while (!(_table.Pump(2) & _player.Pump(1) & _heads.Pump(1))) yield return true;
+        while (!(_table.Pump(2) & _player.Pump(1) & _heads.Pump(1) & _name.Pump(1))) yield return true;
         if (_notes++ < 4) Out.Line($"squadarea: {_f.Men.Count(m => m.Areas != null)} of {_f.Men.Count} players by area, {_table.Made + _player.Made} elements, {_tw:0} and {_mw:0} wide, {_tall:0} high");
     }
 
     private void Draw(bool table)
     {
-        var him = SquadAreaPlan.Chosen(_f); var t = SquadAreaPlan.Table(_f, _tw); _table.Show(t); var m = SquadAreaPlan.Man(_f, him, _mw); _player.Show(m); _more = true;
-        // pressed far down the list: beside it, not above the view
-        if (!table) _at = Math.Clamp(_over() + 8, 0, Math.Max(0, Math.Max(t.H, m.H) - m.H)); _right.style.top = _at; _left.style.height = t.H; _right.style.height = m.H;
-        float tall = Math.Max(t.H, _at + m.H); if (tall != _tall) { _tall = tall; Root.style.height = tall; }
+        var him = SquadAreaPlan.Chosen(_f); var t = SquadAreaPlan.Table(_f, _tw); _table.Show(t); var m = SquadAreaPlan.Man(_f, him, _mw); _player.Show(m); _name.Show(SquadAreaPlan.ManBar(him, _mw)); _edges = SquadAreaPlan.Edges(t); _more = true;
+        // pressed far down the list: beside it, under the heads that stay, not above the view
+        float over = table ? 0 : _over(); if (!table) _at = Math.Clamp(over > 0 ? over + SquadAreaPlan.HeadRow + 8 : 0, 0, Math.Max(0, Math.Max(t.H, m.H) - m.H)); _right.style.top = _at; _left.style.height = t.H; _right.style.height = m.H;
+        float tall = Math.Max(t.H, _at + m.H); if (tall != _tall) { _tall = tall; Root.style.height = tall + _foot; }
     }
 
     private void Clicked(string what)
@@ -58,6 +59,31 @@ internal sealed class SquadArea
         if (!what.StartsWith("man:", StringComparison.Ordinal)) return; _f.Man = what[4..]; _man = _f.Men.Find(m => m.Id == _f.Man)?.P.Name ?? ""; Draw(false);
     }
 
-    internal void Tick() { if (_more) _more = !(_table.Pump(3) & _player.Pump(3)); }
-    internal void End() { foreach (var v in new[] { _table, _player, _heads }) try { v.Dispose(); } catch { } try { Bar.RemoveFromHierarchy(); } catch { } }
+    internal void Tick()
+    {
+        if (_more) _more = !(_table.Pump(3) & _player.Pump(3) & _name.Pump(1));
+        if (Root.panel == null || Root.resolvedStyle.display == DisplayStyle.None) return; float over = _over(); if (float.IsNaN(over)) return;
+        bool name = over - _at > 15; if (name != _nameUp) { _nameUp = name; _named.style.display = name ? DisplayStyle.Flex : DisplayStyle.None; }      // from where their own name goes under the heads
+        Rest(over, Time.unscaledTime);
+    }
+
+    // When the list has stopped it goes on to where no line is half under the heads, in a moment. Anybody who scrolls meanwhile goes first
+    private void Rest(float over, float now)
+    {
+        _sv ??= _in()?.TryCast<ScrollView>(); if (_sv == null) return; float y = _sv.scrollOffset.y;
+        if (!float.IsNaN(_goal))
+        {
+            if (Math.Abs(y - _was) > 1f) _goal = float.NaN;
+            else { float k = Math.Min(1, (now - _began) / 0.14f); _was = _from + (_goal - _from) * (1 - (1 - k) * (1 - k)); _sv.scrollOffset = new Vector2(0, _was); if (k >= 1) _goal = float.NaN; return; }
+        }
+        if (float.IsNaN(_was)) { _was = y; _still = now; _way = 0; }
+        if (Math.Abs(y - _was) > 0.5f) { _way = y > _was ? 1 : -1; _was = y; _still = now; return; }
+        if (now - _still < 0.12f) return;
+        float view = _sv.layout.height, all = _sv.contentContainer.layout.height; if (!(view > 100) || !(all > 0)) return;
+        var fit = (view, (float)Math.Round(all - _foot), _tall);
+        if (fit != _fit) { _fit = fit; float foot = SquadAreaPlan.Foot(_edges, all - _foot - view - y + over); if (Math.Abs(foot - _foot) > 0.5f) { _foot = foot; Root.style.height = _tall + foot; return; } }
+        if (_way == 0) return; float d = SquadAreaPlan.Settle(_edges, over, _way); _way = 0; if (d == 0) return;
+        float to = Math.Clamp(y + d, 0, Math.Max(0, all - view)); if (Math.Abs(to - y) < 0.5f) return; _from = y; _goal = to; _began = now;
+    }
+    internal void End() { foreach (var v in new[] { _table, _player, _heads, _name }) try { v.Dispose(); } catch { } try { Bar.RemoveFromHierarchy(); } catch { } }
 }

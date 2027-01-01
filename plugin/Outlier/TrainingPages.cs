@@ -78,7 +78,7 @@ internal static class TrainingPages
     internal static bool Fills(VisualElement page) { foreach (var s in All) if (s.Shown && s.On != null && s.On.Pointer == page.Pointer && s.Stage.On && !s.Stage.Away) return true; return false; }
 
     private static void Drop(Slot s) { if (s == Overview) Lifted(); s.Stage.Leave(); s.Stage.Home = true; s.On = s.Page = null; s.GoneAt = -1f; s.Seen = s.Shown = false; s.Built = -1; s.Spent = 0; s.Kept.Clear(); }
-    private static void ToFm(Slot s, string why) { var p = s.Page ?? s.On; Drop(s); s.Left = p; Note($"{s.Key}: {why}"); }
+    private static void ToFm(Slot s, string why) { var p = s.Page ?? s.On; Drop(s); s.Left = p; L.Pick.Open = false; L.Menu = ""; Note($"{s.Key}: {why}"); }
     private static void Fail(Slot s, Exception e)
     {
         _broken = ++_faults > ClubStage.MaxFaults; try { if (s != null) ToFm(s, "left to FM"); if (_broken) Off(); else if (s == null) TrainingRead.End(); } catch { }
@@ -146,7 +146,7 @@ internal static class TrainingPages
         if (Up(Development) || shown != null && TrainingPeople.Reports(L, shown)) { if (Up(Development)) Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
         if (Up(Mentoring))
         {
-            Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var pairs = f.Groups.Where(g => g.Ids.Count(x => x != "") > 1).Select(g => string.Join("\t", g.Ids)).ToList(); if (pairs.Count > 0 && TrainingRead.In("groups")) Want("pull:" + string.Join("\n", pairs)); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
+            if (MentorRule.Order(f)) TrainingRead.Version++; L.Place = MentorRule.Follow(f, L.Place, L.Held); Want("groups"); Want("men"); if (f.Men.Count > 0 && TrainingRead.In("men")) Want("kin"); var pairs = f.Groups.Where(g => g.Ids.Count(x => x != "") > 1).Select(g => string.Join("\t", g.Ids.OrderBy(x => x, StringComparer.Ordinal))).ToList(); if (pairs.Count > 0 && TrainingRead.In("groups")) Want("pull:" + string.Join("\n", pairs)); var others = MentorRule.Others(f, L.Place); L.Swayed = others.Count == 0;
             if (others.Count > 0 && TrainingRead.In("kin")) { string k = "sway:" + MentorRule.Key(others); Want(k); L.Swayed = TrainingRead.In(k) || !TrainingRead.Reading(k); } else if (others.Count > 0) L.Swayed = TrainingRead.In("sway:" + MentorRule.Key(others));
         } if (Up(Intensity) && f.Men.Count > 0) Want("levels"); if (Up(Coaches)) Want("coaches");
         // the one who is looked at first
@@ -208,7 +208,7 @@ internal static class TrainingPages
             if (_away == s && !s.Stage.Away && seen) { _away = null; TrainingWrite.Reread(s == Mentoring ? "groups" : "month:" + TrainingRead.ShownMonth, 0f); }      // back from FM's own page
         }
         if (s.Stage.Away || FmButton.Going(now) || !s.Seen) return; if (s == Individual) For();
-        int stamp = HashCode.Combine(TrainingRead.Version, Cols.Version, _change, HashCode.Combine(TrainingWrite.Undos, MentorWrite.Undos), TrainingWrite.Sending, TrainingWrite.Said, Scale.Version, Display.Version); if (!s.Shown && Awaits(s, now - s.At)) return;
+        int stamp = HashCode.Combine(TrainingRead.Version, Cols.Version, _change, HashCode.Combine(TrainingWrite.Undos, MentorWrite.Undos, L.Swayed), TrainingWrite.Sending, TrainingWrite.Said, Scale.Version, Display.Version); if (!s.Shown && Awaits(s, now - s.At)) return;
         bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
         if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy && !Cols.Busy || now - s.DrawnAt > 0.25f))
         {
@@ -270,6 +270,10 @@ internal static class TrainingPages
                 case "paste": if (L.Copied != "" && !Own(s)) TrainingWrite.Paste(L.Copied, of); break;
                 case "undo": if (s != Mentoring) TrainingWrite.Undo(); else { L.Place = ""; if (!Own(s)) MentorWrite.Undo(); } break;
                 case "set": string slot = menu.StartsWith("slot:") ? menu.Substring(5) : ""; L.Menu = ""; if (slot != "" && int.TryParse(of, out int type)) TrainingWrite.Put(TrainingRule.Put(f.Weeks, slot, type, f.Kinds.SelectMany(q => q.All).FirstOrDefault(q => q.Type == type)?.Name ?? "")); break;
+                case "take":
+                {
+                    int cut = of.LastIndexOf(':'); L.Menu = ""; if (cut > 0 && int.TryParse(of.Substring(cut + 1), out int kind)) TrainingWrite.Put(TrainingRule.Put(f.Weeks, of.Substring(0, cut), kind, f.Kinds.SelectMany(q => q.All).FirstOrDefault(q => q.Type == kind)?.Name ?? "")); break;
+                }
                 case "advice": L.AllAdvice = !L.AllAdvice; break;
                 case "duty": Go("OlrStaffButton", "Responsibilities"); return;
                 case "man": if (L.Man == of) return; L.Man = of; break;
@@ -286,12 +290,12 @@ internal static class TrainingPages
                 case "assign": TrainingWrite.Everyone(); break;
                 case "focus": L.Man = of; L.Turn++; _goes = Time.realtimeSinceStartup; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
-                case "place": L.Place = of == L.Place ? "" : of; if (L.Only == "young") L.Only = ""; break;
+                case "place": L.Place = of == L.Place ? "" : of; L.Held = MentorRule.At(L.Place) is { } to && to.Group < f.Groups.Count ? f.Groups[to.Group].Ids[to.Place] : ""; if (L.Only == "young") L.Only = ""; break;
                 case "only": L.Only = of; break;
                 case "drop": L.Place = ""; if (!Own(s)) MentorWrite.Want(MentorRule.Drop(MentorWrite.Now(f), of)); break;
                 case "into": case "out":
                 {
-                    if (MentorRule.At(L.Place) is not { } at || Own(s)) break; var was = MentorWrite.Now(f); var wants = verb == "out" ? MentorRule.Out(was, at.Group, at.Place) : MentorRule.Put(was, at.Group, at.Place, of, MentorWrite.NewId());
+                    L.Place = MentorRule.Follow(f, L.Place, L.Held); if (MentorRule.At(L.Place) is not { } at || Own(s)) break; L.Held = ""; var was = MentorWrite.Now(f); var wants = verb == "out" ? MentorRule.Out(was, at.Group, at.Place) : MentorRule.Put(was, at.Group, at.Place, of, MentorWrite.NewId());
                     // (a group that lost its last player is gone, and the ones after it have moved up)
                     var on = verb == "out" ? null : wants.Find(g => g.Who.Contains(of)); MentorWrite.Want(wants); L.Place = on == null ? "" : MentorRule.Next(wants, wants.IndexOf(on)); break;
                 }

@@ -158,7 +158,7 @@ internal static class CrewPages
         if (_own == null && now - _at < Enough) return;                                      // held for as long
         Chosen(now); Turn(now); if (_tab == null) return; if (_to == _tab) Draw(_tab, now, now < _rush ? 12 : _tab.Shown ? 2.5 : 12);
         if (StaffCard.Pump(_ => "", now)) _icons = 1; else if (_icons == 1) { _icons = 0; if (_own?.Men.Any(Look.Bare) == true) _change++; }
-        if (_to != _tab || _own == null || !_tab.Shown || _tab.View.Busy || _tab.Built != _change) return;
+        if (_to != _tab || _own == null || !_idle || !_tab.Shown || _tab.View.Busy || _tab.Built != _change) return;
         // the others, while nothing else is asked of the frame
         foreach (var t in Tabs) { if (t == _tab || t.Shown && t.Built == _change && !t.View.Busy) continue; if (Idle.Take(now, out _)) { View(t); Draw(t, now, 0.8); } break; }
     }

@@ -15,6 +15,16 @@ The owner, on 0.56.0: "Can this screen also be overhauled to better present the 
 - `FmAct` has three more: `For` (the name FM's part looks for what it is about by), `In` (which of several buttons in FM's template is meant) and `More` (the others a menu is for). Nothing that had them empty has changed.
 - Files: `CrewPages`, `CrewRead`, `CrewFacts`, `CrewPlan`, `CrewTeamPlan`. Log: "crew:". Tests: `CrewTests`, `tests/test_crew.py`.
 
+## 1 Jan 2027: Training after 0.56.0: trait names, attributes out of possession, real advice, cut words (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "Can it show recommended traits for the player? All roles seem to show 'Nothing stands out for the role'", "Nothing shows for OOP", and the Advice panel marked as still wrong. Plugin only, no new hook.
+
+- **Traits.** FM's menu wraps every entry below its first level in one more record ("RowData", read in FM's code), so each trait's name was read as empty and nothing could be recommended or trained. `MenuRows` reads the records themselves; NxGn's "add to a shortlist" had the same fault and uses it too. While a trait is being learned FM offers only to stop it: the tab says so and still shows what would suit.
+- **Attributes for the role out of possession.** FM's lists of a player's attributes are marked for roles in possession only. FM's tactic is asked instead (`KeyAttributesForRole`, out of possession, with FM's number of the role). Where it names fewer than three, our own reading is lit (`OopRule`), and Key and Preferable say so under the mouse. The log says which it was: "training: the role out of possession".
+- **Advice.** FM gave no line at all for the week. Now the panel has suggestions of our own, said under the mouse: a weak area nothing trains, one projected to fall, no recovery after a match, heavy work the day before one, nothing that prepares the team. Each names the session to give up for it and has **Swap**, which changes that one session (Undo takes it back). When nothing of the week can be changed any more it speaks of the next one. FM's own lines stay beside them when there are any (`TrainAdviceRule`).
+- **Cut words.** Foot says Left, Right or Either in every list; OOP Role and Individual Focus are wider, and the longest roles are shortened ("Attacking Mid", "Inverting Outlet W") with the whole name under the mouse.
+- Least sure: whether FM answers for the key attributes. Tests: `TrainingAdviceTests`, `TraitTests`, `TrainingTests`. Pictures: `tools/club-preview`, "training". The code before it: 8693bb6.
+
 ## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
 
 The owner's test of 0.56.0, of Back from a player's page to Individual Training: "Same place highlighted, not same place scrolled. Needs to be smoother." Plugin only, no new hook.
@@ -35,6 +45,24 @@ The owner on 0.56.0, with pictures of "Match -2 / 0" and of four attributes unde
 - NOT PROVEN: that the forty times came from presses (the log doesn't say what was pressed; it now says how long ago the last one was). That FM's drop-down takes a number while it is out of sight. What the groups need of FM, as in the section on them below.
 - Log: "editsearch: match:", "editsearch: groups:", "editsearch: conditions:". Tests: `GiveAgainTests`, `AttributeGroupsTests`. In the stand-in for FM both lines of the log came as on 0.56.0 before this, and don't after it. The code before it: 8693bb61.
 
+## 1 Jan 2027: A column can be added in Training again, and headings stand in the middle (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "Adding a column brought back FM's screen, and now I can't add any columns at all - the selection button doesn't work." and "Can you centre the headings." Plugin only, no new hook.
+
+- **Adding a column** in Individual Training, Development, Intensity (and a row's changes in Find Players) put the new heading on the page itself instead of into the list: the tile's box wasn't handed on to what the list was to become, FM refused the place, and the page was given up. Every added column did it. `BxMend.Whole` hands the box on, for the tile and its rows alike.
+- **A fault like it can't take the page away any more**: the list is then made anew as a whole, and the log says so ("could not be changed in place"). FM's drop-downs in the rows also get the new width of their column, which only those still on their way from FM did.
+- **The Columns button**: a page given back to FM left its menu open unseen, so that the next press only closed it. It is closed with the page.
+- **Headings in the middle** in every list with columns of one's own: the three Training lists, Find Players, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table, the teams in Competition Analytics. Figures, stars, ratings and buttons stand in the middle under them; names, clubs and other words begin at the left as before, and a figure beside its bar stays beside it.
+- Tests: `BxMendTests` now changes each Training list twelve times in place, as the page does, and compares it with one made anew. The code before it: 8693bb6.
+
+## 1 Jan 2027: What a club would pay, in an agent's talk, if FM has it (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0, of an agent who said that a club "would be willing to make an offer": "Better, but I can't see the offer value? Unless a quirk of the agent interaction." Plugin only, no new hook.
+
+- **FM has no sum for it that it shows.** Its own window for such a talk has the agent, what is said and the answers, and nothing of an amount; a club that is interested is kept with its name and a reason, and FM's own list of them has none either. The bid comes after the club has been invited to propose a deal.
+- **One list is unknown**: FM has lines of an agent's feedback on clubs (`Player.AgentOfferToClubsInfo`), which none of its pages looked at shows. They are read now. With a sum in them they stand in place of "No demands are currently available", under "Agent feedback". Log: "his feedback on clubs".
+- Tests: `MeetingTests`. Preview: meeting-agent-offer-sum. The code before it: 8693bb6.
+
 ## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
 
 Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.
@@ -50,6 +78,26 @@ The owner on 0.56.0. Plugin only, no new hook.
 - **Club name** ("The name still moves slightly upwards when graphs are opened."): the opened graph had the same numbers as the team's panel, but FM rounds every box to the screen's dots within its parent, and its height by where it lies. The graph has more boxes in each other than the panel, so badge and name came out up to two dots off, and while it opened they went to and fro by one. Now it is laid out from the match page's own corner, its layers without a dot of their own (`Bx.Flush`), its box on whole dots all the way (`PageScale.Dot`). Worked out from the code and FM's way of rounding, not measured in FM. As handed over, the line that shows the graph stood behind a comment, so no graph would have opened; put right as it was taken in, and `tests/test_comments.py` looks for code behind a comment.
 - **Instruction lists** ("Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."): on Tactics in a match the list lay over its own field, so a second press chose something. It opens under the field now, and over it only where the screen ends; never on it. A second press on the arrow closes it. The instructions beside the match did so already; outside a match there is no list, every choice is on the page.
 - Tests: `ClubHeadTests`, `MatchGridTests.AnInstructionsListOpensUnderItsFieldAndNeverOverIt`. The code before it: 8693bb61.
+
+## 1 Jan 2027: Mentoring after 0.56.0: FM keeps the group, the list answers at once, both in order (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook. The graph of a group that was asked for with it is a new look and isn't in here.
+
+- **FM keeps a group.** FM takes no notice of players that are sent with the order to save a group: it keeps those who are ticked in it at that moment, and with nobody ticked it does nothing. Outlier only sent them. Now they are ticked first (written into the group's `SelectedPlayers`, as the table of FM's own editor does), FM's count of them is waited for, and only then it is told to keep them (`MentorWrite.Ticked`). Log: "mentoring: 3 players are ticked", "FM counts 3 ticked", "keep its 3 players", "FM has it".
+- **The list can be pressed at once.** After the first player the page was drawn just before it was known that FM had said everything, and not again after it: the list stayed dead until something else changed.
+- **In a group the one with the most influence on the others stands first**, then whoever is influenced least (`MentorRule.Order`). Somebody who is being replaced stays the one who is when the order changes (`Follow`).
+- **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
+- Tests: `MentorTests`. The code before it: 8693bb6.
+
+## 1 Jan 2027: Last Match's Player Statistics starts, and nobody is cut off in the squad by area (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0. Plugin only, no new hook.
+
+- **Player Statistics** never came up: FM's own table stood there. Two causes. FM makes the players' tab only when it is opened, and by then the graphs the page was looked for by are out of sight; and outside the grid of those graphs FM has the match as `selectedfixture`, not `fixture`. The page now hangs on Last Match's page itself, over what the tabs show, is made while Key Findings is looked at, and comes up with the tab. FM's table stays out of sight under it and comes back where ours can't stand.
+- The log says each time why, and how the tab was found at the press: "lastmatchmen: opened, there at once".
+- **Squad by area** ("Some players can end up cut off."): when the list stops it goes on to the next line, so no row stands half under the headings, at the very end too. The chosen player's name and score stay in view at the right once their own heading is above it; a press puts the heading under the pinned row, no longer behind it.
+- NOT PROVEN: how the last bit of scrolling feels.
+- Code: `LastMatchMen`, `LastMatch.Page`, `SquadArea.Rest`, `SquadAreaPlan.Settle`. Tests: `LastMatchMenTests`, `tests/test_lastmatch.py`. The code before it: 8693bb6.
 
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
