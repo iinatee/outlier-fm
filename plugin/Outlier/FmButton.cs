@@ -73,7 +73,7 @@ internal sealed class FmButton
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (_answers) Once(); else if (act.Own != "" || act.Told != "") Opens();
+        if (_answers) Once(); else if (act.Own != "" || act.Told != "") Opens(); if (act.Along != "") Along();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -203,6 +203,12 @@ internal sealed class FmButton
     private void Opens()
     {
         Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+    }
+    // FM's button keeps the press to itself, so what lies round it never hears of it: told on the press's way down, which goes on to FM's
+    private void Along()
+    {
+        Action<PointerDownEvent> down = e => { try { if (e.button == 0) _do?.Invoke(_act.Along); } catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
     }
     // What FM's drop-down says now: its own words for what is chosen in it, which it has at once

@@ -17,7 +17,7 @@ public class ColumnTests
     public void A_choice_is_kept_and_read_again_as_it_was()
     {
         var b = new ColumnBook(); Assert.True(b.Turn(Ind, "wage", "rating")); Assert.True(b.Turn(Ind, "recent")); b.Side(Dev); string s = b.Write(); var c = ColumnBook.Read(s, new[] { Ind.Id, Dev.Id });
-        Assert.Equal("name,position,rating,wage,praise,focus,role,intensity", Now(c, Ind)); Assert.True(c.Alone(Dev)); Assert.False(c.Own(Dev)); Assert.Equal(string.Join(",", Dev.Standard), Now(c, Dev)); Assert.Equal(s, c.Write());
+        Assert.Equal("name,position,rating,wage,praise,focus,role,oop", Now(c, Ind)); Assert.True(c.Alone(Dev)); Assert.False(c.Own(Dev)); Assert.Equal(string.Join(",", Dev.Standard), Now(c, Dev)); Assert.Equal(s, c.Write());
         c.Reset(Ind); Assert.Equal(string.Join(",", Ind.Standard), Now(c, Ind)); Assert.DoesNotContain("individual", c.Write());
         b.Turn(Ind, "wage"); b.Turn(Ind, "recent", "rating"); Assert.False(b.Own(Ind));      // back to the standard by hand: nothing of its own is kept
     }
@@ -31,13 +31,23 @@ public class ColumnTests
         b.Reset(Ind); Assert.Equal(string.Join(",", Ind.Standard), Now(b, Ind));
     }
 
+    // The owner, on 0.54.0: "Change the intensity column to OOP Role, and resize accordingly". Intensity can still be added
+    [Fact]
+    public void The_OOP_role_stands_where_the_intensity_stood_also_in_a_choice_from_before()
+    {
+        Assert.EndsWith("role,oop", string.Join(",", Ind.Standard)); Assert.DoesNotContain("intensity", Ind.Standard); Assert.NotNull(Ind.Of("intensity")); ColumnBook Was(string s) { var b = ColumnBook.Read(s, new[] { Ind.Id }); b.Swap(Ind, "intensity", "oop"); return b; }
+        Assert.Equal("name,age,oop,wage", Now(Was("individual|name,age,intensity,wage"), Ind)); Assert.Equal("name,oop,intensity", Now(Was("individual|name,oop,intensity"), Ind)); Assert.Equal("name,age", Now(Was("individual|name,age"), Ind));
+        var alone = Was("individual||alone"); Assert.True(alone.Alone(Ind)); Assert.Equal(string.Join(",", Ind.Standard), Now(alone, Ind)); Assert.False(Was("individual|" + string.Join(",", Ind.Standard).Replace("oop", "intensity")).Own(Ind));
+        foreach (float w in new[] { 1980f, 2030f, 2061f }) { var at = TrainingPeople.Placed(new TrainLook(), Ind, w); Assert.Equal(Ind.Standard, at.Select(c => c.C.Key)); }
+    }
+
     [Fact]
     public void A_line_of_a_list_that_isnt_known_stays() => Assert.Contains("targets|a,b|alone\n", ColumnBook.Read("targets|a,b|alone\nindividual|name,wage", new[] { Ind.Id }).Write());
 
     [Fact]
     public void A_column_moves_one_place_and_never_before_the_name()
     {
-        var b = new ColumnBook(); Assert.False(b.Move(Ind, "position", -1)); Assert.True(b.Move(Ind, "position", 1)); Assert.StartsWith("name,rating,position,recent", Now(b, Ind)); Assert.False(b.Move(Ind, "intensity", 1)); Assert.True(b.Move(Ind, "intensity", -1)); Assert.EndsWith("intensity,role", Now(b, Ind));
+        var b = new ColumnBook(); Assert.False(b.Move(Ind, "position", -1)); Assert.True(b.Move(Ind, "position", 1)); Assert.StartsWith("name,rating,position,recent", Now(b, Ind)); Assert.False(b.Move(Ind, "oop", 1)); Assert.True(b.Move(Ind, "oop", -1)); Assert.EndsWith("oop,role", Now(b, Ind));
     }
 
     // ---- where they stand
@@ -46,8 +56,9 @@ public class ColumnTests
     [InlineData(2030)] [InlineData(1980)] [InlineData(2258)]
     public void The_two_lists_stand_as_they_did_until_something_is_chosen(float w)
     {
-        var l = new TrainLook(); foreach (var (list, side, gap, was) in new[] { (Ind, 646f, 10f, new[] { -1, 138f, 58, 132, 76, 186, 214, 148 }), (Dev, 596f, 12f, new[] { -1, 34f, 138, 80, 80, 150, -0.95f, 152, 108 }) })
+        var l = new TrainLook(); foreach (var (list, side, gap, was) in new[] { (Ind, 646f, 10f, new[] { -1, 138f, 58, 132, 76, 186, 214, 196 }), (Dev, 596f, 12f, new[] { -1, 34f, 138, 80, 80, 150, -0.95f, 152, 108 }) })
         {
+            if (list == Ind && w < 2000) continue;      // (narrower than the columns would like, since the OOP role is one of them)
             var at = TrainingPeople.Placed(l, list, w); var old = RecruitDraw.Columns(w - 28 - 12 - side - 24, gap, was); Assert.Equal(old.Length, at.Count); for (int i = 0; i < old.Length; i++) { Assert.InRange(at[i].X - old[i].X, -3, 3); Assert.InRange(at[i].W - old[i].W, -3, 3); }
         }
     }
@@ -66,7 +77,8 @@ public class ColumnTests
     [Fact]
     public void The_full_list_has_room_for_a_good_many_more()
     {
-        foreach (float w in new[] { 1980f, 2030f }) { var l = new TrainLook(); int More() { var b = l.Cols; int n = 0; foreach (string k in new[] { "age", "condition", "a:pace", "expires", "wage", "average", "now", "then", "score", "sharp", "value", "goals", "assists" }) { b.Turn(Ind, k); if (TrainingPeople.Placed(l, Ind, w).Count < b.Shown(Ind).Count) { b.Turn(Ind, k); break; } n++; } return n; } Assert.True(More() >= 3, $"{w}"); l.Cols.Side(Ind); Assert.True(More() >= 0 && l.Cols.Shown(Ind).Count >= 11); }
+        foreach (float w in new[] { 1980f, 2030f }) { var l = new TrainLook(); int More() { var b = l.Cols; int n = 0; foreach (string k in new[] { "age", "condition", "a:pace", "expires", "wage", "average", "now", "then", "score", "sharp", "value", "goals", "assists" }) { b.Turn(Ind, k); if (TrainingPeople.Placed(l, Ind, w).Count < b.Shown(Ind).Count) { b.Turn(Ind, k); break; } n++; } return n; } int most = More(); Assert.True(most >= (w < 2000 ? 2 : 3), $"{most} more at {w}");      // (the OOP role is wider than the intensity it replaced)
+            l.Cols.Side(Ind); Assert.True(More() >= 0 && l.Cols.Shown(Ind).Count >= 11); }
     }
 
     // ---- the columns there are

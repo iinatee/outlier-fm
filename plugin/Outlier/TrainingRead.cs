@@ -479,7 +479,7 @@ internal static class TrainingRead
                 {
                     g.All.Clear(); foreach (var r in rows)
                     {
-                        var x = new TrainAttr(); g.All.Add(x); a.Text(r, "AttributeTypeInfo.Name", s => x.Name = s, true, at); a.Num(r, "AttributeValues.PropertyValue", n => x.Value = n, true, at); a.Num(r, "AttributeValues.AttributeChangeValue", n => x.Move = n, false, at);
+                        var x = new TrainAttr(); g.All.Add(x); a.Text(r, "AttributeTypeInfo.Name", s => x.Name = s, true, at); a.Num(r, "AttributeValues.PropertyValue", n => x.Value = n, true, at); a.Num(r, "AttributeValues.AttributeChangeValue", n => x.Move = n, false, at); a.Num(r, "AttributeTypeInfo.AttributeHighlightCategory", n => x.Mark = n is >= 0 and <= 5 ? (int)n : 0, false, at);
                     }
                 }, true, at, 24);
             }

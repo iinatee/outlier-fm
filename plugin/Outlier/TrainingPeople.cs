@@ -28,12 +28,12 @@ internal static class TrainingPeople
         new() { Key = key, Name = name, Head = head, Group = group, Want = want, Least = least, Grows = grows, Sort = sort, Tells = tells };
     private static readonly ListCol Player_ = C("name", "Player", 248, 240, 1, PlayerCols.Player, sort: "name"), Position = C("position", "Position", 138, 120, 0, PlayerCols.Player), Age = C("age", "Age", 34, 30, 0, PlayerCols.Player, sort: "age"),
         RatingOf = C("rating", "Training rating", 58, 54, 0, head: "Rating", sort: "rating"), Recent = C("recent", "Recent change", 132, 98, head: "Recent Change"), Praise = C("praise", "Praise and criticise", 76, 72, head: "Praise"),
-        Role = C("role", "In possession role", 214, 168, head: "IP Role"), Oop = C("oop", "Out of possession role", 168, 132, head: "OOP Role"), Intensity = C("intensity", "Intensity", 148, 122),
+        Role = C("role", "In possession role", 214, 168, head: "IP Role"), Oop = C("oop", "Out of possession role", 196, 132, head: "OOP Role"), Intensity = C("intensity", "Intensity", 148, 122),
         Now = C("now", "Current ability", 80, 76, 0, PlayerCols.Ability, "Current"), Then = C("then", "Potential ability", 80, 76, 0, PlayerCols.Ability, "Potential"), Line__ = C("line", "Ability over time", 150, 96, 0, head: "Ability"),
         Moves = C("changes", "Attribute changes", 232, 120, 0.95f, head: "Attribute Changes", sort: "change"), Works = C("works", "Focus attributes", 108, 104, head: "Focus Attributes"), Load = C("load", "Workload", 92, 72), Mentor = C("mentor", "Mentoring group", 150, 116, head: "Mentoring");
     private static ListCol Focus(float want, float least) => C("focus", "Individual focus", want, least, head: "Individual Focus");
     private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.All);
-    internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "intensity" }, Training_(Focus(186, 158))),
+    internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "oop" }, Training_(Focus(186, 158))),
         OfDevelopment = new("development", new[] { "name", "age", "position", "now", "then", "line", "changes", "focus", "works" }, Training_(Focus(152, 118)));
     // Training Intensity: how the players are, and the choice for each (Levels: how wide FM's words for it are; Rules: the panel of what each condition gets)
     private static readonly float LevelsW = TrainingGroups.SegmentsW(new[] { "Automatic", "No Pitch or Gym Work", "Half Intensity", "Normal Intensity", "Double Intensity" }, 12);
@@ -115,15 +115,15 @@ internal static class TrainingPeople
     {
         float w = words == null ? 32 : Wide(words, 13) + 44, h = 30; var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Bar, Edge = Olr.ActionEdge, Round = 4, TipTitle = praise ? "Praise training" : "Criticise training", Tip = new() { ("Player", m.P.Name) } });
         b.Add(new Bx { X = words == null ? 6.5f : 10, Y = praise ? 5 : 6, W = 17, H = 17, Sig = praise ? "up" : "down", Draw = d => Thumb(d, praise, Txt) }); if (words != null) T(b, 34, 4.5f, w - 38, words, 13);
-        if (m.Src != null) b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Id = praise ? TrainingPlan.Act.Praise : TrainingPlan.Act.Warn, On = m.Src, Text = praise ? "Praise" : "Criticise", Bare = true } });
+        if (m.Src != null) b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Id = praise ? TrainingPlan.Act.Praise : TrainingPlan.Act.Warn, On = m.Src, Text = praise ? "Praise" : "Criticise", Bare = true, Along = "man:" + m.Id } });
     }
 
     // One of FM's drop-downs: what is chosen, as FM says it
     private static readonly string NoWork = TrainingRule.Level(0);
     internal static void Choose(Bx p, float x, float y, float w, TrainMan m, string drop, string s, TrainFacts f, float h = 30)
     {
-        string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym";
-        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : Wide(s, 12) <= w - 32 ? 12 : 11); if (m.Src == null) return;
+        string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym"; else if (drop is Drop.Role or Drop.Oop && Wide(s, 11) > w - 32) s = TrainingRule.Shorter(s);
+        var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : Wide(s, 12) <= w - 32 ? 12 : 11); if (s != said) { b.TipTitle = said; b.Tip = new() { ("Player", m.P.Name) }; } if (m.Src == null) return;
         b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = said, Key = $"{m.Id} {said}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
     // One of FM's actions with choices of its own, under a field that says how it stands
@@ -234,7 +234,7 @@ internal static class TrainingPeople
         if (m.Happiness != "") fx = Fact(t, fx, y, "Happiness", TrainingPlan.Fitted(m.Happiness, side - fx - 120, 13)); if (!double.IsNaN(m.Condition) && fx < side - 100) Fact(t, fx, y, "Condition", $"{m.Condition:0}%", Scale.Band((int)m.Condition));
         y += 50; Hair(t, 16, y, side - 34); y += 10; bool report = l.Tab == "report", traits = l.Tab == "traits"; float tx = 16;
         foreach (var (name, key) in new[] { ("Attributes", ""), ("Coach Report", "report"), ("Traits", "traits") }) tx = RecruitDraw.Choice(t, tx, y, name, l.Tab == key, "tab:" + key);
-        if (!report && !traits && m.Trained.Count > 0) { const string s = "Trained by the individual focus"; float sw = Wide(s, 12) + 6; t.Add(new Bx { X = side - 18 - sw - 11, Y = y + 7, W = 3, H = 14, Fill = Olr.Accent }); T(t, side - 18 - sw, y + 6, sw, s, 12, Soft); }
+        if (!report && !traits) Legend(t, m, side - 18, y);
         y += 38; if (report) Report(t, m, y, side, ph); else if (traits) Traits(t, m, y, side, ph); else Attributes(t, m, y, side, ph);
     }
 
@@ -260,23 +260,46 @@ internal static class TrainingPeople
         }
     }
 
+    // What the marks on the attributes mean, as many as there are, from the right
+    private static void Legend(Bx t, TrainMan m, float right, float y)
+    {
+        void One(string s, Action<float> mark, string tells) { float w = Wide(s, 12) + 4; right -= w; T(t, right, y + 6, w, s, 12, Soft); right -= 16; mark(right); t.Add(new Bx { X = right, Y = y + 2, W = w + 16, H = 26, TipTitle = s, Tip = new() { ("", tells) } }); right -= 12; }
+        var all = m.Attrs.SelectMany(a => a.All).ToList(); string role = m.Role == "" ? "the role trained for" : m.Role;
+        if (all.Any(a => Focused(m, a))) One("Focus", x => t.Add(new Bx { X = x + 3, Y = y + 11, W = 6, H = 6, Fill = Olr.Accent, Round = 3 }), "Trained by the individual focus");
+        if (all.Any(a => a.Prefers)) One("Preferable", x => Marked(t, x, y + 7, 11, 14, false), "Preferable for " + role);
+        if (all.Any(a => a.Key)) One("Key", x => Marked(t, x, y + 7, 11, 14, true), "Key for " + role);
+    }
+    private static bool Focused(TrainMan m, TrainAttr a) => a.Mark == 3 || m.Trained.Contains(a.Name);
+    private const uint KeyFill = Olr.Action, PrefersFill = Olr.Picked;
+    private static Bx Marked(Bx p, float x, float y, float w, float h, bool key) { var r = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = key ? KeyFill : PrefersFill }); r.Add(new Bx { W = key ? 3 : 2, H = h, Fill = key ? Olr.Accent : Olr.MainEdge }); return r; }
+
+    // As on the player pop-up (owner, on 0.54.0: "Individual training screen attributes should use the same display as the player pop-up"; FM's template PlayerAttributesTooltipBlock, skin
+    // screens.uss): Technical and Set Pieces | Mental | Physical, a goalkeeper's Goalkeeping | Mental | Physical and Technical, a thin line between the columns and under each heading, every other
+    // row darker, what is key or preferable for the role lit with an edge at the left, and the figure as Preferences > Outlier has it. The arrow and the dot of the focus are this page's own
     private static void Attributes(Bx t, TrainMan m, float y, float side, float ph)
     {
-        if (m.Attrs.All(a => a.All.Count == 0)) { T(t, 16, y + 6, side - 40, m.DetailIn ? "FM gave no attributes" : "Reading\u2026", 13, Mute); return; }
-        // three columns; a further group goes under the shortest
-        float cw = (side - 2 - 32 - 32) / 3; var at = new[] { y, y, y }; int longest = Math.Max(1, m.Attrs.Max(a => a.All.Count)); float rh = Math.Clamp((float)Math.Floor((ph - y - 12 - 26) / longest), 19, 27); int put = 0;
-        foreach (var g in m.Attrs.Where(a => a.All.Count > 0))
+        var groups = m.Attrs.Where(a => a.All.Count > 0).ToList(); if (groups.Count == 0) { T(t, 16, y + 6, side - 40, m.DetailIn ? "FM gave no attributes" : "Reading\u2026", 13, Mute); return; }
+        const float gap = 24, head = 27, more = 6; float cw = (float)Math.Floor((side - 2 - 32 - 2 * gap) / 3); var cols = new[] { new List<TrainAttrs>(), new List<TrainAttrs>(), new List<TrainAttrs>() };
+        foreach (var g in groups.Take(3).Select((g, i) => (g, i))) cols[g.i].Add(g.g); foreach (var g in groups.Skip(3)) (g.Name switch { "Set Pieces" => cols[0], "Technical" => cols[2], _ => cols.OrderBy(c => c.Sum(q => q.All.Count)).First() }).Add(g);
+        float room = ph - 2 - y - 10, rh = cols.Where(c => c.Count > 0).Min(c => (room - c.Count * head - (c.Count - 1) * more) / c.Sum(q => q.All.Count)); rh = Math.Clamp((float)Math.Floor(rh), 17, 27); float size = rh >= 19 ? 13 : 12, foot = y; bool box = Display.Numbers.Is("box");
+        for (int c = 0; c < 3; c++)
         {
-            int c = put < 3 ? put : Array.IndexOf(at, at.Min()); put++; float x = 16 + c * (cw + 16); float yy = at[c] + (at[c] > y ? 10 : 0); if (yy + 26 + g.All.Count * rh > ph) { int best = Array.IndexOf(at, at.Min()); if (at[best] + 36 + g.All.Count * rh > ph) rh = 19; }
-            T(t, x, yy, cw, g.Name, Olr.SubSize, Head, true); yy += 25;
-            foreach (var a in g.All)
+            float x = 16 + c * (cw + gap), yy = y; foreach (var g in cols[c])
             {
-                if (yy + rh > ph - 2) break; bool on = m.Trained.Contains(a.Name); if (on) { t.Add(new Bx { X = x - 4, Y = yy, W = cw + 6, H = rh - 1, Fill = Olr.Picked, Round = 2 }); t.Add(new Bx { X = x - 4, Y = yy, W = 3, H = rh - 1, Fill = Olr.Accent }); }
-                bool moved = a.Move != 0 && !double.IsNaN(a.Move); float nw = cw - (moved ? 48 : 34); T(t, x + 5, yy + (rh - 19) / 2, nw, a.Name, SizeFor(a.Name, nw - 6), Txt); if (moved) Move(t, x + cw - 40, yy + rh / 2, a.Move > 0);
-                T(t, x + cw - 28, yy + (rh - 19) / 2, 26, double.IsNaN(a.Value) ? "-" : a.Value.ToString("0", Inv), 13.5f, double.IsNaN(a.Value) ? Mute : Scale.Attr((float)a.Value), true, 1); yy += rh;
+                if (yy > y) yy += more; t.Add(new Bx { X = x, Y = yy, W = cw, H = 19, Text = g.Name.ToUpperInvariant(), Size = 13.5f, Ink = Head, Narrow = true }); t.Add(new Bx { X = x, Y = yy + 22, W = cw, H = 1, Fill = Edge }); yy += head;
+                for (int i = 0; i < g.All.Count; i++, yy += rh)
+                {
+                    var a = g.All[i]; var r = a.Key || a.Prefers ? Marked(t, x, yy, cw, rh - 1, a.Key) : t.Add(new Bx { X = x, Y = yy, W = cw, H = rh - 1, Fill = i % 2 == 0 ? Bar : null }); float ty = (float)Math.Floor((rh - 1 - Math.Ceiling(size * 1.4f)) / 2);
+                    bool moved = a.Move != 0 && !double.IsNaN(a.Move), focus = Focused(m, a), known = !double.IsNaN(a.Value); float end = cw - 32, nx = 9;
+                    if (moved) { end -= 13; Move(r, end, (rh - 1) / 2, a.Move > 0); } if (focus) { end -= 11; r.Add(new Bx { X = end + 1, Y = (float)Math.Floor((rh - 7) / 2), W = 6, H = 6, Fill = Olr.Accent, Round = 3 }); }
+                    float fits = SizeFor(a.Name, end - nx - 4); T(r, nx, ty + (fits < size ? 1 : 0), end - nx - 2, a.Name, Math.Min(size, fits), Txt); uint ink = known ? Scale.Attr((float)a.Value) : Mute; string said = known ? a.Value.ToString("0", Inv) : "-";
+                    if (box && known) { float bh = Math.Min(20, rh - 3); var b = r.Add(new Bx { X = cw - 30, Y = (float)Math.Floor((rh - 1 - bh) / 2), W = 26, H = bh, Fill = ink, Round = 4 }); T(b, 0, (float)Math.Floor((bh - 19) / 2), 26, said, 13, Olr.OnFill, true, 0); }
+                    else T(r, cw - 34, (float)Math.Floor((rh - 1 - 20) / 2), 28, said, 14, ink, true, 1);
+                }
             }
-            at[c] = yy;
+            foot = Math.Max(foot, yy);
         }
+        for (int c = 1; c < 3; c++) t.Add(new Bx { X = 16 + c * (cw + gap) - gap / 2, Y = y, W = 1, H = foot - y, Fill = Olr.EdgeStrong });
     }
 
     // ---- Development -----------------------------------------------------------------------------------------------------------------------------------------------------------
