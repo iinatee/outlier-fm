@@ -408,7 +408,7 @@ internal sealed partial class ClubView
                 var l = new Later { In = sv, Home = home, List = b };
                 t.Lazy.Add(l);
                 // as far as what the list it stands in for was scrolled to
-                Turn(t, b, false); float at = t.Turned ? t.At : _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
+                Turn(t, b, false); float at = t.Turned ? t.At : _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : PagePlaces.Ahead(sv.name);
                 for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, RowOf(t, l, l.Next)));
                 return;
             }

@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
+
+The owner's test of 0.56.0, of Back from a player's page to Individual Training: "Same place highlighted, not same place scrolled. Needs to be smoother." Plugin only, no new hook.
+
+- **The cause.** How a page is left was noted as FM is asked for the next one, and a name on a page doesn't ask: it is a link, and FM opens what it leads to itself (`PanelManager.Open`). So does what Outlier opens by `MarkPages`. In the log every visit by Back says "put back" and "tab 0", with no word of a list: what was put back was an older visit, which had been left at the top. Until 0.55.0 Individual Training went to the chosen player instead, which hid it. This was so for every list, Outlier's and FM's, as most are left by a name.
+- **Now it is noted as FM begins on a page, whoever wanted it** (`PagePicture.Begins`, from PageStay's hook), if it hasn't been just before. A main page that FM only makes under the one that is asked for isn't taken for one that was left.
+- **What wasn't smooth** was the same fault: a picture of the page covers it while FM makes it, and that was of an earlier moment; then the list stood at its beginning. The picture is taken in the press that leaves the page by a name too, and 0.12 s after the page was scrolled, as half a second later a player's card lies over it. One that shows another place than the page was left at isn't used: then what was on the screen stays until the page is there.
+- The rows of a long list of Outlier's are made as far as it is to be scrolled before the page is shown, and not after (`PagePlaces.Ahead`).
+- Log: "places: #... is left: tab 0, 1 scrolled (420)", then "places: #...: tab 0, 1 scrolled (420), put back ... ms after FM opened it". Tests: `PagePlacesRuleTests`, `PagePictureTests`. The code before it: 6dcd35fc.
+
 ## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
 
 Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.
