@@ -226,7 +226,7 @@ internal static class TrainingPeople
         float cw = (side - 2 - 32 - 16) / 2, dy = y; int k = 0; foreach (var (name, drop, s) in new[] { ("Individual Focus", Drop.Focus, m.Focus), ("IP Role", Drop.Role, m.Role), ("OOP Role", Drop.Oop, m.Oop), ("Intensity", Drop.Intensity, m.Intensity) }) { float cx = 16 + k % 2 * (cw + 16); y = dy + k++ / 2 * 58; T(t, cx, y, cw, name, 12, Soft); Choose(t, cx, y + 20, cw, m, drop, s, f); }
         // FM's own page had these behind "Actions" (after 0.49.0, owner 28 Dec 2026 22:02: "There's also nowhere to select trait training."). The caption says whether it is learned or unlearned
         y = dy + k / 2 * 58; string learns = TrainingRule.Learns(m); const float aw = 104; float fw = cw - aw - 10;
-        T(t, 16, y, cw, learns == "" ? "Trait Training" : "Trait Training: " + learns, 12, Soft); Choose(t, 16, y + 20, cw, m, TrainingPlan.Act.Trait, Tells.Trait, m.Trait != "" ? m.Trait : m.DetailIn ? "None" : "-", m.Trait != "");
+        T(t, 16, y, cw, learns == "" ? "Trait Training" : "Trait Training: " + learns, 12, Soft); string now = m.Trait != "" ? m.Trait : m.DetailIn ? "None" : "-"; TrainingPlan.Field(t, 16, y + 20, cw, 30, now, "tab:traits", l.Tab == "traits", m.Trait != "" ? Txt : Soft, Wide(now, 13) <= cw - 34 ? 13 : 12);
         T(t, 32 + cw, y, fw, "Weaker Foot", 12, Soft); Choose(t, 32 + cw, y + 20, fw, m, TrainingPlan.Act.Foot, Tells.Foot, m.Foot ? "In training" : m.DetailIn ? "Not trained" : "-", m.Foot);
         if (m.Src != null) t.Add(new Bx { X = 32 + cw + fw + 10, Y = y + 20, W = aw, H = 30, Act = new FmAct { On = m.Src, Text = "Actions", Key = m.Id + " ", Told = Tells.Actions, Groups = Actions_ } });
         y += 64; Hair(t, 16, y, side - 34); y += 10; T(t, 16, y, 104, "Training Rating", 12, Soft); Rating(t, 16, y + 30, m.Rating); float fx = 134;
@@ -241,18 +241,38 @@ internal static class TrainingPeople
             foreach (var (at, role, name) in new[] { (ip, m.Role, "In Possession"), (oop, m.Oop, "Out of Possession") }) { t.Kids[at].TipTitle = name; t.Kids[at].Tip = new() { ("", role == "" ? "Lights the attributes of this role" : "Lights the attributes for " + role) }; }
             Legend(t, m, l.Oop, side - 18, y);
         }
-        y += 38; if (report) Report(t, m, y, side, ph); else if (traits) Traits(t, m, y, side, ph); else Attributes(t, m, l.Oop, y, side, ph);
+        y += 38; if (report) Report(t, m, y, side, ph); else if (traits) Traits(t, l, m, y, side, ph); else Attributes(t, m, l.Oop, y, side, ph);
     }
 
-    // The traits the player has, and the one being learned or unlearned
-    private static void Traits(Bx t, TrainMan m, float y, float side, float ph)
+    // The traits the player has with a way to unlearn each, those that would suit him with why, and every one FM lets him start on: all on the tab, without FM's menus (owner 1 Jan 2027: "Can we
+    // make use of the empty space rather than the horrible actions pop up. I'd like a 'recommended traits' option."). What is recommended is our own reading (TraitRule), said where it is pointed at
+    private static void Traits(Bx t, TrainLook l, TrainMan m, float y, float side, float ph)
     {
-        if (m.Traits.Count == 0 && m.Trait == "") { T(t, 16, y + 6, side - 40, m.DetailIn ? "No traits yet" : "Reading\u2026", 13, Mute); return; }
-        string learns = TrainingRule.Learns(m); foreach (string s in learns == "Learning" ? m.Traits.Prepend(m.Trait) : m.Traits)
+        l.Shown = m.Id; if (!m.DetailIn || !m.OffersIn) { T(t, 16, y + 6, side - 40, "Reading\u2026", 13, Mute); return; }
+        const float rh = 29, gap = 20; float w = (side - 2 - 32 - gap) / 2, rx = 16 + w + gap; string learns = TrainingRule.Learns(m), role = m.Role;
+        void Title(float x, float yy, string s) { t.Add(new Bx { X = x, Y = yy, W = w, H = 19, Text = s.ToUpperInvariant(), Size = 13.5f, Ink = Head, Narrow = true }); t.Add(new Bx { X = x, Y = yy + 22, W = w, H = 1, Fill = Edge }); }
+        void Press(Bx r, float right, float mid, string s, string act, bool main = false) { float bw = Wide(s, 12.5f) + 20; RecruitDraw.Button(r, right - bw, mid - 12, bw, s, act, main: main, h: 24); }
+        static bool Can(TrainTrait o) => o.Data is not NxgnItem i || i.Goes;
+        void Now(Bx r, float right, float mid) { if (m.Stop != null) Press(r, right, mid, "Stop", "notrait:"); else T(r, right - 72, mid - 9.5f, 70, learns, 12.5f, Olr.GoodText, true, 1); }
+        // FM gives nothing to choose from: its own list then, which says why
+        if (m.Offers.Count == 0 && m.Drops.Count == 0) { Title(rx, y, "All traits"); T(t, rx, y + 32, w, "FM offers none to train now", 13, Mute); Choose(t, rx, y + 58, w, m, TrainingPlan.Act.Trait, Tells.Trait, "FM's own list", true); }
+        // left: what would suit, then what is there
+        var best = m.Offers.Where(o => o.Score > 0).OrderByDescending(o => o.Score).Take(4).ToList(); Title(16, y, role == "" ? "Recommended" : "Recommended for " + role); float yy = y + 27;
+        t.Add(new Bx { X = 16, Y = y, W = w, H = 22, TipTitle = "Recommended", Tip = new() { ("", "Outlier's own reading of the role, the attributes and the traits already there") } });
+        if (best.Count == 0) { T(t, 24, yy + 5, w - 16, "Nothing stands out for this role", 13, Mute); yy += rh; }
+        foreach (var o in best)
         {
-            if (y + 31 > ph - 6) return; bool on = s == m.Trait; if (on) t.Add(new Bx { X = 16, Y = y, W = 3, H = 30, Fill = Olr.Accent }); T(t, 26, y + 5.5f, side - 160, s, 13.5f, Txt, on);
-            if (on) T(t, side - 18 - 100, y + 6, 100, learns, 13, Soft, false, 1); y += 31; Hair(t, 16, y - 1, side - 34);
+            bool on = o.Name == m.Trait; var r = t.Add(new Bx { X = 16, Y = yy, W = w, H = 43, Fill = on ? Olr.Picked : best.IndexOf(o) % 2 == 0 ? Bar : null }); T(r, 8, 2.5f, w - 74, o.Name, SizeFor(o.Name, w - 78), White, true); if (on && m.Stop != null) T(r, 8, 21.5f, w - 74, learns, 12, Olr.GoodText); else T(r, 8, 21.5f, w - 74, o.Why, 12, Soft);
+            if (on) Now(r, w - 6, 21.5f); else if (Can(o)) Press(r, w - 6, 21.5f, "Train", "trait:" + o.Name, true); yy += 44;
         }
+        yy += 14; Title(16, yy, "Current traits"); yy += 27; if (m.Traits.Count == 0 && m.Trait == "") T(t, 24, yy + 4, w - 16, "No traits yet", 13, Mute);
+        var has = t.Add(new Bx { X = 16, Y = yy, W = w + 4, H = ph - 8 - yy, Scrolls = true, Sig = "traits had" }); int n = 0;
+        foreach (string s in m.Trait == "" || m.Traits.Contains(m.Trait) || m.Offers.Exists(o => o.Name == m.Trait) ? m.Traits : m.Traits.Prepend(m.Trait)) { bool on = s == m.Trait; var r = has.Add(new Bx { X = 0, Y = n * rh, W = w, H = rh - 1, Fill = n++ % 2 == 0 ? Bar : null }); float tw = w - 8 - 78; T(r, 8, 4.5f, tw, s, SizeFor(s, tw - 4), Txt); if (on) Now(r, w - 6, 14); else if (m.Drops.GetValueOrDefault(s) is { Goes: true }) Press(r, w - 6, 14, "Unlearn", "untrait:" + s); }
+        // right: all there are, by FM's groups
+        var groups = m.Offers.Select(o => o.Group).Distinct().ToList(); if (groups.Count == 0) return; string open = groups.Contains(l.Traits) ? l.Traits : groups.FirstOrDefault() ?? ""; yy = y; Title(rx, yy, "All traits"); yy += 30; float gx = rx;
+        foreach (string g in groups) { float gw = Wide(g, 12.5f) + 22; if (gx + gw > rx + w && gx > rx) { gx = rx; yy += 31; } gx = RecruitDraw.Choice(t, gx, yy, g, g == open, "traits:" + g, h: 26); } yy += 34;
+        var list = t.Add(new Bx { X = rx, Y = yy, W = w + 4, H = ph - 8 - yy, Scrolls = true, Sig = "traits " + open }); int k = 0;
+        foreach (var o in m.Offers.Where(o => o.Group == open)) { bool on = o.Name == m.Trait; var r = list.Add(new Bx { X = 0, Y = k * rh, W = w, H = rh - 1, Fill = on ? Olr.Picked : k % 2 == 0 ? Bar : null }); T(r, 8, 4.5f, w - 74, o.Name, SizeFor(o.Name, w - 78), Txt); if (on) Now(r, w - 6, 14); else if (Can(o)) Press(r, w - 6, 14, "Train", "trait:" + o.Name); k++; }
     }
 
     private static void Report(Bx t, TrainMan m, float y, float side, float ph)

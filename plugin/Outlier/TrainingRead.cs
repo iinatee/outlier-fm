@@ -10,7 +10,7 @@ namespace Outlier;
 // schedules, the advice for a week, the players, each player's progress, one player's detail, the mentoring groups, the intensities and the coaches. A part is asked for when a page
 // that shows it is open (Want), once more after a Continue, and once more after a press changed it (Again): FM works an answer out once for as long as an ask is open, so a part that
 // has been read is let go, and read anew with new asks. The first time a page fills as FM answers; later the old stands until all of the new is there.
-internal static class TrainingRead
+internal static partial class TrainingRead
 {
     private sealed class Part
     {
@@ -93,6 +93,7 @@ internal static class TrainingRead
             case "men": Men(p); return true;
             case "report": return Report(p, of);
             case "detail": return Detail(p, of);
+            case "traits": return Traits(p, of);
             case "groups": Groups(p); return true;
             case "kin": AllKin(p); return true;
             case "sway": return Sways(p, of);
@@ -358,6 +359,7 @@ internal static class TrainingRead
                 m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue; if (!m.Nation.Is && was.Nation.Is) m.Nation = was.Nation;
                 if (!m.ReportIn && was.ReportIn) { m.Changes = was.Changes; m.Line = was.Line; m.Summary = was.Summary; m.Report = was.Report; m.ReportIn = true; }
                 if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.Tells = was.Tells; m.Trait = was.Trait; m.Traits = was.Traits; m.Foot = was.Foot; m.FootCan = was.FootCan; m.DetailIn = true; }
+                if (!m.OffersIn && was.OffersIn) { m.Offers = was.Offers; m.Drops = was.Drops; m.Stop = was.Stop; m.TraitsAct = was.TraitsAct; m.OffersIn = true; }
             }
             F.Men = men; F.MenIn |= men.Count > 0 || p.More == null && a.AllIn; Mentors();
         };
@@ -409,7 +411,7 @@ internal static class TrainingRead
     private static readonly List<(float At, string Id)> _later = new();
     internal static void Later(float now)
     {
-        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); _watched = null;
+        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); if (In("traits:" + id)) Old.Add("traits:" + id); _watched = null;
     }
     private static bool Before(string which, string s)
     {
@@ -509,10 +511,10 @@ internal static class TrainingRead
         a.List(src, "PlayerTraits", rows => { traits.Clear(); foreach (var r in rows) a.Text(r, "Text", s => { if (s != "" && !traits.Contains(s)) traits.Add(s); }, false); }, false, most: 24);
         p.Put = () =>
         {
-            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = no < 0 ? "" : trait; m.Traits = traits; m.Foot = foot; m.FootCan = can;
+            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = Taught(id, no < 0 ? "" : trait); m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
             foreach (var x in use.SelectMany(g => g.All)) x.Oop = lit.GetValueOrDefault(x.Name);
-            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words;
+            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words; if (m.OffersIn) TraitRule.Suggest(m.Offers, m);
         };
         return true;
     }

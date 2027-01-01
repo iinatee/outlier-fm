@@ -197,7 +197,7 @@ public class TrainingTests
         foreach (var (trait, says, learns) in new[] { ("", "None", "Trait Training"), ("Tries Killer Balls Often", "Tries Killer Balls Often", "Trait Training: Learning"), ("Plays One-Twos", "Plays One-Twos", "Trait Training: Unlearning") })
         {
             m.Trait = trait; var all = Of(); var acts = all.Where(b => b.Act != null && ReferenceEquals(b.Act.On, m.Src)).Select(b => b.Act).ToList(); Assert.Contains(all, b => b.Text == learns); Assert.Contains(all, b => b.Text == says);
-            Assert.Single(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
+            Assert.DoesNotContain(acts, a => a.Id == TrainingPlan.Act.Trait); Assert.Contains(all, b => b.Do == "tab:traits"); Assert.Single(acts, a => a.Id == TrainingPlan.Act.Foot); Assert.Single(acts, a => a.Id == 0 && a.Own == "" && a.Groups.Length == 32);
             Assert.All(acts.Where(a => a.Told != ""), a => Assert.StartsWith(m.Id + " ", a.Key));      // how a press is known to be about this player (TrainingRead.Picked)
             var listed = Of("traits"); foreach (string s in m.Traits.Append(trait == "" ? "Plays One-Twos" : trait)) Assert.Contains(listed, b => b.Text == s);
         }

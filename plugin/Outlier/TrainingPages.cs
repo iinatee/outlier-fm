@@ -141,7 +141,7 @@ internal static class TrainingPages
             if (L.Menu.StartsWith("plan:")) { string of = L.Menu.Substring(5), k = "plans:" + of; if (TrainingRead.PlansOf != of) { if (TrainingRead.In(k) && !TrainingRead.Reading(k)) TrainingRead.Again(k); f.Plans = new(); } Want(k); }
         }
         if (Up(Individual) || Up(Development) || Up(Intensity)) Want("men");
-        if (Up(Individual) && !L.Cols.Alone(TrainingPeople.OfIndividual) && TrainingPeople.Chosen(TrainingPeople.Men(f, L, TrainingPeople.OfIndividual), L.Man) is { } one) Want("detail:" + one.Id);
+        if (Up(Individual) && !L.Cols.Alone(TrainingPeople.OfIndividual) && TrainingPeople.Chosen(TrainingPeople.Men(f, L, TrainingPeople.OfIndividual), L.Man) is { } one) { Want("detail:" + one.Id); if (L.Tab == "traits" && one.DetailIn) Want("traits:" + one.Id); }
         var shown = Up(Development) ? TrainingPeople.OfDevelopment : Up(Individual) ? TrainingPeople.OfIndividual : Up(Intensity) ? TrainingPeople.OfIntensity : null; Columns(shown, f, now); if (shown != null && L.Cols.Has(shown, "mentor")) Want("groups");
         if (Up(Development) || shown != null && TrainingPeople.Reports(L, shown)) { if (Up(Development)) Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
         if (Up(Mentoring))
@@ -266,6 +266,8 @@ internal static class TrainingPages
                 case "man": if (L.Man == of) return; L.Man = of; break;
                 case "sort": L.Sort = of; break;
                 case "tab": L.Tab = of; break;
+                case "traits": L.Traits = of; break;
+                case "trait": case "untrait": case "notrait": TrainingRead.Teach(f.Men.Find(m => m.Id == L.Shown), verb, of, Time.realtimeSinceStartup); break;
                 case "lit": L.Oop = of == "oop"; break;
                 case "cols":
                 {
