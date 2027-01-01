@@ -36,6 +36,8 @@ internal static class Recruits
         return p;
     }
 
+    internal static void Found(Recruiting f, int seed, int mask, By by, double age, double now, double could, int end, double wage, double lo, double hi, int score, string grade, int days) => RecruitRule.Join(f, T(seed, mask, by, age, now, could, end, wage, lo, hi, score, grade, days));
+
     private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
 
     // every page with every club, at the size of the owner's screen beside the side list, and at the least Outlier's takes

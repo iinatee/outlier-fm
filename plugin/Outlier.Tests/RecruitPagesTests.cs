@@ -10,10 +10,10 @@ namespace Outlier.Tests;
 // names and FM's own sentences.
 public class RecruitPagesTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { 1980f, 1067f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH } };
 
     // the staff offers are made of the same pieces (StaffOffersPlan)
-    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Hires.Pages(w, h));
+    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Finds.Pages(w, h)).Concat(Hires.Pages(w, h));
 
     // every box with its place on the page; end: where the list it is in is cut off
     private static IEnumerable<(Bx B, float X, float Y, string Path)> All(Bx b, float x, float y, string path, float end = 1e6f)
@@ -22,7 +22,7 @@ public class RecruitPagesTests
         yield return (b, x, y, path);
         float e = b.Edge != null ? 1 : 0;
         if (b.Scrolls) end = Math.Min(end, y + b.H);
-        foreach (var k in b.Kids ?? new()) foreach (var q in All(k, x + e + k.X, y + e + k.Y, path + "/" + (k.Key ?? k.Text ?? "."), end)) yield return q;
+        foreach (var k in b.Every()) foreach (var q in All(k, x + e + k.X, y + e + k.Y, path + "/" + (k.Key ?? k.Text ?? "."), end)) yield return q;
     }
 
     [Theory, MemberData(nameof(Sizes))]
@@ -32,7 +32,7 @@ public class RecruitPagesTests
         void Look(Bx b, string path)
         {
             float e = b.Edge != null ? 2 : 0;
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in b.Every())
             {
                 string at = path + "/" + (k.Key ?? k.Text ?? ".");
                 if (k.W < 0 || k.H < 0 || k.X < -0.6f || k.Y < -0.6f || k.X + k.W > b.W - e + 0.6f || !b.Scrolls && k.Y + k.H > b.H - e + 0.6f) bad.Add($"{at}: {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}");
@@ -109,7 +109,7 @@ public class RecruitPagesTests
     {
         var bad = new List<string>();
         int icons = 0;
-        foreach (var (name, page) in Recruits.Pages(w, h))
+        foreach (var (name, page) in Recruits.Pages(w, h).Concat(Finds.Pages(w, h)))
         {
             var all = All(page, 0, 0, name).ToList();
             for (int i = 0; i < all.Count; i++)

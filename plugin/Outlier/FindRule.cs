@@ -190,6 +190,14 @@ internal static class FindRule
     }
 
     private static double Half(double v) => Math.Round(v * 2) / 2;
+    private static bool Beats(double now, double ours, double role, double best) => now > ours || now == ours && role > best + 0.05;
+    // How many of those left at a position are better than our first choice there, without anybody's reasons: for the pitch, at every change
+    internal static int Better(Recruiting f, Need n, FindView v)
+    {
+        var o = RecruitRule.Here(n).FirstOrDefault(); var keys = Keys(n, v); double best = o == null ? double.NaN : Role(o, keys); int k = 0;
+        foreach (var p in n.Targets) if (p.Now.Known && (o == null || o.Now.Known && Beats(Half(p.Now.Value), Half(o.Now.Value), Role(p, keys), best)) && (From(p) & v.From) != 0 && (Outs(p, v, f.Purse, f.Told) & v.Cuts) == 0) k++;
+        return k;
+    }
     private static string Small(string s) => s.ToLowerInvariant();
     internal static string Cash(double v, string sign) => OfferFigures.Short(v, sign);
 
@@ -213,7 +221,7 @@ internal static class FindRule
             if (now > ours) good.Add((9, $"Better than {them}, your best there"));
             else if (now == ours) good.Add((6, $"As good as {them}, your best there"));
             else bad.Add((now < ours - 0.5 ? 7 : 4, $"Not as good as {them} today"));
-            c.Better = now > ours || now == ours && c.Role > s.BestRole + 0.05;
+            c.Better = Beats(now, ours, c.Role, s.BestRole);
         }
         // the role
         var known = s.Keys.Select(k => (Key: k, At: Sure(d, k, out double a) ? Math.Round(a) : double.NaN)).Where(x => !double.IsNaN(x.At)).OrderByDescending(x => x.At).ToList();

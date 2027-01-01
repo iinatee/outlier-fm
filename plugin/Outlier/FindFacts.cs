@@ -48,6 +48,7 @@ internal sealed class FindView
     public readonly HashSet<string> Turned = new(), Settled = new();      // turned down; reports decided on
     public readonly Dictionary<string, (long In, long Out)> Roles = new();       // by position, where it isn't the tactic's
     public string Open = "";                                       // what hangs open: leagues, way, in, out
+    public string Sort = "";                                       // the column the list goes by; "": best first
     public List<string> Order = new(); public string OrderOf = "";       // the list as it stands: it isn't put in order again under the mouse
     public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int Most = 20; public bool Busy;      // Busy: a league is being read
 
@@ -70,5 +71,5 @@ internal sealed class FindView
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Settled.Clear(); Roles.Clear(); Open = ""; Mine = 0; Order = new(); OrderOf = ""; }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = ""; Mine = 0; Order = new(); OrderOf = ""; }
 }

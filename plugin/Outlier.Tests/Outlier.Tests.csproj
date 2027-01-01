@@ -159,13 +159,14 @@
     <Compile Include="../../tools/club-preview/Clubs.cs" Link="Plugin/Clubs.cs" />
     <Compile Include="../Outlier/RecruitFacts.cs" Link="Plugin/RecruitFacts.cs" />
     <Compile Include="../Outlier/RecruitRule.cs" Link="Plugin/RecruitRule.cs" />
-    <Compile Include="../Outlier/FindFacts.cs;../Outlier/FindRule.cs" />
+    <Compile Include="../Outlier/FindFacts.cs;../Outlier/FindRule.cs;../Outlier/FindPress.cs;../Outlier/FindPlan.cs;../Outlier/FindList.cs;../Outlier/FindCompare.cs;../Outlier/FindScouts.cs" />
     <Compile Include="../Outlier/RecruitDraw.cs" Link="Plugin/RecruitDraw.cs" />
     <Compile Include="../Outlier/TargetsPlan.cs" Link="Plugin/TargetsPlan.cs" />
     <Compile Include="../Outlier/ScoutingPlan.cs" Link="Plugin/ScoutingPlan.cs" />
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
+    <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
     <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
     <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
