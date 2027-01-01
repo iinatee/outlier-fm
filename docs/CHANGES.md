@@ -13,10 +13,24 @@ The owner, on 0.57.0: "This doesn't work. I think you need to show each position
 - **One player beside the list**: against yours in what the role needs, what is good and what to consider, and FM's own buttons for an offer, a scout and the shortlist.
 - **When nobody fits**, the list says what keeps them out and has the button that lets them in.
 - **Which attributes count.** Those FM marks as key for the role (2 and 5 of `AttributeHighlightCategory`); where it marks fewer than four, `IpRule` with the ball and `OopRule` without it.
-- **From another page**, `RecruitPages.Find(place, mask, later)` opens the list for one place of the tactic.
-- **Far fewer questions to FM.** Attributes are asked for only once FM has said that somebody knows the player, at most eight for a role. For the numbers on the team only those are asked about who could change them. While the page is not on the screen nothing is asked but one small round ahead, and everything still open is let go when the page is left and as Continue is pressed. At the two slow Continues of 0.57.0's log 9,301 and 7,030 questions were open, most of them of a picked league that was being read in the background; that is let go at the press too (`ContinueRun`). The time of a day also goes by all that was asked since FM was started, which is mended elsewhere.
+- **From another page**, `RecruitPages.Find(place, mask, later)` opens the list for one place of the tactic: Find Players on the Squad Planner does, for the very place that was pressed, also where two are alike.
+- **Far fewer questions to FM.** Attributes are asked for only once FM has said that somebody knows the player, at most eight for a role. For the numbers on the team only those are asked about who could change them. While the page is not on the screen nothing is asked but one small round ahead, and what is still open is let go when the page is left. Every question of a session made Continue slower in 0.57.0 (next entry).
 - NOT PROVEN: the sides of the pitch in tactics other than the one in the log, whether FM marks the attributes of every role, goalkeepers' above all, and FM's numbers of roles that weren't in the log.
 - Log: "find: 11 places, 11 with a player", "find: the page is left: N questions let go". Files: `FindTeam`, `FindCase`, `FindList`, `FindPlan`, `FindPress`, `FindRead`, `FindRule`, `FindCompare`, `FindScouts`, `IpRule`, `OopRule`, `RoleNames`, `RecruitPages`, `RecruitRead`, `RecruitRule`. Tests: `FindRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `RecruitRuleTests`, `RoleNamesTests`, `tests/test_find_presses.py`. The code before it: 774ad63.
+## 1 Jan 2027: Continue as quick at the end of an evening as at its start (NOT YET SEEN IN GAME)
+
+The owner's test of 0.57.0: one frame of 739 and 950 ms at Continue, 628 and 561 on 0.56.0. Plugin only, no new hook.
+
+- **Cause.** FM's `ContinueManagerModule.ContinueGame` ends with `GC.Collect()` (27.2.1): at every Continue it goes through all it holds in memory, and that took longer the longer FM had been running with Outlier. Il2CppInterop makes one of FM's functions out of one of ours in two halves that hold each other, so neither collector ever lets go of one. Outlier had one made for every figure it asked for: 224,000 before the slower Continue on 0.56.0, 716,000 on 0.57.0, most of them by the readings of other leagues. How many asks are still open, which the log said, has nothing to do with it: FM takes an ask away as it answers it.
+- **Asks use one again** (`Spares`, `Replies`, and `Heard` in `Probe.cs`). FM keeps an ask of one answer in the figure's own list and takes it out before it calls (`Node.NotifyDataChanged`), so one it has called is free. It rests for 5 s and goes to the next ask; a session needs some thousands of them. One whose ask was let go of without an answer is free only once FM has called it. An ask is over with its answer: it holds nothing from then on. A page holds a word of its own for each ask, so one given back late never ends somebody else's.
+- **Every answer is held against the figure that was asked for.** FM says with an answer which figure it is of, and the ask knows that number beforehand (`Bindings.MakeKey`). An answer to the ask before it goes to nobody, the log says "asks: FM answered ... a second time", and from then on each ask has its own again, as in 0.57.0. One under a number nobody knows is taken, as it always was, but that piece isn't used again ("under another number than asked", and "kept apart" at Continue).
+- **Switch:** `[Views] AsksReused = false` in outlier.cfg, read as FM starts: a piece of its own for every ask, as in 0.57.0.
+- **Tiles, rows and menus let go of what they knew** (`Lent`). What hears a press on them or draws them held the tile, its elements and through them the page they had stood on, for every one made since FM was started. 0.54.0's three hours fit that: 183 ms at the first Continue, 508 at the last, with only 88,000 asks in its log. They are cut off as the elements are taken away: everything `ClubView` draws, the player icons, FM's buttons on our pages, the hover card, the Data Hub's Key Findings, and the lists of the Player Database, bookmarks and menus. Not done: modules that clear their list while what they drew may still stand.
+- **FM has the press before kept pages are taken apart.** With Squad and Tactics standing ready, Continue reached FM after 221 ms, without them after 129: they went first, 54 and 34 ms. Now FM gets the press and they go in the frames after it, one step in each, under the panel (`PageKeep.DayGoes`, `PageKeepRule.Steps`).
+- **Letting answered asks go at Continue** (after 0.18) is gone: it rested on FM working open asks out again, which it doesn't. `ClubAsk.Stays` says nothing any more.
+- **The Squad Planner lets no kept page go.** As it opens it writes which position it looks at (`SquadPlanner.SelectedPositionMask`). After a few quick presses on the page before, that was taken for a change of somebody's, and the Player Database went (0.57.0, twice).
+- The line in the log at Continue says more: asks so far, pieces made for them, asks not answered, and FM's memory before and after.
+- Tests: `RepliesTests`, `SparesTests`, `PageKeepRuleTests`, `tests/test_leftovers.py`. The code before it: 774ad63.
 
 ## 1 Jan 2027: the interview before and after a match is in the tunnel (NOT YET SEEN IN GAME)
 
@@ -100,6 +114,21 @@ The owner: "Can you add a data hub option to filter for periods of time, to for 
 - The Data Hub's tabs: with nine, the short names stand where the room is under what the whole ones need (16:9: Team, Players, Formations, Goals, Set Pieces, Competition). `HubOwn` holds which of Outlier's two tabs is open.
 - NOT PROVEN: how far back FM lists matches, its day of the yearly reset, minutes worked out from substitutions, which figures a past match answers, the time of it all in a long career; that an end can be dragged without the match under it being pressed.
 - Log: "seasonkeep:", "overtime:". Tests: `SeasonBookTests`, `OverTests`, `BarTabsRuleTests`. Pictures: `tools/club-preview`, "over". The code before it: 774ad63.
+
+## 1 Jan 2027: Squad Planner as Outlier's page (NOT YET SEEN IN GAME)
+
+The owner: "Can the squad planner UI be overhauled to be more fluid and intuitive also? It could be more fun and beneficial to use I feel", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] SquadPlannerPage = false. Current Best XI and Contracts are as they were.
+
+- **Pitch.** Every place of the tactic by itself, with its players in order, how good each is there in that season, and a gold border where somebody is missing. The gaps of all three seasons stand on their tabs. A gap's Find Players opens the recruitment page.
+- **Players are dragged** from any place to any other, in and out of the plan, and between seasons. While one is carried every place says how good they would be there, the best in green, and a line shows where they would go. Whoever changed places moves there.
+- **Beside the pitch** the chosen place in all three seasons, its players to put in order or take out, and who could be added: the squad, the shortlist, or what FM's assistant suggests. Create a Focus and Offer to Clubs are FM's own buttons.
+- **All Seasons** has the three plans beside one another, **List** everybody in one list with a choice of columns, and how those who are picked do in their roles.
+- **Undo** takes back every change, also a copied plan and the assistant's.
+- "Low ability" (the first choice has two and a half stars or fewer), "No cover" and "Nobody for this place" are our reading. A player whose contract is over before a season begins doesn't count for it.
+- **How FM is told** (`PlannerWrite`): FM's orders don't say for which season, tactic and position they are; FM takes them from its own page, which stands under ours. So that page is turned there first, nothing is sent unless it looks there, all three seasons are read again after every change, and what came out differently is put back once. Twice refused: FM's own page opens at the next change.
+- **Nothing stays open with FM** (`PlannerRead`): each part is let go once it is answered, and all of it as the page is left. Log: "planner page: left (...)" with the numbers.
+- `Fm.Hold` and `Fm.Live` (a value of FM's that can be written) are the same as in the mentoring fix; `Fm.Found` is where `Fm.Context` found its answer.
+- Files: `PlannerRule`, `PlannerPlan`, `PlannerList`, `PlannerRead`, `PlannerWrite`, `PlannerPages`. Tests: `PlannerTests`. Pictures: `tools/club-preview`, "planner". The code before it: 774ad63.
 
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 

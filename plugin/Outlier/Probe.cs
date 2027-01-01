@@ -25,7 +25,7 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { HubKeep.Frame(); HubHeader.Frame(); TileRows.Frame(); Picker.Frame(); }, PSlots = t => { Slots.Tick(t); TacticCheck.Tick(t); },
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), POverTime = t => OverTime.Tick(t), PHome = t => HomeSite.Tick(t), PFixtureOpen = t => FixtureOpen.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => { SaveLoad.Tick(t); SaveCheck.Tick(t); }, PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PTrainingPages = t => TrainingPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => { ProCon.Tick(t); FlagRows.Tick(t); }, PHidden = t => HiddenView.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), POverTime = t => OverTime.Tick(t), PHome = t => HomeSite.Tick(t), PFixtureOpen = t => FixtureOpen.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => { SaveLoad.Tick(t); SaveCheck.Tick(t); }, PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PTrainingPages = t => TrainingPages.Tick(t), PPlannerPages = t => PlannerPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => { ProCon.Tick(t); FlagRows.Tick(t); }, PHidden = t => HiddenView.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PLastMatch = t => { LastMatch.Tick(t); LastMatchOpen.Tick(t); LastMatchMen.Tick(t); SetPiecePage.Tick(t); }, PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => { ProcTime.Tick(t); DayWatch.Tick(t); }, PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
@@ -81,7 +81,7 @@ internal static class Probe
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
-            Run("training", PTrainingPages, t);   // 0.49: Training's pages
+            Run("training", PTrainingPages, t); Run("planner page", PPlannerPages, t);   // 0.49: Training's pages
             Run("recruit", PRecruitPages, t);   // 0.10.22: Scouting (Find Players) and Transfers
             Run("feedback", PFeedback, t);   // 0.12: Club Vision > Performance Feedback
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
@@ -382,25 +382,43 @@ internal static class Probe
 internal static class Fm
 {
     private static Bindings _b;
-    private static readonly List<object> Keep = new();
-    // Objects behind each Request, by callback pointer, so a release frees them (a list removal per
-    // handle was O(n) and cost 367 ms when the league read released 9,000 handles at once).
-    private static readonly Dictionary<IntPtr, Asked> Owned = new();
-
-    // One ask: what has to live for as long as FM can answer it. Let go, it empties: FM's callback holds the C# side of itself until
-    // the game's own collection has been (Il2CppInterop frees that handle in the game's finaliser), and the game collects hardly
-    // ever: not once in the owner's 17 minutes of 23 Dec 2026 on 0.14.0. All that every answer was for, whole readings with the
-    // places they asked from, stayed until then: 256 places made, none given back.
-    private sealed class Asked
+    // One ask: what has to live for as long as FM can answer it. Over, it empties: what an answer was for, whole readings with the places they
+    // asked from, would otherwise stay as long as what FM calls does (to 0.14.0: 256 places made in the owner's 17 minutes, none given back).
+    private sealed class Asked : Ask<Bindings.ValueChangedCallback, TypedValue>
     {
         public Il2CppSystem.Object Owner = new();
-        public Action<TypedValue> Sink;
-        public Bindings.ValueChangedCallback Cb;
+        public Bindings.ValueChangedCallback Mine;      // this ask's own word for what FM calls: what its page holds, so that one given back late is never taken for the ask that came after it
         public Bindings.Key Key;
-        public bool Page, Came;      // Page: one of a page that is read anew after a Continue (ClubAsk); Came: FM has said something
-        public void Over() { Owner = null; Sink = null; Cb = null; }
+        public AskWatch.Kind Kind;
+        protected internal override void Came() { if (Waiting.Remove(this)) Kind.Came++; }
+        protected internal override void Over() { Owned.Remove(Mine); Owner = null; }
     }
+
+    // What FM calls when it answers, used for one ask after another, and whose each answer is: Replies. [Views] AsksReused, read at the first ask
+    private static Replies<Bindings.ValueChangedCallback, TypedValue> _replies;
+    private static Replies<Bindings.ValueChangedCallback, TypedValue> Heard => _replies ??= new(hears =>
+    {
+        Action<Bindings.Key, TypedValue> fms = (key, v) => hears(key.m_key, v);
+        return DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(fms);
+    }, () => Clock, Out.Line, Settings.On("AsksReused"));
+    private static double Clock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    // The asks FM can still answer, by what their page holds of them: that very object, not FM's behind it, which is another ask's later
+    private static readonly Dictionary<Bindings.ValueChangedCallback, Asked> Owned = new(ReferenceEqualityComparer.Instance);
     private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
+    // Let go of without an answer: FM may still be at it, and what it calls is free only once it has
+    private static readonly Queue<(Asked Ask, double Until)> Late = new();
+    public static int Open => Owned.Count;
+    // For the log at a Continue (ContinueRun): all asks so far, the pieces they were made with, and what FM's memory holds
+    public static string Held => $"{Heard.Count}, {Open} not answered, FM's memory {MemoryMb} MB";
+    public static long MemoryMb { get { try { return IL2CPP.il2cpp_gc_get_used_size() >> 20; } catch { return -1; } } }
+
+    private static Asked Ask(string path, Action<TypedValue> sink, bool stands = false)
+    {
+        var ask = new Asked { Path = path, Sink = sink, Stands = stands };
+        Heard.Give(ask); ask.Mine = new(ask.On.Fms.Pointer);
+        return Owned[ask.Mine] = ask;
+    }
 
     public static Bindings B
     {
@@ -412,14 +430,6 @@ internal static class Fm
                 _b = new BindingSubsystem(sub.Cast<Il2CppSystem.Object>().Pointer);
             return _b;
         }
-    }
-
-    public static Bindings.ValueChangedCallback Cb(Action<Bindings.Key, TypedValue> a)
-    {
-        var d = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(a);
-        Keep.Add(a);
-        Keep.Add(d);
-        return d;
     }
 
     public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
@@ -486,10 +496,8 @@ internal static class Fm
     // One-shot read of an absolute binding path.
     public static void Once(string path, Action<TypedValue> sink)
     {
-        var owner = new Il2CppSystem.Object();
-        Keep.Add(owner);
-        var span = Span(path);
-        B.BindOneShot(ref span, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"once {path}: sink error {e.Message}"); } }));
+        var ask = Ask(path, sink); var span = Span(path);
+        ask.Figure = B.BindOneShot(ref span, ask.Owner, ask.On.Fms).m_key;
     }
 
     // Read a path relative to a value FM handed us (e.g. one player from a list).
@@ -498,26 +506,16 @@ internal static class Fm
     // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
     // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false, bool page = false)
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
-        var ask = new Asked { Sink = sink, Page = page };
-        IntPtr me = IntPtr.Zero;
-        var kind = Asks.Of(path, named || scope.IsValid());
-        Action<Bindings.Key, TypedValue> act = (k, v) =>
-        {
-            if (me != IntPtr.Zero && Waiting.Remove(me)) kind.Came++;   // first answer: no longer in flight
-            if (v != null) ask.Came = true;
-            try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
-        };
-        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        me = cb.Pointer;
-        Owned[me] = ask;
-        Waiting[me] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
+        var ask = Ask(path, sink); var kind = ask.Kind = Asks.Of(path, named || scope.IsValid());
+        Waiting[ask] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();
-        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, cb) : BindingUtils.Request(B, source, path, ask.Owner, cb);
-        ask.Key = key;
+        ask.Key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, ask.On.Fms) : BindingUtils.Request(B, source, path, ask.Owner, ask.On.Fms);
+        // FM gives back the node it asks from, and answers under the figure's own number, which it makes of that one and the path (27.2.1, RequestBuilder.BindOneShot, Bindings.Create)
+        if (!ask.Stands) { var root = ask.Key; var span = Span(path); ask.Figure = Bindings.MakeKey(ref root, ref span).m_key; }
         kind.Sent++;
-        return (key, cb);
+        return (ask.Key, ask.Mine);
     }
 
     // One figure asked for again and again (Mail.cs). FM works a figure out as an ask for it is opened, and not again while anybody has
@@ -547,12 +545,8 @@ internal static class Fm
     // the scope upwards, and what the ask needs beside it is found in the scope. Released like a Request.
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Within(Bindings.Key scope, string path, Action<TypedValue> sink)
     {
-        var ask = new Asked { Sink = sink };
-        Action<Bindings.Key, TypedValue> act = (k, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"within {path}: sink error {e.Message}"); } };
-        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        Owned[cb.Pointer] = ask;
-        var span = Span(path);
-        return (BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, cb), cb);
+        var ask = Ask(path, sink, true); var span = Span(path);
+        return (ask.Key = BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, ask.On.Fms), ask.Mine);
     }
 
     // Something of FM's on a node of our own, so that what it has can be written as well as read, as FM's own elements do. A Request is no good for that: it is answered
@@ -567,12 +561,8 @@ internal static class Fm
     // What the thing on such a node says under a name, now and whenever it changes, until it is released. The key is that of the named value itself
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Live(Bindings.Key node, string name, Action<TypedValue> sink)
     {
-        var ask = new Asked { Sink = sink };
-        Action<Bindings.Key, TypedValue> act = (_, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"live {name}: sink error {e.Message}"); } };
-        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        Owned[cb.Pointer] = ask;
-        var span = Span(name);
-        return (B.Bind(ref node, ref span, ask.Owner, cb), cb);
+        var ask = Ask(name, sink, true); var span = Span(name);
+        return (ask.Key = B.Bind(ref node, ref span, ask.Owner, ask.On.Fms), ask.Mine);
     }
 
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
@@ -656,7 +646,7 @@ internal static class Fm
 
     // 0.7.64: Outlier's requests FM has not answered yet, with when each was asked (for "screenfill:" and "calm:").
     // Only those asked in the last 10 s are counted: a binding FM never answers stays until its owner lets it go.
-    private static readonly Dictionary<IntPtr, (long At, AskWatch.Kind Kind)> Waiting = new();
+    private static readonly Dictionary<Asked, (long At, AskWatch.Kind Kind)> Waiting = new();
     private static readonly AskWatch Asks = new();
     public static int InFlight
     {
@@ -674,60 +664,35 @@ internal static class Fm
     private static void Prune()
     {
         long since = System.Diagnostics.Stopwatch.GetTimestamp() - 60 * System.Diagnostics.Stopwatch.Frequency;
-        var old = new List<IntPtr>();
+        var old = new List<Asked>();
         foreach (var kv in Waiting) if (kv.Value.At < since) old.Add(kv.Key);
         foreach (var k in old) Waiting.Remove(k);
         _pruneAt = Waiting.Count + 20000;
     }
 
-    // Release bindings made by Request: queued, and unbound a few hundred a frame from Update (Pump).
+    // Release what Request or Within gave: what FM still has is queued, and unbound a few hundred a frame from Update (Pump).
     public static void Release(List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
     {
-        foreach (var h in handles) ToRelease.Enqueue(h);
+        foreach (var h in handles) if (h.Cb is not null && Owned.ContainsKey(h.Cb)) ToRelease.Enqueue(h);
         handles.Clear();
     }
 
-    // After 0.18: a day of the game's changes much of what FM holds, and FM works every ask still open out again (0.18: 700 to 900 ms in one
-    // frame at every Continue, 340 in 0.13, with fewer of Outlier's pages asking). Those of Outlier's pages (ClubAsk) that have
-    // had their answer only wait for their page to let them go, and those pages read anew after a Continue: gone before the day moves.
-    // Everything else stays asked for. Some at a time, until the time given is up: how many went, and whether that was all.
-    private static List<IntPtr> _going;
-    public static int LetAnswered(double ms, out bool all)
-    {
-        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * ms / 1000.0);
-        if (_going == null) { _going = new(); foreach (var (p, a) in Owned) if (a.Page && a.Came) _going.Add(p); }
-        int n = 0;
-        while (_going.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until)
-        {
-            var p = _going[^1]; _going.RemoveAt(_going.Count - 1);
-            if (!Owned.Remove(p, out var a)) continue;
-            try { var k = a.Key; B.Unbind(ref k, a.Cb); } catch { }
-            GoneEarly.Enqueue(a.Cb); a.Over(); n++;
-        }
-        all = _going.Count == 0;
-        if (all) _going = null;
-        return n;
-    }
-    // A page still has its handle on such an ask and gives it back later: until then no other ask may come to stand at the same address
-    private static readonly Queue<Bindings.ValueChangedCallback> GoneEarly = new();
-    public static int Open => Owned.Count;
-
     public static void Pump()
     {
-        while (GoneEarly.Count > 20000) GoneEarly.Dequeue();
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
-        for (int n = 0; n < 300 && ToRelease.Count > 0; n++) LetOne();
+        while (Late.Count > 0 && Late.Peek().Until < Clock) Late.Dequeue().Ask.Owner = null;
+        for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
+        {
+            if (!Owned.TryGetValue(ToRelease.Dequeue().Cb, out var ask)) continue;      // answered since
+            try { var k = ask.Key; B.Unbind(ref k, ask.On.Fms); } catch { }
+            ask.Sink = null; Owned.Remove(ask.Mine);
+            // What FM says again and again keeps its piece: there are few, and nothing here says that FM has really stopped. An ask of one answer isn't found by
+            // Unbind (FM keeps it under the figure's own name): its answer may still come, to nobody, and then its piece is free
+            if (ask.Stands) ask.Owner = null; else Late.Enqueue((ask, Clock + 10));
+            if (Waiting.Remove(ask, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++;
+        }
         if (ToRelease.Count == 0) Clear();      // a place goes once nothing is open on it any more
     }
-    private static void LetOne()
-    {
-        var h = ToRelease.Dequeue();
-        try { if (!Owned.ContainsKey(h.Cb.Pointer)) return; } catch { }     // let go before (LetAnswered)
-        try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-        try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
-    }
-    // All that was given back, gone at once: the day moves next, and FM would work each of them out again (ContinueRun). How many
-    public static int LetReleased() { int n = ToRelease.Count; while (ToRelease.Count > 0) LetOne(); return n; }
 
     // The value FM bound under a parameter name (e.g. "selectedleftplayer") for an element: walks up
     // to the nearest binding roots and asks each for the named node. Null when none answers.
@@ -741,6 +706,7 @@ internal static class Fm
     // stopAt: the climb ends below this element (0.7.68: a table's cell asks only bindings inside the table; B67's
     // Competitions screen answered a fixture cell's 'competition' from the page's own remapper, the Eredivisie, so the
     // UCL and Super Cup cells were barred in the Eredivisie's colour until the rows' own colours came in).
+    internal static Bindings.Key Found;       // where Context found what it gave back last: the squad planner writes the tactic that is looked at there
     public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where, bool remappers,
         UnityEngine.UIElements.VisualElement stopAt)
     {
@@ -783,6 +749,7 @@ internal static class Fm
                     var v = B.Get(ref nk);
                     if (v == null) continue;
                     where = $"#{a.name} ({a.GetIl2CppType().Name})";
+                    Found = nk;
                     return v;
                 }
                 catch { }

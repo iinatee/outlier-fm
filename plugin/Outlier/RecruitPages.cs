@@ -281,15 +281,6 @@ internal static class RecruitPages
         _own = _next = null; _watch = _sel = null; _selP = null;
     }
 
-    // A day is about to pass (ContinueRun): nothing that is being read stays open with FM. It is read anew after the day
-    internal static void DayGoes()
-    {
-        if (_next != null) { _next.End(); _next = null; _wantAt = Time.realtimeSinceStartup; }
-        Unchosen();
-        if (Cols.Busy) Cols.End();
-        FindRead.DayGoes(); RecruitScores.End();
-    }
-
     private static void Reads(float now)
     {
         bool open = false;

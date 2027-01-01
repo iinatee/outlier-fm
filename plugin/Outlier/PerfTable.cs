@@ -340,7 +340,7 @@ internal static class PerfTable
         box.style.left = r.x; box.style.top = r.y; box.style.width = r.width; box.style.height = r.height;
         box.style.display = DisplayStyle.Flex;
         box.Clear();
-        pz.Keep.Clear();
+        Lent.Over(pz.Keep);
         // 0.7.84 (second review): a player's figures, so the tip's first row is "Value" (it named our club) and its note
         // says the score is on FM's own chart range
         KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep, who: "Value");

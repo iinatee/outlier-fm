@@ -157,7 +157,7 @@ internal static class SetPiecePage
     private static VisualElement Fresh(Page g)
     {
         for (int i = g.Root.hierarchy.childCount - 1; i >= 0; i--) if (g.Root.hierarchy[i].name == Ours) g.Root.hierarchy[i].RemoveFromHierarchy();
-        g.Keep.Clear();
+        Lent.Over(g.Keep);
         var on = new VisualElement { name = Ours, pickingMode = PickingMode.Ignore };
         var s = on.style; s.position = Position.Absolute; s.left = 0f; s.top = 0f; s.right = 0f; s.bottom = 0f;
         g.Root.hierarchy.Add(on); return on;

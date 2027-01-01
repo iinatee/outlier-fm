@@ -120,6 +120,8 @@
     <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/AskWatch.cs" Link="Plugin/AskWatch.cs" />
+    <Compile Include="../Outlier/Spares.cs" Link="Plugin/Spares.cs" />
+    <Compile Include="../Outlier/Replies.cs" Link="Plugin/Replies.cs" />
     <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
     <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
     <Compile Include="../Outlier/PickRule.cs" Link="Plugin/PickRule.cs" />
@@ -175,8 +177,9 @@
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
     <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
-    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainAdviceRule.cs;../Outlier/OopRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs;../Outlier/TrainingGraph.cs" />
+    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainAdviceRule.cs;../Outlier/OopRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs;../Outlier/TrainingGraph.cs;../Outlier/PlannerRule.cs;../Outlier/PlannerPlan.cs;../Outlier/PlannerList.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
+    <Compile Include="../../tools/club-preview/Planners.cs" Link="Preview/Planners.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
     <Compile Include="../../tools/club-preview/Crews.cs" Link="Plugin/Crews.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />

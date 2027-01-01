@@ -283,7 +283,7 @@ internal static class Marks
         string what = string.Join("\n", rows.Select(r => r.Mark == null ? $"{r.Group}\t{_book.Groups[r.Group].Name}\t{_book.Groups[r.Group].Shut}\t{r.Count}" : r.Mark + "\t" + Words(r.Mark)));
         if (what == _drawn || _down != null) return;
         _drawn = what; _rows = rows; _lit = null; _again = true;
-        _sv.contentContainer.Clear(); Els.Clear(); Texts.Clear(); RowKeep.Clear(); _line = null;
+        _sv.contentContainer.Clear(); Els.Clear(); Texts.Clear(); Lent.Over(RowKeep); _line = null;
         for (int i = 0; i < rows.Count; i++)
         {
             var r = rows[i];
@@ -569,7 +569,7 @@ internal static class Marks
     private static void CloseMenu()
     {
         foreach (var e in new[] { _menu, _away }) try { e?.RemoveFromHierarchy(); } catch { }
-        _menu = _away = null; MenuKeep.Clear();
+        _menu = _away = null; Lent.Over(MenuKeep);
     }
 
     private static void AddMenu() { if (_menu != null) { CloseMenu(); return; } var b = _plus.worldBound; AddMenu(new Vector2(b.xMin, b.yMax + 2f)); }

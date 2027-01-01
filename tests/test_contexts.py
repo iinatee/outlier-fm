@@ -8,8 +8,9 @@ import pytest
 
 PLUGIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier')
 # Written on purpose: the number of the page FM's own stack shows, a value of the page itself and not of a club or person (selectedTabIndex): on the Data Hub,
-# and on a page that is put back to the tab it was left on. And the players ticked in a mentoring group (SelectedPlayers), which FM's own editor writes there too
-ON_PURPOSE = {'Expand.cs': 1, 'PageLeft.cs': 1, 'MentorWrite.cs': 1}
+# and on a page that is put back to the tab it was left on. And the players ticked in a mentoring group (SelectedPlayers), which FM's own editor writes there too.
+# And the season, position and tactic FM's Squad Planner page looks at, which its own tabs, pitch and drop-down write there
+ON_PURPOSE = {'Expand.cs': 1, 'PageLeft.cs': 1, 'MentorWrite.cs': 1, 'PlannerWrite.cs': 2, 'PlannerPages.cs': 1}
 
 
 def code(text):
@@ -62,7 +63,7 @@ def test_ticks_go_to_the_value_itself():
     """0.57.0 wrote the ticked players with the key a Request gives back: that is the group's own node, so FM never heard of them"""
     with open(os.path.join(PLUGIN, 'MentorWrite.cs'), encoding='utf-8-sig') as f: text = code(f.read())
     assert re.search(r'var key = _table\[0\]\.Key;', text) and '_table.Add(Fm.Live(_held, Ticks' in text and 'Fm.Request(' not in text
-    with open(os.path.join(PLUGIN, 'Probe.cs'), encoding='utf-8-sig') as f: assert 'return (B.Bind(ref node, ref span, ask.Owner, cb), cb);' in code(f.read())
+    with open(os.path.join(PLUGIN, 'Probe.cs'), encoding='utf-8-sig') as f: assert 'return (ask.Key = B.Bind(ref node, ref span, ask.Owner, ask.On.Fms), ask.Mine);' in code(f.read())
 
 
 # 0.49.0 closed FM as a save came up: these names stand for a whole row of one of FM's lists (a DisplayValuePair). FM looks up the row's number in it

@@ -656,7 +656,7 @@ internal static class OppShape
         BlackBox.Made("oppshape");
         if (Quiet) { Take(f); return; }
         if (_body == null) return;
-        _body.Clear(); Keep.Clear(); Discs.Clear();
+        _body.Clear(); Lent.Over(Keep); Discs.Clear();
         _shown = f;
         float w = _rect.width - 2 * PadX - 2f;   // the border's 1 a side
         var with = OppPlan.Order(f.With);

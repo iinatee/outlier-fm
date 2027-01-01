@@ -282,18 +282,19 @@ internal static class FindRule
             if (now > ours) good.Put(6, $"More ability than {them}", ""); else if (now == ours - 0.5) bad.Put(4, $"Half a star below {them} today", ""); else if (now < ours) bad.Put(7, $"Not as good as {them} today", "");
         }
         // the role
-        var known = s.Keys.Select(k => (Key: k, At: Sure(d, k, out double a) ? Math.Round(a) : double.NaN)).Where(x => !double.IsNaN(x.At)).OrderByDescending(x => x.At).ToList(); bool suits = false; var up = new List<string>();
+        var known = s.Keys.Select(k => (Key: k, At: Sure(d, k, out double a) ? Math.Round(a) : double.NaN)).Where(x => !double.IsNaN(x.At)).OrderByDescending(x => x.At).ToList(); bool less = false; var up = new List<string>();
         if (double.IsNaN(c.Role)) { if (d.In || p.Ours) c.Unknown.Add(known.Count == 0 ? "attributes" : "most attributes"); }
         else if (!none && !double.IsNaN(s.BestRole))
         {
             double by = c.Role - s.BestRole; var than = known.Select(x => (x.Key, By: x.At - (Sure(o.More, x.Key, out double q) ? Math.Round(q) : double.NaN))).Where(x => !double.IsNaN(x.By)).ToList();
-            if (by >= 0.8) { good.Put(8, $"Suits the role better than {them}", "Suits the role better"); suits = true; } else if (by <= -0.8) { bad.Put(6, $"Suits the role less than {them}", "Suits the role less"); suits = true; }
             up = than.Where(x => x.By >= 1).OrderByDescending(x => x.By).Take(3).Select(x => Small(x.Key)).ToList(); var down = than.Where(x => x.By <= -2).OrderBy(x => x.By).Take(2).Select(x => Small(x.Key)).ToList();
-            if (up.Count > 0) good.Put(7, $"Better at {And(up)}", suits ? "" : $"Better at {And(up.Take(2).ToList())}"); if (down.Count > 0) bad.Put(5, $"Weaker at {And(down)}");
+            // a line of the list names what is better; that the role suits better is for where nothing stands out
+            if (by >= 0.8) good.Put(8, $"Suits the role better than {them}", up.Count > 0 ? "" : "Suits the role better"); else if (by <= -0.8) { bad.Put(6, $"Suits the role less than {them}", "Suits the role less"); less = true; }
+            if (up.Count > 0) good.Put(7, $"Better at {And(up)}", less ? "" : $"Better at {And(up.Take(2).ToList())}"); if (down.Count > 0) bad.Put(5, $"Weaker at {And(down)}");
         }
         if (!double.IsNaN(c.Role) && known.Count > 1)
         {
-            if (known[0].At >= 15) good.Put(3, $"{known[0].Key} {known[0].At:0}" + (known[1].At >= 15 ? $", {Small(known[1].Key)} {known[1].At:0}" : ""), !suits && up.Take(2).Contains(Small(known[0].Key)) ? "" : null);
+            if (known[0].At >= 15) good.Put(3, $"{known[0].Key} {known[0].At:0}" + (known[1].At >= 15 ? $", {Small(known[1].Key)} {known[1].At:0}" : ""), !less && up.Take(2).Contains(Small(known[0].Key)) ? "" : null);
             if (known[^1].At <= 10 && known[^1].At <= c.Role - 2) bad.Put(3, $"{known[^1].Key} only {known[^1].At:0}");
         }
         // the statistics

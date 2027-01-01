@@ -85,7 +85,7 @@ internal static class Rail
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         _quickUntil = Time.realtimeSinceStartup + 0.6f;  // 0.19: the figures of the page's own tabs, as they come up
         Menus.Turned(); Mail.Turned();
-        RecruitPages.Moved(); TrainingPages.Moved();
+        RecruitPages.Moved(); TrainingPages.Moved(); PlannerPages.Moved();
         RailRead.Moved();
         _left = _over; Tip.Again();                       // it would lie over the page just opened
         var (began, whole) = MarkPages.Next(__instance, __0); Glide.Begins(began, whole);

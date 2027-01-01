@@ -96,7 +96,7 @@ internal static class PickData
 
     // what is drawn stays until what replaces it is ready, in the same frame wherever the figures are here already
     private static void Unsettle() { _settled = false; _old = _panel ?? _old; _panel = null; _sig = null; _keysSince = Time.realtimeSinceStartup; try { _note?.RemoveFromHierarchy(); } catch { } _note = null; }
-    private static void Away() { try { _old?.RemoveFromHierarchy(); _panel?.RemoveFromHierarchy(); _note?.RemoveFromHierarchy(); } catch { } _old = _panel = null; _note = null; _sig = null; Keep.Clear(); }
+    private static void Away() { try { _old?.RemoveFromHierarchy(); _panel?.RemoveFromHierarchy(); _note?.RemoveFromHierarchy(); } catch { } _old = _panel = null; _note = null; _sig = null; Lent.Over(Keep); }
 
     // FM's chart of the attributes keeps being filled, but only ours is seen
     private static void Behind(bool yes) { try { if (_keys != null) _keys.style.opacity = yes ? 0f : StyleKeyword.Null; } catch { } }

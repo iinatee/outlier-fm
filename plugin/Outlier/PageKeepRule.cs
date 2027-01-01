@@ -76,8 +76,8 @@ internal static class PageKeepRule
     // how long nobody has touched the mouse or the keyboard, and how long until a game with others goes on without them (IdleTimeoutModule, a clock of FM's own that never stops). And some of it
     // is part of a question: FM lays what it asks about beside it, which actions there are for these "records", may this "action" be taken for them (the top bar's question about the club,
     // player or competition on show, its tabs', the right-click menus'). Read in the code that writes them (27.2.1). And, with more, which position of a player is looked at in the coach's
-    // report, written as a player's page opens: none of the pages here has such a report. path: FM's whole name for the value
-    private static readonly HashSet<string> Nothings = new(StringComparer.OrdinalIgnoreCase) { "IdleTime", "IdleTimeCountdown", "records", "action" }, NothingsToo = new(StringComparer.OrdinalIgnoreCase) { "ReportSelectedPosition" };
+    // report, written as a player's page opens, and which position the Squad Planner looks at, written as that opens: none of the pages here shows either. path: FM's whole name for the value
+    private static readonly HashSet<string> Nothings = new(StringComparer.OrdinalIgnoreCase) { "IdleTime", "IdleTimeCountdown", "records", "action" }, NothingsToo = new(StringComparer.OrdinalIgnoreCase) { "ReportSelectedPosition", "SelectedPositionMask" };
     internal static bool Nothing(string path, bool more)
     {
         if (string.IsNullOrEmpty(path)) return false;
@@ -121,8 +121,10 @@ internal static class PageKeepRule
     internal static string Ends(in State s) => s.Quits ? "FM closes" : s.Match ? "a match" : !s.Career ? "no career is open" : s.Goes ? "the game goes on" : s.Loads ? "a save is loaded" : !s.Room ? "the screen has another size or look" : null;
 
     // Must what is on its way out go at once, all of it? What it is bound to may be about to go. Not for the room alone: a press conference takes the list on the left off the screen, and on 0.54.0
-    // three pages went in one frame of 73 ms for that, just as it opened. Without more: as in 0.53.0
-    internal static bool Hurries(bool more, in State s) => Ends(more ? s with { Room = true } : s) != null;
+    // three pages went in one frame of 73 ms for that, just as it opened. And not for a Continue: what they are bound to stays. Without more: as in 0.53.0
+    internal static bool Hurries(bool more, in State s) => Ends(more ? s with { Room = true, Goes = false } : s) != null;
+    // The game goes on: Outlier's panel is up and FM at work, so they go at once, but a step a frame
+    internal static bool Steps(bool more, in State s) => more && s.Goes;
 
     // ---- may it stay as it is left ---------------------------------------------------------------------------------------------------------------
 

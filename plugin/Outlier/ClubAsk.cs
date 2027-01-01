@@ -36,7 +36,7 @@ internal sealed class ClubAsk
     private bool _over;
     public Place At;                       // where asks are made from, unless they say otherwise
     public int Version, Count;
-    public bool Stays;                     // its page is not read anew after a Continue, or lives on what FM says later: never let go early (Fm.LetAnswered)
+    public bool Stays;                     // says nothing any more: to 0.57.0 what had been answered was let go at a Continue unless this was set. An ask is over with its answer now (Probe.cs, Ear)
 
     public ClubAsk(string page) { _page = page; _in = new Answers(page); }
 
@@ -75,7 +75,7 @@ internal sealed class ClubAsk
                 GC.KeepAlive(at);   // (the place stays for as long as this can be called)
             }
             Count++;
-            try { _handles.Add(Fm.Request(from, path, Came, at?.Key ?? default, at?.Ours == true, !Stays)); }
+            try { _handles.Add(Fm.Request(from, path, Came, at?.Key ?? default, at?.Ours == true)); }
             catch (Exception e)
             {
                 In();

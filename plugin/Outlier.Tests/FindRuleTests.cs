@@ -70,7 +70,7 @@ public class FindRuleTests
         void Is(FindRule.Case c, int level, string verdict) { Assert.Equal((level, verdict), (c.Level, c.Verdict)); Assert.Equal(level, c.Level); }
         Is(Of(P("A B", 3.5)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 14)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 13)), 1, "As good as Brandt"); Is(Of(P("A B", 2)), 0, "Not as good as Brandt");
         Is(Of(With(P("A B", 2.5), 14)), 1, "As good as Brandt"); Is(Of(With(P("A B", 2.5), 12)), 0, "Not as good as Brandt"); Is(Of(P("A B", score: 99)), -1, "Not scouted yet");
-        var c = Of(With(P("A B", 3.5, 3.5, 90, 1e6, 1e3), 14)); Assert.Equal("Suits the role better \u00b7 Top 10% on statistics", FindRule.Brief(c)); Assert.DoesNotContain(c.Why, w => w.Contains("Brandt"));      // the line above says who
+        var c = Of(With(P("A B", 3.5, 3.5, 90, 1e6, 1e3), 14)); Assert.Equal("Better at tackling and passing \u00b7 Top 10% on statistics", FindRule.Brief(c)); Assert.DoesNotContain(c.Why, w => w.Contains("Brandt"));      // the line above says who
         Assert.Equal("Found by your scouts", FindRule.Brief(Of(P("A B", score: 99))));
         // the four lists: everybody scouted is in the first, and in the one that says how
         foreach (var (now, at, lists) in new[] { (3.5, 13.0, "01"), (3, 13, "02"), (2, 13, "0"), (double.NaN, 13, "3") }) Assert.Equal(lists, string.Concat(Enumerable.Range(0, 4).Where(k => FindRule.In(Of(With(P("A B", now), at)), k))));

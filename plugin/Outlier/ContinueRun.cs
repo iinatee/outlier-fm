@@ -12,7 +12,7 @@ namespace Outlier;
 // the old page frozen, then showed that page for another quarter of a second, and only then its card, which Outlier's panel waited for.
 //
 //  * Press: FM's own answer to it is held back for some frames. The panel, made before, comes up over everything in a tenth of a second,
-//    Outlier's answered asks are let go (Fm.LetAnswered), and FM gets the press. What FM needs to work passes under a panel that is whole.
+//    and then FM gets the press. What FM needs to work passes under a panel that is whole.
 //  * FM's card then shows out of sight below. The panel stays the same one.
 //  * FM hides its card: the panel stays while Home comes up under it, and fades out once that stands. If FM asks for something, or has
 //    opened a screen not known as mere reading (ContinueRule), it is left where it is and the panel goes at once.
@@ -27,10 +27,10 @@ internal static partial class ContinueCard
     private static float _alpha, _spent, _holdFrom;                 // _spent: seconds in this step, a stalled frame counted as a short one
     private static ContinueManagerModule _held, _module; private static ContinueGameEvent _press;
     private static bool _pass, _byHand, _home;
-    private static int _state = -1, _bound = -1, _whole, _callFrame, _runs, _let;
+    private static int _state = -1, _bound = -1, _whole, _callFrame, _runs;
     private static bool _hooked;
     private static string _opened = "";
-    private static float _calledAt, _longest, _pressAt; private static double _inCall, _letMs;
+    private static float _calledAt, _longest, _pressAt; private static double _inCall; private static string _had = "";
     private static VisualElement _layer;                            // FM's card, out of sight
 
     private static int State => _hooked ? _state : _bound;
@@ -81,7 +81,7 @@ internal static partial class ContinueCard
         if (!PutUp(0f)) return false;
         Calm.Screen("Continue pressed");
         _held = module; _module = module; _press = press;
-        _holdFrom = _pressAt = Time.realtimeSinceStartup; _whole = 0; _let = 0; _letMs = 0;
+        _holdFrom = _pressAt = Time.realtimeSinceStartup; _whole = 0;
         Go(At.Coming);
         return true;
     }
@@ -135,17 +135,14 @@ internal static partial class ContinueCard
             case At.Coming:
                 CrewPages.DayGoes(); SeasonKeep.DayGoes();
                 if (_alpha < 1) Alpha(Math.Min(1f, _alpha + dt / InDur)); else _whole++;
-                long at = System.Diagnostics.Stopwatch.GetTimestamp();
-                bool all; _let += Fm.LetAnswered(3, out all);
-                if (_whole >= 2 && !all) _let += Fm.LetAnswered(30, out all);
-                _letMs += Ms(at);
                 // two frames whole, so the last of them is on the screen while FM works
                 if (_whole < 2 && now - _holdFrom < HoldMost) return;
                 Alpha(1);
-                HubKeep.DayGoes(); PageKeep.DayGoes(); ReadsGo();
+                HubKeep.DayGoes();
                 Go(At.Called);
-                _still = Fm.Open;
+                _had = Fm.Held;
                 HandOn();
+                PageKeep.DayGoes();
                 return;
             case At.Called:
                 if (Beat.Count - _callFrame is > 0 and < 30 && Time.unscaledDeltaTime > _longest) _longest = Time.unscaledDeltaTime;
@@ -170,18 +167,6 @@ internal static partial class ContinueCard
         }
     }
 
-    // What is being read in the background is given back too, answered or not: each reading begins again once the day is over (0.57.0: a
-    // league of Find Players was under way at two presses, 9,301 and 7,030 asks open, and FM took about 150 ms longer than with 1,600)
-    private static void ReadsGo()
-    {
-        long at = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var (who, go) in new (string, Action)[] { ("the leagues", OtherLeagues.DayGoes), ("the leagues' players", RecruitStore.DayGoes), ("Find Players", RecruitPages.DayGoes) })
-            try { go(); } catch (Exception e) { Note($"{who}: {Hover.FirstLine(e.Message)}"); }
-        try { _back = Fm.LetReleased(); } catch (Exception e) { Note($"asks given back: {Hover.FirstLine(e.Message)}"); }
-        _backMs = Ms(at);
-    }
-    private static int _back, _still; private static double _backMs;
-
     internal static bool Comes => _at == At.Coming;              // pressed, and FM doesn't have it yet
     internal static bool Pressed => _at is At.Coming or At.Called;      // Continue is pressed, and FM has no card up for it yet
     internal static bool Moving => _at is At.Coming or At.Card && _alpha < 1 || _at == At.Going;
@@ -201,7 +186,7 @@ internal static partial class ContinueCard
     private static void Told(string how)
     {
         if (_calledAt <= 0 || _runs > 12) return;
-        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; {_let} answered asks let go in {_letMs:0.0} ms, {_back} of readings under way in {_backMs:0.0} ms, {_still} still open; FM worked {_inCall:0} ms on it, its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
+        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; FM worked {_inCall:0} ms on it ({_had}; {Fm.MemoryMb} MB after it), its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
         _calledAt = 0;
     }
 

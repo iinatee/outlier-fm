@@ -59,7 +59,7 @@ internal static class World
     // A1214-D02 Reviewer (14 Dec 01:5x), attempt 3. Two causes of 0.7.28/0.7.30's empty read:
     // (1) a TypedValue handed INTO a BindOneShot callback is not a usable Request source (reads on it never
     //     call back); every working read in the plugin uses Fm.AsTyped(list item) or an Fm.Context value. So
-    //     callback values are re-wrapped (Fm.Keep) before use, and the lists are ALSO asked by absolute path
+    //     callback values are re-wrapped before use, and the lists are ALSO asked by absolute path
     //     (League's game...Division.TeamList route works).
     // (2) game.Continents / PlayableNations / ... don't exist in a career's game context. Other continents
     //     come from game.HallOfFameContinents (FM's Hall of Fame dropdown).

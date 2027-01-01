@@ -53,8 +53,6 @@ internal static class FindRead
     private static void Note(string s) { if (_notes++ < 30) Out.Line("find: " + s); }
 
     internal static void End() { Clear(); _of = null; _at = null; _crowdOf = null; _crowdAt = -1; _lookedFor = ""; }
-    // A day is about to pass: who was being asked about is asked again after it, with the new day's reading
-    internal static void DayGoes() => Clear();
     private static void Clear()
     {
         foreach (var m in Open) m.A?.End();
