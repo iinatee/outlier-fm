@@ -22,7 +22,12 @@ internal sealed class PageLeft
 
     internal bool OnHub => _hub >= 0;
     internal bool Any => _hub > 0 || _tab >= 0 || _lists.Count > 0;
-    internal string Said => $"{(_hub > 0 ? $"tab {_hub}" : _tab >= 0 ? $"tab {_tab}" : "its first tab")}{(_lists.Count > 0 ? $", {_lists.Count} scrolled" : "")}";
+    internal string Said => $"{(_hub > 0 ? $"tab {_hub}" : _tab >= 0 ? $"tab {_tab}" : "its first tab")}{(_lists.Count > 0 ? $", {_lists.Count} scrolled ({string.Join(", ", _at.ConvertAll(a => a.ToString("0", System.Globalization.CultureInfo.InvariantCulture)))})" : "")}";
+    internal bool Scrolled => _lists.Count > 0;
+    // Does a picture taken with that one show what this one is?
+    internal bool Same(PageLeft then) => then != null && then._hub == _hub && then._tab == _tab && PagePlacesRule.Same(_lists, _at, then._lists, then._at);
+    // How far the list of this name was scrolled
+    internal float At(string list) { for (int i = 0; i < _lists.Count; i++) if (PagePlacesRule.In(_lists[i].Place, list)) return _at[i]; return 0f; }
 
     internal bool Strays(string key) => PagePictureRule.Strays(key, _hub >= 0 ? "selectedTabIndex" : _name, _hub >= 0 ? _hub : _tab);
 

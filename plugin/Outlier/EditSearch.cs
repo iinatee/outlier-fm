@@ -100,7 +100,7 @@ internal static class EditSearch
         EditSearchPanel.Drop();
         try { _cover?.RemoveFromHierarchy(); } catch { }
         Fm.Release(GroupHandles); Fm.Release(GroupNames); Fm.Release(SetHandles); Forget(); GroupAsks.Clear(); Array.Clear(Said);
-        EditSearchPitch.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop();
+        EditSearchPitch.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
         _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
@@ -143,7 +143,7 @@ internal static class EditSearch
         if (!_looked || !Whole && _awake >= _seek) Parts();
         EditSearchPitch.Look(_conditions?.Of, now);
         if (EditSearchOwn.On) EditSearchOwn.Look();
-        EditSearchGroups.Look(now);
+        EditSearchGroups.Look(now); EditSearchMatch.Look(now);
         if (_awake >= _amounts) Amounts();
         bool stood = now - _at > After;                          // FM fills the fields a moment after the page is up: no "Any" before a choice
         foreach (var f in Fields)
@@ -208,7 +208,7 @@ internal static class EditSearch
         }
         bool both = _conditions != null && _attributes != null;
         _conditions ??= One("OlrConditions", "conditions-list"); _attributes ??= One("OlrAttributes", "attributes-list");
-        if (!both && _conditions != null && _attributes != null) { EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchGroups.Begin(_page, _attributes.Of); }
+        if (!both && _conditions != null && _attributes != null) { EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchMatch.Begin(_page, _attributes.Of); EditSearchGroups.Begin(_page, _attributes.Of); }
         if (_add?.panel == null) _add = _page.Q("add-condition-variables", (string)null) is { } place ? First(place, 0) : null;
         if (_add != null) EditSearchPanel.Find(_page);
         if (_looked && !(Whole && !_shown)) return;
@@ -449,6 +449,7 @@ internal static class EditSearch
     private static void Ask(Choice c) => Named(c.Of, s => c.Name = s);
 
     // the attributes to tick at the top of the page, by the names FM draws there
+    // Their names. Each column has a heading above its list that FM calls "text" too: on 0.56.0 those four were taken for attributes nobody knows
     internal static HashSet<string> Ticks()
     {
         var all = new HashSet<string>();
@@ -457,7 +458,7 @@ internal static class EditSearch
             foreach (string who in new[] { "player-attributes", "non-player-attributes" })      // FM makes the half that is shown
             {
                 var rows = _page.Q(who, (string)null)?.Query<VisualElement>("text", (string)null).ToList();
-                for (int i = 0; rows != null && i < rows.Count; i++) if (rows[i].TryCast<TextElement>() is { } t && !string.IsNullOrWhiteSpace(t.text)) all.Add(t.text);
+                for (int i = 0; rows != null && i < rows.Count; i++) if (rows[i].TryCast<TextElement>() is { } t && !string.IsNullOrWhiteSpace(t.text) && t.hierarchy.parent?.name?.StartsWith(who + "-", StringComparison.Ordinal) != true) all.Add(t.text);
             }
         }
         catch (Exception e) { Log("the attributes at the top can't be read: " + Settings.FirstLine(e.Message)); }

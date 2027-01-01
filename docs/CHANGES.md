@@ -12,6 +12,42 @@ The owner on 0.56.0: "can't initially select players that automatically load aft
 - **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
 - Tests: `MentorTests`. The code before it: 8693bb6.
 
+## 1 Jan 2027: A list is scrolled to where it was, also when you left it by a name on it (NOT YET SEEN IN GAME)
+
+The owner's test of 0.56.0, of Back from a player's page to Individual Training: "Same place highlighted, not same place scrolled. Needs to be smoother." Plugin only, no new hook.
+
+- **The cause.** How a page is left was noted as FM is asked for the next one, and a name on a page doesn't ask: it is a link, and FM opens what it leads to itself (`PanelManager.Open`). So does what Outlier opens by `MarkPages`. In the log every visit by Back says "put back" and "tab 0", with no word of a list: what was put back was an older visit, which had been left at the top. Until 0.55.0 Individual Training went to the chosen player instead, which hid it. This was so for every list, Outlier's and FM's, as most are left by a name.
+- **Now it is noted as FM begins on a page, whoever wanted it** (`PagePicture.Begins`, from PageStay's hook), if it hasn't been just before. A main page that FM only makes under the one that is asked for isn't taken for one that was left.
+- **What wasn't smooth** was the same fault: a picture of the page covers it while FM makes it, and that was of an earlier moment; then the list stood at its beginning. The picture is taken in the press that leaves the page by a name too, and 0.12 s after the page was scrolled, as half a second later a player's card lies over it. One that shows another place than the page was left at isn't used: then what was on the screen stays until the page is there.
+- The rows of a long list of Outlier's are made as far as it is to be scrolled before the page is shown, and not after (`PagePlaces.Ahead`).
+- Log: "places: #... is left: tab 0, 1 scrolled (420)", then "places: #...: tab 0, 1 scrolled (420), put back ... ms after FM opened it". Tests: `PagePlacesRuleTests`, `PagePictureTests`. The code before it: 6dcd35fc.
+
+## 1 Jan 2027: Edit Search after 0.56.0: "Match -2 / 0", attributes back under Conditions, groups that never came (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0, with pictures of "Match -2 / 0" and of four attributes under Conditions and under Attributes: "This occurs somehow - in the base game too. Can you fix it. The attributes don't work and it's brought back attributes within conditions." Plugin only, no new hook, no new style rule.
+
+- **The groups never came on.** The log: "26 of 30 attributes are known by their names". The four were no attributes but the headings over FM's columns (Technical, Mental, Physical, Goalkeeping), which FM calls "text" like the names under them, and only 26 names were there yet when it was looked. Headings aren't counted any more (`EditSearch.Ticks`), some known names are enough, and it is looked again until they are there. An attribute whose name isn't known can still stand in a group; it isn't read of a player and counts as FM has it.
+- **Attributes under Conditions again.** The log: "FM gives it anew all the time". FM brings its list anew with every change of a rule, and "Change all" once for each attribute: with four of them ten quick presses were the forty times after which FM's list was left alone for as long as the page was open. What follows a press, or a button that is held, isn't counted now (`GiveAgain`). A list that comes anew with nothing pressed is left to FM for 2 s, then 10 s, then until the page opens again. The same for the groups and the shorter list in Player Database.
+- **"Match -2 / 0" (FM's own fault).** FM's number goes down with each attribute that is taken away: "2 / 4" with all four gone is "-2 / 0", and the next one ticked has "-1 / 1", a search that asks nothing of a player. Now no "Match" is shown without attributes, and a number under 1 is set right by FM's own drop-down: to all of them when it began with none, else to 1 (`EditSearchMatch`). For players and staff, in every language, also with the groups off. With the groups on the number is theirs, and -1 is no longer read as 1.
+- NOT PROVEN: that the forty times came from presses (the log doesn't say what was pressed; it now says how long ago the last one was). That FM's drop-down takes a number while it is out of sight. What the groups need of FM, as in the section on them below.
+- Log: "editsearch: match:", "editsearch: groups:", "editsearch: conditions:". Tests: `GiveAgainTests`, `AttributeGroupsTests`. In the stand-in for FM both lines of the log came as on 0.56.0 before this, and don't after it. The code before it: 8693bb61.
+
+## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
+
+Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.
+
+- `PageAhead.Returns` is `LeadsBack` now. Nothing else of it changed.
+- `tests/test_hooks.py`: what a hook calls has to stand once in its class, over all its files.
+- What was seen of page changes and of talks in 0.56.0 was seen without kept pages.
+
+## 1 Jan 2027: Match day after 0.56.0: club name on the same dot, instruction lists under their field (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0. Plugin only, no new hook.
+
+- **Club name** ("The name still moves slightly upwards when graphs are opened."): the opened graph had the same numbers as the team's panel, but FM rounds every box to the screen's dots within its parent, and its height by where it lies. The graph has more boxes in each other than the panel, so badge and name came out up to two dots off, and while it opened they went to and fro by one. Now it is laid out from the match page's own corner, its layers without a dot of their own (`Bx.Flush`), its box on whole dots all the way (`PageScale.Dot`). Worked out from the code and FM's way of rounding, not measured in FM. As handed over, the line that shows the graph stood behind a comment, so no graph would have opened; put right as it was taken in, and `tests/test_comments.py` looks for code behind a comment.
+- **Instruction lists** ("Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."): on Tactics in a match the list lay over its own field, so a second press chose something. It opens under the field now, and over it only where the screen ends; never on it. A second press on the arrow closes it. The instructions beside the match did so already; outside a match there is no list, every choice is on the page.
+- Tests: `ClubHeadTests`, `MatchGridTests.AnInstructionsListOpensUnderItsFieldAndNeverOverIt`. The code before it: 8693bb61.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

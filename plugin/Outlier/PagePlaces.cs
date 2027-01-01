@@ -12,6 +12,7 @@ namespace Outlier;
 // To 0.55.0 that was done only where there was a picture of the page, and with what the picture had: from before the last scrolling, where a tooltip lay over the page as its row was pressed; not
 // for a page of which it can't be told what it is about; and once, so that a list that was made again as more of it was read stood at its beginning after all.
 //  * How a page is left is noted as FM is asked for the next one, whatever lies over it: under FM's number for that visit, which Back keeps, and under what the page is about.
+//    Where nobody is asked, for a name on a page is a link and FM opens what it leads to itself, as FM begins on the next one (PagePicture.Begins, after 0.56.0).
 //  * The page that comes is put back before it is seen (PagePicture waits for it, 0.6 s at most) and looked after for some seconds, until somebody scrolls or presses something (PagePlacesRule).
 //  * A page that is opened for something in it, a player or a match, goes there (Elsewhere).
 // A list of Outlier's has to be a ScrollView with a name that is the same at each visit; then nothing else is needed. [Views] ListPlaces. Log: "places:".
@@ -25,7 +26,7 @@ internal static class PagePlaces
     private static Visit _v; private static bool _touched; private static string _else = ""; private static float _elseAt = -100f; private static int _notes, _faults;
 
     internal static bool On => _faults < 4 && Settings.On("ListPlaces") && !Settings.PartOff(Part);
-    private static void Note(string s) { if (_notes++ < 60) Out.Line($"{Part}: {s}"); }
+    private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
 
     // PagePicture: FM is asked for another page while this one is on the screen
     internal static PageLeft Leaves(VisualElement page, string key, uint number)
@@ -38,6 +39,7 @@ internal static class PagePlaces
             var l = new Left { Of = PageLeft.Of(page), Day = PagePicture.Day, Page = page.name ?? "" };
             if (ByNumber.Count > Most) ByNumber.Clear(); if (ByKey.Count > Most) ByKey.Clear();
             if (number != 0) ByNumber[number] = l; if (key != null) ByKey[key] = l;
+            if (l.Of.Scrolled) Note($"#{l.Page} is left: {l.Of.Said}");
             return l.Of;
         }
         catch (Exception x) { Fail(x); return null; }
@@ -67,6 +69,9 @@ internal static class PagePlaces
         back = false; if (!On || page == null) return false;
         try { var (key, number) = PagePicture.About(page); return Of(key, number, out back) != null; } catch (Exception x) { Fail(x); return false; }
     }
+
+    // ClubView: how far this list of the page that is coming is to be scrolled, so that its rows are made as far as that from the start
+    internal static float Ahead(string list) => _v is { } v && !v.Rule.Through && On ? v.Was.Of.At(list) : 0f;
 
     // This page goes to something in it
     internal static void Elsewhere(VisualElement page) { _else = page?.name ?? ""; _elseAt = Time.realtimeSinceStartup; if (_v != null && _v.Page.name == _else) _v = null; }
