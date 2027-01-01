@@ -326,7 +326,7 @@ internal static class FindRead
         {
             case 1:
                 _asks += _r.Count; _r.End(); _r = null; Refused(); if (_private.Count > 0) { Out.AddPrivate(_private.Distinct().ToList()); _private.Clear(); }
-                if (_next.Count(s => s.Slot >= 0 && s.Where[0] + s.Where[1] != 0) < 8) { if (_seats.Count == 0) Note($"the tactic's places didn't come ({_next.Count}): roles by position only"); _seats.Add(new Seat()); if (_seats.Count > 1) _seats.RemoveAt(1); return; }
+                if (_next.Count(s => s.Slot >= 0 && s.Where[0] + s.Where[1] != 0) < 8) { if (_seats.Count == 0) { Note($"the tactic's places didn't come ({_next.Count}): roles by position only"); _seats.Add(new Seat()); } return; }      // those read before stay
                 _seats.Clear(); _seats.AddRange(_next); _stage = 2; _r = new ClubAsk("find roles") { At = Names() };
                 // what else can be played in each of our positions: asked of the first place in it
                 _offers.Clear(); var at = FindRule.Stand(f.Needs, _seats.Select(s => (s.Where[0], s.Where[1])).ToList());

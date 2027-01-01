@@ -273,7 +273,7 @@ internal static class RecruitPages
 
     private static void EndReads()
     {
-        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); RecruitScores.End(); RecruitOffers.End();
+        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); RecruitScores.End(); FindRead.End(); RecruitOffers.End();
         _own = _next = null; _watch = _sel = null; _selP = null;
     }
 
