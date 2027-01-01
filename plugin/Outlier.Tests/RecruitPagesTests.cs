@@ -119,6 +119,7 @@ public class RecruitPagesTests
                 for (int j = i + 1; j < all.Count; j++)
                 {
                     var (b, x, y, path) = all[j];
+                    if (path.Contains("/menu")) continue;      // the menu of columns is meant to lie over the page, and goes with a press
                     if (b.Do == null && (b.Tip == null || b.Icon != null) && b.Act == null && !b.Scrolls && !(b.Link is { Is: true } && b.Text != null)) continue;
                     if (x < all[i].X + 16 && x + b.W > all[i].X && y < all[i].Y + 22 && y + b.H > all[i].Y) bad.Add($"{all[i].Path} under {path}");
                 }

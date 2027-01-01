@@ -142,11 +142,11 @@ internal static class TrainingPages
         }
         if (Up(Individual) || Up(Development) || Up(Intensity)) Want("men");
         if (Up(Individual) && !L.Cols.Alone(TrainingPeople.OfIndividual) && TrainingPeople.Chosen(TrainingPeople.Men(f, L, TrainingPeople.OfIndividual), L.Man) is { } one) Want("detail:" + one.Id);
-        var shown = Up(Development) ? TrainingPeople.OfDevelopment : Up(Individual) ? TrainingPeople.OfIndividual : null; Columns(shown, f, now); if (shown != null && L.Cols.Has(shown, "mentor")) Want("groups");
+        var shown = Up(Development) ? TrainingPeople.OfDevelopment : Up(Individual) ? TrainingPeople.OfIndividual : Up(Intensity) ? TrainingPeople.OfIntensity : null; Columns(shown, f, now); if (shown != null && L.Cols.Has(shown, "mentor")) Want("groups");
         if (Up(Development) || shown != null && TrainingPeople.Reports(L, shown)) { if (Up(Development)) Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
         if (Up(Mentoring)) Want("groups"); if (Up(Intensity) && f.Men.Count > 0) Want("levels"); if (Up(Coaches)) Want("coaches");
         // the one who is looked at first
-        IEnumerable<TrainMan> Front() { var men = TrainingPeople.Men(f, L, shown); var on = TrainingPeople.Chosen(men, L.Man); return on == null ? men : men.Prepend(on).Concat(f.Men).Distinct(); }
+        IEnumerable<TrainMan> Front() { var men = shown == TrainingPeople.OfIntensity ? TrainingPeople.InOrder(f, L, shown) : TrainingPeople.Men(f, L, shown); var on = TrainingPeople.Chosen(men, L.Man); return on == null ? men : men.Prepend(on).Concat(f.Men).Distinct(); }
     }
 
     // What the lists' further columns say (after 0.53: any column there is, by a right click): asked for the list that is open
@@ -260,7 +260,7 @@ internal static class TrainingPages
                 case "tab": L.Tab = of; break;
                 case "cols":
                 {
-                    var list = TrainingPeople.List(s == Development); int was = L.Cols.Version; if (!ColumnMenu.Press(of, L.Cols, list, L.Pick, x => TrainingPeople.ColumnAt(L, list, s.Stage.W, x))) return; L.Menu = "";
+                    var list = s == Intensity ? TrainingPeople.OfIntensity : TrainingPeople.List(s == Development); int was = L.Cols.Version; if (!ColumnMenu.Press(of, L.Cols, list, L.Pick, x => TrainingPeople.ColumnAt(L, list, s.Stage.W, x))) return; L.Menu = "";
                     if (L.Cols.Version != was) ColumnStore.Save(list); break;
                 }
                 case "assign": TrainingWrite.Everyone(); break;

@@ -22,7 +22,7 @@ internal static class Recruits
         if (now >= 0) { p.Now = DealRule.Stars.Halves(now * 2, now * 2); p.Could = DealRule.Stars.Halves(could * 2, could * 2); }
         if (score >= 0)
         {
-            p.W = new int[18]; p.Pct = new int[18]; p.Mins = 300 + seed * 37 % 900;
+            p.W = new int[18]; p.Pct = new int[18]; p.Vals = Enumerable.Range(0, 60).Select(i => 0.07f * ((seed + i) % 40)).ToArray(); p.Mins = 300 + seed * 37 % 900;
             for (int i = 0; i < 18; i++) { p.W[i] = Marks.Contains(i) && (i + seed) % 5 != 0 && i > 1 ? 1 + i % 3 : 0; p.Pct[i] = i == 14 ? -1 : Math.Clamp(score + (seed * 31 + i * 47) % 60 - 30, 0, 100); }
         }
         return p;
@@ -41,7 +41,8 @@ internal static class Recruits
     internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
     {
         foreach (var (n, f, v) in All()) yield return ("targets-" + n, TargetsPlan.Build(f, v, w, h));
-        foreach (var (n, f, v) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, v, w, h)); }
+        yield return ("data-cols", Data(w, h, false)); yield return ("data-cols-alone", Data(w, h, true));
+        foreach (var (n, f, v) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, v, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, v, w, h)); }
         foreach (var (n, f, v) in Offers()) yield return ("deals-" + n, DealsPlan.Build(f, v, w, h));
     }
 
@@ -191,5 +192,32 @@ internal static class Recruits
         yield return ("few", Many(4), new RecruitView());
         yield return ("sparse", Sparse(), new RecruitView());
         yield return ("empty", Empty(), new RecruitView());
+        yield return ("cols-menu", full, Chose(false, "score", "Stats: creating", "found", "age", "club", "ability", "score", "scouts", "rank", "value", "wage", "ends"));
+        yield return ("cols-alone", full, Chose(true, null, "", "found", "age", "position", "club", "ability", "score", "scouts", "rank", "value", "wage", "expires", "s:xg", "s:xa", "s:pas%", "a:pace", "a:passing", "personality", "average"));
+        yield return ("cols-few", full, Chose(false, null, "", "score", "a:pace", "nation"));
+        yield return ("cols-name", full, Chose(true, "", "Physical"));
+    }
+    // The list with other columns than its own, and the menu of them
+    internal static RecruitView Chose(bool alone, string pick, string group, params string[] keys)
+    {
+        var l = TargetsPlan.OfTargets; var v = new RecruitView { Pos = "DM", Sort = "score", Of = (id, key) => Trainings.Says("p" + int.Parse(id.Substring(2)) % 25, key), Known = (_, _) => true };
+        var o = ScoutingPlan.OfReports; v.PickOf = new ColPick { Open = pick == "score", X = 900, Y = 330, Col = "value", Group = "Contract" }; v.SortOf = "wage"; if (keys.Length > 9) { v.Cols.Turn(o, "a:pace", "age"); v.Cols.Turn(o, "rank"); v.Cols.Turn(o, "found"); v.Cols.Move(o, "for", -1); }
+        foreach (var c in v.Cols.Shown(l).Skip(1).ToList()) if (!keys.Contains(c.Key)) v.Cols.Turn(l, c.Key);
+        foreach (string k in keys) if (!v.Cols.Has(l, k)) v.Cols.Turn(l, k);
+        if (alone) v.Cols.Side(l); if (pick != null) v.Pick = new ColPick { Open = true, X = 900, Y = 160, Col = pick, Group = group }; return v;
+    }
+
+    // The data list draws itself in FM (RecruitData): here only its columns' places, with the longest of what stands in them
+    private static Bx Data(float w, float h, bool alone)
+    {
+        var l = DataCols.OfData; var b = new ColumnBook(); b.Comes(l, RecruitPlan.Columns(1454, new[] { 0, 1, 2, 5, 6, 7 }).Select(DataCols.Key).ToList()); foreach (string k in new[] { "s:prog", "s:drb", "s:sh", "height", "sharpness", "morale", "s:cc", "pace" }) if (l.Of(k) != null) b.Turn(l, k); if (alone) { b.Side(l); foreach (string k in new[] { "nation", "best1", "contract", "clause" }) if (l.Of(k) != null) b.Turn(l, k); }
+        float tw = alone ? w : w - 396, room = tw - 2 - 24 - 12 - 12; var page = new Bx { W = w, H = h, Fill = 0x1B1F2Bu }; var cols = DataCols.Columns(b.Shown(l), room);
+        for (int i = -1; i < 14; i++) foreach (var c in cols)
+        {
+            var q = l.Of(DataCols.Key(c)); bool right = RecruitPlan.Right(c.Col) || c.Of is { Align: 1 }; float pad = c.Col == RecruitPlan.Col.Measure ? i < 0 ? RecruitPlan.HeadPad : RecruitPlan.FigPad : c.Of is { Align: not 1 } || c.Col == RecruitPlan.Col.Club ? DataCols.ExtraPad : 0;
+            string s = i < 0 ? q.Heading : c.Col == RecruitPlan.Col.Measure ? "1.23" : c.Of != null ? "Value " + i : c.Col is RecruitPlan.Col.Player or RecruitPlan.Col.Club ? "Bournemouth" : "25";
+            page.Add(new Bx { X = 13 + c.X + pad, Y = 80 + i * 40, W = c.W - pad, H = 20, Text = s, Size = i < 0 ? 13.5f : 15, Align = (sbyte)(right ? 1 : -1), Ink = i < 0 ? 0x9AA0AEu : 0xE8E8EEu });
+        }
+        if (ColumnMenu.Draw(w, h, b, l, new ColPick { Open = true, X = 700, Y = 300, Col = "club", Group = PlayerCols.Form }, room, 0, "player details") is { } m) page.Add(m); return page;
     }
 }

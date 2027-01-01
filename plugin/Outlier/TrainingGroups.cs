@@ -72,7 +72,9 @@ internal static class TrainingGroups
 
     internal static Bx Intensity(TrainFacts f, TrainLook l, float w, float h)
     {
-        var page = new Bx { W = w, H = h }; var levels = f.Levels.Select(v => v.Name).ToList(); float lw = Math.Max(740, SegmentsW(levels) + 32 + 170), ph = h - 2 * Top; const float rowH = 60; float ch = HeadH + 40 + Math.Max(1, f.Conditions.Count) * rowH + 6;
+        var page = new Bx { W = w, H = h }; var levels = f.Levels.Select(v => v.Name).ToList(); var list = TrainingPeople.OfIntensity; bool alone = l.Cols.Alone(list); float lw = l.Rules = Math.Max(740, SegmentsW(levels) + 32 + 170), ph = h - 2 * Top; const float rowH = 60; float ch = HeadH + 40 + Math.Max(1, f.Conditions.Count) * rowH + 6;
+        if (!alone)
+        {
         var t = page.Add(new Bx { Key = "conditions", X = Left, Y = Top, W = lw, H = ch, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Condition"); T(t, 16, HeadH + 11, lw - 40, l.Said != "" ? l.Said : "For every player who is set to Automatic", 13, l.Said != "" ? Olr.Amber : Soft);
         if (f.Conditions.Count == 0) T(t, 16, HeadH + 56, lw - 40, "Reading\u2026", 13, Mute); int k = 0;
         foreach (var c in f.Conditions.OrderByDescending(c => c.No))
@@ -88,19 +90,28 @@ internal static class TrainingGroups
             var (s, when) = f.Fixtures[i]; float y = HeadH + i * 40; if (i > 0) Hair(t, 16, y, lw - 34); T(t, 16, y + 10.5f, 110, when, 13, Soft); t.Add(new Bx { X = 132, Y = y + 10, W = 20, H = 20, Badge = s.Opp }); T(t, 160, y + 10.5f, lw - 460, s.Venue == "" ? s.Opp.Name : $"{s.Opp.Name} ({s.Venue})", 13.5f, Txt); T(t, lw - 16 - 280, y + 10.5f, 278, s.Comp.Name, 13, Soft, false, 1);
         }
 
-        float px = Left + lw + Gap, pw = w - px - Left; t = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, pw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Player"); Ask(t, pw - 14 - 180, 5, 180, 27, "Reset all to Automatic", TrainingPlan.Act.Levels, f.Team);
-        var men = f.Men; var names = men.Select(m => m.Choices).FirstOrDefault(c => c.Count > 0)?.Select(c => c.Name).ToList() ?? new(); float seg = names.Count > 0 ? SegmentsW(names, 12) : 420;
-        // name, position, condition, injury risk, workload, the choice: what is least needed goes first where there is no room
-        bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 130, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
-        foreach (var (i, s) in new[] { (0, "Player"), (1, "Position"), (2, "Condition"), (3, risk ? "Injury Risk" : ""), (4, load ? "Workload" : ""), (5, "Intensity") }) if (s != "") T(t, i == 0 ? 12 : c_[i].X, hy, c_[i].W, s, 12, Mute);
-        if (men.Count == 0) { T(t, 16, HeadH + 42, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); return page; }
-        TrainingPeople.Rows(t, "intensity", HeadH + 26, pw - 2, ph - 2 - HeadH - 26, 50, men, (m, r) =>
+        }
+        float px = alone ? Left : Left + lw + Gap, pw = w - px - Left; var p = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(p, pw - 2, HeadH); RecruitDraw.Head2(p, 16, 7.5f, "By Player"); Ask(p, pw - 14 - 180, 5, 180, 27, "Reset all to Automatic", TrainingPlan.Act.Levels, f.Team);
+        if (alone && l.Said != "") T(p, 150, 9, pw - 150 - 420, TrainingPlan.Fitted(l.Said, pw - 580), 13, Olr.Amber);
+        var names = f.Men.Select(m => m.Choices).FirstOrDefault(c => c.Count > 0)?.Select(c => c.Name).ToList() ?? new(); l.Levels = names.Count > 0 ? SegmentsW(names, 12) : 420;
+        // what is least needed goes first where there is no room (Goes)
+        var cols = TrainingPeople.Placed(l, list, w); TrainingPeople.Columns_(p, l, list, cols, pw, ph, pw - 14 - 180 - 8); var men = TrainingPeople.InOrder(f, l, list);
+        if (men.Count == 0) T(p, 16, HeadH + 42, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute);
+        else TrainingPeople.Rows(p, "intensity" + l.Sort, HeadH + 26, pw - 2, ph - 2 - HeadH - 26, 50, men, (m, r) =>
         {
-            const float mid = 25; r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c_[0].W - 52, 50); TrainingPeople.Place(r, c_[1].X, mid, c_[1].W, m.Position);
-            int k = ConditionOf(m.Condition); if (k >= 0) T(r, c_[2].X, mid - 9.5f, c_[2].W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true); else T(r, c_[2].X, mid - 9.5f, 40, "-", 13, Mute);
-            if (risk) T(r, c_[3].X, mid - 9.5f, c_[3].W, m.Injury == "" ? "-" : m.Injury, 13); if (load) T(r, c_[4].X, mid - 9.5f, c_[4].W, m.Words == "" ? "-" : m.Words, 13);
-            if (m.Choices.Count > 0) Segments(r, c_[5].X, 11, m.Choices.Select(q => q.Name).ToList(), m.Choices.FindIndex(q => q.Name == m.Intensity), i => $"to:{m.Id}:{i}", 12); else TrainingPeople.Choose(r, c_[5].X, 10, Math.Min(230, c_[5].W), m, TrainingPeople.Drop.Intensity, m.Intensity, f); return true;      // without the names of his choices FM's own list of them is there
-        }, false);
+            const float mid = 25; foreach (var c in cols) switch (c.C.Key)
+            {
+                case "name": r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c.W - 52, 50); break;
+                case "condition": { int k = ConditionOf(m.Condition); if (k >= 0) T(r, c.X, mid - 9.5f, c.W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true); else T(r, c.X, mid - 9.5f, 40, "-", 13, Mute); break; }
+                case "risk": T(r, c.X, mid - 9.5f, c.W, m.Injury == "" ? "-" : m.Injury, 13); break;
+                case "load": T(r, c.X, mid - 9.5f, c.W, m.Words == "" ? "-" : m.Words, 13); break;
+                case "intensity":      // without the names of his choices FM's own list of them is there
+                    if (m.Choices.Count > 0) Segments(r, c.X, 11, m.Choices.Select(q => q.Name).ToList(), m.Choices.FindIndex(q => q.Name == m.Intensity), i => $"to:{m.Id}:{i}", 12); else TrainingPeople.Choose(r, c.X, 10, Math.Min(230, c.W), m, TrainingPeople.Drop.Intensity, m.Intensity, f); break;
+                default: TrainingPeople.Cells(f, m, r, new() { c }, list, 50); break;
+            }
+            return true;
+        }, false, m => TrainingPeople.Row(m) + TrainingPeople.Says(f, m, cols));
+        if (TrainingPeople.ColMenu(l, list, cols, w, h, pw, ph) is { } menu) page.Add(menu);
         return page;
     }
 

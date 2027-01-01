@@ -363,7 +363,7 @@ internal sealed class RecruitRead
                 if (d.Template != null)
                 {
                     p.Group = d.Template.Short; p.W = d.Template.W; p.League = League.Home.League; p.Peers = League.Peers(d.Template);
-                    p.Pct = Enumerable.Range(0, League.Measures.Length).Select(i => League.Pct(d.Template, i, d.Values[i]) ?? -1).ToArray();
+                    p.Vals = d.Values; p.Pct = Enumerable.Range(0, League.Measures.Length).Select(i => League.Pct(d.Template, i, d.Values[i]) ?? -1).ToArray();
                     if (mins >= League.MinMinutes) p.Score = d.Score ?? -1;
                 }
             }
@@ -497,7 +497,7 @@ internal sealed class RecruitRead
 
     internal static void Figures(Prospect p, RecruitPlan.Who w)
     {
-        p.Score = w.Score; p.Pct = w.P; p.W = w.W; p.Peers = w.Peers; p.League = w.League; p.Mins = w.Mins; p.Group = w.Short;
+        p.Score = w.Score; p.Pct = w.P; p.Vals = w.V; p.W = w.W; p.Peers = w.Peers; p.League = w.League; p.Mins = w.Mins; p.Group = w.Short;
     }
 
     // Faces and badges of those who'll be on the first screen, before it is opened
