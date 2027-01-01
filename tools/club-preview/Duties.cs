@@ -64,21 +64,22 @@ static class Duties
         P = new("Aaron Delacroix") { Ref = "face-coach" }, Club = new("Roda JC Kerkrade") { Ref = "badge" }, Nation = new("FRA") { Ref = "fra" }, Job = "Assistant Manager", Age = "47", Born = "3/3/1985", Wage = "\u00a39.5K p/w", Until = "30/6/2034",
         Reputation = "Continental", Badge = "Continental Pro", Personality = "Professional", Media = "Level-headed", Formation = "4-2-3-1", Style = "Gegenpress", Tends = new() { "Uses young players", "Rotates the team", "Praises in public" },
         Own = Attrs("*Attacking:15,*Defending:13,Fitness:8,GK Distribution:4,GK Handling:3,GK Shot Stopping:3,*Mental:14,Set Pieces:11,*Tactical:16,*Technical:15,Working With Youngsters:12"),
-        Mental = Attrs("Adaptability:11,*Authority:14,*Determination:16,*Motivating:15,*People Management:17"), Knowledge = Attrs("*Judging Player Ability:15,Judging Player Potential:13,Judging Staff Ability:10,Negotiating:6,*Tactical Knowledge:16"),
+        Mental = Attrs("Adaptability:11,*Authority:14,*Determination:16,*Motivating:15,*People Management:17"), Knowledge = Attrs("*Judging Player Ability:15,Judging Player Potential:13,Judging Staff Ability:10,Negotiating:6,*Tactical Knowledge:16"), Analysis = Attrs("Analysing Data:7"), Medical = Attrs("Physiotherapy:2,Sports Science:5"),
         Jobs = Attrs("Assistant Manager:18,Manager:14,Coach:13,Under 21s Manager:11,Set Piece Coach:6"), Count = 5, Areas = new() { ("Training", 3), ("Match Day", 1), ("Media", 1) }
     };
-    // The card on Staff offers: every attribute and the career
+    // The card on Staff offers: the career where the responsibilities would be
     private static StaffFacts Whole(StaffFacts f)
     {
-        bool none = f.Plain; f.Whole = true; f.Analysis = Attrs(none ? "Analysing Data:0" : "Analysing Data:7"); f.Medical = Attrs(none ? "Physiotherapy:0,Sports Science:0" : "Physiotherapy:2,Sports Science:5");
+        f.Whole = true;
         f.Career = new() { new() { Club = "Roda JC Kerkrade", Job = f.Job, Years = "2024 - Now" }, new() { Club = "Borussia M\u00f6nchengladbach", Job = "Head of Youth Development", Years = "2020-2024" }, new() { Club = "Example Rovers", Job = "Coach", Years = "2016-2020" }, new() { Club = "Example Athletic", Job = "Under 19s Coach", Years = "2013-2016" } }; return f;
     }
     private static StaffFacts Free() { var f = Whole(Coach()); f.Club = new(); f.Wage = f.Until = "N/A"; f.Badge = f.Media = ""; f.Tends.Clear(); f.Career.Clear(); return f; }
-    private static StaffFacts Board() { var f = Director(); f.Job = "Managing Director"; f.Wage = f.Until = "N/A"; f.Jobs.Clear(); f.Areas = new() { ("Staff", 8), ("Board", 7) }; f.Count = 15; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge)) { a.Value = 0; a.Text = "0"; } return f; }
+    private static StaffFacts Board() { var f = Director(); f.Job = "Managing Director"; f.Wage = f.Until = "N/A"; f.Jobs.Clear(); f.Areas = new() { ("Staff", 8), ("Board", 7) }; f.Count = 15; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical)) { a.Value = 0; a.Text = "0"; } return f; }
     private static StaffFacts Director() => new()
     {
         P = new("Teodor Lindqvist") { Ref = "face-director" }, Club = new("Roda JC Kerkrade") { Ref = "badge" }, Nation = new("SWE") { Ref = "swe" }, Job = "Technical Director", Age = "54", Born = "12/11/1977", Wage = "\u00a312K p/w", Until = "30/6/2035",
-        Reputation = "National", Badge = "National A", Personality = "Resolute", Media = "Reserved", Kind = "Scouting", Own = Attrs("Analysing Data:3"),
+        Reputation = "National", Badge = "National A", Personality = "Resolute", Media = "Reserved",
+        Own = Attrs("Attacking:5,Defending:6,Fitness:3,GK Distribution:2,GK Handling:1,GK Shot Stopping:1,Mental:12,Set Pieces:4,Tactical:10,Technical:8,Working With Youngsters:14"), Analysis = Attrs("Analysing Data:3"), Medical = Attrs("Physiotherapy:1,Sports Science:2"),
         Mental = Attrs("Adaptability:11,Authority:9,Determination:15,Motivating:14,People Management:19"), Knowledge = Attrs("Judging Player Ability:18,Judging Player Potential:18,*Judging Staff Ability:19,*Negotiating:20,Tactical Knowledge:16"),
         Jobs = Attrs("Technical Director:20,Director of Football:17,Scout:6,Head of Youth Development:5"), Count = 18, Areas = new() { ("Transfers & Contracts", 8), ("Staff", 7), ("Training", 2), ("Tactics", 1) }
     };

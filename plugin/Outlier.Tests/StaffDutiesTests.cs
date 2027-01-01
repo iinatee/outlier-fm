@@ -213,20 +213,20 @@ public class StaffDutiesTests
     private static StaffFacts Facts(int own, int areas = 5) => new()
     {
         P = new Named("Sokratis Papastathopoulos-Hudson"), Club = new Named("Wolverhampton Wanderers"), Nation = new Named("NED"), Job = "Under 21s Assistant Manager", Age = "54", Born = "12/11/1977", Wage = "\u00a3112.5K p/w", Until = "30 Jun 2035", Reputation = "Continental",
-        Badge = "Continental Pro Licence", Personality = "Fairly Professional", Media = "Media-friendly, Outspoken", Formation = "4-2-3-1 DM AM Wide", Style = "Control Possession", Own = Attrs(own), Mental = Attrs(5, "People Management"), Knowledge = Attrs(5), Tends = Enumerable.Repeat("Uses young players in the first team", 6).ToList(),
+        Badge = "Continental Pro Licence", Personality = "Fairly Professional", Media = "Media-friendly, Outspoken", Formation = "4-2-3-1 DM AM Wide", Style = "Control Possession", Own = Attrs(own), Mental = Attrs(5, "People Management"), Knowledge = Attrs(5), Analysis = Attrs(1, "Analysing Data"), Medical = Attrs(2, "Sports Science"), Tends = Enumerable.Repeat("Uses young players in the first team", 6).ToList(),
         Jobs = Enumerable.Range(1, 9).Select(i => new ManagerPlan.Attr { Name = i == 3 ? "Assistant Manager" : "Head of Youth Development " + i, Value = i }).ToList(), Count = 23, Areas = Enumerable.Range(1, areas).Select(i => ("Transfers & Contracts", i)).ToList()
     };
 
     [Fact]
     public void ThePopUpFitsWhateverFmGives()
     {
-        foreach (int own in new[] { 0, 1, 7, 12 }) foreach (int areas in new[] { 0, 2, 9 })
+        foreach (int own in new[] { 0, 1, 7, 11, 12 }) foreach (int areas in new[] { 0, 2, 9 })
         {
-            var card = StaffCardPlan.Card(Facts(own, areas)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 520, $"{card.H}"); Within(card);
+            var card = StaffCardPlan.Card(Facts(own, areas)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 540, $"{card.H}"); Within(card);
         }
-        // little known: nothing stands there for it, and nothing breaks
+        // little known: the card says so where the attributes and the facts would be, and nothing breaks
         var few = StaffCardPlan.Card(new StaffFacts { P = new Named("Al Ba"), Mental = Attrs(5) }); Within(few); var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(few);
-        Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Reputation" or "TENDENCIES" or "()"); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
+        Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Formation" or "Style" or "()"); Assert.Contains("Not known", words); Assert.Contains("None known", words); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
     }
 
     // Staff offers has the card FM's own pages have (0.48.2 had the older one): every attribute at once, the career, and a word where FM knows nothing
@@ -236,21 +236,23 @@ public class StaffDutiesTests
         static List<string> Words(Bx b) { var l = new List<string>(); void All(Bx x) { if (x.Text != null) l.Add(x.Text); foreach (var k in x.Kids ?? new()) All(k); } All(b); return l; }
         StaffFacts Whole(int own, int spells, bool none = false)
         {
-            var f = Facts(own, 2); f.Whole = true; f.Analysis = Attrs(1, "Analysing Data"); f.Medical = Attrs(2, "Sports Science");
+            var f = Facts(own, 2); f.Whole = true;
             f.Career = Enumerable.Range(1, spells).Select(i => new StaffSpell { Club = "Borussia M\u00f6nchengladbach II", Job = "Head of Youth Development", Years = "2020-2024" }).ToList();
             if (none) foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical)) { a.Value = 0; a.Text = "0"; }
             return f;
         }
         foreach (int own in new[] { 0, 9, 11, 12 }) foreach (int spells in new[] { 0, 1, 4, 12 })
         {
-            var card = StaffCardPlan.Card(Whole(own, spells)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.WholeW, card.W); Assert.True(card.H <= 540, $"{card.H}"); Within(card);
+            var card = StaffCardPlan.Card(Whole(own, spells)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 540, $"{card.H}"); Within(card);
             var w = Words(card); Assert.Contains("ANALYSIS AND MEDICAL", w); Assert.Contains("CAREER", w); Assert.DoesNotContain("RESPONSIBILITIES", w); Assert.Equal(Math.Min(spells, StaffCardPlan.Spells), w.Count(s => s == "2020-2024")); Assert.Equal(spells == 0, w.Contains("None known")); Assert.Equal(Math.Min(spells, StaffCardPlan.Spells), w.Count(x => x == "Head of Youth Development"));
         }
         var free = Whole(11, 0); free.Club = new Named(); free.Wage = free.Until = "N/A"; free.Media = ""; var said = Words(StaffCardPlan.Card(free)); Assert.Contains("No club", said); Assert.Contains("Not known", said); Assert.DoesNotContain(said, s => s.Contains("N/A"));
         // someone without attributes: who they are and their career
-        var d = StaffCardPlan.Card(Whole(11, 4, true)); Within(d); said = Words(d); Assert.True(d.W < StaffCardPlan.WholeW); Assert.Contains("CAREER", said); Assert.DoesNotContain(said, s => s is "0" or "MENTAL" or "PREFERRED JOBS" or "RESPONSIBILITIES");
-        // on Responsibilities it stays as it was
+        var d = StaffCardPlan.Card(Whole(11, 4, true)); Within(d); said = Words(d); Assert.True(d.W < StaffCardPlan.W); Assert.Contains("CAREER", said); Assert.DoesNotContain(said, s => s is "0" or "MENTAL" or "PREFERRED JOBS" or "RESPONSIBILITIES");
+        // on Responsibilities what they do stands in the career's place, and nothing else differs: every attribute of every kind (the owner 1 Jan 2027, on 0.54)
         said = Words(StaffCardPlan.Card(Facts(11, 2))); Assert.Contains("RESPONSIBILITIES", said); Assert.DoesNotContain("CAREER", said);
+        foreach (string s in new[] { "COACHING", "MENTAL", "KNOWLEDGE", "ANALYSIS AND MEDICAL" }) Assert.Contains(s, said);
+        Assert.Equal((16, 5, 1, 2), (said.Count(s => s == "Judging Player Potential"), said.Count(s => s == "People Management"), said.Count(s => s == "Analysing Data"), said.Count(s => s == "Sports Science")));
     }
 
     // 0.39.1: the button was about an earlier answer of FM's, and the second change waited for FM
@@ -269,7 +271,7 @@ public class StaffDutiesTests
     [InlineData(9)]
     public void ADirectorHasNoAttributes(int areas)
     {
-        var f = Facts(9, areas); f.Jobs.Clear(); f.Wage = "N/A"; f.Until = "N/A"; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge)) { a.Value = 0; a.Text = "0"; } Assert.True(f.Plain);
+        var f = Facts(9, areas); f.Jobs.Clear(); f.Wage = "N/A"; f.Until = "N/A"; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical)) { a.Value = 0; a.Text = "0"; } Assert.True(f.Plain);
         var card = StaffCardPlan.Card(f); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.True(card.W < StaffCardPlan.W); Within(card);
         var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(card); Assert.DoesNotContain(words, w => w is "0" or "-" or "MENTAL" or "KNOWLEDGE" or "Qualification" || w.Contains("N/A")); Assert.Contains("Reputation", words); Assert.Contains("RESPONSIBILITIES", words);
         f.Own[0].Value = 12; f.Own[0].Text = "12"; Assert.False(f.Plain); Assert.Equal(StaffCardPlan.W, StaffCardPlan.Card(f).W);
