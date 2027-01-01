@@ -33,10 +33,10 @@ internal static partial class MatchDay
             float now = Time.realtimeSinceStartup;
             // the next window of the same talk takes its place, and nothing leaves (MatchDayOpen)
             if (_r is { } r && OpeningRule.Stays(p.Window, p.Shown, p.Shutting, r.Now.Done, now - p.PressedAt)) return;
-            if (Coming && !p.Took) return;
+            if (Coming && !p.Loose) return;
             bool whole = p.Room && !p.Window; if (whole && !PagePicture.Parts(p.Meet == null)) return;
             Note($"{Name(p)}: leaves, {(whole ? "as a picture until the page under it is there" : p.Window ? "over the page under it" : "once the next page is there")}");
-            if (!whole) Lift(p, now); p.Away = true;
+            if (!whole) Lift(p, now); p.Away = true; if (p.Window) Times(p, "as it leaves");
             _shut = (p.Panel, now); if (p.Room) p.Panel.style.visibility = Visibility.Hidden; if (whole) p.Panel.style.opacity = 0f;
             if (!whole) p.Host = p.Behind = null;
             SI.Bindable.PanelManager.UnblockAllInput(fm);      // FM keeps every click back until it is off (as PageStay.Free)

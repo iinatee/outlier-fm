@@ -27,7 +27,9 @@ from negotiation import _bare, _box, _copy, _kind, _map, _parent, _text_of
 from popup import Unexpected, _data, _only, _open, _set
 from rework import _move
 
-FACE, FACE_TOP = 34.0, 2.0        # the shirt was 34 with 3 above; the last 4 of it are behind the card, as the shirt's were
+# round, and as large as FM's rows allow (77 apart): it starts where the box of the row above ends. 34 with 2 above until 0.55 (owner 1 Jan 2027:
+# "could be slightly larger"). The last 6.5 of it are behind the card. The upright frame of Preferences > Outlier is the plugin's (PitchFrame.cs)
+FACE, FACE_TOP = 38.0, 0.5
 FEET = '106526b643a418c4c8e20bbdcd5ca56d'          # FM's FootednessDataCollection: a fill class by value, in the attribute scale's bands (feet.py)
 PICTURE = ('PersonPicture', 'a3126e03e5bea6348ba86f23b5c5d7de')     # FM's person picture; its class below is FM's round frame
 WORDS = ('PlayerReportFootednessBlock', '3f591a652b2cd804289c9f32994df90f')         # each foot in words, with its number

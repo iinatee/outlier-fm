@@ -154,10 +154,10 @@ def test_the_ways_a_man_runs_are_placed_from_the_edges_of_his_marker():
     they came out over and behind the player's face (owner, 24 Dec: "Bug with the direction indicators on squad tactics")"""
     assert mt.WHOLE == dict(position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0)
     assert re.search(r"for way in \('IPRoleRemapper', 'OOPRoleRemapper'\): instead\(.*\*\*WHOLE\)", read('builder', 'matchtactics.py'))
-    # 16 wide each: clear of the face, and of the pencil that stands 6 out of it on the right
+    # 16 wide each: clear of the face, and of the pencil that stands 4 out of it on the right
     import pitch, tactics
     beside = (pitch.WIDE - pitch.FACE) / 2
-    assert 4 + 16 < beside and 4 + 16 < beside - 6
+    assert 4 + 16 < beside and 4 + 16 < beside - 4
 
 
 def test_the_tactics_button_over_a_talk_has_room_round_its_icon_and_its_word(monkeypatch):

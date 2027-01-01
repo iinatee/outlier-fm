@@ -26,6 +26,13 @@ internal static class ClubInk
         return any ? Light : null;
     }
 
+    // Of two colours with a hue the one seen best on the panel (a competition's dark purple beside its orange: the orange)
+    internal static uint? Seen(uint? a, uint? b)
+    {
+        bool Hue(uint? c) => c is { } x && Hsv(x) is var (_, s, v) && s >= 0.28 && v >= 0.16;
+        return Hue(a) && Hue(b) ? Contrast(a.Value, Panel) >= Contrast(b.Value, Panel) ? a : b : Pick(a, b);
+    }
+
     // The colour as it is where it stands out enough on the panel; else brighter, then paler, only as far as needed.
     internal static uint Lift(uint c, double ratio)
     {

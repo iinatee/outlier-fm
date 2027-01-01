@@ -32,7 +32,7 @@ public class PrefPlanTests : IDisposable
         yield return ("layouts", new() { Page = 4 }); yield return ("layouts, FM's", new() { Page = 4, Home = 5, Continue = 7, Shows = _ => false });
         for (int i = 0; i < 5; i++) yield return ("not saved " + i, new() { Page = i, Unsaved = true, X = 900, Y = 60 });
     }
-    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+    internal static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
     // FM's window at 21:9 and 16:9 (1320 x 651 on the owner's), larger, and the least it is drawn in
     [Theory]
@@ -67,7 +67,7 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr|training)|list|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|dugout:(on|off)|frame:(circle|rectangle)|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr|training)|list|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // The owner 29 Dec 2026 19:12: "You can't select the outlier preferences tab from the game start screen". FM opens another window there, made of the same template
@@ -115,7 +115,7 @@ public class PrefPlanTests : IDisposable
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint", "view" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
-        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }.Prepend("dugout").ToArray(), on[2]);
+        Assert.Equal(new[] { "frame", "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }.Prepend("dugout").ToArray(), on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);
     }
 

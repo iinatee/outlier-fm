@@ -169,7 +169,7 @@ internal static class TrainingPages
         if (w < TrainingPlan.MinW - 1 || h < TrainingPlan.MinH - 1) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {TrainingPlan.MinW:0} x {TrainingPlan.MinH:0}: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm(s, "you manage no club: FM's shown"); return; }
         var team = Fm.Rewrap(Fm.Context(card, "team", out _)); if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm(s, "another team's: FM's shown"); return; }
-        if (s == Individual) { _for = Fm.Rewrap(Fm.Context(card, "selectedplayer", out _)); if (_for?.Get() == null || ClubAsk.Record(_for).Kind < 0) _for = null; s.Player = _for != null; L.Turn++; }
+        if (s == Individual) { _for = Fm.Rewrap(Fm.Context(card, "selectedplayer", out _)); if (_for?.Get() == null || ClubAsk.Record(_for).Kind < 0) _for = null; s.Player = _for != null; Stands(s.Page, now); }
         var page = s.Page; if (!s.Stage.Mount(page, card, w, h, k)) { ToFm(s, "FM's page is empty: left as it is"); return; }
         s.On = page; s.Page = null; s.Built = -1; s.Seen = false; s.GoneAt = -1f; s.Look = 0f; s.Spent = 0; if (s == Overview) Drags(s);
     }
@@ -177,6 +177,15 @@ internal static class TrainingPages
     // Development > Training on a player's own page opens Individual Training for them (owner 28 Dec 2026 22:02: "needs to take you to that player's individual training row, smoothly"):
     // FM names the player to the page, and the row is chosen and in view before any of it is seen
     private static TypedValue _for; private static int _fors;
+    // After 0.55.0 (owner 1 Jan 2027: "it should bring you back to the same place in the list"): up to then the list went to the one who is chosen at every visit. Now it does for a player the page is
+    // opened for, and where it isn't known how it was left. Back is to this very visit, whoever it was opened for
+    private static float _goes = -100f;                                     // a player on another of these pages was pressed then
+    private static void Stands(VisualElement page, float now)
+    {
+        bool knows = PagePlaces.Knows(page, out bool back); if (back) _for = null; bool goes = _for != null || now - _goes < 3f && !back; _goes = -100f;
+        if (goes) PagePlaces.Elsewhere(page);
+        L.Turn++; L.Still = knows && !goes ? L.Turn : -1;
+    }
     private static void For()
     {
         var f = TrainingRead.F; if (_for == null || !f.MenIn) return; var no = ClubAsk.Record(_for); var man = f.Men.Find(m => m.Src is TypedValue v && ClubAsk.Record(v) == no); if (man == null && TrainingRead.Reading("men")) return;
@@ -268,7 +277,7 @@ internal static class TrainingPages
                     if (L.Cols.Version != was) ColumnStore.Save(list); break;
                 }
                 case "assign": TrainingWrite.Everyone(); break;
-                case "focus": L.Man = of; L.Turn++; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
+                case "focus": L.Man = of; L.Turn++; _goes = Time.realtimeSinceStartup; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); else _litAt = Time.realtimeSinceStartup + 1f; break;
                 case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
                 case "place": L.Place = of == L.Place ? "" : of; if (L.Only == "young") L.Only = ""; break;
                 case "only": L.Only = of; break;

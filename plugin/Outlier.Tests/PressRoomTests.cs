@@ -125,6 +125,19 @@ public class OpeningTests
         Assert.True(OpeningRule.Goes(true, false, 0)); Assert.False(OpeningRule.Goes(false, false, 0.1f)); Assert.True(OpeningRule.Goes(false, false, 0.31f)); Assert.False(OpeningRule.Goes(false, true, 0.5f)); Assert.True(OpeningRule.Goes(false, true, 1.1f));
     }
 
+    // His logs of 0.53 to 0.55 (1 Jan 2027): words 55 ms after FM's window, and 200 ms more until FM's own opening was over, in 39 of 39. Now it is whole before that is
+    [Fact]
+    public void AWindowDoesNotWaitForFMsOwnOpening()
+    {
+        Assert.True(OpeningRule.May(true, 0)); Assert.False(OpeningRule.May(false, 0.05f)); Assert.True(OpeningRule.May(false, OpeningRule.Faced));
+        Assert.True(0.055f + OpeningRule.Faced + OpeningRule.Comes < 0.25f);
+        Assert.False(OpeningRule.Ready(false, true, true, true, false, 0.1f));       // FM's panel does, and ours goes into it then
+        string open = System.IO.File.ReadAllText(System.IO.Path.Combine(AwayTests.Code(), "MatchDayOpen.cs")), day = System.IO.File.ReadAllText(System.IO.Path.Combine(AwayTests.Code(), "MatchDay.cs"));
+        string loosed = open[open.IndexOf("static void Loosed(", System.StringComparison.Ordinal)..open.IndexOf("static void Seen(", System.StringComparison.Ordinal)];
+        Assert.Contains("(p.Inked || !p.Loose) && OpeningRule.May(", day); Assert.Contains("Seen(p, 0)", loosed); Assert.Contains("if (p.Window) Loosed(p);", day);
+        Assert.Contains("Coming && !p.Loose || p.Loose && !p.Shown", day);           // it can be pressed as soon as it is seen
+    }
+
     // On the way in from Messages (owner 29 Dec 2026, 04:19): the whole screen stays as it was until the talk is there, then it is seen through to it evenly
     [Fact]
     public void TheScreenStaysUntilTheTalkIsThere()
@@ -174,7 +187,7 @@ public class AwayTests
             Assert.True(gone, $"{rate} frames a second: still there after {t:0.0} s");
         }
     }
-    private static string Code([System.Runtime.CompilerServices.CallerFilePath] string at = "") => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(at)!, "..", "Outlier");
+    internal static string Code([System.Runtime.CompilerServices.CallerFilePath] string at = "") => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(at)!, "..", "Outlier");
 
     [Fact]
     public void WhateverHoldsATalkUpItIsTakenOff()

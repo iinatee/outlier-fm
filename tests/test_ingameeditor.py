@@ -24,8 +24,8 @@ def mine(): return [f for _, n, f in engine.PATCHES if n.startswith('In-game edi
 
 def test_each_template_has_one_patch_and_numbers_of_its_own():
     names = [f.template for f in mine()]; starts = [f.__defaults__[-1] for f in mine()]
-    assert len(names) == len(set(names)) == 32 and all(n.startswith('IGE') for n in names)
-    assert len(set(starts)) == 32 and max(starts) < 1832000000
+    assert len(names) == len(set(names)) == 39 and all(n.startswith('IGE') or n in (E.PAGE, E.SECTION, E.CARD) for n in names)
+    assert len(set(starts)) == 39 and max(starts) < 1832000000
 
 
 def test_switched_off_the_editor_stays_fms():
@@ -35,16 +35,36 @@ def test_switched_off_the_editor_stays_fms():
     assert E.AS_FM is False
 
 
-def test_two_fields_fit_beside_the_sections_and_the_quick_actions():
+def test_cards_fill_a_line_and_no_more():
+    """three cards of one field, or one of three, or the three of attributes; the quick actions and FM's bar for scrolling beside them"""
     for aspect, page in (('21:9', 2034.0), ('16:9', 1623.0)):
-        side, acts, field, gap, attribute = E.sizes(Ctx(aspect)); room = page - side - acts - 2 * 16
-        assert 2 * (field + gap) <= room and 3 * attribute <= room, aspect
-        assert field - E.LONG >= 200, aspect                                             # a field's name beside its box
+        z = E.sizes(Ctx(aspect)); edge = 2 * (z.pad + E.EDGE); near = lambda a, b: abs(a - b) < 0.01
+        assert z.line + E.BAR + z.acts < page == z.page, aspect
+        assert near(3 * (z.field + edge) + 2 * E.GAP, z.line) and near(3 * z.field + 2 * z.gap + edge, z.line), aspect
+        assert near(5 * z.column + 2 * z.between + 3 * edge + 2 * E.GAP, z.line), aspect
+        assert z.field - z.box >= 200 and z.column >= 215, aspect                        # a field's name beside its box, an attribute's beside its number
+        assert f'margin-right: {z.gap:.0f}px' in RULES and f'margin-right: -{z.gap:.0f}px' in RULES, aspect      # the sheet has one number for both shapes
+    z = E.sizes(Ctx('21:9')); small = float(re.search(r'\.olr-ige-small \.olr-ige-slim \{\s*width: (\d+)px', RULES)[1])
+    assert 4 * (small + 2 * (z.pad + E.EDGE)) + 3 * E.GAP <= z.line
 
 
 def test_a_number_and_a_date_have_room_in_their_box():
     """FM's padding left a number 12 of a box 32 high, and a date had 140 units: both were cut (the owner's pictures of 0.48.2)"""
-    assert E.BOX >= 32 and E.SHORT >= 96 and E.LONG >= 200 and E.ROW > E.BOX
+    assert E.BOX >= 30 and E.SHORT >= 84 and E.LONG >= 200 and E.ROW > E.BOX and all(E.sizes(Ctx(a)).box >= 176 for a in ('21:9', '16:9'))
+
+
+def test_the_three_new_templates_are_ours_and_come_before_what_they_copy_is_changed():
+    """a page of cards is made from FM's page of one section: afterwards that one is the kits'"""
+    order = [f.template for f in mine()]
+    for ours, fm in ((E.PAGE, 'IGEEditSectionsTabs'), (E.SECTION, 'IGERecordField'), (E.CARD, 'IGERecordField')): assert order.index(ours) < order.index(fm) and f"over='{fm}'" in SRC
+    at = os.path.join(ROOT, 'builder')
+    for name in (E.PAGE, E.SECTION, E.CARD):
+        assert not [f for f in os.listdir(at) if f.endswith('.py') and f != 'ingameeditor.py' and f"'{name}'" in open(os.path.join(at, f), encoding='utf-8').read()], name
+
+
+def test_what_the_sheet_says_is_not_written_into_the_templates_too():
+    """a value written into a template beats every rule: the kits' list had no width of its own, and the fields no space between them"""
+    for words in ("'margin-right'); t.add_class(root, 'olr-ige-field')", "leave(p, left, 'width')", "'width', 'margin-left')"): assert words in SRC, words
 
 
 def test_what_ends_a_contract_stands_apart_and_nothing_is_sent_by_us():

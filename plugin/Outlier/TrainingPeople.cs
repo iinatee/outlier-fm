@@ -94,8 +94,8 @@ internal static class TrainingPeople
     // The list's heading bar and columns, with the way to its menu; returns where the bar's free room ends
     internal static float Columns_(Bx t, TrainLook l, ColList list, List<ColAt> cols, float lw, float ph, float right)
     {
-        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); float bw = Wide("Columns", 13) + 24; var b = RecruitDraw.Button(t, right - bw, 5, bw, "Columns", $"cols:button:{TileX(l, list) + right - bw:0}:{Top + 30:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same") };
-        foreach (var c in cols) ColumnMenu.Heading(t, c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort); return right - bw - 8;
+        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); t.Mends = true; right = ColumnMenu.Buttons(t, l.Cols, list, right, 5, TileX(l, list), Top);
+        foreach (var c in cols) ColumnMenu.Heading(t, c.C.Key == list.First ? c with { W = c.W - 12 } : c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort, stays: c.C.Key == list.First); return right;
     }
     internal static Bx ColMenu(TrainLook l, ColList list, List<ColAt> cols, float w, float h, float lw, float ph) { var at = Where(cols, lw, ph); return ColumnMenu.Draw(w, h, l.Cols, list, l.Pick, Room(l, list, w), GapOf(list), list == OfIntensity ? "intensity rules" : "player details", (x, y) => at(x - TileX(l, list), y - Top)); }
 
@@ -206,7 +206,7 @@ internal static class TrainingPeople
         var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training"); var c = Placed(l, list, w);
         float right = Columns_(t, l, list, c, lw, ph, Filters(t, lw - 2 - 12, f, l)); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27); if (l.Said != "") T(t, 230, 9, right - 206 - 242, TrainingPlan.Fitted(l.Said, right - 206 - 246), 13, Olr.Amber);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
-        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c), l.Turn, on);
+        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c), l.Turns, on);
         if (on != null && !alone) Detail(page, f, l, on, w - Left - side, side, ph);
         if (ColMenu(l, list, c, w, h, lw, ph) is { } cols) page.Add(cols); else if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }

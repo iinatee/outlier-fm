@@ -374,6 +374,7 @@ internal static class PrefPage
             case "matchrate": Show(() => Display.MatchRate.Choose(p[1])); Note("match frame rate " + Display.MatchRate.Now); break;
             case "graphics": Show(() => Display.Graphics.Choose(p[1])); Note("match graphics " + Display.Graphics.Now); break;
             case "dugout": Show(() => Display.Dugout.Choose(p[1])); Note("dugout pop-ups " + Display.Dugout.Now); break;
+            case "frame": Show(() => Display.Frame.Choose(p[1])); Note("player pictures on the pitch: " + Display.Frame.Now); break;
             case "side": Show(() => Display.Side.Choose(p[1])); Note("side list " + Display.Side.Now); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1] == "custom" ? Theme.Custom(S.Hue).Key : p[1])); if (Theme.CustomOf(Theme.Accent) is >= 0 and var hue) S.Hue = hue; break;
@@ -398,7 +399,7 @@ internal static class PrefPage
         switch (S.Page)
         {
             case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;
-            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics, Display.Side, Display.Dugout }) s.Choose(s.First); Keep_(); break;
+            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics, Display.Side, Display.Dugout, Display.Frame }) s.Choose(s.First); Keep_(); break;
             case PrefPlan.Layout: Layouts.Pick(LayoutRule.Home, 0); Layouts.Pick(LayoutRule.Continue, 0); break;
             case PrefPlan.Rating:
                 S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); foreach (var r in Scale.All) if (r.Moved) r.Limits();

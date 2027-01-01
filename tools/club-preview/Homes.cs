@@ -13,6 +13,11 @@ internal static class Homes
         foreach (var (n, f) in All())
             for (int d = 0; d < LayoutRule.Home.Names.Length; d++) yield return ($"home-{"abcdef"[d]}-{n}", HomePlan.Build(f, d, w, h));
     }
+    // behind the Continue pop-up on a holiday: the news is Outlier's for as long
+    internal static IEnumerable<(string, Bx)> Holiday(float w = 2061, float h = 889)
+    {
+        for (int d = 0; d < 2; d++) yield return ($"home-{"abcdef"[d]}-holiday", HomePlan.Build(All().First().Item2, d, w, h, Continues.Day().News));
+    }
     // every card the mouse can bring up on Home, on one page to look at
     internal static IEnumerable<(string, Bx)> Cards() => All().SelectMany(q => Enumerable.Range(0, LayoutRule.Home.Names.Length).SelectMany(d => Every(HomePlan.Build(q.Item2, d, 2061, 889))).Where(b => b.Card != null).Select(b => (q.Item1, b.Card()))
         .GroupBy(x => x.Item1 + Said(x.Item2)).Select(g => g.First()));

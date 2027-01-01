@@ -74,9 +74,20 @@ def test_a_second_element_keeps_the_values_written_into_the_first():
 
 
 def test_the_face_ends_where_the_shirt_did():
-    # the shirt row starts 32 above the card and FM's shirt (34, 3 down) had its last units behind it
-    assert 0 < P.FACE_TOP + P.FACE - 32 <= 5
+    # the shirt row starts 32 above the card and FM's shirt (34, 3 down) had its last units behind it; most of the face stays in front
+    assert 0 < P.FACE_TOP + P.FACE - 32 <= P.FACE / 5
     assert sum(f.__module__ == 'pitch' for _, _, f in engine.PATCHES) == 3
+
+
+def test_the_plugin_puts_back_the_face_as_it_was_made():
+    """Preferences > Outlier > Player pictures: back from Rectangle to Circle (owner, 1 Jan 2027). The same numbers stand in the template's patches"""
+    at = os.path.dirname(os.path.dirname(P.__file__)); read = lambda *p: open(os.path.join(at, *p), encoding='utf-8').read()
+    cs = read('plugin', 'Outlier', 'PitchFrameRule.cs') + read('plugin', 'Outlier', 'Olr.cs'); n = lambda k: float(re.search(r'\b%s = (-?[\d.]+)f?[,;]' % k, cs)[1]); rgb = lambda k: [int(re.search(r'\b%s = 0x(\w{6})' % k, cs)[1][i:i + 2], 16) for i in (0, 2, 4)]
+    assert n('Face') == P.FACE and n('RingInk') == P.RING[3] and rgb('FaceGround') == [round(c * 255) for c in P.GROUND[:3]] and rgb('FaceRing') == [round(c * 255) for c in P.RING[:3]]
+    made = read('builder', 'tactics.py'); assert 'right=%s if full' % n('Pencil') in made and 'bottom=%s if full' % n('PencilUp') in made
+    assert "'border_%s_width' % e: 1.5" in read('builder', 'pitch.py') and n('Edge') == 1.5
+    # the box under it starts at 32 and covers the upright frame's foot
+    assert 1 <= P.FACE_TOP + n('High') - 32 <= 4
 
 
 def test_a_length_can_be_auto():

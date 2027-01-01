@@ -1,22 +1,82 @@
-/* The in-game editor (ingameeditor.py). Sizes, frames and columns are in the templates: here is only what FM decides while it runs,
-   the open section and what its buttons draw themselves. */
+/* The in-game editor (ingameeditor.py). Sizes, frames and columns are in the templates: here is only what FM decides while it runs
+   (the open tab, what its buttons draw themselves, how many fields a record has), and where a list in the kits differs from one on a card. */
 
-/* A section in the list at the left. FM's own look of these (a grey strip of joined buttons) has three classes, so this has four */
-.olr-ige-side .buttongroup__button.buttongroup__button.buttongroup__button {
-    height: 38px;
-    margin: 0 0 2px 0;
-    padding: 0 11px;
-    border-width: 0 0 0 3px;
+/* Tabs: words with a line under the open one. FM's own look of these has three classes, so this has four */
+.olr-ige-tabs .buttongroup__button.buttongroup__button.buttongroup__button {
+    height: auto;
+    margin: 0 28px 0 0;
+    padding: 3px 0 0 0;
+    border-width: 0 0 3px 0;
     border-color: rgba(255, 255, 255, 0);
-    border-radius: 4px;
+    border-radius: 0;
     background-color: rgba(255, 255, 255, 0);
-    justify-content: flex-start;
+    align-items: center;
 }
 
-.olr-ige-side .tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected {
-    background-color: var(--olr-action);
-    border-color: var(--olr-accent);
-    -unity-font-style: bold;
+.olr-ige-tabs .buttongroup__button .sitext.sitext.sitext {
+    font-size: 17px;
+    color: var(--olr-soft);
+}
+
+.olr-ige-tabs .buttongroup__button--active.buttongroup__button--active.buttongroup__button--active.buttongroup__button--active,
+.olr-ige-tabs .tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected { border-color: var(--olr-accent); }
+
+.olr-ige-tabs .buttongroup__button--active .sitext.sitext.sitext.sitext,
+.olr-ige-tabs .tab-button-segmented-selected .sitext.sitext.sitext.sitext { color: var(--olr-text); }
+
+/* Four lists in a line, under the three cards of a player's attributes */
+.olr-ige-small .olr-ige-picked,
+.olr-ige-small .olr-ige-slim { width: 370px; }
+
+/* A record with more than a few fields has them beside each other, and so has the chosen part of a kit */
+.olr-ige-wide .olr-ige-fields,
+.olr-ige-kits .olr-ige-fields {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-right: -54px;
+}
+
+.olr-ige-wide .olr-ige-field,
+.olr-ige-kits .olr-ige-field { margin-right: 54px; }
+
+/* A list on a card: no circle before a line, the chosen one lit, some five lines before it scrolls */
+.olr-ige-rows { max-height: 182px; }
+.olr-ige-rows .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input { display: none; }
+
+.olr-ige-rows .ige-list-row.ige-list-row.ige-list-row {
+    height: 36px;
+    border-radius: 4px;
+}
+
+.olr-ige-rows .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active { background-color: var(--olr-action); }
+.olr-ige-chosen { display: none; }
+
+/* The parts of a kit: the list at the left, the chosen one's name and fields at its right, Add and Clear in the line of the kits */
+.olr-ige-kits .olr-ige-picked { flex-direction: row; }
+
+.olr-ige-kits .olr-ige-named {
+    position: absolute;
+    top: -50px;
+    right: 0;
+}
+
+.olr-ige-kits .olr-ige-name { display: none; }
+.olr-ige-kits .olr-ige-chosen { display: flex; }
+.olr-ige-kits .olr-ige-rows { max-height: none; }
+.olr-ige-kits .olr-ige-rows .ige-list-row.ige-list-row.ige-list-row { height: 96px; }
+
+.olr-ige-kits .olr-ige-left {
+    width: 28%;
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.olr-ige-kits .olr-ige-right {
+    margin-left: 24px;
+    padding-left: 24px;
+    border-left-width: 1px;
+    border-color: var(--olr-border);
+    flex-grow: 1;
 }
 
 /* A quick action that opens a list: FM's field in it, as high as the buttons beside it */

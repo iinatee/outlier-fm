@@ -5,6 +5,7 @@ elements, figures and tooltips stay; the drawing on them is the plugin's (LastMa
   olr-lm-<graph>     the graph itself (xg, mom, pass, heat, zones, shot)
   olr-lm-lines       one line right under a pitch: the shares by thirds, the key of the passes, of the shots
   olr-lm-foot        the room for the sentence, with FM's own text in it where it has one
+  olr-lm-men         the tab of the players, for the plugin's page
   olr-lm-home, -away FM's texts with the two clubs' names, out of sight, for the keys
 Everything is written into the templates (pitch.Inline), which costs the sheets nothing. The same at 16:9 (owner, 27 Dec 2026: "Build all as
 drawn"), each tile a sixth narrower. Imported in patches.py."""
@@ -190,6 +191,10 @@ def head(ctx):
     for r in tabs:
         for k in t.children(r): css.put(k, overflow='visible', flex_shrink=0)
     css.put(says, text_align='upper-center', white_space='normal', align_self='stretch')
+    # the tab with FM's tables of the players, for Outlier's page in its place (LastMatchMen.cs): the second of the outer two
+    outer = _only([r for r in t.named('TabsContent') if not any(q in _above(t, r) for q in t.named('TabsContent') if q != r)], 'what the tabs show')
+    if len(t.children(outer)) != 2: raise Unexpected(f'{len(t.children(outer))} tabs')
+    _set(t, t.children(outer)[1], name='olr-lm-men')
     grids = t.with_class('margin-top-global-gap-large')
     for g in grids: css.put(g, margin_top=6.0)
     css.save(); t.save(); return f'in one line, {len(grids)} grids nearer'

@@ -19,12 +19,12 @@ internal static class SaveLoad
     private static readonly (string Name, Action<float> Go)[] Parts =
     {
         ("League", League.NewSave), ("Squad", Squad.NewSave),
-        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PageKeep", _ => PageKeep.NewSave()), ("PagePicture", _ => PagePicture.NewSave()),
+        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PageKeep", _ => PageKeep.NewSave()), ("PagePicture", _ => PagePicture.NewSave()), ("PagePlaces", _ => PagePlaces.NewSave()),
         ("OpenWait", _ => OpenWait.End()), ("Beneath", _ => Beneath.NewSave()), ("HubKeep", _ => HubKeep.DayGoes()),
         ("Answers", _ => Answers.NewSave()), ("HiddenView", _ => HiddenView.NewSave()), ("DayWatch", _ => DayWatch.NewSave()),
         ("Loans", _ => Loans.NewSave()), ("Staff", _ => Staff.NewSave()), ("Youth", _ => Youth.NewSave()), ("Contracts", _ => Contracts.NewSave()),
         ("TransferHistory", _ => TransferHistory.NewSave()),
-        ("ClubOurs", _ => ClubOurs.NewSave()), ("TeamHeat", _ => TeamHeat.NewSave()), ("LastMatchOpen", _ => LastMatchOpen.NewSave()), ("ClubPage", _ => ClubPage.NewSave()),
+        ("ClubOurs", _ => ClubOurs.NewSave()), ("TeamHeat", _ => TeamHeat.NewSave()), ("LastMatchOpen", _ => LastMatchOpen.NewSave()), ("LastMatchMen", _ => LastMatchMen.NewSave()), ("ClubPage", _ => ClubPage.NewSave()),
         ("ClubHistory", _ => ClubHistory.NewSave()), ("SaveCheck", _ => SaveCheck.NewSave()), ("RecruitPages", _ => RecruitPages.NewSave()), ("TrainingPages", _ => TrainingPages.NewSave()), ("FeedbackPage", _ => FeedbackPage.NewSave()),
         ("ManagerPage", _ => ManagerPage.NewSave()), ("RecruitData", _ => RecruitData.NewSave()), ("FinanceWages", _ => FinanceWages.NewSave()), ("Negotiation", _ => Negotiation.NewSave()),
         ("Menus", _ => Menus.NewSave()), ("CompPage", _ => CompPage.NewSave()), ("TacticCheck", _ => TacticCheck.NewSave()), ("TacticStars", _ => TacticStars.NewSave()),
@@ -32,7 +32,7 @@ internal static class SaveLoad
         ("ContinueCard", _ => ContinueCard.NewSave()), ("HomeSite", _ => HomeSite.NewSave()), ("FixtureOpen", _ => FixtureOpen.NewSave()), ("StartKeep", _ => StartKeep.NewSave()),
         ("MatchDay", _ => MatchDay.NewSave()), ("PressPage", _ => PressPage.NewSave()), ("MatchNow", _ => MatchNow.NewSave()), ("MatchShape", _ => MatchShape.NewSave()),
         ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()), ("Glide", _ => Glide.NewSave()), ("NewsSite", _ => NewsSite.NewSave()),
-        ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("PitchFaces", _ => PitchFaces.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()), ("IntensityMarks", _ => IntensityMarks.NewSave()),
+        ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("PitchFaces", _ => PitchFaces.NewSave()), ("PitchFrame", _ => PitchFrame.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()), ("IntensityMarks", _ => IntensityMarks.NewSave()),
         ("TacticSetup", _ => TacticSetup.NewSave()), ("StaffDuties", _ => StaffDuties.NewSave()), ("StaffOffers", _ => StaffOffers.NewSave()), ("NxgnPage", _ => NxgnPage.NewSave()), ("CardCancel", _ => CardCancel.NewSave()), ("RoleMap", _ => RoleMap.NewSave()),
         ("PickPlayer", _ => PickPlayer.NewSave()), ("EditSearch", _ => EditSearch.NewSave()), ("SearchGroups", _ => SearchGroups.NewSave()), ("SetPieceNames", _ => SetPieceNames.NewSave()), ("PitchPlaces", _ => PitchPlaces.NewSave()),
         ("PitchStill", _ => PitchStill.NewSave()), ("PlayerIcon", _ => PlayerIcon.NewSave()), ("TextFixes", _ => TextFixes.NewSave()), ("FixtureStats", _ => FixtureStats.NewSave()),
