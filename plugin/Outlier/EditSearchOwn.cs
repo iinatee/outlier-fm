@@ -24,7 +24,7 @@ internal static class EditSearchOwn
 {
     private const string Row = "olr-es-row", Slim = "olr-es-slim";
     private const string UpArrow = "change-order-up-button", DownArrow = "change-order-down-button";
-    private const int Most = 40;                                 // times a list is given in five seconds before it is left to FM
+    private const int Most = 40;                                 // times a list is given in five seconds, with nothing pressed, before it is left to FM (GiveAgain)
 
     private sealed class Dressed { public VisualElement Of, Either, Where, Up, Down; public bool First, NoUp, NoDown; }
 
@@ -44,8 +44,8 @@ internal static class EditSearchOwn
     private static bool _on, _again, _told, _ask, _stale;         // _stale: the same lists of FM's with other rules in them
     private static bool _byName;                                 // FM has other numbers for a rule in the second list: a rule is told by its name
     private static bool[] _them;                                 // which of FM's rules are attributes, told by their numbers
-    private static int _given;
-    private static float _since, _soon, _doubt;
+    private static GiveAgain _given = new(Most); private static bool _rests;
+    private static float _soon, _doubt;
     private static string _asked = "";                          // for which rules the words before them were asked
     private static EventCallback<PointerDownEvent> _press;       // an arrow of a row pressed by the user
     private static readonly List<object> Kept = new();
@@ -66,7 +66,7 @@ internal static class EditSearchOwn
         bool same = _conditions != null && _conditions.Pointer == conditions.Pointer;      // FM brought the same page back: our list may still be in it
         if (!same) { _fms = _ours = null; _shown = null; }
         _conditions = conditions; _attributes = attributes; _title = title;
-        _theirs = null; _words = _said = null; _on = _again = true; _told = _stale = false; _them = null; _given = 0; _doubt = 0; _asked = ""; _since = _soon = Time.realtimeSinceStartup;
+        _theirs = null; _words = _said = null; _on = _again = true; _told = _stale = false; _them = null; _given = new(Most); _rests = false; _doubt = 0; _asked = ""; _soon = Time.realtimeSinceStartup;
         _left = null; _pressed = -9f; _pressRow = -1; _toldFirst = 0;
         if (!same) Listen();
     }
@@ -134,6 +134,7 @@ internal static class EditSearchOwn
     internal static void Look()
     {
         if (_doubt > 0 && Time.realtimeSinceStartup > _doubt) _again = true;
+        if (_rests && !_given.Resting(Time.realtimeSinceStartup)) { _rests = false; _again = true; }
         Round();
         if (!_on) return;
         try { Title(); Dress(); Onward(); } catch (Exception e) { Leave("FM's own list stays: " + Settings.FirstLine(e.Message)); }
@@ -254,8 +255,13 @@ internal static class EditSearchOwn
         }
         if (_shown != null && !_stale && _shown.AsSpan().SequenceEqual(show)) return;
         _stale = false;
-        if (now - _since > 5f) { _since = now; _given = 0; }
-        if (++_given > Most) { Leave("FM's own list stays, FM gives it anew all the time"); return; }
+        if (_given.Resting(now) || !_given.More(now, Expand.Pressed))
+        {
+            if (!_rests) Log($"FM gives its list anew all the time, the last press was {now - Expand.Pressed:0.0} s ago: its own stays {_given.Rest}");
+            _rests = true; _shown = null;
+            if (_ours != null && _conditions.SourceData?.Pointer == _ours.Pointer) _conditions.SetList(_fms);
+            return;
+        }
         _conditions.SetList(Of(_fms, show));
         var taken = _conditions.SourceData;
         if (taken == null || Fm.N(taken) != show.Length) throw new InvalidOperationException("FM didn't take the list");

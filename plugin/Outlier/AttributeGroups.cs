@@ -133,6 +133,7 @@ internal sealed class AttributeGroups
     internal sealed class Test
     {
         private readonly (Rule Of, int At, int In)[] _all; private readonly int[] _need = new int[MostAny + 1];
+        // at: where a name stands, -1 for one that can't be read: FM found the player, so it counts as met
         internal Test(AttributeGroups g, Func<string, int> at)
         {
             var read = g.ToRead(); bool all = read.Count == g.Live.Count;      // else what isn't read follows from FM's count
@@ -143,7 +144,7 @@ internal sealed class AttributeGroups
         internal bool Fits(double[] low, double[] high, End end)
         {
             Span<int> has = stackalloc int[MostAny + 1]; has.Clear();
-            foreach (var (r, at, g) in _all) if (Meets(r, low[at], high[at], end)) has[g]++;
+            foreach (var (r, at, g) in _all) if (at < 0 || Meets(r, low[at], high[at], end)) has[g]++;
             for (int g = Must; g <= MostAny; g++) if (has[g] < _need[g]) return false;
             return true;
         }
@@ -265,9 +266,19 @@ internal sealed class AttributeGroups
     internal static (int Need, int Of)? MatchOf(string words)
     {
         var n = new List<int>(); int k = -1;
-        foreach (char c in (words ?? "") + " ") if (c is >= '0' and <= '9') k = Math.Max(k, 0) * 10 + (c - '0'); else if (k >= 0) { n.Add(k); k = -1; }
+        bool less = false; char last = ' ';
+        foreach (char c in (words ?? "") + " ")
+        {
+            if (c is >= '0' and <= '9') { if (k < 0) less = last is '-' or '\u2212'; k = Math.Max(k, 0) * 10 + (c - '0'); }
+            else if (k >= 0) { n.Add(less ? -k : k); k = -1; if (c is '-' or '\u2212') { last = ' '; continue; } }      // "12-16": no minus
+            last = c;
+        }
         return n.Count == 0 ? null : (n[0], n.Count > 1 ? n[1] : 0);
     }
+
+    // FM's own number once attributes were taken away: under 1 it asks nothing of a player ("Match -2 / 0", "-1 / 1"). What it should be.
+    // fromNone: there was no attribute before these. null: it is right, or there is nothing to match
+    internal static int? Mended(int need, int of, bool fromNone) => need >= 1 || of < 1 ? null : fromNone ? of : 1;
 
     private static readonly Dictionary<string, string> Names = "Corners|Crossing|Dribbling|Finishing|First Touch|Free Kick Taking=FreeKicks|Free Kicks|Heading|Long Shots|Long Throws|Marking|Passing|Penalty Taking|Tackling|Technique|Aggression|Anticipation|Bravery|Composure|Concentration|Decisions|Determination|Flair|Leadership|Off The Ball=Movement|Positioning|Teamwork|Vision|Work Rate|Acceleration|Agility|Balance|Jumping Reach|Natural Fitness|Pace|Stamina|Strength|Aerial Reach|Command Of Area|Communication|Eccentricity|Handling|Kicking|One On Ones|Punching (Tendency)=TendencyToPunch|Punching=TendencyToPunch|Reflexes|Rushing Out (Tendency)=RushingOut|Rushing Out|Throwing"
         .Split('|').Select(x => x.Split('=')).ToDictionary(x => x[0], x => "Attribute" + (x.Length > 1 ? x[1] : x[0].Replace(" ", "")), StringComparer.OrdinalIgnoreCase);
