@@ -230,8 +230,7 @@ internal static class Fade
             return;
         }
         if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
-        if (panel?.name == TrainingPages.Tool) { try { TrainingPages.ToolOpened(panel); } catch (Exception e) { Out.Line("training: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == TacticLoaded.Window) { try { TrainingPages.FilesOpened(panel); TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
             try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
@@ -507,7 +506,7 @@ internal static class Fade
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
-        if (l == null || !Enabled || Adopt(l)) return;
+        if (l == null || !Enabled || PageKeep.Collects(l) || Adopt(l)) return;
         Early.Enqueue((l, Time.realtimeSinceStartup));
         while (Early.Count > 40) Early.Dequeue();
     }

@@ -66,6 +66,7 @@
     <Compile Include="../Outlier/PageReveal.cs" Link="Plugin/PageReveal.cs" />
     <Compile Include="../Outlier/RowRule.cs" Link="Plugin/RowRule.cs" />
     <Compile Include="../Outlier/PageKeepRule.cs" Link="Plugin/PageKeepRule.cs" />
+    <Compile Include="../Outlier/PageAheadRule.cs" Link="Plugin/PageAheadRule.cs" />
     <Compile Include="../Outlier/Answers.cs" Link="Plugin/Answers.cs" />
     <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
     <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
@@ -167,7 +168,7 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
-    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
+    <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />

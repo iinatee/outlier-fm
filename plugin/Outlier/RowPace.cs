@@ -68,11 +68,14 @@ internal static class RowPace
         foreach (var w in Waits)
         {
             if (w.Ahead) continue;
-            if (w.Page == IntPtr.Zero && Fade.HeldPage(w.List) is { } on) Belongs(w, on);
+            if (w.Page == IntPtr.Zero && Held(w.List) is { } on) Belongs(w, on);
             if (w.Page == page.Pointer) return true;
         }
         return false;
     }
+
+    // The page out of sight this is in: one FM has announced, or one that is made ready beforehand (PageAhead)
+    private static VisualElement Held(VisualElement e) => Fade.HeldPage(e) ?? PageKeep.MakesFor(e);
 
     // As many rows a frame as the page had time for on the last visit
     private static readonly Dictionary<string, int> Known = new();
@@ -101,7 +104,7 @@ internal static class RowPace
             var w = Waits.Count > 0 ? Of(list) : null;
             if (w is { Free: true }) { Done(w, list); return; }
             if (w == null && (Off || MatchMode.Live)) return;
-            bool opening = Fade.HoldsPage || Time.realtimeSinceStartup - _asked < 1f;
+            bool opening = Fade.HoldsPage || PageKeep.Makes || Time.realtimeSinceStartup - _asked < 1f;
             int start = __0._Start_k__BackingField, end = __0._End_k__BackingField;
             var has = list._ActiveView_k__BackingField;
             int from = has._Start_k__BackingField, to = has._End_k__BackingField;
@@ -121,7 +124,7 @@ internal static class RowPace
                 {
                     w = new Wait { List = list, Before = list.m_view, At = Time.realtimeSinceStartup };
                     if (_lists++ == 0) { _from = w.At; _rows = _frames = 0; _long = _first = 0f; _ms = 0; _page = ""; Speed.Begin(RowRule.First); }
-                    if (Fade.HeldPage(list) is { } on) Belongs(w, on);
+                    if (Held(list) is { } on) Belongs(w, on);
                     Waits.Add(w);
                 }
                 w.Made += cut.New;
@@ -172,7 +175,7 @@ internal static class RowPace
     private static bool Takes(VirtualisedList.VirtualisationController by, VirtualisedList list)
     {
         if (list._Truncate_k__BackingField || by.m_tableFocusScrollType == TableFocusScrollType.Pagination) return false;
-        if (Fade.HeldPage(list) == null && list.resolvedStyle.visibility != Visibility.Hidden) return false;
+        if (Held(list) == null && list.resolvedStyle.visibility != Visibility.Hidden) return false;
         return Alone(list);
     }
 
@@ -213,6 +216,7 @@ internal static class RowPace
             {
                 if (w.List.panel == null) { Waits.RemoveAt(i--); continue; }      // its page is gone
                 if (w.List._IsBuildingView_k__BackingField) continue;
+                if (PageKeep.Waits(w.Page)) { w.At += Time.unscaledDeltaTime; continue; }      // made ready beforehand, and somebody has just asked for another
                 if (Off || MatchMode.Live || now - w.At > Longest || w.Idle > 4) w.Free = true;
                 int made = w.Made;
                 if (w.Ahead) { w.Share += w.Step; _left = 0; }

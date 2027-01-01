@@ -91,6 +91,18 @@ The owner on 0.55.0: "Better. The circle framing the player could be slightly la
 - **Preferences > Outlier > Display > Tactics pitch: Player pictures**, Circle (as it comes) or Rectangle. The rectangle is 28.5 wide and stands on the player's box, and only the card's part of the picture is in it, so the face is as large as in the circle. A picture without a card (a cut-out head) gets the same frame on the dark ground. It changes at once on every pitch of Tactics, in a match too (`PitchFrame`, `PitchFrameRule`; `[Display] PitchPictures`). While Circle is chosen the plugin does nothing to the pictures' frames.
 - The ring round an injured player follows the frame, and its own colour is written back once the player is fit or off.
 
+## 1 Jan 2027: Squad and Tactics are made ready before you open them (NOT YET SEEN IN GAME, on trial, off unless switched on)
+
+The owner's test of 0.55.0, of Squad and Tactics: "Slight hitch as previously noted." Plugin only, no new hook.
+
+- **What was left of it.** A page that stays loaded is there at once, but it goes with every Continue and every change, and FM makes the next one. In the log of 0.55.0 Squad was whole after 0.41 to 0.59 s with one frame of 44 to 50 ms, and Tactics after 0.48 to 0.67 s with one of 100 to 106 ms. They can't stay over a Continue: FM doesn't work every open question out again when something has changed, so old figures could stay on them.
+- **Now that work is done at another time.** While the mouse and the keys rest, nothing moves and the game stands, both are made beside the screen, one after the other and a step at a time (`PageAhead`, `PageAheadRule`). From then on each is a page that is kept, with the same rules: it goes as soon as anything could make it wrong.
+- **Which and how often.** Only what was opened by its row in this session and in the last ten days of the game, three times a day at most, not within 12 s of a change, and not while Back leads to today's visit of it. A page that goes twice for what it says itself while it is made is left to FM for the session.
+- **FM hears of it only as it is opened.** Until then it is in none of FM's lists. Its row brings it as a page that FM has just made: the page before it stays until it is whole. Back never does: FM keeps how a page was left under the number of the visit.
+- **What it costs.** About 0.3 s of short frames for each page while you read, one of them as long as before (about 0.1 s for Tactics). With the mouse at rest there is nothing on the screen for it to hold up. A page that is asked for meanwhile goes first. Letting both go at Continue adds up to 0.1 s under Continue's panel.
+- **The switch:** `[Views] PagesAhead = true`, which needs `PagesKept`. Off, everything is as before. After any fault it is off for the session, and FM makes its pages.
+- Log: "pagekeep: #... is ready beforehand", "... was ready beforehand, by its row". Tests: `PageAheadRuleTests`, `PageKeepRuleTests`. The code before it: 7dbe9d4f.
+
 ## 1 Jan 2027: Every list stands where you left it, and Tactics never shows an old line-up (NOT YET SEEN IN GAME)
 
 The owner's test of 0.55.0. Plugin only, no new hook.
@@ -133,6 +145,26 @@ The owner on 0.55.0, with four pictures: "Ain't great. The screens feel really f
 - **Mended**: colour fields were cut at the right (FM's 200 wide round our box of 250) and had a dark edge; the dots between the sections went with their list. Dropped: FM's "Select and change the value in the input box to edit the attribute", on every card of attributes.
 - Only FM shows: how long a page takes with all its sections made at once, what its sections hold, scrolling.
 - Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
+
+## 1 Jan 2027: The Traits tab fills its space: recommended traits, and every trait with one press (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Can we make use of the empty space rather than the horrible actions pop up. I'd like a 'recommended traits' option.", and on the drawing: "Build it as drawn". Plugin only, no new hook.
+
+- **Recommended for the role**: up to four, each with the attributes it lives on. Which they are is Outlier's own reading (`TraitRule`), not FM's: the trait fits the training role in possession, those attributes are no weakness of the player, and it doesn't go against a trait already there. A tooltip says whose reading it is. It goes by the English names of roles and traits; in another language nothing is recommended, the rest works.
+- **Current traits**, each with "Unlearn", and **all traits** in FM's own groups, each with "Train". The one in training says "Learning" or "Unlearning", with "Stop" where FM offers that.
+- "Trait Training" above opens this tab, no menu of FM's. "Actions" stays for rest, reports and the like.
+- **How**: FM's action `PersonTrainingNewPreferredMove` is read with its entries, as FM's menu reads it, and the entry pressed is sent on with `PluginContextActionsModule.HandleActionEvent`. Entries FM has switched off have no button. Where FM gives none at all, FM's own list stands there.
+- Off with `[Views] Training`. Log: "training: traits:". Tests: `TraitTests`. The code before it: ef71096.
+
+## 1 Jan 2027: Training: import, one pop-up on praise, 8.80 apart from 8.00, attributes lit for either role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Nothing actually imports.", "Still two pop ups", "Should be a clearer difference between 8.00 and 8.8+", "The highlighted attributes should be the attributes relevant to the player's selected training role, adjustable between IP/OOP." Plugin only, no new hook.
+
+- **Import Schedule works in the week's menu.** FM's Load puts a schedule file straight among the club's own schedules and says nothing unless it fails. Outlier opened FM's page for a custom schedule first and waited there for a change that never shows. Now FM's window of files opens over the Overview; once it is gone the week's menu comes back, with the new schedule first and marked "New", or "No schedule was added". Files are found in FM's folder "schedules" only, not in "training".
+- **Praise and Criticise** have FM's own hover only. Outlier's is gone.
+- **Training ratings**: the steps start at 6.20, 6.50, 6.90, 7.30, 7.70, 8.00 and 8.80 (the last was 8.00), and the top two differ in lightness as well as colour, in every set of colours. Limits somebody set in Preferences stay; those that were only the old standard become the new.
+- **Lit attributes**: "IP" and "OOP" beside the tabs choose which training role they are lit for. FM is asked with the role out of possession as the `rolemask` as well.
+- Off with `[Views] Training`. Log: "training:". Tests: `TrainingTests`, `RatingsTests`, `PrefPlanTests`. The code before it: d40dc0f.
 
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 

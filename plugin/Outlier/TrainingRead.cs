@@ -10,7 +10,7 @@ namespace Outlier;
 // schedules, the advice for a week, the players, each player's progress, one player's detail, the mentoring groups, the intensities and the coaches. A part is asked for when a page
 // that shows it is open (Want), once more after a Continue, and once more after a press changed it (Again): FM works an answer out once for as long as an ask is open, so a part that
 // has been read is let go, and read anew with new asks. The first time a page fills as FM answers; later the old stands until all of the new is there.
-internal static class TrainingRead
+internal static partial class TrainingRead
 {
     private sealed class Part
     {
@@ -93,6 +93,7 @@ internal static class TrainingRead
             case "men": Men(p); return true;
             case "report": return Report(p, of);
             case "detail": return Detail(p, of);
+            case "traits": return Traits(p, of);
             case "groups": Groups(p); return true;
             case "kin": AllKin(p); return true;
             case "sway": return Sways(p, of);
@@ -359,6 +360,7 @@ internal static class TrainingRead
                 m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue; if (!m.Nation.Is && was.Nation.Is) m.Nation = was.Nation;
                 if (!m.ReportIn && was.ReportIn) { m.Changes = was.Changes; m.Line = was.Line; m.Summary = was.Summary; m.Report = was.Report; m.ReportIn = true; }
                 if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.Tells = was.Tells; m.Trait = was.Trait; m.Traits = was.Traits; m.Foot = was.Foot; m.FootCan = was.FootCan; m.DetailIn = true; }
+                if (!m.OffersIn && was.OffersIn) { m.Offers = was.Offers; m.Drops = was.Drops; m.Stop = was.Stop; m.TraitsAct = was.TraitsAct; m.OffersIn = true; }
             }
             F.Men = men; F.MenIn |= men.Count > 0 || p.More == null && a.AllIn; Mentors();
         };
@@ -410,7 +412,7 @@ internal static class TrainingRead
     private static readonly List<(float At, string Id)> _later = new();
     internal static void Later(float now)
     {
-        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); _watched = null;
+        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); if (In("traits:" + id)) Old.Add("traits:" + id); _watched = null;
     }
     private static bool Before(string which, string s)
     {
@@ -470,6 +472,8 @@ internal static class TrainingRead
 
     // The one looked at on Individual Training
     private static readonly string[] Groups_ = { "Goalkeeping", "TechnicalGoalkeeping", "Technical", "Mental", "Physical", "SetPieces" };
+    private sealed class Role { public TypedValue Value; public string Name = ""; public bool With, Known; }
+    private static int _lit;
     private static bool Detail(Part p, string id)
     {
         if (ManOf(id) is not { Src: TypedValue src }) return false; var a = p.A; a.At = At(); var all = Groups_.Select(g => new TrainAttrs { Name = g switch { "TechnicalGoalkeeping" => "Technical", "SetPieces" => "Set Pieces", _ => g } }).ToArray(); var pros = new List<string>(); var cons = new List<string>(); string words = "", glad = ""; bool keeper = false;
@@ -488,6 +492,19 @@ internal static class TrainingRead
                 }, true, at, 24);
             }
         }
+        // what is lit for the role out of possession: the same lists, asked with that role. FM's progress report offers both kinds of roles in one list (AvailableRolesDropdown), and the one
+        // trained is found there by its name; where it isn't, FM is given the role as the training page holds it
+        var roles = new List<Role>(); TypedValue own = null; string ownName = ""; var lit = new Dictionary<string, int>();
+        a.List(src, "PlayerTraining.AvailableRolesDropdown", rows => { roles.Clear(); foreach (var r in rows) { var x = new Role(); roles.Add(x); a.Ask(r, "PropertyValue", v => x.Value = Fm.Rewrap(v), false); a.Text(r, "PropertyValue.TacticsRoleName", s => x.Name = s, false); a.Ask(r, "PropertyValue.IsInPossession", v => { x.Known = true; x.With = ClubAsk.Yes(v); }, false); } }, false, most: 80);
+        a.Ask(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole", v => { if (v.Get() != null) own = Fm.Rewrap(v); }, false); a.Text(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole.Name", s => ownName = s, false);
+        p.More = () =>
+        {
+            var at0 = roles.Find(r => r.Known && !r.With && r.Value != null && r.Name != "" && string.Equals(r.Name, ownName, StringComparison.OrdinalIgnoreCase)); var role = at0?.Value ?? own;
+            if (_lit++ < 6) Out.Line($"training: the role out of possession: {(at0 != null ? "found among" : own != null ? "as the page holds it, not among" : "none, with")} {roles.Count} roles, {roles.Count(r => r.Known && !r.With)} of them without the ball");
+            if (role == null) return false; var at = At(("rolemask", role)); var groups = Groups_.Where((g, i) => all[i].All.Count > 0).ToList(); if (groups.Count == 0) return false;
+            foreach (var g in groups) a.List(src, "Attributes" + g, rows => { foreach (var r in rows) { string n = ""; int mark = -1; void Set() { if (n != "" && mark >= 0) lit[n] = mark; } a.Text(r, "AttributeTypeInfo.Name", s => { n = s; Set(); }, false, at); a.Num(r, "AttributeTypeInfo.AttributeHighlightCategory", v => { mark = v is >= 0 and <= 5 ? (int)v : 0; Set(); }, false, at); } }, false, at, 24);
+            return true;
+        };
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() != null) Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
         var traits = new List<string>(); string trait = ""; double no = double.NaN; bool foot = false, can = true; const string pt = "PlayerTraining.";
@@ -495,9 +512,10 @@ internal static class TrainingRead
         a.List(src, "PlayerTraits", rows => { traits.Clear(); foreach (var r in rows) a.Text(r, "Text", s => { if (s != "" && !traits.Contains(s)) traits.Add(s); }, false); }, false, most: 24);
         p.Put = () =>
         {
-            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = no < 0 ? "" : trait; m.Traits = traits; m.Foot = foot; m.FootCan = can;
+            if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = Taught(id, no < 0 ? "" : trait); m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
-            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words;
+            foreach (var x in use.SelectMany(g => g.All)) x.Oop = lit.GetValueOrDefault(x.Name);
+            m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words; if (m.OffersIn) TraitRule.Suggest(m.Offers, m);
         };
         return true;
     }
