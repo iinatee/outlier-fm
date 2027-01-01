@@ -8,6 +8,10 @@ namespace Outlier;
 // change and to take it back, and what is said about a player's focus. The figures are all FM's
 internal static class TrainingRule
 {
+    // A role's name where even small letters leave it no room: the position in FM's own letters ("Splitting Outlet AM"), the whole of it under the mouse
+    private static readonly (string, string)[] Letters = { ("Attacking Midfielder", "AM"), ("Defensive Midfielder", "DM"), ("Central Midfielder", "CM"), ("Wide Midfielder", "WM"), ("Centre Forward", "CF"), ("Centre-Back", "CB"), ("Wing-Back", "WB"), ("Full-Back", "FB"), ("Goalkeeper", "GK") };
+    internal static string Shorter(string role) { foreach (var (s, l) in Letters) if (role.Length > s.Length && role.EndsWith(s, StringComparison.Ordinal)) return role.Substring(0, role.Length - s.Length) + l; return role; }
+
     // ---- the names of schedules -----------------------------------------------------------------------------------------------------------------------------------------
 
     // FM names a schedule with its group before it ("Tactical Focus - In Possession"): where the group stands beside it, once is enough

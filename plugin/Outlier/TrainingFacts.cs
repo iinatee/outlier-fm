@@ -73,7 +73,8 @@ internal sealed class TrainMan
 }
 internal sealed class TrainChange { public string Name = ""; public double Value = double.NaN, Level = double.NaN; public bool Up; }
 internal sealed class TrainAttrs { public string Name = ""; public List<TrainAttr> All = new(); }
-internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; }
+// Mark: what it is for the role trained for, FM's own number (AttributeHighlightType): 1 and 4 preferable, 2 and 5 key, 3 trained by the focus
+internal sealed class TrainAttr { public string Name = ""; public double Value = double.NaN, Move; public int Mark; public bool Key => Mark is 2 or 5; public bool Prefers => Mark is 1 or 4; }
 
 internal sealed class TrainGroup
 {

@@ -13,6 +13,8 @@ internal static class ColumnStore
     private static string FilePath => Path.Combine(Paths.ConfigPath, "outlier-columns.txt");
     // every list there is: a line of another stays in the file as it is
     private static readonly string[] Lists = { TrainingPeople.OfIndividual.Id, TrainingPeople.OfDevelopment.Id, TargetsPlan.OfTargets.Id, ScoutingPlan.OfReports.Id, TrainingPeople.OfIntensity.Id, DataCols.OfData.Id };
+    // In a file written since Individual Training comes with the OOP role in the place of Intensity (after 0.54.0): what it says of the two was chosen knowing that
+    private const string Since = "# 2";
     private static ColumnBook _book; private static int _notes; private static void Note(string s) { if (_notes++ < 12) Out.Line("columns: " + s); }
 
     internal static ColumnBook Book
@@ -21,12 +23,12 @@ internal static class ColumnStore
         {
             if (_book != null) return _book; string s = "";
             try { if (File.Exists(FilePath)) s = File.ReadAllText(FilePath); } catch (Exception e) { Note("the choice could not be read: " + Hover.FirstLine(e.Message)); }
-            _book = ColumnBook.Read(s, Lists); if (s != "") Note("kept from before: " + string.Join("; ", _book.Write().Split('\n').Where(l => l != "").Select(l => l.Split('|') is var p ? $"{p[0]} {p[1].Split(',').Length} columns" : ""))); return _book;
+            _book = ColumnBook.Read(s, Lists); if (s != "" && !s.Contains(Since)) _book.Swap(TrainingPeople.OfIndividual, "intensity", "oop"); if (s != "") Note("kept from before: " + string.Join("; ", _book.Write().Split('\n').Where(l => l != "").Select(l => l.Split('|') is var p ? $"{p[0]} {p[1].Split(',').Length} columns" : ""))); return _book;
         }
     }
     internal static void Save(ColList l)
     {
-        try { File.WriteAllText(FilePath + ".new", Book.Write()); File.Move(FilePath + ".new", FilePath, true); Note($"{l.Id}: {string.Join(", ", Book.Shown(l).Select(c => c.Key))}{(Book.Alone(l) ? ", the panel put away" : "")}"); }
+        try { File.WriteAllText(FilePath + ".new", Since + "\n" + Book.Write()); File.Move(FilePath + ".new", FilePath, true); Note($"{l.Id}: {string.Join(", ", Book.Shown(l).Select(c => c.Key))}{(Book.Alone(l) ? ", the panel put away" : "")}"); }
         catch (Exception e) { Note("the choice could not be kept: " + Hover.FirstLine(e.Message)); }
     }
 }

@@ -195,7 +195,7 @@ internal static class TrainingPages
             if (_away == s && !s.Stage.Away && seen) { _away = null; TrainingWrite.Reread(s == Mentoring ? "groups" : "month:" + TrainingRead.ShownMonth, 0f); }      // back from FM's own page
         }
         if (s.Stage.Away || FmButton.Going(now) || !s.Seen) return; if (s == Individual) For();
-        int stamp = HashCode.Combine(TrainingRead.Version, Cols.Version, _change, TrainingWrite.Undos, TrainingWrite.Sending, TrainingWrite.Said, Scale.Version); if (!s.Shown && Awaits(s, now - s.At)) return;
+        int stamp = HashCode.Combine(TrainingRead.Version, Cols.Version, _change, TrainingWrite.Undos, TrainingWrite.Sending, TrainingWrite.Said, Scale.Version, Display.Version); if (!s.Shown && Awaits(s, now - s.At)) return;
         bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
         if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy && !Cols.Busy || now - s.DrawnAt > 0.25f))
         {

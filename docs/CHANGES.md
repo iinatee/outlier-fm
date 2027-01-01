@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Individual Training: the row lights up, attributes as on the pop-up, OOP Role (NOT YET SEEN IN GAME)
+
+The owner's notes on 0.54.0: "Clicking the praise/criticise icon on the individual training screen should highlight the row", "Individual training screen attributes should use the same display as the player pop-up", "Change the intensity column to OOP Role, and resize accordingly". Plugin only, no new hook.
+
+- **Praise and criticise choose the row they stand in**, as a press on the row does: it is highlighted and the player's details come at the right. FM's button keeps the press to itself, so the row never heard of it; the page is told on the press's way down to FM's button (`FmAct.Along`).
+- **Attributes as on the player pop-up:** Technical and Set Pieces, Mental, Physical (a goalkeeper's: Goalkeeping, Mental, Physical and Technical) with thin lines, every other row darker, and what is key or preferable for the role lit with an edge at the left. FM says which those are (`AttributeTypeInfo.AttributeHighlightCategory`), for the In Possession role trained for; the pop-up goes by the best role. Number or box as chosen in Preferences. What the focus trains has a small dot now, as the lit rows mean the role; the arrows stay. The marks are explained beside the tabs.
+- **OOP Role stands in the place of Intensity**, with FM's own list to choose from. It is wider, and a name that still has no room says its position in letters ("Splitting Outlet AM", our short form, the whole name under the mouse). Intensity can be added by a right click and is still at the right. A choice of columns made in 0.54.0 gets OOP Role in the place of Intensity once (`outlier-columns.txt`, "# 2").
+- Tests: `TrainingTests`, `ColumnTests`. The code before it: c90e6ec.
+
 ## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
 
 The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.

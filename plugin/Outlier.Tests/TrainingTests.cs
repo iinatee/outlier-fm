@@ -262,7 +262,7 @@ public class TrainingTests
             {
                 var all = All(list.Row(i)).ToList(); var m = TrainingPeople.Men(f, new TrainLook())[i]; var parts = m.Position.Split(", ");
                 Assert.Equal(m.Nation.Is ? 1 : 0, all.Count(b => b.Badge == m.Nation)); at.Add(all.Single(b => b.Link == m.P).X);
-                var said = all.Where(b => b.Text != null && parts.Any(p => b.Text.Contains(p))).ToList(); Assert.InRange(said.Count, 1, 2); Assert.All(said, b => Assert.Equal(13, b.Size)); Assert.Equal(m.Position, string.Join(" ", said.Select(b => b.Text)));
+                var said = all.Where(b => b.Text != null && m.Position.Contains(b.Text) && parts.Any(p => b.Text.Contains(p))).ToList(); Assert.InRange(said.Count, 1, 2); Assert.All(said, b => Assert.Equal(13, b.Size)); Assert.Equal(m.Position, string.Join(" ", said.Select(b => b.Text)));
             }
             Assert.Single(at);      // the names stay in one line, with or without a flag
         }
@@ -290,6 +290,39 @@ public class TrainingTests
         Assert.Contains("PlaceBehind(_shown[above].El)", Source("ClubView.cs"));
     }
 
+    // The owner, on 0.54.0: "Clicking the praise/criticise icon on the individual training screen should highlight the row"
+    [Fact]
+    public void Praising_or_criticising_in_a_row_chooses_the_row()
+    {
+        var f = Trainings.Facts(); foreach (var m in f.Men) m.Src = new object(); var page = TrainingPeople.Individual(f, new TrainLook { Man = f.Men[6].Id }, 2030, 867); Assert.Equal("man:" + f.Men[6].Id, page.Pick); var list = All(page).First(b => b.Rows == f.Men.Count);
+        for (int i = 0; i < list.Rows; i++) { var r = list.Row(i); var acts = All(r).Where(b => b.Act?.Id is TrainingPlan.Act.Praise or TrainingPlan.Act.Warn).ToList(); Assert.Equal(2, acts.Count); Assert.All(acts, a => Assert.Equal(r.Pick, a.Act.Along)); }
+        Assert.Contains("_do?.Invoke(_act.Along)", Source("FmButton.cs"));
+    }
+
+    // "Individual training screen attributes should use the same display as the player pop-up"
+    [Theory]
+    [InlineData(2061, 889)] [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void Attributes_stand_as_on_the_player_pop_up(float w, float h)
+    {
+        var f = Trainings.Facts(); foreach (int i in new[] { 1, 7 }) foreach (bool box in new[] { false, true })
+        {
+            try
+            {
+                Display.Numbers.Choose(box ? "box" : "number"); var m = f.Men[i]; var one = TrainingPeople.Individual(f, new TrainLook { Man = m.Id }, w, h).Kids.Single(k => k.Key == "one"); Bx Head(string s) => one.Kids.Single(k => k.Text == s);
+                foreach (var g in m.Attrs) { float y = -1, x = Head(g.Name.ToUpperInvariant()).X; foreach (var a in g.All) { var r = one.Kids.Single(k => k.X == x && k.Y > Head(g.Name.ToUpperInvariant()).Y && k.Kids?.Exists(q => q.Text == a.Name) == true); Assert.True(r.Y > y && r.Y + r.H <= h - 24); y = r.Y; Assert.Equal(a.Key || a.Prefers, r.Kids[0].X == 0 && r.Kids[0].Fill != null && r.Kids[0].W <= 3); Assert.Contains(All(r), q => q.Text == a.Value.ToString("0")); } }
+                Assert.True(Head("MENTAL").X > Head(i == 1 ? "GOALKEEPING" : "TECHNICAL").X && Head("PHYSICAL").X > Head("MENTAL").X); if (i == 1) Assert.Equal(Head("PHYSICAL").X, Head("TECHNICAL").X); else Assert.Equal(Head("TECHNICAL").X, Head("SET PIECES").X);
+            }
+            finally { Display.Numbers.Choose("number"); }
+        }
+    }
+
+    [Fact]
+    public void A_long_role_is_whole_in_its_field_or_said_with_FMs_letters()
+    {
+        Assert.Equal("Splitting Outlet AM", TrainingRule.Shorter("Splitting Outlet Attacking Midfielder")); Assert.Equal("Centre-Back", TrainingRule.Shorter("Centre-Back")); Assert.Equal("Winger", TrainingRule.Shorter("Winger"));
+        foreach (float w in new[] { 1980f, 2030f }) { var f = Trainings.Facts(); Assert.DoesNotContain(All(All(TrainingPeople.Individual(f, new TrainLook(), w, 800)).First(b => b.Rows == f.Men.Count)), b => b.Text?.EndsWith("\u2026") == true); }
+    }
+
     // Picking a focus in a row did nothing: the press on the row asked for the player's details, and with those in FM's open drop-down was made again
     [Fact]
     public void A_players_details_dont_make_his_row_again()
@@ -299,10 +332,11 @@ public class TrainingTests
         m.Focus = "Another focus"; Assert.NotEqual(was, Rows());
     }
 
+    private static TrainLook With(string column) { var l = new TrainLook(); l.Cols.Turn(TrainingPeople.OfIndividual, "oop"); l.Cols.Turn(TrainingPeople.OfIndividual, column); return l; }
     [Fact]
     public void FMs_words_for_an_intensity_are_whole_in_the_rows()
     {
-        var words = All(TrainingPeople.Individual(Trainings.Facts(), new TrainLook(), 2030, 867)).Select(b => b.Text).ToHashSet(); foreach (string s in new[] { "Normal Intensity", "Double Intensity", "Automatic" }) Assert.Contains(s, words);
+        var words = All(TrainingPeople.Individual(Trainings.Facts(), With("intensity"), 2030, 867)).Select(b => b.Text).ToHashSet(); foreach (string s in new[] { "Normal Intensity", "Double Intensity", "Automatic" }) Assert.Contains(s, words);
     }
 
     // The names of a player's own choices never came in FM: his intensity stood there as words that couldn't be pressed

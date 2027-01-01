@@ -131,6 +131,12 @@ internal sealed class ColumnBook
     public void Reset(ColList l) { if (_all.Remove(l.Id)) Version++; }
     public void Side(ColList l) { if (!_all.TryGetValue(l.Id, out var c)) _all[l.Id] = c = new(); c.Alone = !c.Alone; if (c.Keys == null && !c.Alone) _all.Remove(l.Id); Version++; }
 
+    // A list now comes with another column in the place of one: a choice from before gets it there too. One that has both, or not the old one, stays
+    public void Swap(ColList l, string old, string now)
+    {
+        if (!_all.TryGetValue(l.Id, out var c) || c.Keys == null || l.Of(now) == null || c.Keys.Contains(now)) return; int i = c.Keys.IndexOf(old); if (i < 0) return; var k = new List<string>(c.Keys) { [i] = now }; Set(l, k);
+    }
+
     // "individual|name,position,rating" and "|alone" after it; the keys left out where only the panel is put away
     public string Write() => string.Concat(_all.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "|" + string.Join(",", p.Value.Keys ?? new()) + (p.Value.Alone ? "|alone" : "") + "\n").Concat(_else.Select(s => s + "\n")));
     public static ColumnBook Read(string text, IEnumerable<string> lists)
