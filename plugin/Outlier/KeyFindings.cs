@@ -309,7 +309,7 @@ internal static class KeyFindings
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
             if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
             if (_ranks == false && !_waitOver && (CanRank || now - _waitFrom > WaitCap)) { _next = 0f; if (CanRank) _ranks = null; else _waitOver = true; }   // what a panel waited for is there, or won't be
-            if (now < _next) return;
+            if (now < _next || now < _holdTill) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
             Squad.Relens();
@@ -934,7 +934,8 @@ internal static class KeyFindings
         // 0.7.78 (code sweep 18 Dec): the first step runs on the next frame (Tick), not in the frame that read FM's tiles
     }
 
-    private static int _stepNo, _slowSteps;
+    private static int _stepNo, _slowSteps, _failed;
+    private static float _holdTill;
 
     private static void RunSteps()
     {
@@ -952,7 +953,7 @@ internal static class KeyFindings
                 _next2?.RemoveFromHierarchy();
                 _next2 = null;
                 try { if (_content != null) _content.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }   // what was built shows
-                _sig = null;   // try again at the next look
+                _sig = null; _failed = Math.Min(_failed + 1, 6); _holdTill = Time.realtimeSinceStartup + (1 << _failed);   // again after 2 seconds, then 4, up to a minute: 0.57.0 tried 53 times
                 return;
             }
             // 0.10.7: the 0.10.3 run had one step of 39 ms whose cause its log can't tell
@@ -1178,7 +1179,7 @@ internal static class KeyFindings
             content.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.Reveal(content, 0.15f, 0f);
         }
-        SwapPin();
+        SwapPin(); _failed = 0;
         if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
         // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (the build that answered it)
         string after = "";

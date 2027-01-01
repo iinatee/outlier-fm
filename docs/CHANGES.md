@@ -7,7 +7,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 The owner on 0.57.0: "I now can't scroll to squad data". Plugin only, no new hook.
 
 - The row with the chosen player's name, new in 0.57.0, was given to the page without a name of its own, and a page's tiles are known by their names: the build stopped there, 53 times, and nothing came under the heading.
-- **One missing value no longer empties a section.** A tile without a name is called by its place, on every Outlier page (`Bx.Called`, `ClubView.Show`). The squad by area, the leaders and the squad's table each keep a fault to themselves (`KeyFindings.Whole`): without the analysis by area the key figures stand there. A player whose figures can't be rated is listed without them.
+- **One missing value no longer empties a section.** A tile without a name is called by its place, on every Outlier page (`Bx.Called`, `ClubView.Show`). The squad by area, the leaders and the squad's table each keep a fault to themselves (`KeyFindings.Whole`): without the analysis by area the key figures stand there. A player whose figures can't be rated is listed without them. A build that failed is tried again after 2 seconds, then 4, up to a minute.
 - The log says where a fault was. Tests: `LastMatchMenTests.EveryTileHasItsOwnName`. The code before it: 774ad63.
 
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)

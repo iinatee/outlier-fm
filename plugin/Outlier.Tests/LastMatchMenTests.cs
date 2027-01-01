@@ -82,6 +82,7 @@ public class LastMatchMenTests
         var f = SquadAreas.Facts(); var him = SquadAreaPlan.Chosen(f);
         foreach (var page in new[] { SquadAreaPlan.Table(f, 1300), SquadAreaPlan.Man(f, him, 500), SquadAreaPlan.Man(f, null, 500), new Bx().With(SquadAreaPlan.Heads(1300)), new Bx().With(SquadAreaPlan.ManBar(him, 500)), new Bx().With(SquadAreaPlan.ManBar(null, 500)) })
         { Assert.DoesNotContain(page.Kids, b => b.Key == null); Assert.Equal(page.Kids.Count, page.Kids.Select(b => b.Key).Distinct().Count()); }
+        foreach (var (name, page) in MatchMen.Pages()) { Assert.DoesNotContain(page.Kids, b => b.Key == null); Assert.True(page.Kids.Count == page.Kids.Select(b => b.Key).Distinct().Count(), name); }
         var bare = new Bx().With(new Bx()).With(new Bx { Key = "a" }).With(new Bx()); Assert.Equal(2, bare.Called()); Assert.Equal(3, bare.Kids.Select(b => b.Key).Distinct().Count()); Assert.Equal(0, bare.Called());
         string cs = System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "plugin", "Outlier", "SquadArea.cs")); Assert.DoesNotContain("Show(SquadAreaPlan.ManBar", cs); Assert.DoesNotContain("Show(SquadAreaPlan.Heads", cs);
     }
