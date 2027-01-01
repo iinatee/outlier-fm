@@ -8,6 +8,7 @@ namespace Outlier.Tests;
 
 // Find Players: what a press does, and that everything that can be pressed on the page is known to it. How the boxes lie is checked with
 // the other recruitment pages (RecruitPagesTests).
+[Collection("the scale")]      // compares colours of the chosen set, which ScaleTests changes
 public class FindPlanTests
 {
     private static IEnumerable<Bx> Deep(Bx b) { yield return b; foreach (var k in b.Every()) foreach (var q in Deep(k)) yield return q; }
