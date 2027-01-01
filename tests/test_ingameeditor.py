@@ -12,6 +12,7 @@ SRC = open(os.path.join(ROOT, 'builder', 'ingameeditor.py'), encoding='utf-8').r
 USS = open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'ingameeditor.uss'), encoding='utf-8').read()
 MAIN = open(os.path.join(ROOT, 'skin', 'outlier', 'main.uss'), encoding='utf-8').read()
 ALL = ''.join(open(os.path.join(at, f), encoding='utf-8').read() for at, _, files in os.walk(os.path.join(ROOT, 'skin', 'outlier')) for f in files if f.endswith('.uss'))
+PAGE = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditorPage.cs'), encoding='utf-8').read()
 RULES = re.sub(r'/\*.*?\*/', '', USS, flags=re.S)
 
 
@@ -19,7 +20,7 @@ class Ctx:
     def __init__(self, aspect): self.aspect = aspect
 
 
-OURS = (E.PAGE, E.SECTION, E.CARD, E.PART)
+OURS = (E.CARD, E.PART)
 
 
 def mine(): return [f for _, n, f in engine.PATCHES if n.startswith('In-game editor:')]
@@ -27,8 +28,8 @@ def mine(): return [f for _, n, f in engine.PATCHES if n.startswith('In-game edi
 
 def test_each_template_has_one_patch_and_numbers_of_its_own():
     names = [f.template for f in mine()]; starts = [f.__defaults__[-1] for f in mine()]
-    assert len(names) == len(set(names)) == 40 and all(n.startswith('IGE') or n in OURS for n in names)
-    assert len(set(starts)) == 40 and max(starts) < 1832000000
+    assert len(names) == len(set(names)) == 38 and all(n.startswith('IGE') or n in OURS for n in names)
+    assert len(set(starts)) == 38 and max(starts) < 1832000000
 
 
 def test_switched_off_the_editor_stays_fms():
@@ -46,11 +47,9 @@ def test_cards_fill_a_line_and_no_more():
         assert 0 <= z.line - (3 * (z.field + edge) + 2 * E.GAP) < 3 and near(3 * z.field + 2 * z.gap + edge, z.line), aspect
         assert 2 <= z.line - ((z.many + 2) * z.column + (z.many - 1) * z.between + 3 * edge + 2 * E.GAP) <= 12, aspect      # one that fits to the last unit goes on in a second line in FM
         assert z.field - z.box >= 200 and z.column >= 215, aspect                        # a field's name beside its box, an attribute's beside its number
-        assert 54 <= z.gap <= 55 and 'margin-right: -54px' in RULES and f'.olr-ige-kits .olr-ige-field {{ margin-right: {54 - E.SPARE:.0f}px; }}' in RULES, aspect      # the sheet has one number for both shapes
+        assert 54 <= z.gap <= 55 and 'margin-right: -54px' in RULES and f'.olr-ige-wide .olr-ige-field {{ margin-right: {54 - E.SPARE:.0f}px; }}' in RULES, aspect      # the sheet has one number for both shapes
         sheet = variants.skin(os.path.join(ROOT, 'skin', 'outlier'), aspect)['styles/ingameeditor.uss'].decode()
         assert re.search(r'\.olr-ige-long \.olr-ige-fields\.olr-ige-fields \{[^}]*width: (\d+)px', sheet)[1] == f'{z.column:.0f}', aspect
-    z = E.sizes(Ctx('21:9')); small = float(re.search(r'\.olr-ige-four \.olr-ige-slim \{\s*width: (\d+)px', RULES)[1])
-    assert 4 * (small + 2 * (z.pad + E.EDGE)) + 3 * E.GAP <= z.line
 
 
 def test_a_number_and_a_date_have_room_in_their_box():
@@ -59,9 +58,9 @@ def test_a_number_and_a_date_have_room_in_their_box():
 
 
 def test_the_new_templates_are_ours_and_come_before_what_they_copy_is_changed():
-    """a page of cards is made from FM's page of one section: afterwards that one is the kits'"""
+    """a card is made from FM's record, before that one becomes what is in it"""
     order = [f.template for f in mine()]
-    for ours, fm in ((E.PAGE, 'IGEEditSectionsTabs'), (E.SECTION, 'IGERecordField'), (E.CARD, 'IGERecordField'), (E.PART, 'IGERecordField')): assert order.index(ours) < order.index(fm) and f"over='{fm}'" in SRC
+    for ours, fm in ((E.CARD, 'IGERecordField'), (E.PART, 'IGERecordField')): assert order.index(ours) < order.index(fm) and f"over='{fm}'" in SRC
     at = os.path.join(ROOT, 'builder')
     for name in OURS:
         assert not [f for f in os.listdir(at) if f.endswith('.py') and f != 'ingameeditor.py' and f"'{name}'" in open(os.path.join(at, f), encoding='utf-8').read()], name
@@ -81,7 +80,7 @@ def test_what_ends_a_contract_stands_apart_and_nothing_is_sent_by_us():
 
 def test_the_sheet_is_in_the_skin_and_its_classes_are_given():
     assert MAIN.count('styles/ingameeditor.uss') == 1 and ':hover' not in RULES
-    for c in set(re.findall(r'\.(olr-ige-[a-z]+)', RULES)): assert f"'{c}'" in SRC, c
+    for c in set(re.findall(r'\.(olr-ige-[a-z]+)', RULES)): assert f"'{c}'" in SRC or f'"{c}"' in PAGE, c
 
 
 def test_every_colour_of_the_sheet_exists():
@@ -104,3 +103,11 @@ def test_no_list_is_left_to_fms_own_direction():
     assert E.DOWN == dict(flex_direction='column', flex_wrap='nowrap', align_items='stretch') and "**DOWN, **style}" in SRC
     for call in re.findall(r"dress\(p, _list\(.*", SRC) + re.findall(r"return leave\(p, dress\(p, r, \['olr-ige-cards.*", SRC): assert 'flex_direction=' in call and 'flex_wrap=' in call, call
     for name in ('fields', 'columns'): assert re.search(rf'(?m)^\.olr-ige-{name}\.olr-ige-{name} \{{\s*flex-direction: column;\s*flex-wrap: nowrap;', RULES), name      # these two say it in the sheet
+
+
+def test_the_panel_finds_its_places_and_fms_tabs_stay_without_it():
+    """EditorPage looks for these by name. Until it has drawn the panel (and with it switched off) the box takes no room and FM's tabs are there"""
+    for name in ('OlrEditorPanel', 'OlrEditorTabs', 'OlrKitStyle'): assert f"'{name}'" in SRC and f'"{name}"' in PAGE, name
+    for n in range(1, E.BESIDE + 1): assert 'olrbeside' in SRC and '"olrbeside"' in PAGE
+    plan = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditorPlan.cs'), encoding='utf-8').read(); assert f'Together = {E.BESIDE + 1};' in plan
+    hidden = [r for r in re.findall(r'([^{}]+)\{([^}]*)\}', RULES) if re.search(r'olr-ige-row\b', r[0])]; assert hidden and all('.olr-ige-led' in sel for sel, body in hidden if 'display: none' in body)

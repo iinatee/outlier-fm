@@ -1,5 +1,6 @@
 /* The in-game editor (ingameeditor.py). Sizes, frames and columns are in the templates: here is only what FM decides while it runs
-   (the open tab, what its buttons draw themselves, how many fields a record has), and where a list in the kits differs from one on a card. */
+   (the open tab, what its buttons draw themselves, how many fields a record has), what changes once the
+   panel is there (olr-ige-led, EditorPage), and where a kit differs. */
 
 /* Tabs: words with a line under the open one. FM's own look of these has three classes, so this has four */
 .olr-ige-tabs .buttongroup__button.buttongroup__button.buttongroup__button {
@@ -26,28 +27,27 @@
 .olr-ige-tabs .buttongroup__button--active .sitext.sitext.sitext.sitext,
 .olr-ige-tabs .tab-button-segmented-selected .sitext.sitext.sitext.sitext { color: var(--olr-text); }
 
-/* The cards: as much wider than their line as there is between two, and a little so that three of them always fit. Where they share what a line
-   has left they end with it */
-.olr-ige-cards { margin-right: -16px; }
-.olr-ige-small { margin-right: -8px; }
+/* FM's tabs are there until the panel is */
+.olr-ige-led .olr-ige-row { display: none; }
 
-/* A record's fields: under each other. With more than a few, and in the chosen part of a kit, beside each other. FM's own class has the rows of
+/* The cards: as much wider than their line as there is between two, and a little so that three of them always fit. They share what it has left */
+.olr-ige-cards { margin-right: -16px; }
+
+/* A record's fields: under each other. With more than a few, beside each other. FM's own class has the rows of
    such a list beside each other, so one that doesn't say how they stand is wrong */
 .olr-ige-fields.olr-ige-fields {
     flex-direction: column;
     flex-wrap: nowrap;
 }
 
-.olr-ige-wide .olr-ige-fields.olr-ige-fields,
-.olr-ige-kits .olr-ige-fields.olr-ige-fields {
+.olr-ige-wide .olr-ige-fields.olr-ige-fields {
     flex-direction: row;
     flex-wrap: wrap;
     margin-right: -54px;
 }
 
 .olr-ige-field { min-height: 42px; }
-.olr-ige-wide .olr-ige-field,
-.olr-ige-kits .olr-ige-field { margin-right: 52px; }
+.olr-ige-wide .olr-ige-field { margin-right: 52px; }
 .olr-ige-number { width: 84px; }
 
 /* A part of a card is one column, however many fields it has */
@@ -59,8 +59,8 @@
 
 .olr-ige-parts .olr-ige-wide .olr-ige-field { margin-right: 0; }
 
-/* A page of attributes: groups beside each other, which share what the card has left (21:9); four lists in a line under them (21:9); and the many roles
-   of a staff member as one more column of figures */
+/* A page of attributes: groups beside each other, which share what the card has left (21:9), and the many roles of a staff member as one more
+   column of figures */
 .olr-ige-columns.olr-ige-columns {
     flex-direction: column;
     flex-wrap: nowrap;
@@ -76,28 +76,23 @@
 .olr-ige-beside .olr-ige-columns > .wrapped-object-list-item.wrapped-object-list-item.wrapped-object-list-item { flex-grow: 1; }
 
 .olr-ige-beside .olr-ige-column { margin-right: 24px; }
-.olr-ige-small > .wrapped-object-list-item.wrapped-object-list-item.wrapped-object-list-item { flex-grow: 1; }
 
-.olr-ige-four .olr-ige-picked,
-.olr-ige-four .olr-ige-slim { width: 370px; }
-
-.olr-ige-small .olr-ige-long .olr-ige-fields.olr-ige-fields {
+.olr-ige-slot .olr-ige-long .olr-ige-fields.olr-ige-fields {
     flex-direction: column;
     flex-wrap: nowrap;
     width: 243px;
     margin-right: 0;
 }
 
-.olr-ige-small .olr-ige-long .olr-ige-field {
+.olr-ige-slot .olr-ige-long .olr-ige-field {
     min-height: 30px;
     margin-right: 0;
 }
 
-.olr-ige-small .olr-ige-long .olr-ige-number { width: 42px; }
-.olr-ige-small .olr-ige-long .olr-ige-hint { display: none; }
+.olr-ige-slot .olr-ige-long .olr-ige-number { width: 42px; }
+.olr-ige-slot .olr-ige-long .olr-ige-hint { display: none; }
 
-/* A list on a card: no circle before a line, the chosen one lit, some five lines before it scrolls */
-.olr-ige-rows { max-height: 182px; }
+/* A list: no circle before a line, the chosen one lit; its lines at the left, the fields of the chosen one at the right */
 .olr-ige-rows .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input { display: none; }
 
 .olr-ige-rows .ige-list-row.ige-list-row.ige-list-row {
@@ -106,36 +101,84 @@
 }
 
 .olr-ige-rows .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active { background-color: var(--olr-action); }
-.olr-ige-chosen { display: none; }
-.olr-ige-picked { min-height: 232px; }
-.olr-ige-parts .olr-ige-picked { min-height: 130px; }
+.olr-ige-body { flex-direction: row; }
+.olr-ige-rows { max-height: 540px; }
 
-/* The parts of a kit: the list at the left, the chosen one's name and fields at its right, Add and Clear in the line of the kits */
-.olr-ige-kits .olr-ige-picked { flex-direction: row; }
-
-.olr-ige-kits .olr-ige-named {
-    position: absolute;
-    top: -50px;
-    right: 0;
-}
-
-.olr-ige-kits .olr-ige-name { display: none; }
-.olr-ige-kits .olr-ige-chosen { display: flex; }
-.olr-ige-kits .olr-ige-rows { max-height: none; }
-.olr-ige-kits .olr-ige-rows .ige-list-row.ige-list-row.ige-list-row { height: 96px; }
-
-.olr-ige-kits .olr-ige-left {
-    width: 28%;
+.olr-ige-left {
+    width: 50%;
     flex-grow: 0;
     flex-shrink: 0;
 }
 
-.olr-ige-kits .olr-ige-right {
+.olr-ige-right {
     margin-left: 24px;
     padding-left: 24px;
     border-left-width: 1px;
     border-color: var(--olr-border);
     flex-grow: 1;
+}
+
+.olr-ige-right .olr-ige-field { min-width: 100%; }
+
+/* Lists beside each other, without the panel: the fields under the lines */
+.olr-ige-parts .olr-ige-body { flex-direction: column; }
+.olr-ige-parts .olr-ige-left { width: 100%; }
+.olr-ige-parts .olr-ige-rows { max-height: 182px; }
+.olr-ige-parts .olr-ige-chosen { display: none; }
+
+.olr-ige-parts .olr-ige-right {
+    margin-left: 0;
+    padding-left: 0;
+    border-left-width: 0;
+}
+
+/* The chosen part of a kit: the panel has the others, so its line is all of the list that shows, as the part's name with what can be done to it */
+.olr-ige-kits .olr-ige-left { width: 26%; }
+.olr-ige-kits .olr-ige-led .olr-ige-body { flex-direction: column; }
+.olr-ige-kits .olr-ige-led .olr-ige-left { width: 100%; }
+.olr-ige-kits .olr-ige-led .olr-ige-chosen { display: none; }
+.olr-ige-kits .olr-ige-led .olr-ige-rows .ige-list-row.ige-list-row.ige-list-row { display: none; }
+
+.olr-ige-kits .olr-ige-led .olr-ige-rows .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active {
+    display: flex;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-ige-kits .olr-ige-led .olr-ige-right {
+    margin-left: 0;
+    padding-left: 0;
+    border-left-width: 0;
+}
+
+/* Its style: a line of its own, and with the panel at the left of the fields (EditorPage says how high) */
+.olr-ige-style {
+    flex-direction: row;
+    width: 100%;
+    height: 260px;
+}
+
+.olr-ige-says { margin-left: 30px; }
+
+.olr-ige-led.olr-ige-pictured .olr-ige-right .olr-ige-fields.olr-ige-fields {
+    margin-left: 544px;
+    min-height: 430px;
+}
+
+.olr-ige-pictured .olr-ige-style {
+    position: absolute;
+    left: -544px;
+    top: 0;
+    width: 520px;
+    height: 420px;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.olr-ige-pictured .olr-ige-says {
+    margin-left: 0;
+    margin-top: 18px;
+    align-items: center;
+    flex-grow: 0;
 }
 
 /* A quick action that opens a list: FM's field in it, as high as the buttons beside it */
