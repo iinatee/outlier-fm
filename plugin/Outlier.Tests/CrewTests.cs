@@ -111,6 +111,35 @@ public class CrewTests
         var w = Words(CrewPlan.Build(Crews.Club(), new(), Crew.Tab.Overview, CrewPlan.MinW, 960)).ToList(); Assert.Contains("Head of Sports Science", w); Assert.DoesNotContain(w, s => s.EndsWith("…") || s.EndsWith("...")); Assert.Contains(w, s => s.StartsWith("Assistant, ") && s.EndsWith(" more"));
     }
 
+    // After 0.57.0 (owner): "Some cut off attribute names. Could be cleaner I think."
+    [Theory]
+    [InlineData(1980, 960)]
+    [InlineData(2087, 851)]
+    public void Nothing_is_cut_on_all_staff(float w, float h)
+    {
+        foreach (var (name, page) in Crews.Pages(w, h).Where(p => p.Item1.StartsWith("crew-6")))
+        {
+            var words = Words(page).ToList(); Assert.Contains("Working With Youngsters", words); Assert.Contains("Judging Player Potential", words); Assert.DoesNotContain(words, s => s.Contains('\u2026'));
+            var list = Every(page).Single(b => b.Scrolls && b.Rows > 0); Assert.True(list.Whole); Assert.Equal(0, Math.Abs(list.H / list.RowH - Math.Round(list.H / list.RowH)), 2); Assert.Equal(0, Math.Abs(list.To / list.RowH - Math.Round(list.To / list.RowH)), 2);
+            Assert.Equal(1, Every(page).Count(b => b.Do == "sort:fit")); Assert.Contains("Suits job", words); for (int i = 0; i < list.Rows; i++) Assert.DoesNotContain(Words(list.Row(i)), s => s.Contains('\u2026'));
+        }
+    }
+
+    [Fact]
+    public void Longer_names_of_attributes_are_smaller_and_not_cut()
+    {
+        var f = Crews.Club(); var about = new StaffFacts { Own = new() { new ManagerPlan.Attr { Name = "Arbeit mit Nachwuchsspielern", Text = "12", Value = 12 } } }; Assert.Contains("Arbeit mit Nachwuchsspielern", Words(Page(f, Crew.Tab.All, new CrewLook { About = about, Man = f.Depts[0].Jobs[2].Now[0].Key })));
+    }
+
+    [Fact]
+    public void A_list_comes_to_rest_at_a_row_the_way_it_was_going()
+    {
+        var r = new RowRest(); float now = 0, at = 0; Assert.Null(r.Look(now, 0.016f, at, 28, 280, false)); at = 40; Assert.Null(r.Look(now += 0.016f, 0.016f, at, 28, 280, false));
+        for (int i = 0; i < 60; i++) { float was = at; if (r.Look(now += 0.016f, 0.016f, at, 28, 280, false) is { } to) at = to; Assert.True(at >= was); } Assert.Equal(56f, at, 0.01f); Assert.Null(r.Look(now + 1, 0.016f, at, 28, 280, false));
+        at = 50; r.Look(now, 0.016f, at, 28, 280, false); Assert.Null(r.Look(now += 1, 0.016f, at, 28, 280, true)); for (int i = 0; i < 60; i++) if (r.Look(now += 0.016f, 0.016f, at, 28, 280, false) is { } to) at = to; Assert.Equal(28f, at, 0.01f);
+        Assert.Equal(280, RowRest.To(279.8f, 28, 280, true)); Assert.Equal(700f / 25, RowRest.High(700, 28)); Assert.Equal(710f / 25, RowRest.High(710, 28));
+    }
+
     [Fact]
     public void Before_fm_has_said_which_department_it_is_none_of_its_buttons_stand_there()
     {

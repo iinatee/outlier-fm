@@ -25,4 +25,10 @@ internal static class BarTabsRule
 
     // words: all names in full. With the least between them they would run into Search.
     internal static bool Brief(float words, int tabs, float room) => room > 0f && words + 2f * tabs * Least > room;
+
+    // The Data Hub's names (HubHeader), FM's seven parts by its own numbers and Outlier's two; what comes after the line stands where the whole doesn't fit.
+    // 16:9: eight names in full ran under the search icon (0.47.0, 28 Dec 2026); nine are short but for three (room there 730, the bar at 21:9 has 1421: 0.47.1's log)
+    internal static readonly string[] HubWide = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis", "Competition Analytics|Competition", "Over Time" };
+    internal static readonly string[] HubClose = { "Key Findings", "Last Match", "Team Analytics|Team", "Player Analytics|Players", "Formation Analysis|Formations", "Goal Analysis|Goals", "Set Piece Analysis|Set Pieces", "Competition Analytics|Competition", "Over Time" };
+    internal static int[] HubRow(bool competition, bool over) { var l = new System.Collections.Generic.List<int> { 0, 1, 2, 3 }; if (competition) l.Add(7); l.AddRange(new[] { 4, 5, 6 }); if (over) l.Add(8); return l.ToArray(); }
 }

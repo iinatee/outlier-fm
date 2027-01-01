@@ -46,7 +46,7 @@ internal sealed partial class ClubView
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
     {
-        public ScrollView In; public VisualElement Home; public Bx List; public int Next; public readonly List<Bx> Done = new();      // Done: its rows that are made
+        public ScrollView In; public VisualElement Home; public Bx List; public int Next; public readonly RowRest Rest = new(); public readonly List<Bx> Done = new();      // Done: its rows that are made
         // rows come one under the other, so only their number in order is kept: scrolled far at once, those between are made on the way
         public int To(float at) => Math.Max(Next, Math.Min(List.Rows, (int)Math.Ceiling((at + List.H * 1.6f) / List.RowH)));
     }
@@ -235,6 +235,7 @@ internal sealed partial class ClubView
         foreach (var t in _shown.Values)
             foreach (var l in t.Lazy)
             {
+                if (l.List.Whole && !_scrolling.Contains(t)) Rests(l);
                 if (l.Next >= l.List.Rows) continue;
                 int to = l.To(l.In.scrollOffset.y);
                 if (to <= l.Next) continue;
@@ -246,6 +247,14 @@ internal sealed partial class ClubView
                     while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Put(t, into, b); }
                 } while (l.Next < to && Stopwatch.GetTimestamp() < until);
             }
+    }
+
+    // A list of whole rows comes to rest at one
+    private static void Rests(Later l)
+    {
+        float end = l.List.Rows * l.List.RowH - l.List.H; if (end < 1f) return;
+        bool held = PagePlaces.Minds || UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.isPressed;
+        if (l.Rest.Look(Time.realtimeSinceStartup, Time.unscaledDeltaTime, l.In.scrollOffset.y, l.List.RowH, end, held) is { } to) l.In.scrollOffset = new Vector2(0, to);
     }
 
     public void Dispose()

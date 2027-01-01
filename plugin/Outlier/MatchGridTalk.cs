@@ -13,8 +13,8 @@ namespace Outlier;
 //    (Bx.Live). Only what says something else is drawn again, and comes on over what stood there (Bx.Fade).
 //  * The facts: before the match the table, how both have done lately and against each other, and the other side; from a break on the match itself, as the report
 //    just before had it (MatchBreak.Seen).
-//  * A screen without the room for all three (16:9) has the talk with the people, or the interview with the facts.
-// MatchDay.cs asks FM, presses its buttons and puts this on the screen. No Unity or FM types (pictures: tools/club-preview/MatchDays.cs, "day-t-", "day-i-").
+//  * The talk is in the dressing room (MatchGridDressing.cs), the interview in the tunnel (MatchGridTunnel.cs); what stood round them is behind Match facts.
+// MatchDay.cs asks FM, presses its buttons and puts this on the screen. No Unity or FM types (pictures: tools/club-preview/MatchDays.cs, "day-t-", "day-i-", "day-u-").
 internal static partial class MatchGrid
 {
     internal const float SpeakW = 1676, SpeakH = 800;
@@ -23,9 +23,9 @@ internal static partial class MatchGrid
 
     // Where the three stand. Fx, Px, Mx: the left edge of the facts, the people and the middle; Col: one of the two columns of the facts and the people
     private readonly record struct Trio(float Col, float Fx, float Px, float Mx, float Mw, bool Facts, bool People);
-    private static Trio Three(bool talk, float w)
+    private static Trio Three(float w)
     {
-        bool all = w >= LeastW; float c = all ? Col(w) : 310, two = 2 * c + Gap, right = w - Side - two; return all ? new(c, Side, right, Side + two + Gap, right - 2 * Gap - Side - two, true, true) : new(c, right, right, Side, right - Gap - Side, !talk, talk);
+        bool all = w >= LeastW; float c = all ? Col(w) : 310, two = 2 * c + Gap, right = w - Side - two; return all ? new(c, Side, right, Side + two + Gap, right - 2 * Gap - Side - two, true, true) : new(c, right, right, Side, right - Gap - Side, false, true);
     }
     private static (float X, float Y, float W, float H) Cell(Trio t, float from, float h, int col, int row, int cols, int rows)
     {
@@ -33,26 +33,14 @@ internal static partial class MatchGrid
     }
 
     // still: the page's first look, which stands there at once; what comes later comes on over it
-    internal static Bx Speak(DayFacts f, bool talk, float w, float h, bool still = false)
-    {
-        if (talk) return Dressed(f, w, h, still);
-        var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(talk, w); Middle(page, f, talk, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5));
-        if (t.Facts && !f.Bare) { int n = page.Kids.Count; if (f.Report != null) Behind(page, f, talk, t, h); else Ahead(page, f, t, h); for (; n < page.Kids.Count; n++) Calm(page.Kids[n]); }
-        if (t.People && !(f.Bare && f.Us.Eleven.Count == 0)) { People(page, f, talk, true, Cell(t, t.Px, h, 0, 0, 2, 3)); People(page, f, talk, false, Cell(t, t.Px, h, 0, 3, 2, 2)); }
-        Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
-    }
+    internal static Bx Speak(DayFacts f, bool talk, float w, float h, bool still = false) => talk ? Dressed(f, w, h, still) : Tunnelled(f, w, h, still);
     // A player's page belongs to the match page and the reports: nothing here answers a press (the hover icons do their own)
     private static void Calm(Bx b) { b.Do = null; b.Lit = false; if (b.Kids != null) foreach (var k in b.Kids) Calm(k); }
     // One of the match page's panels under another heading
 
     // ---- the middle ---------------------------------------------------------------------------------------------------------------------------------------------
 
-    private const float In = 16, TookH = 76, ActH = 30;
-    private static void Middle(Bx page, DayFacts f, bool talk, (float X, float Y, float W, float H) at)
-    {
-        var (x, y, w, h) = at; Asked(page, f, x, y, w, h);
-    }
-
+    private const float In = 16, ActH = 30;
     private static string Ended(DayFacts f)
     {
         string N(DaySide s) => s.H.Team.Brief != "" ? s.H.Team.Brief : s.H.Team.Name; return f.Score == "" ? "After the match" : f.Home.H.Team.Is && f.Away.H.Team.Is ? $"After the match, {N(f.Home)} {f.Score} {N(f.Away)}" : $"After the match, {f.Score}";
@@ -149,29 +137,6 @@ internal static partial class MatchGrid
     }
 
     // ---- the interview ----------------------------------------------------------------------------------------------------------------------------------------------
-
-    // The one who asks before the wall in your club's colour, his question in a bubble that points at him and your last answer in one that points at you; under it, in a frame each, what
-    // can be said and what was said before: as the talks with players and agents have it since 0.50 (owner 28 Dec 2026, 23:45: "Interviews need better framing too."). The three keep
-    // their places from the first question to the last
-    private const float PastH = 104, TunnelH = 240;
-    private static void Asked(Bx page, DayFacts f, float x, float y, float w, float h)
-    {
-        const float air = 8; string words = f.Question != "" ? f.Question : f.Done ? "No more questions" : "", last = f.Said != "" ? f.Said : f.Past.Count > 0 ? f.Past[^1].Said : "";
-        Panel(page, "ground", x, y, w, HeadH + TunnelH + air, "Tunnel interview", f.Over ? Ended(f) : "Before the match");
-        Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = f.You, H = TunnelH, Cut = 176, Mine = 118, At = 10, Said = w > 1200 ? 330 : words.Length > 200 ? 214 : 264, Talk = true, Flat = true, Under = f.Paper, Words = words, Yours = last, Before = f.Past.AsEnumerable().Reverse().SelectMany(p => new[] { ("You", p.Said), (Or(f.Asker.Name, "Question"), p.Asked) }).ToList() }, x + 1, y + 1 + HeadH, w - 2);
-        float top = y + HeadH + TunnelH + air + Gap, low = y + h - PastH, ih = low - Gap - top;
-        Panel(page, "say", x, top, w, ih, "Your answers"); Questioned(page, f, x + 1 + In, top + HeadH + 4, w - 2 - 2 * In, ih - HeadH - 10 - Left(f), true);
-        Leaves(page, f, "Leave Interview", x, f.Says.Count > 0 ? top + ih - 12 - LeaveH : top + HeadH + Alone(ih - HeadH), w);
-        // all of it on hover, where there is more than these two lines say
-        Panel(page, "before", x, low, w, PastH, "Previous answers", f.Past.Count > 1 ? $"{f.Past.Count} questions" : null); float side = f.More.Count > 0 ? ActW(f) + 20 : 0, iw = w - 2 - 2 * In - side, room = iw * 0.97f;
-        if (f.Past.Count > 0)
-        {
-            var (q, a) = f.Past[^1]; bool more = f.Past.Count > 1 || Wide(q, 14.5f) > room || Wide(a, 14.5f) > room; var t = page.Add(new Bx { Key = "past", X = x + 1 + In, Y = low + HeadH + 4, W = iw, H = PastH - HeadH - 8, TipTitle = more ? "Previous answers" : null, Tip = more ? f.Past.Select(p => (p.Asked, p.Said)).ToList() : null });
-            T(t, 0, 7, iw, ReportPlan.Within(q, 14.5f, room, 1), 14.5f, Soft); T(t, 0, 29, iw, ReportPlan.Within(a, 14.5f, room, 1), 14.5f, White);
-        }
-        else if (f.Settled) T(page.Add(new Bx { Key = "past", X = x + 1 + In, Y = low + HeadH + 4, W = iw, H = PastH - HeadH - 8 }), 0, 7, iw, "No questions answered yet", 14, Soft);
-        if (f.More.Count > 0) Action(page, f, x + w - 1 - In, y + h - 15 - ActH);
-    }
 
     // The question, and under it what can be said, in FM's groups
     private static void Questioned(Bx page, DayFacts f, float x, float y, float w, float room, bool bare = false)

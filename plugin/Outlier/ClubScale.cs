@@ -82,6 +82,9 @@ internal static class ClubScale
     internal static TypedValue Soon;
     internal static bool OursIn => !On || _now == null && Tables.Exists(t => t.Ours && !t.Old);      // your own league is read: another reading can have its turn
 
+    // Your own league's clubs with all that was read of them, for what is kept of a season (SeasonKeep). null: not read, or the game has moved on since
+    internal static List<(TypedValue Team, IReadOnlyDictionary<string, double> V)> Clubs() => Tables.Find(t => t.Ours && !t.Old && t.Rule != null) is { } t ? t.Teams.Select((c, i) => (c, t.Rule.Of(i))).ToList() : null;
+
     private static void Start(TypedValue team, bool ours, float now, bool page)
     {
         if (team == null) return;

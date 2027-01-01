@@ -24,7 +24,7 @@ internal static class CrewRead
 
     internal sealed class Base
     {
-        internal readonly ClubAsk A = new(Part) { Stays = true }; internal readonly CrewFacts F = new(); internal readonly float From;
+        internal readonly ClubAsk A = new(Part); internal readonly CrewFacts F = new(); internal readonly float From;
         private readonly HashSet<int> _depts = new();
         internal bool Whole => _depts.Count == Groups.Length && F.Depts.All(d => d.Jobs.Count > 0 && d.Jobs.All(j => j.Name != "" && j.Limit != int.MinValue && j.Now.All(m => m.P.Is && m.Job != "")));
         internal bool Some => F.Jobs.Any(j => j.Name != "" && j.Now.Any(m => m.P.Is));
@@ -78,7 +78,7 @@ internal static class CrewRead
 
     internal sealed class People
     {
-        internal readonly ClubAsk A = new(Part) { Stays = true }; internal readonly float From; internal readonly int Count; internal readonly Dictionary<string, (TypedValue Who, TypedValue Type)> Types = new();     // for each job somebody who has it, and FM's own record of it
+        internal readonly ClubAsk A = new(Part); internal readonly float From; internal readonly int Count; internal readonly Dictionary<string, (TypedValue Who, TypedValue Type)> Types = new();     // for each job somebody who has it, and FM's own record of it
         private readonly List<CrewMan> _men = new(); internal void Take() { foreach (var m in _men) m.Answers = Math.Max(1, m.Answers); }      // asked, and nothing said: they have none
         internal double Low = double.NaN, High = double.NaN;                // of FM's figures for how a job suits
 
@@ -107,7 +107,7 @@ internal static class CrewRead
     // FM marks the attributes that count for the job it finds by name beside the ask
     internal sealed class Marks
     {
-        internal readonly ClubAsk A = new(Part) { Stays = true }; internal readonly float From; internal readonly Dictionary<string, Dictionary<string, double>> Told = new();
+        internal readonly ClubAsk A = new(Part); internal readonly float From; internal readonly Dictionary<string, Dictionary<string, double>> Told = new();
         internal Marks(float now, Dictionary<string, (TypedValue Who, TypedValue Type)> jobs, IEnumerable<string> known)
         {
             From = now; var a = A; var had = known.ToHashSet();
@@ -131,7 +131,7 @@ internal static class CrewRead
 
     internal sealed class League
     {
-        internal readonly ClubAsk A = new(Part) { Stays = true }; internal readonly int Dept; internal readonly float From; internal int Staff;
+        internal readonly ClubAsk A = new(Part); internal readonly int Dept; internal readonly float From; internal int Staff;
         private readonly List<(CrewClub Club, List<double[]> People)> _all = new(); private bool _clubs;
         internal League(float now, int dept)
         {

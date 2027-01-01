@@ -572,6 +572,9 @@ internal static class League
         Out.Line("league: new figures (a tenth lie below, the middle, a tenth lie above): " + string.Join(", ", mid));
     }
 
+    // Read once more soon, where the last one is of too long ago for what is kept of a season (SeasonKeep)
+    internal static void Again() => _nextReadAt = Math.Min(_nextReadAt, UnityEngine.Time.realtimeSinceStartup);
+
     private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 
     private static void Finish()

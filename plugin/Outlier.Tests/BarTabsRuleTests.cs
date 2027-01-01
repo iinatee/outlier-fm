@@ -47,4 +47,13 @@ public class BarTabsRuleTests
         var (f, b) = BarTabsRule.Forms(given);
         Assert.Equal(full, f); Assert.Equal(brief, b);
     }
+
+    // Nine with Over Time. Their widths by Outlier's own measure, set to what FM's engine gave for eight in full (838)
+    [Fact]
+    public void NineFitInBothShapes()
+    {
+        float W(string s) => Sheet.Wide(s, 14); int[] row = BarTabsRule.HubRow(true, true); Assert.Equal(new[] { 0, 1, 2, 3, 7, 4, 5, 6, 8 }, row); Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, BarTabsRule.HubRow(false, false));
+        float to = 838f / System.Linq.Enumerable.Sum(row, p => p == 8 ? 0 : W(BarTabsRule.Forms(BarTabsRule.HubClose[p]).Full)), full = System.Linq.Enumerable.Sum(row, p => W(BarTabsRule.Forms(BarTabsRule.HubClose[p]).Full)) * to, brief = System.Linq.Enumerable.Sum(row, p => W(BarTabsRule.Forms(BarTabsRule.HubClose[p]) is { Short: { } s } ? s : BarTabsRule.HubClose[p])) * to;
+        Assert.False(BarTabsRule.Brief(full, 9, 1421)); Assert.True(BarTabsRule.Brief(full, 9, 839)); Assert.True(brief + 18 * BarTabsRule.SideFor(brief, 9, 730) <= 730, $"{brief}"); Assert.True(BarTabsRule.SideFor(brief, 9, 730) >= BarTabsRule.Least, $"{brief}");
+    }
 }

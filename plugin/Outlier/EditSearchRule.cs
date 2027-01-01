@@ -212,6 +212,53 @@ internal static class EditSearchRule
     // The word before a condition, of FM's LogicalOperatorSelection: true is "And", false "Or". null: FM hasn't said
     internal static bool? And(double n, string s) => !double.IsNaN(n) ? n != 0 : s?.Trim().ToLowerInvariant() switch { "true" => true, "false" => false, _ => null };
 
+    // "Where" stands before the first row that shows, and not the two words: FM has "And" there. said: what it last said of it, lit: its own switch. Not
+    // said yet is no "Or": on 0.57.0 the words came back for a moment with every condition that was added, as all is asked again then
+    internal static bool Where(bool? said, bool lit, float waited) => lit || (said ?? waited < 1f);
+
+    // ---- a condition's name in its column: one line, or two in smaller letters, which is all a row of 40 has room for ----
+
+    // What is said shorter where the whole name takes more, one after the other until it fits. Names of FM's in English; the whole one is in the tooltip
+    private static readonly (string Of, string By)[] Shorter =
+    {
+        ("Assistant manager's opinion of this player's ", "Assistant manager: "), ("Assistant manager's opinion of ", "Assistant manager: "), ("Scout's opinion of this player's ", "Scout: "), ("Scout's opinion of ", "Scout: "),
+        (" per 90 minutes", " per 90"), ("Clubs In Continental Competitions", "Continental Clubs"), ("Domestic Clubs in Higher Division", "Higher Division"), ("Minimum Fee", "Min. Fee"), ("One Year Extension", "1-Year Extension"),
+        ("Seasonal Landmark", "Season"), ("Combined Goal And Assist", "Goal and Assist"), ("After Reaching", "After"), ("Assistant manager: ", "Assistant: "), ("Avoid Relegation Final Season", "Relegation Avoided"),
+        ("Promoted Final Season", "Promoted"), (" Release Clause", " Release"), (" - Number Of Assists", ", Assists"), (" - Number Of Goals", ", Goals"), ("International", "Int."), (" - Expiry Date", ", Expiry"),
+        (" After League Games", ", League Games"), ("Relegation Avoided", "Not Relegated"), ("Continental Clubs", "Continental"), ("Domestic Clubs", "Domestic"), ("Foreign Clubs", "Foreign"), ("Higher Division", "Higher Div."),
+        ("League Games", "Games"), ("Not Relegated", "Stays Up"), ("best tactical role", "best role"),
+    };
+    internal const float NameSize = 14f, NameSlim = 12f;         // of a name in one line, as the template has it (editsearch.py)
+
+    // room: the column's width; wide: how wide words are in letters of the template's size. Size 0: that one
+    internal static (string Text, float Size) Called(string name, float room, bool slim, Func<string, float> wide)
+    {
+        float full = slim ? NameSlim : NameSize;
+        var small = slim ? new[] { 12f, 11f } : new[] { 13f, 12f };
+        string said = name;
+        for (int i = -1; i < Shorter.Length; i++)
+        {
+            if (i >= 0) { if (!said.Contains(Shorter[i].Of)) continue; said = said.Replace(Shorter[i].Of, Shorter[i].By); }
+            if (Takes(said, room, wide) == 1) return (said, 0f);
+            foreach (float z in small) if (Takes(said, room * full / z, wide) <= 2) return (said, z == full ? 0f : z);
+        }
+        return (said, small[^1]);
+    }
+
+    // 99: a word alone is wider than that
+    internal static int Takes(string text, float room, Func<string, float> wide)
+    {
+        int n = 1; string line = "";
+        foreach (string word in text.Split(' '))
+        {
+            string with = line == "" ? word : line + " " + word;
+            if (wide(with) <= room) { line = with; continue; }
+            if (line == "" || wide(word) > room) return 99;
+            n++; line = word;
+        }
+        return n;
+    }
+
     // The rows of FM's combined list that stand under Conditions: all but the attributes, which have a list of their own. One with "Or"
     // before it stays, or nothing would show that the search has it. null: all of them
     internal static int[] Own(bool[] attribute, IReadOnlySet<int> or)

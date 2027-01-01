@@ -2,6 +2,55 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Find Players in three steps, and every position by itself (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "This doesn't work. I think you need to show each position in the tactic rather than trying to clump positions together; CBs and DMs wouldn't necessarily share the same role and you're missing a position. I still don't understand how to use it? It's not very intuitive still.", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: as before, outlier.cfg, [Views] Recruitment = false.
+
+- **Three steps along the top**: choose a position, choose a player, then offer, scout or shortlist. The one you are at is lit and says what to press.
+- **First the team.** All eleven positions of the tactic stand on a pitch, each in a card of its own: who plays there, the role with the ball and the role without it in FM's words, how well the position is covered, and how many better players have been found within the budget. Beside it: the positions that need a player, those that could be stronger, and where the players come from.
+- **No more clumps.** The places, who is picked and the roles come from the tactic itself (`TacticalPositionsCombined`), by FM's numbers. In the log of 0.57.0 FM never gave the names of the roles, so `RoleNames` has them by number.
+- **Then the players for it.** One sentence is the filter: "Find a Deep-Lying Playmaker to start now for up to £9.17M aged any age", each part a menu; the rest is behind More Filters. The list has Best, Better than yours, As good and Not scouted yet, and says in words why somebody is in it. "0% known" is gone from the front. Your own player and what the role needs stand at the left, with a small pitch to change the position.
+- **One player beside the list**: against yours in what the role needs, what is good and what to consider, and FM's own buttons for an offer, a scout and the shortlist.
+- **When nobody fits**, the list says what keeps them out and has the button that lets them in.
+- **Which attributes count.** Those FM marks as key for the role (2 and 5 of `AttributeHighlightCategory`); where it marks fewer than four, `IpRule` with the ball and `OopRule` without it.
+- **From another page**, `RecruitPages.Find(place, mask, later)` opens the list for one place of the tactic.
+- **Far fewer questions to FM.** Attributes are asked for only once FM has said that somebody knows the player, at most eight for a role. For the numbers on the team only those are asked about who could change them. While the page is not on the screen nothing is asked but one small round ahead, and everything still open is let go when the page is left and as Continue is pressed. At the two slow Continues of 0.57.0's log 9,301 and 7,030 questions were open, most of them of a picked league that was being read in the background; that is let go at the press too (`ContinueRun`). The time of a day also goes by all that was asked since FM was started, which is mended elsewhere.
+- NOT PROVEN: the sides of the pitch in tactics other than the one in the log, whether FM marks the attributes of every role, goalkeepers' above all, and FM's numbers of roles that weren't in the log.
+- Log: "find: 11 places, 11 with a player", "find: the page is left: N questions let go". Files: `FindTeam`, `FindCase`, `FindList`, `FindPlan`, `FindPress`, `FindRead`, `FindRule`, `FindCompare`, `FindScouts`, `IpRule`, `OopRule`, `RoleNames`, `RecruitPages`, `RecruitRead`, `RecruitRule`. Tests: `FindRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `RecruitRuleTests`, `RoleNamesTests`, `tests/test_find_presses.py`. The code before it: 774ad63.
+
+## 1 Jan 2027: the interview before and after a match is in the tunnel (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Maybe there's a bit too much going on here - can it feel more like a tunnel interview in a similar manner to the dressing room team talk", then "Build as drawn". Plugin only, no new hook, no bundle and no style sheet. Off, together with the team talk: as before, outlier.cfg, [Views] MatchDayPages = false.
+
+- **Where it is.** A drawn tunnel in your club's colours, with the pitch and the stand at its end: daylight before the match, floodlights after it. The one who asks stands at the left and you at the right, large; name, paper and how they take it stand at their feet. The question is in a bubble over them, your last answer in one over you.
+- **What can be said** is in one panel between the two, in FM's groups, with how far along the interview is. When it is over, the whole conversation stands there with Leave Interview in the middle.
+- **Nothing is lost.** The panels that stood round it (table, form, line-ups, or the match that was played and your players) are behind Match facts, what was said before is behind Previous answers, and FM's further actions are beside them.
+- The former page, with its wall, three columns and "Previous answers" along the foot, is gone from the code.
+
+## 1 Jan 2027: All Staff after 0.57.0: names in full, whole rows, the figure beside the ring (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Some cut off attribute names. Could be cleaner I think."
+
+- **Names of attributes** are never cut. The card at the right is wider (576, was 530), and where another language has longer names all of them are written smaller.
+- **Whole rows.** The list is so many rows high, and comes to rest at a row once scrolling has stopped, on the way it was going (`RowRest`, `Bx.Whole`; the same for the team tabs and for a job pressed on the Overview). It waits while a list is being put back to where it was left (`PagePlaces.Minds`) and while the bar is held.
+- **Best at** stands in columns. Where a job or a team would be cut, two are named and not three.
+- **Suits job.** The rings all lay between 16 and 20 of 20, so the list and the jobs that suit somebody say FM's figure as well. The ring itself is as it was.
+- **Questions to FM.** FM is asked about the staff once after a career is loaded, and from then on only while one of the pages is on the screen. Half a second after the page is left, and as Continue is pressed, everything still open is let go. Before, about 2,300 questions went to FM after every day, and about 5,600 more for the league in a career where a page had been opened. At the two slow Continues of 0.57.0's log the staff had been read to the end, so this isn't shown to be their cause.
+- Files: `CrewTeamPlan`, `CrewPlan`, `CrewPages`, `CrewRead`, `ContinueRun`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`, `tests/test_crew.py`.
+
+## 1 Jan 2027: Edit Search after 0.57.0: a change is seen in one step, and long conditions have room (NOT YET SEEN IN GAME)
+
+The owner on 0.57.0, of the conditions: "Really glitchy when selecting conditions. Should feel smoother." Plugin only, no new hook, no new style rule. Off: outlier.cfg, [Views] SteadyConditions = false.
+
+- **The cause.** FM brings both lists of a search anew with every change of any rule and fills every row of both again: names first, then the boxes, each when it is answered. Outlier's own list (conditions without the attributes, attributes in their groups) came right after FM's. So one condition emptied all rows and brought them back in two or three steps. The word before the first condition turned from "Where" to "And/Or" and back each time (in the log of 0.57.0), attributes with "Or" went and came, amounts took their width up to half a second later, and the list went back to its top.
+- **Now it is seen once.** In the frame a list comes the rows, their title and the line under the attributes are covered with a picture of themselves as they were in the frame before, and it goes when every row has its name and nothing in them has changed for two frames. That is about a tenth of a second at 60 frames, a third at the most when FM leaves a name out. Everything of Outlier's in the rows is put right under it. A change while it lasts is part of the same step.
+- **The mouse** goes through to the rows, but not when there are more or fewer of them now or another order: a second press on a bin would have taken the next condition away.
+- **The list stays where it was scrolled to**, and shows a condition that was just added.
+- **The first word** stays as FM last said it until FM has answered again.
+- **A long condition** ("Assistant manager's opinion of this player's best tactical role (In possession)") took three lines and was cut at the top and the foot of its row. A name has one line, or two in slightly smaller letters; what doesn't fit then is said shorter ("Assistant manager: best tactical role (In possession)"), with the whole name under the mouse. All 363 names fit in both shapes by FM's letters as they were measured on the owner's picture.
+- NOT PROVEN: how many frames FM takes for a row (the log says it: "editsearch: still: conditions: 5 rows stood still for 7 frames"). While a + is held so fast that the rows are never whole they stand still for 2.5 s, then are seen as FM fills them. Without pictures in a session (`PageShot`) nothing changes from 0.57.0 but the word, the names and the scrolling.
+- Files: `StillRule`, `EditSearchStill`, `EditSearchOwn`. Tests: `StillRuleTests`, `EditSearchRuleTests`. In the stand-in for FM adding, removing and moving a condition showed three changes before this and one now. The code before it: 774ad632.
+
 ## 1 Jan 2027: Key Findings has its squad data again (NOT YET SEEN IN GAME)
 
 The owner on 0.57.0: "I now can't scroll to squad data". Plugin only, no new hook.
@@ -36,6 +85,21 @@ The owner, on 0.57: "I think some staff delegations don't work; in my Palace sav
 - **"Changes not confirmed" was easy to miss**: now "Not in force until you press Confirm", in white.
 - **Not the cause:** the press conference page. It only draws over the one FM opens, and the log shows FM itself asking for the press conference (its Continue at state 3) before anything of ours is there.
 - Log: "staffduties: FM waits for Confirm", "nothing waits for Confirm any more", "left with changes that were not confirmed", and who has each responsibility of Media (you or staff, no names).
+
+## 1 Jan 2027: Data Hub: Over Time, past seasons, and statistics that are kept by themselves (NOT YET SEEN IN GAME)
+
+The owner: "Can you add a data hub option to filter for periods of time, to for example check for how changes to a tactic have affected the statistics. These should be fluid and autonomously maintainable. Similarly, as statistics reset each season, I want outlier to save an uber efficient copy of the statistics that can be loaded for team & outlier analysis", then "Build both as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] OverTime = false (the tab), KeepStatistics = false (the keeping).
+
+- **Kept by themselves** (`SeasonKeep`, `SeasonBook`). Every match of the team with both sides' figures, each player's, shape, roles and instructions; and the league's figures as each season stands, taken again as it goes on and in its last days. In `BepInEx/config/outlier-seasons`, never in FM's save; about 80 KB a season. An older save that is played on in another way gets a record of its own from the day they part; at most twelve of one career. Matches FM still lists from before are read too, the newest first.
+- **Over Time**, a ninth tab at the end of the Data Hub. The season's matches on a line, a bar for expected goals less those against, and a line where the tactic changed: another shape, else two roles, else instructions, if it lasted. Two periods are held against each other for the team and every player: since the change, last 5 or 10, since January, the season, against the time before, as many matches before, the season, or the last one. Their ends are dragged; a match is pressed to begin there. By competition and season.
+- **Against the league**: both periods stand on the league's scale of that season, worst club to best, the median dotted. "Clear", "Likely" or "Could be chance" is Welch's test over the single matches (1 and 10 in 100), so eight good matches aren't taken for more than they are.
+- **Players**: their figures of a period ranked among the league's players of their part of the team, from 180 minutes. The data score on other screens is by exact position, so the two needn't be the same. xG prevented isn't known of single matches and is left out. A row is pressed for all of a player's figures.
+- **Past Seasons**: team, squad or the whole league as each season stood. From the league's own figures alone, never mixed with those of matches. A season that FM had already started anew is said to be missing.
+- **What FM is asked**: the tab asks nothing. The keeping has about 700 questions open once after a load and 60 after a Continue (the list of matches), up to 750 for the moment one match is read, one match at a time and only in quiet moments; none afterwards, and all are given up as soon as a Continue begins.
+- Taken into the full build with four safeguards: everything of it is let go in the frame Continue is pressed; a list of matches FM hasn't told all of isn't taken for another way of the career; a file that couldn't be written is tried again; and the app takes the folder along from a BepInEx that was put in by hand.
+- The Data Hub's tabs: with nine, the short names stand where the room is under what the whole ones need (16:9: Team, Players, Formations, Goals, Set Pieces, Competition). `HubOwn` holds which of Outlier's two tabs is open.
+- NOT PROVEN: how far back FM lists matches, its day of the yearly reset, minutes worked out from substitutions, which figures a past match answers, the time of it all in a long career; that an end can be dragged without the match under it being pressed.
+- Log: "seasonkeep:", "overtime:". Tests: `SeasonBookTests`, `OverTests`, `BarTabsRuleTests`. Pictures: `tools/club-preview`, "over". The code before it: 774ad63.
 
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 

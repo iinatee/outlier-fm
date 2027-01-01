@@ -333,4 +333,52 @@ public class EditSearchRuleTests
     [Theory]
     [InlineData(1d, "", true)] [InlineData(0d, "", false)] [InlineData(double.NaN, "True", true)] [InlineData(double.NaN, "false", false)] [InlineData(double.NaN, "", null)] [InlineData(double.NaN, null, null)]
     public void The_word_before_a_condition_is_and_when_the_switch_is_on(double n, string s, bool? and) => Assert.Equal(and, EditSearchRule.And(n, s));
+
+    // The first row that shows: "Where", and the two words only when FM did say "Or" of it. On 0.57.0 they came back for a moment with every change
+    [Theory]
+    [InlineData(true, false, 9f, true)] [InlineData(false, false, 0f, false)] [InlineData(false, true, 0f, true)]
+    [InlineData(null, false, 0.1f, true)] [InlineData(null, false, 1.5f, false)]
+    public void Where_stands_first_until_fm_says_or(bool? said, bool lit, float waited, bool where) => Assert.Equal(where, Where(said, lit, waited));
+
+    // ---- a name in its column: at the most two lines, which is what a row has room for ----
+
+    // FM's letters run 1.35 times as wide as their font has them, a little more than what Drawn is made for
+    private static (string Text, float Size, int Lines) Row(string name, bool slim)
+    {
+        float room = slim ? 150f : 223f, full = slim ? NameSlim : NameSize;
+        float Wide(string s) => Sheet.Drawn(s, full) * 1.35f / 1.3f;
+        var (text, size) = Called(name, room, slim, Wide);
+        return (text, size, Takes(text, size > 0f ? room * full / size : room, Wide));
+    }
+
+    [Theory]
+    [InlineData("Age")] [InlineData("Is newgen")] [InlineData("Media Handling Style")] [InlineData("Key Passes per 90 minutes")]
+    [InlineData("Assistant manager's opinion of this player's best tactical role (In possession)")]
+    [InlineData("Assistant manager's opinion of this player's best tactical role (Out of possession)")]
+    [InlineData("Assistant manager's opinion of this player's potential ability")] [InlineData("Scout's opinion of potential ability in stars")]
+    [InlineData("One Year Extension After League Games (Avoid Relegation Final Season)")] [InlineData("One Year Extension After League Games (Promoted Final Season)")]
+    [InlineData("Minimum Fee Release Clause (Clubs In Continental Competitions)")] [InlineData("Minimum Fee Release Clause (Domestic Clubs in Higher Division)")]
+    [InlineData("Seasonal Landmark Combined Goal And Assist Bonus")] [InlineData("Wage After Reaching Club Career League Games")]
+    public void A_name_takes_two_lines_at_the_most(string name)
+    {
+        foreach (bool slim in new[] { false, true }) Assert.InRange(Row(name, slim).Lines, 1, 2);
+    }
+
+    [Fact]
+    public void A_name_that_has_room_stays_as_fm_has_it()
+    {
+        Assert.Equal(("Transfer Value", 0f, 1), Row("Transfer Value", false));
+        Assert.Equal(("Transfer Value", 0f, 1), Row("Transfer Value", true));
+        Assert.Equal(("Clearances per 90 minutes", 13f, 1), Row("Clearances per 90 minutes", false));          // a little smaller, in one line
+        var role = Row("Assistant manager's opinion of this player's best tactical role (In possession)", false);
+        Assert.Contains("best tactical role (In possession)", role.Text); Assert.True(role.Size > 0f);
+    }
+
+    [Fact]
+    public void Lines_break_between_words()
+    {
+        float Wide(string s) => s.Length;
+        Assert.Equal(1, Takes("abc def", 7f, Wide)); Assert.Equal(2, Takes("abc def", 6f, Wide)); Assert.Equal(3, Takes("abc def ghi", 3f, Wide));
+        Assert.Equal(99, Takes("abc defghijk", 6f, Wide));
+    }
 }
