@@ -1,11 +1,15 @@
 """The in-game editor (Fm Skin/screens/ingame-editor/v2; the owner on the first version, 1 Jan 2027: "Ain't great. The screens feel really
 fragmented.", then "Build it as drawn").
 
+The third (the owner on 0.57.0: "Kit details takes too long to load. Tabs were fine, just make them nicer to use. Have a similar menu/panel selection
+as the data hub team analysis?", then "Build it as drawn": v3): a panel over the page with every section in it. EditorPage.cs fills it and puts the
+section that is pressed into the name FM's page shows its section from ("field"). Here: the place for the panel, and FM's page as it then stands.
+
 One set of FM's templates draws the editor of a player, staff, a club, a nation and a competition: FM's data says which sections and
 fields there are, and each kind of field has a template of its own. So every page changes here at once:
- * every section of a page is in view at once, as a card; no list of sections and no second row of buttons. FM has no template for that:
-   four are written over ones it doesn't use (PAGE, SECTION, CARD, PART). FM's own, which shows one section, stays for a club's kits;
- * who is edited and the page's tabs stand in one strip over them, the quick actions in a card at the right;
+ * one section is open at a time, whole, as a card; up to four more stand beside it where they are read together (attributes). FM's tabs are over it
+   until the panel is there, and stay without the plugin. Two templates FM doesn't use are written over (CARD, PART);
+ * who is edited and the page's tabs stand in one strip over it, the quick actions in a card at the right;
  * what FM puts behind a third row of buttons (a club's finances and transfer clauses) stands beside each other under its name;
  * fields stand in three columns, a record with few of them in one, name at the left, what is typed or picked at the right, all in one
    kind of box. FM's own were too low for their numbers and too narrow for a date, which cut both;
@@ -45,7 +49,8 @@ ACT = 34.0                                               # a quick action's heig
 CONTROLS = 'BindableIntEditBox', 'BindableTextEditBox', 'SIDropdown', 'SIButton', 'SIText'
 TICK = 'inputs-switch-checkbox-default-switch-false--icon-none'
 starts = iter(range(1830000000, 1832000000, 40000))
-PAGE, SECTION, CARD, PART = 'FavouredPeopleRow', 'CareerMilestoneYearRow', 'ClubIconNameRow', 'EditSessionClubRow'      # FM's, in use nowhere (taken.py): a page's cards; one of its sections, a card or several; a card; a part of a card
+CARD, PART = 'ClubIconNameRow', 'EditSessionClubRow'      # FM's, in use nowhere (taken.py): a card; a part of a card
+BESIDE = 4                                               # places for sections beside the one that is open (EditorPlan.Together is one more)
 SAYS = 'aeb3536b8c3b6e64b8690d740a14587c'                # FM's function for a text with numbers in it
 BY_NUMBER, MORE = '140747f179a528b4b9e2447e9eb7122f', 4      # FM's function for a class by a number; its sign for "more than"
 ALL = Share(100)
@@ -215,18 +220,17 @@ def field_row(p):
 
 
 # ---------------------------------------------------------------- the page
-@editor('one strip with who is edited and the tabs, cards under it, the quick actions at the right', 'IGEEditDetailsBlock')
+@editor('one strip with who is edited and the tabs, the panel, a section under it, the quick actions at the right', 'IGEEditDetailsBlock')
 def page(p):
     t = p.t; z = sizes(p.ctx); body = one(p, 'TabContent')
     dress(p, body, ['row-direction-normal'], **inset(0.0), **outset(), align_items='stretch', **EVEN, min_height=0.0); p.style.put(one(p, 'TabSectionsContent'), **{**EVEN, 'min_width': 0.0})
-    # every page of fields is a page of cards. A kit has parts that are picked one at a time: those stay one kit at a time
-    guid = _number(p.ctx, PAGE); kits = 0
+    # the panel's place: over the page and the quick actions, out of sight until EditorPage has filled it
+    up = _parent(t, body); place = p.box(up, 'OlrEditorPanel', height=112.0, flex_shrink=0, margin_bottom=GAP, display='none'); _move(t, place, up, kids(p, up).index(body))
+    kits = 0
     for r in [r for r in under(p, body) if alias(p, r) == 'IGEEditSectionsTabs']:
         what = [m['to']['m_path'] for m in _data(t, _parent(t, r))['Mappings'] if m['from'] == 'sections']
         if len(what) != 1: raise Unexpected("which sections a page has")
-        if what[0].lower().endswith('editor.sections'): kits += 1; continue
-        if all(u['alias'] != PAGE for u in t.tt['m_Usings']): t.tt['m_Usings'].append({'alias': PAGE, 'path': guid, 'asset': {'m_FileID': 0, 'm_PathID': 0}}); t.tt['m_Usings'].sort(key=lambda u: u['alias'])
-        t.refs[r]['data']['m_TemplateAlias'] = PAGE; _data(t, r)['templateId'] = PAGE
+        if what[0].lower().endswith('editor.sections'): kits += 1; t.add_class(_parent(t, r), 'olr-ige-kits')
     if kits != 3: raise Unexpected(f'{kits} pages of kits')
     # FM gives the actions 35% of the page once they show. The width is on what is in it: with no actions (a competition) nothing is left open
     seen, frame = one(p, 'QuickActionsFrameVisible'), one(p, 'QuickActionsFrame'); put(p, seen, StyleClassToApplyOnVisible=''); p.style.put(seen, flex_shrink=0, align_items='stretch')
@@ -248,34 +252,11 @@ def page(p):
     soft(p, p.words(strip, 'In-Game Editor', SOFT), margin_left=None)
 
 
-@editor('a page of cards, one for each of its sections', PAGE, over='IGEEditSectionsTabs')
-def cards(p):
-    t = p.t; z = sizes(p.ctx); root = _only([r for r in kids(p, p.root) if _kind(t, r) == 'BindingExpect'], 'page'); like = _only([r for r in of(p, root, 'SIScrollView')], 'page that scrolls'); drop(p, *kids(p, root)); t.tt['m_Usings'] = []
-    src = 'IGEEditSectionsTabs'; scroll = p.add(root, 'SIScrollView', 'OlrEditorPage', src, _only([r for r in p.tree(src).refs if _kind(p.tree(src), r) == 'SIScrollView'], 'page'), ['flex-grow-class']); p.uid += 7
-    p.style.put(root, flex_grow=1, min_height=0.0); p.style.put(scroll, flex_grow=1, flex_shrink=1, min_height=0.0)
-    line(p, _list(p.ctx, t, scroll, p.uid, 'sections', (None, _number(p.ctx, SECTION)), 'OlrEditorCards', 'field'))
-
-
-def line(p, r):
-    """cards beside each other, in as many lines as they need, those of a line equally high. The last one's space at its right isn't counted"""
-    return leave(p, dress(p, r, ['olr-ige-cards'], flex_direction='row', flex_wrap='wrap', align_items='stretch', flex_shrink=0, **outset()), 'margin-right')
-
-
 def expects(p):
     """a template over FM's record of fields (its parameter is "field"), with nothing in it yet"""
     root = _only(kids(p, p.root), 'field')
     if _kind(p.t, root) != 'BindingExpect': raise Unexpected('a record that takes no field')
     drop(p, *kids(p, root)); p.t.tt['m_Usings'] = []; return dress(p, root, [], flex_grow=1)
-
-
-@editor('a section: a card, or one for each of the sections in it', SECTION, over='IGERecordField')
-def section(p):
-    """FM shows a second row of buttons for the sections in a section, so there every one of them is a page of its own"""
-    root = expects(p); z = sizes(p.ctx); p.instance(filled(p, root, 'field.Sections', 'OlrSectionAlone', empty=True, flex_grow=1), (CARD, _number(p.ctx, CARD)), 'OlrEditorCard', flex_grow=1)
-    held = filled(p, root, 'field.Sections', 'OlrSectionOfSections', width=z.page - z.acts - BAR); p.uid += 7
-    r = line(p, _list(p.ctx, p.t, held, p.uid, 'field.Sections', (None, _number(p.ctx, CARD)), 'OlrEditorCards', 'field'))
-    p.t.add_class(r, 'olr-ige-small')
-    if p.ctx.aspect == '21:9': p.t.add_class(r, 'olr-ige-four')      # the lists under a player's attributes: four in a line (the sheet). At 16:9 a field has no room in a quarter
 
 
 @editor('a card: the name of its section, and what FM has for that kind', CARD, over='IGERecordField')
@@ -298,17 +279,29 @@ def part(p):
     p.add(root, 'DynamicItem', 'OlrPartContent', 'IGEEditSectionsTabs', _only(p.tree('IGEEditSectionsTabs').named('SubsectionDynamicItem'), 'content'), (), dict(flex_grow=1))
 
 
-@editor('the kits of a club, one at a time, their names over it', 'IGEEditSectionsTabs')
+@editor('one section at a time as a card, and places beside it; the tabs over it until the panel is there', 'IGEEditSectionsTabs')
 def sections(p):
-    t = p.t; content = one(p, 'Content'); both = _parent(t, content); tabs = _only([k for k in kids(p, both) if k != content], 'tabs')
-    first, second = (_only([r for r in under(p, x) if _kind(t, r) == 'ButtonGroup'], 'buttons') for x in (tabs, one(p, 'TabGroupSecondLayer')))
-    panel(p, both, flex_grow=1, min_height=0.0, margin_right=BAR); p.style.put(tabs, flex_grow=0, flex_shrink=0); p.style.put(one(p, 'TabGroupSecondLayer'), flex_grow=0, flex_shrink=0)
+    """EditorPage knows the parts by their names: OlrEditorTabs, FM's SecondTabBindVariables (where "field" is, and here olrbeside1 to 4), OlrEditorScroll"""
+    t = p.t; z = sizes(p.ctx); content = one(p, 'Content'); both = _parent(t, content); tabs = _only([k for k in kids(p, both) if k != content], 'tabs'); layer = one(p, 'TabGroupSecondLayer')
+    first, second = (_only([r for r in under(p, x) if _kind(t, r) == 'ButtonGroup'], 'buttons') for x in (tabs, layer))
+    put(p, both, name='OlrEditorTabs'); p.style.put(both, flex_grow=1, min_height=0.0)
+    for r in (tabs, layer): p.style.put(r, flex_grow=0, flex_shrink=0); t.add_class(r, 'olr-ige-row')
     for r in (first, second): dress(p, r, ['row-direction-normal', 'olr-ige-tabs'], flex_shrink=0, height=42.0, align_items='stretch', background_color=NONE, border_bottom_width=1.0, border_bottom_color=UNDER, **outset(margin_bottom=12.0), **inset(0.0))
-    for r in (tabs, one(p, 'TabGroupSecondLayer')):
+    for r in (tabs, layer):
         for k in kids(p, r):
             if _kind(t, k) == 'SwitchElement': p.style.put(k, flex_grow=0, flex_shrink=0, height=0.0)
-    dress(p, content, ['olr-ige-kits'], flex_direction='row', align_items='stretch', **EVEN, min_width=0.0, min_height=0.0)
-    item = one(p, 'SubsectionDynamicItem'); holder = _parent(t, item); named_ = filled(p, holder, 'field.Fields', 'OlrSectionNamed', flex_shrink=0); _move(t, named_, holder, 0); heading(p, p.text(named_, 'field.Name', HEAD))
+    dress(p, content, [], flex_direction='row', align_items='stretch', **EVEN, min_width=0.0, min_height=0.0); put(p, _only([k for k in kids(p, content) if _kind(t, k) == 'SIScrollView'], 'page that scrolls'), name='OlrEditorScroll')
+    names = _data(t, one(p, 'SecondTabBindVariables')); like = _only([v for v in names['ReferenceVariables'] if v['m_name'] == 'field'], 'the section on show'); valid = one(p, 'SubsectionFieldValid')
+    names['ReferenceVariables'] += [{**copy.deepcopy(like), 'm_name': f'olrbeside{n}'} for n in range(1, BESIDE + 1)]
+    for r in (one(p, 'SecondTabBindVariables'), one(p, 'FieldSetter'), valid): p.style.put(r, flex_grow=1)
+    drop(p, *kids(p, valid)); held = p.box(valid, 'OlrEditorCards', ['olr-ige-cards'], flex_direction='row', flex_wrap='wrap', align_items='stretch', flex_grow=1, max_width=z.line + GAP + SPARE); leave(p, held, 'margin-right')      # no wider where FM's bar for scrolling isn't there
+    guid = _number(p.ctx, CARD); p.instance(held, (CARD, guid), 'OlrEditorCard', flex_grow=1); src = 'IGEEditSectionsTabs'; look = _only(p.tree(src).named('SubsectionFieldValid'), 'a section there')
+    mapped = _only([r for r in p.tree('IGEListField').refs if _kind(p.tree('IGEListField'), r) == 'BindingRemapper'], 'another name for a field')
+    for n in range(1, BESIDE + 1):
+        there = p.add(held, 'SIVisible', f'OlrBeside{n}', src, look, ['olr-ige-slot'], dict(flex_grow=1), {'StyleClassToApplyOnVisible': ''}); f = _data(t, there)['Binding']['m_visualFunction']['m_inputs']['m_variable']; f['m_argumentBytes'] = list(retarget(bytes(f['m_argumentBytes']), f'olrbeside{n}'))
+        named_ = p.add(there, 'BindingRemapper', '', 'IGEListField', mapped, (), dict(flex_grow=1)); m = _only(_data(t, named_)['Mappings'], 'name')
+        if m['from'] != 'field': raise Unexpected('a field by another name')
+        m['to']['m_path'] = f'olrbeside{n}'; p.instance(named_, (CARD, guid), 'OlrEditorCard', flex_grow=1)
 
 
 # ---------------------------------------------------------------- the fields
@@ -397,19 +390,21 @@ def label(p):
     name, says = kids(p, r); dress(p, name, NAME, **EVEN, white_space='normal', **outset()); dress(p, says, ['body-md-strong', 'global-text-primary'], flex_shrink=0, **outset(margin_left=14.0))
 
 
-@editor('a list with Add and Clear beside its name, the fields of the chosen line under it', 'IGEListField')
+@editor('a list with Add and Clear beside its name, the fields of the chosen line at its right', 'IGEListField')
 def picked(p):
-    """relationships, injuries, bans. In the kits the same list stands at the left and the fields at its right: what differs there is in the sheet"""
+    """relationships, injuries, bans, the parts of a kit: its lines at the left, the fields of the chosen one at its right. Where that isn't so (the parts of a kit,
+    which the panel chooses; the lists of a club's finances beside each other, without the panel) is in the sheet"""
     t = p.t; z = sizes(p.ctx); root = _only(kids(p, p.root), 'page'); left = one(p, 'LHS'); right = _only([k for k in kids(p, root) if _kind(t, k) == 'SIScrollView'], 'fields'); buttons = one(p, 'Buttons')
     drop(p, *[k for k in kids(p, root) if alias(p, k).startswith('layout-divider')], one(p, 'ButtonsDivider'), one(p, 'TableHeader'))
     dress(p, root, ['olr-ige-picked'], flex_grow=1)
-    top = p.box(root, 'OlrListHead', ['olr-ige-named'], width=z.field, max_width=ALL, flex_direction='row', align_items='flex-end', justify_content='flex-end', flex_shrink=0); _move(t, top, root, 0); _move(t, p.box(root, 'OlrListLine', ['olr-ige-name'], height=1.0, background_color=UNDER, margin_bottom=4.0, flex_shrink=0), root, 1)
-    t.add_class(heading(p, p.text(top, 'field.Name', HEAD), border_bottom_width=0.0, margin_bottom=0.0, flex_grow=1, flex_shrink=1), 'olr-ige-name'); _move(t, buttons, top); dress(p, buttons, ['row-direction-normal'], flex_shrink=0, **outset(), **inset(0.0))
+    top = p.box(root, 'OlrListHead', [], align_self='stretch', flex_direction='row', align_items='flex-end', justify_content='flex-end', flex_shrink=0); _move(t, top, root, 0); _move(t, p.box(root, 'OlrListLine', height=1.0, background_color=UNDER, margin_bottom=4.0, flex_shrink=0), root, 1)
+    heading(p, p.text(top, 'field.Name', HEAD), border_bottom_width=0.0, margin_bottom=0.0, flex_grow=1, flex_shrink=1); _move(t, buttons, top); dress(p, buttons, ['row-direction-normal'], flex_shrink=0, **outset(), **inset(0.0))
     for b in of(p, buttons, 'SIButton'):                 # words, not boxes: there is one pair on every list
         p.style.put(b, height=26.0, min_height=0.0, min_width=0.0, flex_direction='row', align_items='center', background_color=NONE, **around(0.0, NONE), **outset(margin_left=10.0), **inset(0.0, 4.0))
         drop(p, *[k for k in kids(p, b) if _data(t, k).get('name') == 'trailing-icon'])
         for w in kids(p, b):
             if _kind(t, w) != 'SIText': p.style.put(w, margin_right=5.0)
+    held = p.box(root, 'OlrListBody', ['olr-ige-body'], flex_grow=1); _move(t, left, held); _move(t, right, held)
     leave(p, left, 'width'); t.add_class(left, 'olr-ige-left')
     empty = one(p, 'EmptyList'); drop(p, *kids(p, empty)); p.style.put(empty, align_items='center', justify_content='center', min_height=64.0); soft(p, p.words(empty, 'None yet', SOFT))
     lines = _only([r for r in under(p, left) if _kind(t, r) == 'SIScrollView'], 'lines'); dress(p, lines, ['olr-ige-rows'], flex_shrink=1, **outset())
@@ -420,26 +415,19 @@ def picked(p):
     fields(p, _only(of(p, right, 'StreamedObjectList'), 'its fields'))
 
 
-@editor("a line of a list, a kit's part with a large picture", 'IGEListItem')
+@editor("a line of a list; a kit's parts without a picture each: FM drew all five of them before the page stood", 'IGEListItem')
 def line_of_list(p):
-    t = p.t; big = 76.0; row = one(p, 'IGEListItem'); p.style.put(row, margin_left=0.0); icons = one(p, 'KitIcons'); p.style.put(icons, height=big, align_items='center')
-    for n in ('ShirtFrontImage', 'SocksImage', 'ShortsImage'): p.style.put(one(p, n), width=big, height=big)
-    for n, round_ in (('2DIcon', big / 2), ('TextBar', 12.0)):
-        box = one(p, n); dress(p, box, ['flex-no-shrink-class', 'justify-content-center'], width=68.0, height=68.0, margin_left=4.0, margin_right=4.0, align_items='stretch', overflow='hidden', **{f'border_{c}_radius': round_ for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
-    for n, round_ in (('Icon2DLayerInner', big / 2), ('TextBarLayerInner', 10.0)):
-        inner = one(p, n); dress(p, inner, ['flex-no-shrink-class'], width=62.0, height=62.0, align_self='center', **{f'border_{c}_radius': round_ for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
-    for n in ('2DIconText', 'TextBarText'):
-        r = one(p, n); p.style.put(r, position='absolute', **OVER, font_size=32.0, text_align='middle-center', **outset(), **inset(0.0)); p.style.put(_parent(t, r), position='absolute', **OVER, width=None, height=None)
+    p.style.put(one(p, 'IGEListItem'), margin_left=0.0); drop(p, one(p, 'KitIconVisible'))
 
 
-@editor("a kit's style, large, as wide as two fields", 'IGEKitStyleField')
+@editor("a kit's style, large: at the left of the fields with the panel, else a line of its own", 'IGEKitStyleField')
 def style_of_kit(p):
-    t = p.t; z = sizes(p.ctx); root = _only(kids(p, p.root), 'style'); big = 190.0 if z.field > 450 else 170.0
-    dress(p, root, ['ige-field'], flex_direction='row', align_items='center', width=2 * z.field + z.gap, height=big + 40.0, flex_shrink=0, background_color=FILL, **around(0.0, NONE, 6.0), **outset(margin_top=10.0, margin_bottom=10.0, margin_right=z.gap), **inset(0.0, 26.0))
+    t = p.t; root = _only(kids(p, p.root), 'style'); big = 220.0; put(p, root, name='OlrKitStyle')
+    dress(p, root, ['ige-field', 'olr-ige-style'], align_items='center', flex_shrink=0, background_color=FILL, **around(0.0, NONE, 6.0), **outset(), **inset(0.0, 26.0)); leave(p, root, 'width', 'height', 'flex-direction')
     p.style.put(one(p, 'Shirts'), flex_grow=0, flex_shrink=0, flex_basis=None, height=big)
     for n in ('ShirtFrontImage', 'ShirtOutfieldImage', 'SocksImage', 'ShortsImage'): p.style.put(one(p, n), width=big, height=big)
     p.style.put(one(p, '2DIconText'), font_size=62.0, left=0.0, right=0.0, top=big * .3, bottom=None, text_align='middle-center')
-    drop(p, *dividers(p, root)); says = _only([k for k in kids(p, root) if _kind(t, k) == 'BindingSetter'], 'says'); p.style.put(says, margin_left=30.0, justify_content='center')
+    drop(p, *dividers(p, root)); says = _only([k for k in kids(p, root) if _kind(t, k) == 'BindingSetter'], 'says'); leave(p, p.style.put(says, justify_content='center'), 'margin-left'); t.add_class(says, 'olr-ige-says')
     p.style.put(kids(p, says)[0], flex_grow=0); dress(p, one(p, 'StyleText'), ['body-md-strong', 'global-text-primary'], font_size=19.0, **outset(margin_bottom=4.0)); soft(p, one(p, 'StyleDescription'), margin_bottom=14.0)
     p.style.put(one(p, 'NavigationPanel'), justify_content='flex-start', align_items='center', flex_grow=0); p.style.put(one(p, 'Buttons'), margin_left=0.0, margin_right=10.0)
 
@@ -467,7 +455,7 @@ def column(p): z = sizes(p.ctx); dress(p, kids(p, p.root)[0], ['olr-ige-column']
 @editor('attributes under the name of their group', 'IGEAttributesGroup')
 def attributes(p):
     dress(p, one(p, 'GroupHeading'), FACE + ['global-text-secondary'], font_size=15.5, flex_shrink=0, **PLAIN); put(p, one(p, 'GroupHeading'), TextCase=1); p.style.put(one(p, 'GroupHeading'), **outset(margin_top=6.0, margin_bottom=2.0), **inset(0.0)); drop(p, *dividers(p, p.root))
-    rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', **outset(margin_bottom=4.0)); p.style.put(one(p, 'SubGroupsList'), **DOWN)
+    rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', **outset(margin_bottom=2.0)); p.style.put(one(p, 'SubGroupsList'), **DOWN)
 
 
 def colours(ctx):
@@ -485,7 +473,7 @@ def attribute(p):
         d = _data(t, r); was = bytes(d['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'])
         if not was.endswith(b'field.PropertyValue'): raise Unexpected('a colour that goes by something else')
         new = copy.deepcopy(f); a = new['m_inputs']['m_variable']; a['m_argumentBytes'] = list(retarget(bytes(a['m_argumentBytes']), 'field.PropertyValue')); d['BindFunction'] = new
-    p.style.put(kids(p, p.root)[0], max_width=None, align_items='stretch'); root = one(p, 'IGEIntegerField'); lined(p, root, 30.0); row = root
+    p.style.put(kids(p, p.root)[0], max_width=None, align_items='stretch'); root = one(p, 'IGEIntegerField'); lined(p, root, 28.0); row = root
     while len(kids(p, row)) == 1: row = kids(p, row)[0]; bare(p, row, flex_direction='row', align_items='center', **EVEN, min_width=0.0)
     name, enabled = kids(p, row); named(p, name); r = enabled
     # the box is the outermost of the three; FM's class on it keeps the number whole and in the middle
@@ -508,7 +496,7 @@ def abilities(p):
 @editor('ability and reputation: name, number, how far it may go', 'IGEAbilityIntegerField', 'IGEReputationIntegerField')
 def ability(p):
     t = p.t; root = _only(kids(p, p.root), 'field'); wide = p.ctx.aspect == '21:9'; row = root; small = t.tt['m_Name'] == 'IGEReputationIntegerField'
-    if small: lined(p, root, 34.0, width=sizes(p.ctx).column)
+    if small: lined(p, root, 28.0, width=sizes(p.ctx).column)
     else: bare(p, root, flex_direction='row', align_items='center', height=52.0, margin_right=26.0 if wide else 8.0)
     while len(kids(p, row)) == 1: row = kids(p, row)[0]; bare(p, row, flex_direction='row', align_items='center', flex_grow=1 if small else 0)
     name, enabled = kids(p, row); named(p, name); p.style.put(name, flex_grow=1 if small else 0, flex_basis=None, flex_shrink=0, margin_right=0.0 if small else 12.0 if wide else 8.0)
@@ -527,12 +515,15 @@ def recommended(p):
 
 
 # ---------------------------------------------------------------- quick actions
+def side(p): return 12.0 if p.ctx.aspect == '21:9' else 8.0      # from a button's edge to its words: "Move To Other Team On Loan..." has to stand in one line
+
+
 @editor("a quick action's button, as wide as its place", 'IGEActionButtonWidget', 'IGEActionButtonPopupWidget')
 def action(p):
     t = p.t; z = sizes(p.ctx); wide = z.acts - 2 * (z.pad + EDGE); root = _only(kids(p, p.root), 'button'); p.style.put(root, padding_bottom=7.0)
     press = _only(of(p, p.root, 'SIButton'), 'button'); pick = _only(of(p, p.root, 'SIDropdown'), 'list')
     p.style.put(_parent(t, press), width=wide, height=ACT, max_height=ACT, flex_shrink=0, align_items='stretch', **outset(), **inset(0.0))
-    p.style.put(press, height=ACT, max_height=ACT, flex_direction='row', align_items='center', justify_content='flex-start', **outset(), **inset(0.0, 12.0))
+    p.style.put(press, height=ACT, max_height=ACT, flex_direction='row', align_items='center', justify_content='flex-start', **outset(), **inset(0.0, side(p)))
     held = _parent(t, pick); p.style.put(held, width=wide, flex_shrink=0, align_items='stretch', **outset()); t.add_class(held, 'olr-ige-list')
     for r in kids(p, press) + kids(p, pick):
         if alias(p, r): p.style.put(r, flex_grow=1, **({'align_self': 'stretch'} if alias(p, r) == 'IGEActionButtonDataPopupWidget' else {}))      # as high as the button: words() has them in its middle
@@ -565,7 +556,7 @@ def player_actions(p):
     t = p.t; root = _only(kids(p, p.root), 'actions'); share = _parent(t, one(p, 'ExportAttributeButtonFrame')); z = sizes(p.ctx); wide = z.acts - 2 * (z.pad + EDGE)
     for n in ('Export', 'Import'):
         box, b, says = one(p, f'{n}AttributeButtonFrame'), one(p, f'{n}AttributeButton'), one(p, f'{n}Text'); plain(p, box); p.style.put(box, align_items='stretch', padding_bottom=7.0)
-        p.style.put(b, width=wide, height=ACT, max_height=ACT, align_items='center', justify_content='flex-start', **outset(), **inset(0.0, 12.0)); p.style.put(says, flex_grow=1)
+        p.style.put(b, width=wide, height=ACT, max_height=ACT, align_items='center', justify_content='flex-start', **outset(), **inset(0.0, side(p))); p.style.put(says, flex_grow=1)
     arrange(p, root, [('Move', ('MoveToMyTeamButton', 'MoveToMyTeamOnLoanButton', 'MoveToOtherTeamButton', 'MoveToOtherTeamOnLoanButton', 'CancelFutureTransferButton')),
                       ('Put right', ('MaximiseTacticalUnderstandingButton', 'RemoveAllBansButton', 'RemoveAllInjuriesButton', 'RemoveAllUnhappinessButton', 'HasWorkPermitFMActionButton')),
                       ('Attributes', (share, 'FreezeAttributesFMActionButton'))], ('Contract', ('TerminateContractButton',)))

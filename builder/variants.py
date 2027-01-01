@@ -75,7 +75,8 @@ USS_EDITS = {'21:9': [], '16:9': [
     # 8 + 20 + 3 x 35 + 19 x 26 = 627 of 889; the bookmarks scroll in the rest.
     ('styles/navigation.uss', '.olr-rail .olr-nav-main', {'height': '26px'}),
     # the in-game editor's column of attributes (sizes() in ingameeditor.py)
-    ('styles/ingameeditor.uss', '.olr-ige-small .olr-ige-long .olr-ige-fields.olr-ige-fields', {'width': '221px'}),
+    ('styles/ingameeditor.uss', '.olr-ige-slot .olr-ige-long .olr-ige-fields.olr-ige-fields', {'width': '221px'}),
+    ('styles/ingameeditor.uss', '.olr-ige-list .si-dropdown__selection-field.si-dropdown__selection-field', {'padding': '0 8px'}),
     # three groups fill its card, a fourth goes under them and keeps its width
     ('styles/ingameeditor.uss', '.olr-ige-beside .olr-ige-columns > .wrapped-object-list-item.wrapped-object-list-item.wrapped-object-list-item', {'flex-grow': '0'}),
 ]}

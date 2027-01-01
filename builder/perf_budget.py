@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 344_700,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 345_600,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -47,8 +47,9 @@ BUDGET = {
                                       # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own;
                                       # after 0.50: the mark of the open page as an element that moves, 0.8 KB: how it looks, and FM's lit row and tab without theirs
                                       # after 0.56.0: the in-game editor's lists say how their rows stand, 1.3 KB: FM's own class has them beside each other
+                                      # after 0.57.0: the in-game editor with its panel and without, 0.8 KB and 5 selectors
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_748,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_753,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;

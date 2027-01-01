@@ -157,7 +157,7 @@ internal sealed class ClubAsk
     internal static bool Differ(TypedValue a, TypedValue b) => Record(a) is { Kind: >= 0 } x && Record(b) is { Kind: >= 0 } y && x != y;
 
     // "No club": FM's pages set the club compared with to nothing, but it has to be there
-    private static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
+    internal static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
 
     // The place one of FM's own elements asks from
     internal static Place PlaceIn(VisualElement e)
