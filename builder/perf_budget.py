@@ -125,7 +125,7 @@ REPLACES = {'report-player-banner-max': 145, 'report-player-banner-tooltip': 73,
             'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
-            'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
+            'PassMaps_ComparisonBlockPhone': 127,          # the 28 instructions the match pages read (matchset.py), four made in a frame, and momentum and passing a second time for Full Match
             'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (owner 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (owner 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
