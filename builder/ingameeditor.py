@@ -4,8 +4,9 @@ fragmented.", then "Build it as drawn").
 One set of FM's templates draws the editor of a player, staff, a club, a nation and a competition: FM's data says which sections and
 fields there are, and each kind of field has a template of its own. So every page changes here at once:
  * every section of a page is in view at once, as a card; no list of sections and no second row of buttons. FM has no template for that:
-   three are written over ones it doesn't use (PAGE, SECTION, CARD). FM's own, which shows one section, stays for a club's kits;
+   four are written over ones it doesn't use (PAGE, SECTION, CARD, PART). FM's own, which shows one section, stays for a club's kits;
  * who is edited and the page's tabs stand in one strip over them, the quick actions in a card at the right;
+ * what FM puts behind a third row of buttons (a club's finances and transfer clauses) stands beside each other under its name;
  * fields stand in three columns, a record with few of them in one, name at the left, what is typed or picked at the right, all in one
    kind of box. FM's own were too low for their numbers and too narrow for a date, which cut both;
  * a list has Add and Clear beside its name, and the fields of the chosen line under it. Each list keeps its own choice (FM's
@@ -13,6 +14,10 @@ fields there are, and each kind of field has a template of its own. So every pag
  * the quick actions are equally wide, in groups with a name. What ends a contract is last, at the foot, on its own, with a red line;
  * attributes have the skin's colours, as everywhere else: FM's setters there follow its own colour scheme, dark red on dark blue;
  * the windows for a transfer and a loan have a line for each setting.
+
+FM'S LISTS, seen in 0.56.0 (the owner: "This is worse and not like the drawing."): a WrappedObjectList has a class of FM's that puts its rows beside
+each other and wraps them, and a row is then only as wide as what is in it. Nothing in such a row may have a width that is a share of the room
+(flex-basis 0), or it has none at all: names ran down the page letter by letter. So every list here says its direction, and every row a width.
 
 What a control is bound to and what it sends are as FM wrote them: elements are moved and dressed, nothing else. Sizes and frames are
 written into the templates; ingameeditor.uss has only what FM decides while it runs (which tab is open, what a button draws itself) and
@@ -40,24 +45,27 @@ ACT = 34.0                                               # a quick action's heig
 CONTROLS = 'BindableIntEditBox', 'BindableTextEditBox', 'SIDropdown', 'SIButton', 'SIText'
 TICK = 'inputs-switch-checkbox-default-switch-false--icon-none'
 starts = iter(range(1830000000, 1832000000, 40000))
-PAGE, SECTION, CARD = 'FavouredPeopleRow', 'CareerMilestoneYearRow', 'ClubIconNameRow'      # FM's, in use nowhere (taken.py): a page's cards; one of its sections, a card or several; a card
+PAGE, SECTION, CARD, PART = 'FavouredPeopleRow', 'CareerMilestoneYearRow', 'ClubIconNameRow', 'EditSessionClubRow'      # FM's, in use nowhere (taken.py): a page's cards; one of its sections, a card or several; a card; a part of a card
 SAYS = 'aeb3536b8c3b6e64b8690d740a14587c'                # FM's function for a text with numbers in it
 BY_NUMBER, MORE = '140747f179a528b4b9e2447e9eb7122f', 4      # FM's function for a class by a number; its sign for "more than"
 ALL = Share(100)
 FEW = 4                                                  # a record with no more fields than this is one column wide
+LONG_LIST = 12                                           # one with more is a list of figures (a staff member's fourteen roles), on a page of attributes: one narrow column
 
 
-Sizes = collections.namedtuple('Sizes', 'page acts field gap box column between pad line')
+Sizes = collections.namedtuple('Sizes', 'page acts field gap box column between pad line many')
 BAR, GAP, EDGE = 12.0, 12.0, 1.0                         # room for FM's bar for scrolling, which is also what is between the cards and the quick actions; between two cards; a card's line
+SPARE = 2.0                                              # what a line of fields or columns leaves free: one that fits to the last unit goes on in a second line in FM (0.56.0: two columns for three)
 
 
 def sizes(ctx):
     """the page's width; the quick actions; a field, and between two; a field's box; a column of attributes, and between two; a card's edge to what is
-    in it. Three cards of one field, or one of three, or the three cards of attributes (three columns, one, one) fill a line"""
-    page, acts, box, between, pad = (2034.0, 332.0, 220.0, 36.0, 20.0) if ctx.aspect == '21:9' else (1623.0, 300.0, 176.0, 24.0, 20.0)
-    line = page - acts - BAR - 4.0; edge = 2 * (pad + EDGE)
-    field = (line - 2 * GAP) / 3 - edge; gap = (line - edge - 3 * field) / 2
-    return Sizes(page, acts, field, gap, box, (line - 2 * GAP - 3 * edge - 2 * between) / 5, between, pad, line)
+    in it; a line of cards; how many columns of attributes the first card has. Three cards of one field, or one of three, or the three cards of
+    attributes (many columns, one, one) fill a line"""
+    page, acts, box, many = (2034.0, 332.0, 220.0, 4) if ctx.aspect == '21:9' else (1623.0, 300.0, 176.0, 3)
+    pad, between = 20.0, 24.0; line = page - acts - BAR - 4.0; edge = 2 * (pad + EDGE)
+    field = (line - 2 * GAP) // 3 - edge; gap = (line - edge - 3 * field) / 2
+    return Sizes(page, acts, field, gap, box, (line - 2 * GAP - 3 * edge - (many - 1) * between - 2 * SPARE) // (many + 2), between, pad, line, many)
 
 
 def editor(name, *templates, over=None):
@@ -95,11 +103,14 @@ def titled(p, parent, words, at=None, **style):
     return r
 
 
+DOWN = dict(flex_direction='column', flex_wrap='nowrap', align_items='stretch')      # a list's rows under each other: FM's own class has them beside each other
+
+
 def rewrap(p, r, name, classes=(), **style):
     """FM's list that makes its rows as one scrolls, as one that makes them all: as high as what is in it, and it can go on in a second line"""
     t = p.t; d = _data(t, r); up = _parent(t, r); at = kids(p, up).index(r); path = d['Binding']['m_direct']['Path']['m_path']; row, param = d['RowTemplate']['m_AssetGUID'], d['RowParamName']
     if not (path and row and param): raise Unexpected('a list without a path')
-    drop(p, r); p.uid += 7; new = _list(p.ctx, t, up, p.uid, path, (None, row), name, param); _move(t, new, up, at); return dress(p, new, list(classes), flex_shrink=0, **style)
+    drop(p, r); p.uid += 7; new = _list(p.ctx, t, up, p.uid, path, (None, row), name, param); _move(t, new, up, at); return dress(p, new, list(classes), **{'flex_shrink': 0, **DOWN, **style})
 
 
 def filled(p, parent, path, name, empty=False, **style):
@@ -137,9 +148,9 @@ def named(p, r):
         for w in words: dress(p, w, NAME, white_space='normal', flex_shrink=1, min_width=0.0, **{**outset(), **inset(0.0)})
 
 
-def boxed(p, outer, width=LONG, height=BOX, centred=False):
+def boxed(p, outer, width=LONG, height=BOX, centred=False, own=None):
     """the box a value stands in: every element from outer down to the control as wide and as high as it. What FM's controls draw
-    themselves comes off by olr-es-row (editsearch.uss), as in Edit Search"""
+    themselves comes off by olr-es-row (editsearch.uss), as in Edit Search. own: a class whose rule in the sheet says the width"""
     t = p.t
     if _kind(t, outer) in CONTROLS:                      # nothing round it yet: FM's edit box in the windows for a move
         up = _parent(t, outer); at = kids(p, up).index(outer); held = p.box(up, 'OlrEditorBox'); _move(t, held, up, at); _move(t, outer, held); outer = held
@@ -155,6 +166,8 @@ def boxed(p, outer, width=LONG, height=BOX, centred=False):
         if _kind(t, k) == 'SIDropdown' and not any(c.startswith('inputs-combobox') for c in t.refs[k]['data']['m_Classes']): t.refs[k]['data']['m_Classes'] = ['inputs-combobox-default-default-validation-default']
         if _kind(t, k) == 'SIDropdown': t.refs[k]['data']['m_Classes'] = [c for c in t.refs[k]['data']['m_Classes'] if c != 'ige-dropdown']      # it kept FM's field as narrow as its words
         if _kind(t, k) in ('SIDropdown', 'SIButton'): p.style.put(k, flex_direction='row', align_items='center', justify_content='space-between', height=height - 2.0)
+    if own:
+        for r in chain: leave(p, r, 'width'); t.add_class(r, own)
     return last
 
 
@@ -164,10 +177,13 @@ def lined(p, r, height=ROW, line='bottom', **style):
 
 
 def between(p, r):
-    """how far a number may go, in few words: "0 to 20" for FM's "Between 0 and 20." The two numbers are FM's"""
-    f = _data(p.t, r)['TextBinding']['m_visualFunction']; a = f['m_inputs']['m_variable']; b = bytes(a['m_argumentBytes']); mark = vs(b'SI.VisualScripting.StructListVisualArg`1[SI.Bindable.TranslationArg]')
-    if b.count(mark) != 1 or b'[%number#1]' not in b or b'[%number#2]' not in b: return
-    f['m_target']['m_guid'] = SAYS; a['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(b'[%number#1] to [%number#2]')) + b[b.index(mark) - 4:])
+    """how far a number may go, in few words: "0 to 20" for FM's "Between 0 and 20." The two numbers are FM's, and so is the word for an amount
+    (0.56.0 asked for an amount as a number: "number#1 to number#2")"""
+    f = _data(p.t, r)['TextBinding'].get('m_visualFunction') or {}; a = (f.get('m_inputs') or {}).get('m_variable'); mark = vs(b'SI.VisualScripting.StructListVisualArg`1[SI.Bindable.TranslationArg]')
+    b = bytes(a['m_argumentBytes']) if a else b''
+    if b.count(mark) != 1 or b.count(b'inValue') != 1 or b.count(b'axValue') != 1: return
+    what = b'cash' if b.count(vs(b'cash')) == 2 else b'number'
+    f['m_target']['m_guid'] = SAYS; a['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(b'[%' + what + b'#1] to [%' + what + b'#2]')) + b[b.index(mark) - 4:])
 
 
 def swatch(p, enabled, held):
@@ -176,19 +192,19 @@ def swatch(p, enabled, held):
     for b in of(p, held, 'SIButton'): dress(p, b, ['buttons-button-secondary-default'], **outset(), **inset(0.0), **around(0.0, NONE, 3.0), width=None, height=None, min_width=0.0, max_height=None, flex_grow=1, flex_direction='row', align_items='stretch', align_self='stretch')
 
 
-def value(p, enabled, width, hint=None, centred=False):
+def value(p, enabled, width, hint=None, centred=False, own=None, height=BOX):
     """the right of a row: how far a number may go, then its box"""
     holds = [k for k in kids(p, enabled) if _kind(p.t, k) != 'SIText']; hint = hint or next((k for k in kids(p, enabled) if _kind(p.t, k) == 'SIText'), None)
     bare(p, enabled, flex_direction='row', align_items='center', flex_grow=0, flex_shrink=0)
-    if hint is not None: _move(p.t, hint, enabled, 0); soft(p, hint, margin_right=14.0)
-    return boxed(p, _only(holds, 'box'), width, centred=centred)
+    if hint is not None: _move(p.t, hint, enabled, 0); soft(p, hint, margin_right=14.0); between(p, hint); p.t.add_class(hint, 'olr-ige-hint')
+    return boxed(p, _only(holds, 'box'), width, height, centred, own)
 
 
 def field_row(p):
     """a field's template opened up into a row: (its row, the name's box, what is at the right of it)"""
     t = p.t; wide = sizes(p.ctx).field; root = _only(kids(p, p.root), 'field')
     top = _only([k for k in kids(p, root) if not _kind(t, k).endswith('Component')], 'row'); row = top
-    leave(p, lined(p, root, width=wide, max_width=ALL), 'margin-right'); t.add_class(root, 'olr-ige-field')
+    leave(p, lined(p, root, width=wide, max_width=ALL), 'margin-right', 'min-height'); t.add_class(root, 'olr-ige-field')
     chain = [top]
     while len(kids(p, row)) == 1: row = kids(p, row)[0]; chain.append(row)
     for r in chain: bare(p, r, flex_direction='row', align_items='center', **{**EVEN, 'min_width': 0.0})
@@ -228,7 +244,7 @@ def page(p):
         if alias(p, pic) == 'thumbnails-alt-person-picture': dress(p, pic, ['thumbnails-alt-person-picture-property-1-44px'], **outset())
         else: dress(p, pic, [], width=38.0, height=38.0)
     for r in kids(p, one(p, 'EditingNameSwitch')): dress(p, r, ['body-md-strong', 'global-text-primary', 'content-no-wrap'], font_size=20.0, **outset(), **inset(0.0))
-    tabs = _only([r for r in kids(p, strip) if _kind(t, r) == 'ButtonGroup'], 'tabs'); dress(p, tabs, ['row-direction-normal', 'olr-ige-tabs'], flex_grow=1, height=54.0, align_items='stretch', **outset(), **inset(0.0))
+    tabs = _only([r for r in kids(p, strip) if _kind(t, r) == 'ButtonGroup'], 'tabs'); dress(p, tabs, ['row-direction-normal', 'olr-ige-tabs', 'olr-ige-pages'], flex_grow=1, height=54.0, align_items='stretch', **outset(), **inset(0.0))
     soft(p, p.words(strip, 'In-Game Editor', SOFT), margin_left=None)
 
 
@@ -242,7 +258,7 @@ def cards(p):
 
 def line(p, r):
     """cards beside each other, in as many lines as they need, those of a line equally high. The last one's space at its right isn't counted"""
-    return dress(p, r, ['olr-ige-cards'], flex_direction='row', flex_wrap='wrap', align_items='stretch', flex_shrink=0, **outset(margin_right=-GAP - 4.0))
+    return leave(p, dress(p, r, ['olr-ige-cards'], flex_direction='row', flex_wrap='wrap', align_items='stretch', flex_shrink=0, **outset()), 'margin-right')
 
 
 def expects(p):
@@ -258,7 +274,8 @@ def section(p):
     root = expects(p); z = sizes(p.ctx); p.instance(filled(p, root, 'field.Sections', 'OlrSectionAlone', empty=True, flex_grow=1), (CARD, _number(p.ctx, CARD)), 'OlrEditorCard', flex_grow=1)
     held = filled(p, root, 'field.Sections', 'OlrSectionOfSections', width=z.page - z.acts - BAR); p.uid += 7
     r = line(p, _list(p.ctx, p.t, held, p.uid, 'field.Sections', (None, _number(p.ctx, CARD)), 'OlrEditorCards', 'field'))
-    if p.ctx.aspect == '21:9': p.t.add_class(r, 'olr-ige-small')      # the lists under a player's attributes: four in a line (the sheet). At 16:9 a field has no room in a quarter
+    p.t.add_class(r, 'olr-ige-small')
+    if p.ctx.aspect == '21:9': p.t.add_class(r, 'olr-ige-four')      # the lists under a player's attributes: four in a line (the sheet). At 16:9 a field has no room in a quarter
 
 
 @editor('a card: the name of its section, and what FM has for that kind', CARD, over='IGERecordField')
@@ -272,6 +289,13 @@ def card(p):
     # its name, where the section has fields of its own. A list has it beside its buttons, a section of groups has a name on each
     heading(p, p.text(filled(p, held, 'field.Fields', 'OlrSectionNamed', flex_shrink=0), 'field.Name', HEAD))
     p.add(held, 'DynamicItem', 'OlrCardContent', src, _only(s.named('SubsectionDynamicItem'), 'content'), (), dict(flex_grow=1))
+
+
+@editor('a part of a card: its name, and what FM has for that kind', PART, over='IGERecordField')
+def part(p):
+    z = sizes(p.ctx); root = expects(p); dress(p, root, [], width=z.field, flex_grow=0, flex_shrink=0, **outset(margin_right=z.gap - SPARE))
+    heading(p, p.text(filled(p, root, 'field.Fields', 'OlrSectionNamed', flex_shrink=0), 'field.Name', HEAD), 15.5, border_bottom_width=0.0)
+    p.add(root, 'DynamicItem', 'OlrPartContent', 'IGEEditSectionsTabs', _only(p.tree('IGEEditSectionsTabs').named('SubsectionDynamicItem'), 'content'), (), dict(flex_grow=1))
 
 
 @editor('the kits of a club, one at a time, their names over it', 'IGEEditSectionsTabs')
@@ -290,23 +314,33 @@ def sections(p):
 # ---------------------------------------------------------------- the fields
 def fields(p, r):
     """a record's fields: one under the other, or beside each other in as many lines as they need (olr-ige-wide and the kits, in the sheet)"""
-    return rewrap(p, r, 'OlrEditorFields', ['olr-ige-fields'])
+    return leave(p, rewrap(p, r, 'OlrEditorFields', ['olr-ige-fields']), 'flex-direction', 'flex-wrap')
+
+
+def counted(p, parent, path, name):
+    """FM counts the list at path, as it counts a page's sections: what is in it can go by the number, under this name"""
+    src = 'IGEEditSectionsTabs'; s = p.tree(src); first = _only(s.named('FirstTabLayerSetter'), 'count')
+    d = _data(s, first); count = [f for f in d['BindFunction'] if b'sectionCount' in bytes(f['m_inputs']['m_variable']['m_argumentBytes'])]; var = [v for v in d['ValueVariables'] if v['m_name'] == 'sectionCount']
+    if len(count) != 1 or len(var) != 1: raise Unexpected('how FM counts')
+    f = copy.deepcopy(count[0]); b = bytes(f['m_inputs']['m_variable']['m_argumentBytes']); was, old = (path_vf_arg(x) for x in ('sections', 'sectionCount'))
+    if b.count(was) != 1 or b.count(old) != 1: raise Unexpected('what FM counts')
+    f['m_inputs']['m_variable']['m_argumentBytes'] = list(b.replace(was, path_vf_arg(path)).replace(old, path_vf_arg(name)))
+    return p.add(parent, 'BindingSetter', 'OlrCount', src, first, props={'ValueVariables': [{**copy.deepcopy(var[0]), 'm_name': name}], 'ReferenceVariables': [], 'BindFunction': [f]})
+
+
+def by_count(p, parent, counted_as, most, more, fewer, name):
+    """a class by that number, with FM's own function for it: more than most, or not"""
+    like = 'TacticalPlannerTeamShapeTableTemplate'; l = p.tree(like); by = next(r for r in l.refs if _kind(l, r) == 'SIStyleSetter' and _data(l, r)['BindFunction']['m_target']['m_guid'] == BY_NUMBER)
+    r = p.add(parent, 'SIStyleSetter', name, like, by); _data(p.t, r)['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(int_class_args(counted_as, MORE, most, more, fewer)); return r
 
 
 @editor('fields in three columns, a few in one', 'IGERecordField')
 def record(p):
-    """FM counts the record's fields, as it counts a page's sections; the class goes by that number, with FM's own function for it"""
-    t = p.t; old = one(p, 'FieldsStreamedObjectList'); root = _parent(t, old); src = 'IGEEditSectionsTabs'; s = p.tree(src); first = _only(s.named('FirstTabLayerSetter'), 'count')
-    d = _data(s, first); count = [f for f in d['BindFunction'] if b'sectionCount' in bytes(f['m_inputs']['m_variable']['m_argumentBytes'])]; var = [v for v in d['ValueVariables'] if v['m_name'] == 'sectionCount']
-    if len(count) != 1 or len(var) != 1: raise Unexpected('how FM counts')
-    f = copy.deepcopy(count[0]); b = bytes(f['m_inputs']['m_variable']['m_argumentBytes']); was, name = (path_vf_arg(x) for x in ('sections', 'sectionCount'))
-    if b.count(was) != 1 or b.count(name) != 1: raise Unexpected('what FM counts')
-    f['m_inputs']['m_variable']['m_argumentBytes'] = list(b.replace(was, path_vf_arg('field.Fields')).replace(name, path_vf_arg('olrfields')))
+    """a class by how many fields the record has; where they stand by it is in the sheet"""
+    t = p.t; old = one(p, 'FieldsStreamedObjectList'); root = _parent(t, old)
     there = filled(p, root, 'field.Fields', 'OlrFieldsThere', flex_shrink=0); _move(t, there, root, 0)      # a section of groups has none, and no width from them
-    counts = p.add(there, 'BindingSetter', 'OlrFieldCount', src, first, props={'ValueVariables': [{**copy.deepcopy(var[0]), 'm_name': 'olrfields'}], 'ReferenceVariables': [], 'BindFunction': [f]})
-    like = 'TacticalPlannerTeamShapeTableTemplate'; l = p.tree(like); by = next(r for r in l.refs if _kind(l, r) == 'SIStyleSetter' and _data(l, r)['BindFunction']['m_target']['m_guid'] == BY_NUMBER)
-    wide = p.add(counts, 'SIStyleSetter', 'OlrFieldColumns', like, by); a = _data(t, wide)['BindFunction']['m_inputs']['m_variable']; a['m_argumentBytes'] = list(int_class_args('olrfields', MORE, FEW, 'olr-ige-wide', 'olr-ige-slim'))
-    _move(t, old, wide); fields(p, old); rewrap(p, one(p, 'SectionsStreamedObjectList'), 'OlrEditorGroups')
+    wide = by_count(p, counted(p, there, 'field.Fields', 'olrfields'), 'olrfields', FEW, 'olr-ige-wide', 'olr-ige-slim', 'OlrFieldColumns')
+    _move(t, old, by_count(p, wide, 'olrfields', LONG_LIST, 'olr-ige-long', 'olr-ige-usual', 'OlrFieldsMany')); fields(p, old); rewrap(p, one(p, 'SectionsStreamedObjectList'), 'OlrEditorGroups')
 
 
 @editor('a group of fields under its name, no boxes round boxes', 'IGERecordGroup')
@@ -318,7 +352,7 @@ def group(p):
             if _kind(t, w) != 'SIText': continue
             if _data(t, w)['name'] == 'GroupHeading': heading(p, w)
             elif _data(t, w)['name'] == 'AttributesRangeText': drop(p, w)      # "Select and change the value in the input box to edit the attribute", on every card of them: wider than the card
-            else: soft(p, w, margin_bottom=6.0, white_space='normal', flex_shrink=1, max_width=sizes(p.ctx).field)
+            else: soft(p, w, margin_bottom=6.0, white_space='normal', flex_shrink=1, width=sizes(p.ctx).column)      # how far a reputation may go
 
 
 @editor("a field's row", 'IGEStringField', 'IGEDatabaseRecordField', 'IGEDropdownField', 'IGEDateField', 'IGEIntegerField', 'IGEColourField')
@@ -331,8 +365,7 @@ def field(p):
         for r in (enabled, both): bare(p, r, flex_shrink=0, width=None, align_items='stretch')
         for d in dates: boxed(p, _parent(t, d), box)
         return
-    if hint is not None: between(p, hint)
-    held = value(p, enabled, SHORT if whole else box, hint)
+    held = value(p, enabled, SHORT if whole else box, hint, own='olr-ige-number' if whole else None)
     if p.t.tt['m_Name'] == 'IGEColourField': swatch(p, enabled, held); return
     for b in of(p, held, 'SIButton'):                    # a record is looked up in a window: its button is the box
         p.style.put(b, **inset(0.0, 12.0), border_top_width=0.0, border_right_width=0.0, border_bottom_width=0.0, border_left_width=0.0)      # it has a frame of its own
@@ -359,7 +392,7 @@ def tick(p):
 
 @editor('a value that can only be read', 'IGELabel', 'IGEFallbackField')
 def label(p):
-    t = p.t; wide = sizes(p.ctx).field; root = _only(kids(p, p.root), 'field'); leave(p, lined(p, root, width=wide, max_width=ALL), 'margin-right'); t.add_class(root, 'olr-ige-field'); r = root
+    t = p.t; wide = sizes(p.ctx).field; root = _only(kids(p, p.root), 'field'); leave(p, lined(p, root, width=wide, max_width=ALL), 'margin-right', 'min-height'); t.add_class(root, 'olr-ige-field'); r = root
     while _kind(t, kids(p, r)[0]) != 'SIText': r = kids(p, r)[0]; bare(p, r, flex_direction='row', align_items='center', flex_grow=1)
     name, says = kids(p, r); dress(p, name, NAME, **EVEN, white_space='normal', **outset()); dress(p, says, ['body-md-strong', 'global-text-primary'], flex_shrink=0, **outset(margin_left=14.0))
 
@@ -369,7 +402,7 @@ def picked(p):
     """relationships, injuries, bans. In the kits the same list stands at the left and the fields at its right: what differs there is in the sheet"""
     t = p.t; z = sizes(p.ctx); root = _only(kids(p, p.root), 'page'); left = one(p, 'LHS'); right = _only([k for k in kids(p, root) if _kind(t, k) == 'SIScrollView'], 'fields'); buttons = one(p, 'Buttons')
     drop(p, *[k for k in kids(p, root) if alias(p, k).startswith('layout-divider')], one(p, 'ButtonsDivider'), one(p, 'TableHeader'))
-    dress(p, root, ['olr-ige-picked'], flex_grow=1, min_height=232.0)
+    dress(p, root, ['olr-ige-picked'], flex_grow=1)
     top = p.box(root, 'OlrListHead', ['olr-ige-named'], width=z.field, max_width=ALL, flex_direction='row', align_items='flex-end', justify_content='flex-end', flex_shrink=0); _move(t, top, root, 0); _move(t, p.box(root, 'OlrListLine', ['olr-ige-name'], height=1.0, background_color=UNDER, margin_bottom=4.0, flex_shrink=0), root, 1)
     t.add_class(heading(p, p.text(top, 'field.Name', HEAD), border_bottom_width=0.0, margin_bottom=0.0, flex_grow=1, flex_shrink=1), 'olr-ige-name'); _move(t, buttons, top); dress(p, buttons, ['row-direction-normal'], flex_shrink=0, **outset(), **inset(0.0))
     for b in of(p, buttons, 'SIButton'):                 # words, not boxes: there is one pair on every list
@@ -378,7 +411,7 @@ def picked(p):
         for w in kids(p, b):
             if _kind(t, w) != 'SIText': p.style.put(w, margin_right=5.0)
     leave(p, left, 'width'); t.add_class(left, 'olr-ige-left')
-    empty = one(p, 'EmptyList'); drop(p, *kids(p, empty)); p.style.put(empty, align_items='center', justify_content='center', min_height=120.0); soft(p, p.words(empty, 'None yet', SOFT))
+    empty = one(p, 'EmptyList'); drop(p, *kids(p, empty)); p.style.put(empty, align_items='center', justify_content='center', min_height=64.0); soft(p, p.words(empty, 'None yet', SOFT))
     lines = _only([r for r in under(p, left) if _kind(t, r) == 'SIScrollView'], 'lines'); dress(p, lines, ['olr-ige-rows'], flex_shrink=1, **outset())
     leave(p, p.style.put(right, flex_shrink=1, min_width=0.0), 'width', 'margin-left'); t.add_class(right, 'olr-ige-right')
     for r in t.named('FieldDetails_NoVisible'): drop(p, *kids(p, r))      # the list says already that it has nothing in it
@@ -411,27 +444,30 @@ def style_of_kit(p):
     p.style.put(one(p, 'NavigationPanel'), justify_content='flex-start', align_items='center', flex_grow=0); p.style.put(one(p, 'Buttons'), margin_left=0.0, margin_right=10.0)
 
 
-@editor('rows of buttons within a section, as the tabs', 'IGESegmentedSections')
+@editor('what FM has behind a third row of buttons, beside each other', 'IGESegmentedSections')
 def segmented(p):
-    for r in of(p, p.root, 'ButtonGroup'): dress(p, r, ['row-direction-normal', 'olr-ige-tabs'], flex_shrink=0, height=38.0, align_items='stretch', background_color=NONE, **outset(margin_bottom=8.0), **inset(0.0))
-    heading(p, one(p, 'SectionHeading'))
+    """a club's finances (General, Other Income, Debt and Loans) and transfer clauses (five lists)"""
+    t = p.t; z = sizes(p.ctx); root = _only(kids(p, p.root), 'section'); drop(p, one(p, 'SegmentBindVariables')); heading(p, one(p, 'SectionHeading')); t.tt['m_Usings'] = []; p.uid += 7
+    dress(p, _list(p.ctx, t, root, p.uid, 'field.SegmentedSections', (None, _number(p.ctx, PART)), 'OlrEditorParts', 'field'), ['olr-ige-parts'], flex_direction='row', flex_wrap='wrap', align_items='stretch', flex_shrink=0, min_width=3 * z.field + 3 * z.gap, **outset(margin_right=-z.gap))
 
 
 # ---------------------------------------------------------------- attributes, ability, reputation
 @editor('attributes in columns beside each other', 'IGEAttributesRecordField')
 def columns(p):
-    z = sizes(p.ctx); rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', width=z.column)
-    rewrap(p, one(p, 'SectionsList'), 'OlrEditorColumns', flex_direction='row', flex_wrap='wrap', align_items='flex-start', **outset(margin_right=-z.between))
+    """up to two groups (Hidden Attributes: General and Tendencies) stand under each other in one column, more beside each other"""
+    t = p.t; z = sizes(p.ctx); rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', min_width=z.column); old = one(p, 'SectionsList'); up = _parent(t, old); at = kids(p, up).index(old)
+    there = filled(p, up, 'field.Sections', 'OlrGroupsThere', flex_shrink=0); _move(t, there, up, at); held = by_count(p, counted(p, there, 'field.Sections', 'olrgroups'), 'olrgroups', 2, 'olr-ige-beside', 'olr-ige-under', 'OlrGroupColumns')
+    _move(t, old, held); leave(p, rewrap(p, old, 'OlrEditorColumns', ['olr-ige-columns'], max_width=z.many * (z.column + z.between) + SPARE), 'flex-direction', 'flex-wrap', 'align-items', 'margin-right')
 
 
-@editor('room between the columns of attributes', 'IGEAttributesRecordGroup')
-def column(p): z = sizes(p.ctx); dress(p, kids(p, p.root)[0], [], width=z.column, **outset(margin_right=z.between))
+@editor('a column of attributes', 'IGEAttributesRecordGroup')
+def column(p): z = sizes(p.ctx); dress(p, kids(p, p.root)[0], ['olr-ige-column'], min_width=z.column)
 
 
 @editor('attributes under the name of their group', 'IGEAttributesGroup')
 def attributes(p):
     dress(p, one(p, 'GroupHeading'), FACE + ['global-text-secondary'], font_size=15.5, flex_shrink=0, **PLAIN); put(p, one(p, 'GroupHeading'), TextCase=1); p.style.put(one(p, 'GroupHeading'), **outset(margin_top=6.0, margin_bottom=2.0), **inset(0.0)); drop(p, *dividers(p, p.root))
-    rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', **outset(margin_bottom=4.0))
+    rewrap(p, one(p, 'FieldList'), 'OlrEditorAttributes', **outset(margin_bottom=4.0)); p.style.put(one(p, 'SubGroupsList'), **DOWN)
 
 
 def colours(ctx):
@@ -459,21 +495,26 @@ def attribute(p):
     p.style.put(_only(of(p, p.root, 'BindableIntEditBox'), 'number'), **outset(), min_height=0.0, height=22.0, align_items='center', justify_content='center', text_align='middle-center')
 
 
-@editor('ability and reputation: the numbers side by side', 'IGEAbilityRecordField', 'IGEReputationRecordField')
+@editor('ability, its numbers side by side; reputation, as a column of attributes', 'IGEAbilityRecordField', 'IGEReputationRecordField')
 def abilities(p):
     """the two numbers, then what FM recommends, in one line"""
-    t = p.t; r, plain_ = one(p, 'SectionsList'), one(p, 'FieldList'); side = dict(flex_direction='row', flex_wrap='wrap', align_items='center')
-    bare(p, _only(kids(p, p.root), 'field'), flex_direction='row', flex_wrap='wrap', align_items='center'); _move(t, r, _parent(t, r), 0)
+    t = p.t; r, plain_ = one(p, 'SectionsList'), one(p, 'FieldList'); side = dict(flex_direction='row', flex_wrap='wrap', align_items='center'); root = _only(kids(p, p.root), 'field')
+    if t.tt['m_Name'] == 'IGEReputationRecordField':
+        bare(p, root, width=sizes(p.ctx).column, **DOWN); rewrap(p, r, 'OlrEditorNumbers'); rewrap(p, plain_, 'OlrEditorNumbers'); return
+    z = sizes(p.ctx); bare(p, root, max_width=z.many * (z.column + z.between) - z.between, **side); _move(t, r, _parent(t, r), 0)
     rewrap(p, r, 'OlrEditorNumbers', **side); rewrap(p, plain_, 'OlrEditorNumbers', **side)
 
 
 @editor('ability and reputation: name, number, how far it may go', 'IGEAbilityIntegerField', 'IGEReputationIntegerField')
 def ability(p):
-    t = p.t; root = _only(kids(p, p.root), 'field'); wide = p.ctx.aspect == '21:9'; bare(p, root, flex_direction='row', align_items='center', height=52.0, margin_right=26.0 if wide else 14.0); row = root
-    while len(kids(p, row)) == 1: row = kids(p, row)[0]; bare(p, row, flex_direction='row', align_items='center')
-    name, enabled = kids(p, row); named(p, name); p.style.put(name, flex_grow=0, flex_basis=None, flex_shrink=0, margin_right=12.0)
-    said = next((k for k in kids(p, enabled) if _kind(t, k) == 'SIText'), None); held = value(p, enabled, 76.0 if wide else 60.0, centred=True)
-    if said is not None: between(p, said); _move(t, said, enabled); p.style.put(said, margin_left=10.0, margin_right=0.0)
+    t = p.t; root = _only(kids(p, p.root), 'field'); wide = p.ctx.aspect == '21:9'; row = root; small = t.tt['m_Name'] == 'IGEReputationIntegerField'
+    if small: lined(p, root, 34.0, width=sizes(p.ctx).column)
+    else: bare(p, root, flex_direction='row', align_items='center', height=52.0, margin_right=26.0 if wide else 8.0)
+    while len(kids(p, row)) == 1: row = kids(p, row)[0]; bare(p, row, flex_direction='row', align_items='center', flex_grow=1 if small else 0)
+    name, enabled = kids(p, row); named(p, name); p.style.put(name, flex_grow=1 if small else 0, flex_basis=None, flex_shrink=0, margin_right=0.0 if small else 12.0 if wide else 8.0)
+    said = next((k for k in kids(p, enabled) if _kind(t, k) == 'SIText'), None); held = value(p, enabled, 62.0 if small else 76.0 if wide else 60.0, height=24.0 if small else BOX, centred=True)
+    if said is not None: _move(t, said, enabled); p.style.put(said, margin_left=10.0 if wide else 6.0, margin_right=0.0)
+    if small: return
     p.style.put(held, height=38.0); p.style.put(kids(p, held)[0], font_size=18.0, height=36.0)
     for r in (x for x in under(p, enabled) if x not in (enabled, held, said) and _kind(t, x) == 'SIEnabled'): p.style.put(r, height=38.0)
 

@@ -130,6 +130,9 @@ internal static class MentorRule
         bool any = false; foreach (var g in f.Groups) { var now = Ordered(f, g.Ids); if (now.SequenceEqual(g.Ids.Where(s => s != ""))) continue; any = true; var who = now.Select(s => g.Who[Array.IndexOf(g.Ids, s)]).ToList(); for (int i = 0; i < Size; i++) { g.Ids[i] = i < now.Count ? now[i] : ""; g.Who[i] = i < now.Count ? who[i] : new Named(); } } return any;
     }
 
+    // Which group's picture is open: one with two players at least, as there is nothing between fewer; -1: none
+    internal static int Open(TrainFacts f, string id) { int i = id == "" ? -1 : f.Groups.FindIndex(g => g.Id == id); return i >= 0 && f.Groups[i].Ids.Count(s => s != "") > 1 ? i : -1; }
+
     // A player who is being replaced stays the one who is, wherever they stand in the group by now; "": they are no longer in it
     internal static string Follow(TrainFacts f, string place, string held)
     {

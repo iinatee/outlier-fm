@@ -36,7 +36,9 @@ internal static class TrainingGroups
 
     private static void Row(Bx t, TrainFacts f, TrainLook l, int i, float y, float w, float h, (int Group, int Place)? at)
     {
-        const float head = 150; var g = i < f.Groups.Count ? f.Groups[i] : null; int n = g?.Ids.Count(s => s != "") ?? 0; if (i > 0) Hair(t, 0, y, w, 0.12f); bool next = f.GroupsIn && i == f.Groups.Count;
+        const float head = 150; var g = i < f.Groups.Count ? f.Groups[i] : null; int n = g?.Ids.Count(s => s != "") ?? 0; bool open = at == null && g != null && MentorRule.Open(f, l.Open) == i;
+        if (open) t.Add(new Bx { Y = y + 1, W = w, H = h - 1, Fill = Olr.Picked, FillA = 0.45f }); if (g != null) t.Add(new Bx { Y = y + 1, W = head - 6, H = h - 2, Do = "group:" + g.Id, Lit = true }); if (open) t.Add(new Bx { Y = y + 1, W = 4, H = h - 1, Fill = Olr.Accent });
+        if (i > 0) Hair(t, 0, y, w, 0.12f); bool next = f.GroupsIn && i == f.Groups.Count;
         T(t, 16, y + 13, head - 22, TrainingPlan.Fitted(MentorRule.Short(g?.Name ?? "", i), (head - 24) / 1.06f, 15), 15, g == null && !next ? Soft : Txt, true); T(t, 16, y + 35, head - 20, !f.GroupsIn ? "" : n >= 3 ? "3 players" : n > 0 ? $"Needs {3 - n} more" : "Empty", 12, n is > 0 and < 3 ? Olr.Amber : Soft); if (g?.Draft == true) T(t, 16, y + 53, head - 20, "Not in FM yet", 12, Mute);
         if (g != null) RecruitDraw.Button(t, 16, y + h - 38, 64, "Delete", "drop:" + g.Id, h: 25); float cw = (float)Math.Floor((w - head - 9) / 3);
         for (int k = 0; k < 3; k++)
@@ -61,6 +63,7 @@ internal static class TrainingGroups
 
     private static void Players(Bx page, TrainFacts f, TrainLook l, float x, float w, float h)
     {
+        if (MentorRule.At(l.Place) == null && MentorRule.Open(f, l.Open) is >= 0 and var open) { TrainingGraph.Draw(page, f, open, x, Top, w, h); return; }
         var t = page.Add(new Bx { Key = "men", X = x, Y = Top, W = w, H = h, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, w - 2, HeadH); float iw = w - 2, right = iw - 12; var at = MentorRule.At(l.Place); void Tab(string s, string act, bool on) { float bw = Wide(s, 13) + 20; right -= bw; RecruitDraw.Button(t, right, 5, bw, s, act, on, h: 27); right -= 8; }
         if (at is not { } a)
         {

@@ -15,6 +15,18 @@ The owner, on 0.56.0: "Can this screen also be overhauled to better present the 
 - `FmAct` has three more: `For` (the name FM's part looks for what it is about by), `In` (which of several buttons in FM's template is meant) and `More` (the others a menu is for). Nothing that had them empty has changed.
 - Files: `CrewPages`, `CrewRead`, `CrewFacts`, `CrewPlan`, `CrewTeamPlan`. Log: "crew:". Tests: `CrewTests`, `tests/test_crew.py`.
 
+## 1 Jan 2027: Mentoring after 0.56.0: FM keeps the group, the list answers at once, both in order (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook.
+
+- **FM keeps a group.** FM takes no notice of players that are sent with the order to save a group: it keeps those who are ticked in it at that moment, and with nobody ticked it does nothing. Outlier only sent them. Now they are ticked first (written into the group's `SelectedPlayers`, as the table of FM's own editor does), FM's count of them is waited for, and only then it is told to keep them (`MentorWrite.Ticked`). Log: "mentoring: 3 players are ticked", "FM counts 3 ticked", "keep its 3 players", "FM has it".
+- **The list can be pressed at once.** After the first player the page was drawn just before it was known that FM had said everything, and not again after it: the list stayed dead until something else changed.
+- **In a group the one with the most influence on the others stands first**, then whoever is influenced least (`MentorRule.Order`). Somebody who is being replaced stays the one who is when the order changes (`Follow`).
+- **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
+- **A group as a picture** (drawing of 1 Jan 2027, 18:30: "Add a bit more life into it, then it's good"). A press on a group's name, or its third player, puts its players where the list was, with an arrow each way between every two: colour and width say how much. Whoever has the most influence stands at the top and their picture is larger. They pop in one after the other, light runs along each arrow from the one who has the influence, more of it and faster the greater it is; rings and glow are in the club's colour, its badge lies behind. A press on a player chooses another for that place, "Players" brings the list back (`TrainingGraph`).
+- The light is a few small boxes that are only moved (`Bx.Way`, `ClubView.Goes`), while the page is looked at; nothing is laid out or drawn again for it, and it asks FM for no more frames. Outlier's fades off: no light, and nothing pops in.
+- Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-graph". The code before it: 8693bb6.
+
 ## 1 Jan 2027: Training after 0.56.0: trait names, attributes out of possession, real advice, cut words (NOT YET SEEN IN GAME)
 
 The owner on 0.56.0: "Can it show recommended traits for the player? All roles seem to show 'Nothing stands out for the role'", "Nothing shows for OOP", and the Advice panel marked as still wrong. Plugin only, no new hook.
@@ -79,16 +91,6 @@ The owner on 0.56.0. Plugin only, no new hook.
 - **Instruction lists** ("Drop downs should open BELOW the drop down, so clicking the arrow twice results in no change."): on Tactics in a match the list lay over its own field, so a second press chose something. It opens under the field now, and over it only where the screen ends; never on it. A second press on the arrow closes it. The instructions beside the match did so already; outside a match there is no list, every choice is on the page.
 - Tests: `ClubHeadTests`, `MatchGridTests.AnInstructionsListOpensUnderItsFieldAndNeverOverIt`. The code before it: 8693bb61.
 
-## 1 Jan 2027: Mentoring after 0.56.0: FM keeps the group, the list answers at once, both in order (NOT YET SEEN IN GAME)
-
-The owner on 0.56.0: "can't initially select players that automatically load after a player is selected. Can players be ordered within their groups by influence", "Can the player selection be ordered by recommendation - the best player for that group." The log said more: the one new group made in that run was refused by FM and taken away again. Plugin only, no new hook. The graph of a group that was asked for with it is a new look and isn't in here.
-
-- **FM keeps a group.** FM takes no notice of players that are sent with the order to save a group: it keeps those who are ticked in it at that moment, and with nobody ticked it does nothing. Outlier only sent them. Now they are ticked first (written into the group's `SelectedPlayers`, as the table of FM's own editor does), FM's count of them is waited for, and only then it is told to keep them (`MentorWrite.Ticked`). Log: "mentoring: 3 players are ticked", "FM counts 3 ticked", "keep its 3 players", "FM has it".
-- **The list can be pressed at once.** After the first player the page was drawn just before it was known that FM had said everything, and not again after it: the list stayed dead until something else changed.
-- **In a group the one with the most influence on the others stands first**, then whoever is influenced least (`MentorRule.Order`). Somebody who is being replaced stays the one who is when the order changes (`Follow`).
-- **The list begins with the best player for the group** (`MentorRule.Fit`): how much they would influence the others, and the others them, each counted by the example the one with the influence sets. Which personalities are a good example is our reading. Whoever would have to leave a full group comes later. With nobody in the group yet: who stands highest in the squad and sets a good example.
-- Tests: `MentorTests`. The code before it: 8693bb6.
-
 ## 1 Jan 2027: Last Match's Player Statistics starts, and nobody is cut off in the squad by area (NOT YET SEEN IN GAME)
 
 The owner on 0.56.0. Plugin only, no new hook.
@@ -98,6 +100,17 @@ The owner on 0.56.0. Plugin only, no new hook.
 - **Squad by area** ("Some players can end up cut off."): when the list stops it goes on to the next line, so no row stands half under the headings, at the very end too. The chosen player's name and score stay in view at the right once their own heading is above it; a press puts the heading under the pinned row, no longer behind it.
 - NOT PROVEN: how the last bit of scrolling feels.
 - Code: `LastMatchMen`, `LastMatch.Page`, `SquadArea.Rest`, `SquadAreaPlan.Settle`. Tests: `LastMatchMenTests`, `tests/test_lastmatch.py`. The code before it: 8693bb6.
+
+## 1 Jan 2027: The in-game editor laid out as it was drawn (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "This is worse and not like the drawing." Names of attributes ran down the page letter by letter over each other, cards that belong beside each other stood under each other, fields stood in two columns for three. Every page of the editor, 21:9 and 16:9. Templates and one sheet.
+
+- **Why.** The pages were checked in a browser, which doesn't have FM's rule for its lists: `.wrapped-object-list` puts rows beside each other and wraps them, each as wide as what is in it. An attribute's name takes a share of the width of its row, and a share of nothing is nothing. And what fitted to the last unit went on in a second line. Now every list says its direction, every row has a width, and a line has a few units to spare. Laid out again with the layout engine Unity uses: 0.56.0 shows the same faults there, this doesn't.
+- **Attributes** stand in columns under the name of their group, the two ability figures in one line above; Reputation and Hidden Attributes in one card beside them; a staff member's fourteen roles as one narrow column of figures. At 16:9 three columns, a fourth group under the first.
+- **Finances and Transfer Clauses** have parts of their own in FM (General, Other Income, Debt and Loans; five kinds of clause), which were a third row of buttons. They stand beside each other under their names, so both are cards as wide as the page. Add and Clear end with their list.
+- **How far a number may go** is "0 to 20" everywhere; amounts said "number#1 to number#2".
+- **The tabs** are as high as their strip, so the line under the open one lies on its edge.
+- One more of FM's unused templates is ours: `EditSessionClubRow` (`builder/taken.py`). Tests: `tests/test_ingameeditor.py`. Style budget 344,700 bytes, 1,748 selectors. The code before it: 8693bb6. Off: `AS_FM` in `builder/ingameeditor.py`.
 
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 

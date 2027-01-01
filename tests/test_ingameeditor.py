@@ -4,7 +4,7 @@ import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'builder'))
-import engine
+import engine, variants
 import patches  # noqa: F401
 import ingameeditor as E
 
@@ -19,13 +19,16 @@ class Ctx:
     def __init__(self, aspect): self.aspect = aspect
 
 
+OURS = (E.PAGE, E.SECTION, E.CARD, E.PART)
+
+
 def mine(): return [f for _, n, f in engine.PATCHES if n.startswith('In-game editor:')]
 
 
 def test_each_template_has_one_patch_and_numbers_of_its_own():
     names = [f.template for f in mine()]; starts = [f.__defaults__[-1] for f in mine()]
-    assert len(names) == len(set(names)) == 39 and all(n.startswith('IGE') or n in (E.PAGE, E.SECTION, E.CARD) for n in names)
-    assert len(set(starts)) == 39 and max(starts) < 1832000000
+    assert len(names) == len(set(names)) == 40 and all(n.startswith('IGE') or n in OURS for n in names)
+    assert len(set(starts)) == 40 and max(starts) < 1832000000
 
 
 def test_switched_off_the_editor_stays_fms():
@@ -40,11 +43,13 @@ def test_cards_fill_a_line_and_no_more():
     for aspect, page in (('21:9', 2034.0), ('16:9', 1623.0)):
         z = E.sizes(Ctx(aspect)); edge = 2 * (z.pad + E.EDGE); near = lambda a, b: abs(a - b) < 0.01
         assert z.line + E.BAR + z.acts < page == z.page, aspect
-        assert near(3 * (z.field + edge) + 2 * E.GAP, z.line) and near(3 * z.field + 2 * z.gap + edge, z.line), aspect
-        assert near(5 * z.column + 2 * z.between + 3 * edge + 2 * E.GAP, z.line), aspect
+        assert 0 <= z.line - (3 * (z.field + edge) + 2 * E.GAP) < 3 and near(3 * z.field + 2 * z.gap + edge, z.line), aspect
+        assert 2 <= z.line - ((z.many + 2) * z.column + (z.many - 1) * z.between + 3 * edge + 2 * E.GAP) <= 12, aspect      # one that fits to the last unit goes on in a second line in FM
         assert z.field - z.box >= 200 and z.column >= 215, aspect                        # a field's name beside its box, an attribute's beside its number
-        assert f'margin-right: {z.gap:.0f}px' in RULES and f'margin-right: -{z.gap:.0f}px' in RULES, aspect      # the sheet has one number for both shapes
-    z = E.sizes(Ctx('21:9')); small = float(re.search(r'\.olr-ige-small \.olr-ige-slim \{\s*width: (\d+)px', RULES)[1])
+        assert 54 <= z.gap <= 55 and 'margin-right: -54px' in RULES and f'.olr-ige-kits .olr-ige-field {{ margin-right: {54 - E.SPARE:.0f}px; }}' in RULES, aspect      # the sheet has one number for both shapes
+        sheet = variants.skin(os.path.join(ROOT, 'skin', 'outlier'), aspect)['styles/ingameeditor.uss'].decode()
+        assert re.search(r'\.olr-ige-long \.olr-ige-fields\.olr-ige-fields \{[^}]*width: (\d+)px', sheet)[1] == f'{z.column:.0f}', aspect
+    z = E.sizes(Ctx('21:9')); small = float(re.search(r'\.olr-ige-four \.olr-ige-slim \{\s*width: (\d+)px', RULES)[1])
     assert 4 * (small + 2 * (z.pad + E.EDGE)) + 3 * E.GAP <= z.line
 
 
@@ -53,18 +58,18 @@ def test_a_number_and_a_date_have_room_in_their_box():
     assert E.BOX >= 30 and E.SHORT >= 84 and E.LONG >= 200 and E.ROW > E.BOX and all(E.sizes(Ctx(a)).box >= 176 for a in ('21:9', '16:9'))
 
 
-def test_the_three_new_templates_are_ours_and_come_before_what_they_copy_is_changed():
+def test_the_new_templates_are_ours_and_come_before_what_they_copy_is_changed():
     """a page of cards is made from FM's page of one section: afterwards that one is the kits'"""
     order = [f.template for f in mine()]
-    for ours, fm in ((E.PAGE, 'IGEEditSectionsTabs'), (E.SECTION, 'IGERecordField'), (E.CARD, 'IGERecordField')): assert order.index(ours) < order.index(fm) and f"over='{fm}'" in SRC
+    for ours, fm in ((E.PAGE, 'IGEEditSectionsTabs'), (E.SECTION, 'IGERecordField'), (E.CARD, 'IGERecordField'), (E.PART, 'IGERecordField')): assert order.index(ours) < order.index(fm) and f"over='{fm}'" in SRC
     at = os.path.join(ROOT, 'builder')
-    for name in (E.PAGE, E.SECTION, E.CARD):
+    for name in OURS:
         assert not [f for f in os.listdir(at) if f.endswith('.py') and f != 'ingameeditor.py' and f"'{name}'" in open(os.path.join(at, f), encoding='utf-8').read()], name
 
 
 def test_what_the_sheet_says_is_not_written_into_the_templates_too():
     """a value written into a template beats every rule: the kits' list had no width of its own, and the fields no space between them"""
-    for words in ("'margin-right'); t.add_class(root, 'olr-ige-field')", "leave(p, left, 'width')", "'width', 'margin-left')"): assert words in SRC, words
+    for words in ("'margin-right', 'min-height'); t.add_class(root, 'olr-ige-field')", "leave(p, r, 'width'); t.add_class(r, own)", "leave(p, left, 'width')", "'width', 'margin-left')"): assert words in SRC, words
 
 
 def test_what_ends_a_contract_stands_apart_and_nothing_is_sent_by_us():
@@ -91,3 +96,11 @@ def test_a_box_takes_off_what_unity_and_fm_draw_inside_it():
     """seen by the runner in 0.49.0: "182" cut at its top (Unity gives the part one types in a line and 10 px), "Short" in a field as narrow as the word"""
     body = SRC[SRC.index('def boxed('):SRC.index('def lined(')]
     assert "['olr-es-row', 'ige-field']" in body and "!= 'ige-dropdown'" in body
+
+
+def test_no_list_is_left_to_fms_own_direction():
+    """FM's class for these lists puts the rows beside each other, each as wide as what is in it: in 0.56.0 the names of a page of attributes lay over
+    each other, letter under letter (the owner: "This is worse and not like the drawing.")"""
+    assert E.DOWN == dict(flex_direction='column', flex_wrap='nowrap', align_items='stretch') and "**DOWN, **style}" in SRC
+    for call in re.findall(r"dress\(p, _list\(.*", SRC) + re.findall(r"return leave\(p, dress\(p, r, \['olr-ige-cards.*", SRC): assert 'flex_direction=' in call and 'flex_wrap=' in call, call
+    for name in ('fields', 'columns'): assert re.search(rf'(?m)^\.olr-ige-{name}\.olr-ige-{name} \{{\s*flex-direction: column;\s*flex-wrap: nowrap;', RULES), name      # these two say it in the sheet

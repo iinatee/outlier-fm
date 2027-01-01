@@ -542,8 +542,10 @@ internal static partial class TrainingRead
                 a.List(r, "Players", ones => { for (int i = 0; i < ones.Count && i < 3; i++) if (!who.ContainsKey(i)) { var m = who[i] = new MentorMan { Src = Fm.Rewrap(ones[i]) }; a.Named(ones[i], "", m.P); Kin(a, ones[i], m); a.Text(ones[i], "PositionCombinedString", s => m.Position = s, false); a.Num(ones[i], "Age", n => m.Age = n, false); } }, most: 3);
             }
         }, most: 40);
+        var club = new Named(); a.Named(ClubOurs.Club, "", club, 1); ClubAsk.Colours(a, ClubOurs.Club, c => F.Colour = c);
         p.Put = () =>
         {
+            if (club.Is) F.Club = club;
             foreach (var (g, who) in all) foreach (var (i, m) in who) if (m.P.Is) { g.Who[i] = m.P; Keep(g.Ids[i] = Id(m.P), m); }
             // (a group without players stays: it takes one of FM's five places, and can be filled or deleted. Where FM has not said who is in one, what was known of it stands)
             if (!a.AllIn) foreach (var (g, _) in all) if (g.Ids.All(s => s == "") && MentorWrite.Was(g.Id) is { } was) { g.Who = was.Who; g.Ids = was.Ids; }
