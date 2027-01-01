@@ -115,7 +115,7 @@ internal static class CompStatsPlan
         if (tabs.Count > 1) foreach (string s in Enumerable.Reverse(tabs)) r = Tab(t, r, s, s == tab, "tab:" + s, Best) - 4;
         if (Chooses(f, v))
         {
-            float bw = Wide("Columns", 13) + 24, bx = r - bw - 12; var b = RecruitDraw.Button(t, bx, 6, bw, "Columns", $"cols:button:{x + bx:0}:{y + 34:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the table does the same") };
+            ColumnMenu.Buttons(t, v.Cols, ListOfTab(tab), r - 12, 6, x, y);
             t.Alt = "cols:open"; t.AltAt = (ax, ay) => ay > HeadH && ax > NameEnd;
         }
         var cols = ColumnsOf(f, tab, v.Cols); var rows = Sorted(f, v, cols);
@@ -131,9 +131,10 @@ internal static class CompStatsPlan
         {
             float px = k * pw, i0 = 6, posW = 30, crest = 26, nameW = parts == 1 ? 204 : pw > 640 ? 200 : 178, ptW = 42, nameX = i0 + posW + 10 + crest + 10, ptX = nameX + nameW, cx = ptX + ptW, each = (pw - 10 - cx) / Math.Max(1, cols.Count), numW = 52; float XOf(int c) => cx + (at_ != null ? at_[c].X : c * each); float WOf(int c) => at_ != null ? at_[c].W : each;
             if (k > 0) t.Add(new Bx { X = px, Y = HeadH, W = 1, H = h - 2 - HeadH, Fill = Line, FillA = 0.12f });
-            void H(float hx, float hw, string s, sbyte al, string act, bool on, string unit = "")
+            bool takes = Chooses(f, v); if (takes) { t.GripY = y0 + 2; t.GripH = heads - 4; t.Grips = new() { new("team", "Team", nameX, nameW, null, true) }; }
+            void H(float hx, float hw, string s, sbyte al, string act, bool on, string unit = "", string key = null)
             {
-                var b = t.Add(new Bx { X = px + hx, Y = y0 + 2, W = hw, H = heads - 4, Do = act, Lit = act != null, Round = 4 });
+                var b = t.Add(new Bx { X = px + hx, Y = y0 + 2, W = hw, H = heads - 4, Do = act, Lit = act != null, Round = 4 }); if (key != null && takes) { b.X += 2; b.W -= 4; b.Fill = on ? Olr.Picked : White; b.FillA = on ? 1 : 0.06f; b.Hot = White; b.HotA = 0.16f; t.Grips.Add(new(key, s, px + hx, hw, act, false)); hw -= 4; }
                 bool left = al < 0 && act != null; float at = left ? 18 : 0, size = left ? name : 14, tw = al < 0 ? Wide(s, size, true) + 1 : hw, ty = under && !left ? 11 : under && unit != "" ? 1 : 5;
                 b.Add(new Bx { X = at, Y = ty, W = Math.Min(tw, hw - at), H = 24, Text = s, Size = size, Ink = on ? White : left ? Olr.Second : Mute, Bold = left || on, Align = al });
                 if (unit != "") b.Add(new Bx { X = under ? at : at + tw + 1, Y = under ? 20 : 5, W = Wide(unit, 13) + 2, H = under ? 20 : 24, Text = unit, Size = 13, Ink = on ? Txt : Mute });
@@ -141,7 +142,7 @@ internal static class CompStatsPlan
             }
             bool byTable = !cols.Any(c => c.Key == v.Sort);
             H(i0, posW + 2, "#", 1, "sort:", false); H(nameX, nameW, "Team", -1, null, false); H(ptX, ptW, "Pts", 1, "sort:", byTable);
-            for (int c = 0; c < cols.Count; c++) H(XOf(c), WOf(c), cols[c].Name, -1, "sort:" + cols[c].Key, cols[c].Key == v.Sort, cols[c].Unit);
+            for (int c = 0; c < cols.Count; c++) H(XOf(c), WOf(c), cols[c].Name, -1, "sort:" + cols[c].Key, cols[c].Key == v.Sort, cols[c].Unit, cols[c].Key);
 
             for (int i = 0; i < per && k * per + i < rows.Count; i++)
             {

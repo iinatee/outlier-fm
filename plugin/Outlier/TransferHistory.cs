@@ -780,7 +780,7 @@ internal static partial class TransferHistory
             cell.style.height = HeadH;
             bool on = c == by && (c != Col.More || of.Key == By.GetValueOrDefault(part));
             var l = Lbl(cell, Title(c, part, of), 12, on ? ClubC : Quiet); l.style.whiteSpace = WhiteSpace.NoWrap;
-            if (c == Col.More && of.Heading != of.Name) Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Hex(Olr.Accent) });
+            string key = of?.Key ?? OwnCols.Key(c); var tells = of ?? OwnCols.Of(part).Of(key); Tip.Add(cell, (_, __) => ColumnHost.Told(tells, false, Hex(Olr.Accent)));
             if (on)
             {
                 var arrow = new VisualElement();
@@ -796,7 +796,7 @@ internal static partial class TransferHistory
                 }, p.Keep);
                 cell.Add(arrow);
             }
-            cell.pickingMode = PickingMode.Position; Slots.Click(cell, () => Sort(p, part, c, of), p.Keep);
+            ColumnDrag.Ground(cell, on); Cols[part].Acts[key] = () => Sort(p, part, c, of);
         }
     }
 

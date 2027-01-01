@@ -54,9 +54,16 @@ internal static partial class CompTablePlan
         return l.Last(q => q.X <= Math.Max(0, x)).Key;
     }
 
+    // The same under the headings of the table as it comes
+    private static void OwnGrounds(Bx top, TableFacts t, Columns c, float w)
+    {
+        void G(string key, float x, float gw) => ColumnMenu.Ground(top, OfTable.Of(key), x, 4, gw, null, key == First_, false); G(First_, c.Name, c.NameW); if (t.Nations) G("nation", c.Nation - 4, 66);
+        foreach (var (k, x) in new[] { ("played", c.Pld), ("won", c.W), ("drawn", c.D), ("lost", c.L), ("for", c.For), ("against", c.Ag), ("diff", c.Gd + 4), ("points", c.Pts) }) G(k, x - 1, c.Step + 5); if (t.Form) G("form", c.Form - 4, 124);
+        if (t.Data) foreach (var (k, x) in new[] { ("xg", c.Xg), ("xga", c.Xga), ("xgd", c.Xgd), ("ball", c.Ball) }) G(k, x - 12, 72); else if (t.Near) { G("last", c.Last - 4, c.Next - 20 - c.Last); G("next", c.Next - 4, w - 10 - c.Next); }
+    }
     private static void OwnHeads(Bx top, List<ColAt> cols)
     {
-        foreach (var c in cols) { var b = T(top, c.X, 5, c.W, c.C.Heading, 12, Mute, false, c.C.Align); if (c.C.Heading != c.C.Name) { b.TipTitle = c.C.Name; b.Tip = new() { ("", c.C.Group == Stat || c.C.Group == Per ? "In this table's matches" : c.C.Group) }; } }
+        foreach (var c in cols) ColumnMenu.Heading(top, c, c.X, 5, null, null, stays: c.C.Key == First_);
     }
 
     private static double Num_(string s) => double.TryParse(s, System.Globalization.NumberStyles.Float, Inv, out double d) ? d : double.NaN;
@@ -99,8 +106,5 @@ internal static partial class CompTablePlan
         float end = Heads + t.F.Table.Count * RowOf(t, h); return ColumnMenu.Draw(w, h, v.Cols, OfTable, v.Pick, w - From - 16, ColGap, where: (_, y) => y < end);
     }
     private static float RowOf(TableFacts t, float h) => Math.Min(44, (h - Heads - Key) / t.F.Table.Count);
-    private static float ColButton(Bx key, float w)
-    {
-        float bw = Wide("Columns", 13) + 24, x = w - bw - 12; var b = RecruitDraw.Button(key, x, 7, bw, "Columns", $"cols:button:{x:0}:{key.Y - ColumnMenu.H - 8:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the table does the same") }; return bw + 20;
-    }
+    private static float ColButton(Bx key, float w, TableLook v) => w - 4 - ColumnMenu.Buttons(key, v.Cols, OfTable, w - 12, 7, 0, key.Y, up: true);
 }

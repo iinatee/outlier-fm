@@ -45,11 +45,25 @@ internal static partial class RecruitData
         Hear<PointerUpEvent>(q => { if (q.button == 1 && mine) { mine = false; q.StopPropagation(); } });
     }
 
+    // A column moved by its heading (ColumnDrag), on the whole of the list
+    private static ColumnDrag _colDrag; private static IntPtr _dragOn; private static readonly Dictionary<string, Action> HeadActs = new();
+    private static void Draggable()
+    {
+        if (_page == null || _page.Pointer == _dragOn) return; _dragOn = _page.Pointer;
+        _colDrag = new ColumnDrag(_page, "recruitdata", at =>
+        {
+            if (Pick.Open || _heads?.panel == null || _view == null) return null; var o = _heads.worldBound; if (at.y < o.y || at.y >= o.yMax || at.x < o.x || at.x >= o.xMax) return null; var shown = ColumnStore.Book.Shown(DataCols.OfData);
+            var l = new List<Grip>(); for (int i = 0; i < _cols.Count && i < _heads.childCount; i++) { string key = DataCols.Key(_cols[i]), meant = DataCols.Meant(key, shown); l.Add(new(meant, DataCols.OfData.Of(meant)?.Name ?? "", _heads[i].layout.x, _heads[i].layout.width, HeadActs.ContainsKey(key) ? "sort:" + key : null, key == "name")); }
+            return new() { Grips = l, X = o.x, Top = o.y, Bottom = o.yMax, Foot = _view.worldBound.yMax };
+        }, what => { CloseMenu(); if (!what.StartsWith("sort:", StringComparison.Ordinal)) ColsPressed(what, ""); else if (HeadActs.TryGetValue(what.Substring(5), out var a)) a(); });
+    }
+
     private static void ColsButton()
     {
+        Draggable(); if (ColumnStore.Book.Own(DataCols.OfData)) { var q = Box(_title, "Reset", false, 52, null, HeadKeep); q.style.height = 25; q.style.marginLeft = 8; Slots.Click(q, () => { CloseMenu(); ColsPressed("cols:reset", ""); }, HeadKeep); Tip.Add(q, (_, __) => new Tip.Info { Title = "Reset columns", Note = "Back to the columns the list comes with.", Accent = Mark }); }
         var b = Box(_title, "Columns", false, 60, null, HeadKeep); b.style.height = 25; b.style.marginLeft = 8;
         Slots.Click(b, () => { CloseMenu(); var r = _page.WorldToLocal(b.worldBound); ColsPressed($"cols:button:{r.x.ToString("0", Sheet.Inv)}:{r.yMax.ToString("0", Sheet.Inv)}", ""); }, HeadKeep);
-        Tip.Add(b, (_, __) => new Tip.Info { Title = "Columns", Note = "Add, remove or move them. A right click on the list does the same.", Accent = Mark });
+        Tip.Add(b, (_, __) => new Tip.Info { Title = "Columns", Note = "Add, remove or move them, or take a ready-made set. A right click on the list does the same.", Accent = Mark });
     }
 
     private static void ColsPressed(string what, string col)
