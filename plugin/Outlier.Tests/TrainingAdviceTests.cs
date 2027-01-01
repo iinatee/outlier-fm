@@ -82,4 +82,12 @@ public class TrainingAdviceTests
         foreach (string s in new[] { "Defensive Positioning", "Agility and Balance", "Attacking Movement", "Individual Focus" }) Assert.True(Sheet.Wide(s, 11) <= focus, $"{s} {Sheet.Wide(s, 11)} of {focus}");
         Assert.Equal("Right", PlayerCols.Foot("Right-Footed")); Assert.Equal("Either", PlayerCols.Foot("Either Footed")); Assert.Equal("Both feet", PlayerCols.Foot("Both feet")); Assert.Equal("", PlayerCols.Foot(null));
     }
+
+    // The page is drawn again when nothing but what is lit has changed
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public void AnotherRolesAttributesMakeAnotherPanel(bool oop)
+    {
+        TrainFacts F(int mark) { var f = new TrainFacts { MenIn = true }; var m = new TrainMan { P = new Named("A. Man"), Id = "a", Role = "Winger", Oop = "Winger", Position = "M (R)", DetailIn = true }; m.Attrs.Add(new TrainAttrs { Name = "Technical", All = { new TrainAttr { Name = "Crossing", Value = 12, Mark = oop ? 0 : mark, Oop = oop ? mark : 0 }, new TrainAttr { Name = "Marking", Value = 9, Mark = 2, Oop = 2 } } }); f.Men.Add(m); return f; }
+        string Panel(int mark) => string.Join("\n", TrainingPeople.Individual(F(mark), new TrainLook { Man = "a", Oop = oop }, 2030, 867).Kids.Select(BxMend.Sign)); Assert.NotEqual(Panel(0), Panel(2)); Assert.NotEqual(Panel(1), Panel(2)); Assert.Equal(Panel(2), Panel(2));
+    }
 }

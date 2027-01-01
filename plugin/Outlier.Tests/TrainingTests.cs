@@ -405,6 +405,8 @@ public class TrainingTests
         string s = Source("TrainingRead.cs");
         foreach (string of in new[] { "focus", "role", "oop", "intensity" }) { Assert.Contains($"Put(\"{of}\", ", s); Assert.Contains($"One(\"{of}\", \"", s); }
         Assert.Contains("TrainingRead.Picked(", Source("TrainingPages.cs"));
+        // 0.57.0: the lit attributes stayed those of the role before. A role or a focus that is chosen, or that FM changes, has the player's details read again; FM's tactic only answers with "boolean"
+        Assert.Contains("if (which is \"role\" or \"oop\" or \"focus\")", s); Assert.Contains("of is \"role\" or \"oop\" && !_later", s); Assert.Matches(@"Ask\(Team, ""Tactic"".*""boolean""", s);
     }
 
     [Fact]
