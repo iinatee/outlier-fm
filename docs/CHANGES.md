@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Training: import, one pop-up on praise, 8.80 apart from 8.00, attributes lit for either role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "Nothing actually imports.", "Still two pop ups", "Should be a clearer difference between 8.00 and 8.8+", "The highlighted attributes should be the attributes relevant to the player's selected training role, adjustable between IP/OOP." Plugin only, no new hook.
+
+- **Import Schedule works in the week's menu.** FM's Load puts a schedule file straight among the club's own schedules and says nothing unless it fails. Outlier opened FM's page for a custom schedule first and waited there for a change that never shows. Now FM's window of files opens over the Overview; once it is gone the week's menu comes back, with the new schedule first and marked "New", or "No schedule was added". Files are found in FM's folder "schedules" only, not in "training".
+- **Praise and Criticise** have FM's own hover only. Outlier's is gone.
+- **Training ratings**: the steps start at 6.20, 6.50, 6.90, 7.30, 7.70, 8.00 and 8.80 (the last was 8.00), and the top two differ in lightness as well as colour, in every set of colours. Limits somebody set in Preferences stay; those that were only the old standard become the new.
+- **Lit attributes**: "IP" and "OOP" beside the tabs choose which training role they are lit for. FM is asked with the role out of possession as the `rolemask` as well.
+- Off with `[Views] Training`. Log: "training:". Tests: `TrainingTests`, `RatingsTests`, `PrefPlanTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.
