@@ -61,6 +61,7 @@ internal static class PlayerCols
         (Keeping, "Aerial Reach:Aer|Command of Area:Cmd|Communication:Com|Eccentricity:Ecc|Handling:Han|Kicking:Kic|One on Ones:1v1|Punching:Pun|Reflexes:Ref|Rushing Out:TRO|Throwing:Thr"),
     };
     // An attribute of ours by FM's name for it, which spells some of them another way ("Off The Ball"); null: none of them
+    internal static string Foot(string fm) { int at = (fm ?? "").IndexOf("footed", StringComparison.OrdinalIgnoreCase); return at > 1 && at + 6 == fm.Length ? fm.Substring(0, at).TrimEnd(' ', '-') : fm ?? ""; }
     internal static string Like(string fm)
     {
         static string Bare(string x) => new string((x ?? "").Where(char.IsLetter).ToArray()).ToLowerInvariant();
@@ -119,6 +120,7 @@ internal static class PlayerCols
             case ColAs.Clubs: return Say(OwnRule.Clubs(s == "" && !double.IsNaN(n) ? F("0") : s), n);
             case ColAs.Missed: { var q = OwnRule.Missed(s); return Say(q, OwnRule.Figure(q.Text.Replace("%", ""))); }
             case ColAs.Height: return n is >= 120 and <= 230 ? new() { Text = F("0") + " cm", Num = n } : new() { Text = s, Num = Tall(s) };
+            case ColAs.Text when c.Key == "foot": return new() { Text = Foot(s) };      // (the heading says what it is of; "Right-Footed" was cut off under it)
             case ColAs.Text when c.Key == "risk": return double.IsNaN(n) ? new() { Text = s } : new() { Text = TrainingRule.Risk(n), Num = n < 0 ? double.NaN : n };
             case ColAs.Text when c.Key == "apps": { float g = ScoreRule.Games(s); return new() { Text = s, Num = float.IsNaN(g) ? double.NaN : g }; }
             default: return new() { Text = s };

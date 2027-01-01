@@ -151,12 +151,12 @@ internal sealed class NxgnShortlist
         foreach (var r in rows)
         {
             var row = Fm.Rewrap(r) ?? r; var i = new NxgnItem(); into.Add(i);
+            if (MenuRows.Fill(i, row)) continue;
             a.Text(row, "Text", s => i.Text = s); a.Ask(row, "Disabled", v => i.Off = ClubAsk.Yes(v), false);
-            a.Num(row, "ID", n => i.Id = Whole(n)); a.Num(row, "Event", n => i.Event = Whole(n)); a.Ask(row, "ActionData", v => i.Data = Fm.Rewrap(v), false);
-            if (depth < 3) Entries(a, row, "ChildList", i.Under, depth + 1);
+            a.Num(row, "ID", n => i.Id = MenuRows.Whole(n)); a.Num(row, "Event", n => i.Event = MenuRows.Whole(n)); a.Ask(row, "ActionData", v => i.Data = Fm.Rewrap(v), false);
+            if (depth < 3 && i.Under.Count == 0) Entries(a, row, "ChildList", i.Under, depth + 1);
         }
     }, depth == 0, most: 80);
-    private static uint Whole(double n) => n is > 0 and <= uint.MaxValue ? (uint)n : n is < 0 and >= int.MinValue ? unchecked((uint)(int)n) : 0;
     // still being told
     private static bool Open(NxgnItem i) => i.Text == "" || i.Event == 0 && i.Under.Count == 0 || i.Under.Exists(Open);
 

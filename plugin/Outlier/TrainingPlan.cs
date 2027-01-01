@@ -237,14 +237,16 @@ internal static class TrainingPlan
         // the players come first in what is left: three and their buttons, then as much advice as there is room for
         int men = Math.Min(l.AllAdvice ? 0 : 3, Math.Max(f.Best.Count, f.BestIn ? 0 : 1)); float mh = l.AllAdvice ? 0 : HeadH + Math.Max(1, men) * 46 + 6; float ah = h - Top - y - (mh > 0 ? mh + Gap : 0);
         t = page.Add(new Bx { Key = "advice", X = x, Y = y, W = SideW, H = ah, Fill = Tile, Edge = Edge, Round = 8, Clip = true }); Band(t, SideW - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Advice");
-        if (f.Advice.Count > 0) { string s = l.AllAdvice ? "Fewer" : $"All {f.Advice.Count}"; float bw = Wide(s, 13) + 20; if (l.AllAdvice || f.Advice.Count > 2) RecruitDraw.Button(t, SideW - 14 - bw, 5, bw, s, "advice", h: 27); }
+        var tips = f.AdviceIn ? TrainAdviceRule.Together(f.Advice, TrainAdviceRule.Of(f, week), f.Tactic.Areas) : f.Advice;
+        if (tips.Count > 0) { string s = l.AllAdvice ? "Fewer" : $"All {tips.Count}"; float bw = Wide(s, 13) + 20; if (l.AllAdvice || tips.Count > 2) RecruitDraw.Button(t, SideW - 14 - bw, 5, bw, s, "advice", h: 27); }
         float at = 0; var into = l.AllAdvice ? t.Add(new Bx { X = 0, Y = HeadH, W = SideW - 2, H = ah - HeadH - 4, Scrolls = true, Sig = "advice" }) : t; float off = l.AllAdvice ? 0 : HeadH;
-        if (f.Advice.Count == 0) T(t, 16, HeadH + 12, iw, f.AdviceIn ? "Nothing to improve this week" : "Reading\u2026", 13, Mute);
-        for (int i = 0; i < f.Advice.Count; i++)
+        if (tips.Count == 0) T(t, 16, HeadH + 12, iw, f.AdviceIn ? "Nothing to improve this week" : "Reading\u2026", 13, Mute);
+        for (int i = 0; i < tips.Count; i++)
         {
-            var a = f.Advice[i]; float th = Lines(a.Text, iw - 14, 13) * 18.5f + 2; if (!l.AllAdvice && off + at + th + 16 > ah - 2) break;
+            var a = tips[i]; float bw = a.Act == "" ? 0 : Wide("Swap", 12.5f) + 22, tw = iw - 14 - (bw > 0 ? bw + 12 : 0), th = Lines(a.Text, tw, 13) * 18.5f + 2; if (!l.AllAdvice && off + at + th + 16 > ah - 2) break;
             if (i > 0) Hair(into, 16, off + at, iw); into.Add(new Bx { X = 16, Y = off + at + 14, W = 6, H = 6, Fill = !a.KindIn ? Olr.Soft : a.Good ? Olr.Good : Olr.Amber, Round = 3 });
-            into.Add(new Bx { X = 30, Y = off + at + 8, W = iw - 14, H = th, Text = a.Text, Size = 13, Ink = Txt, Wrap = true }); at += th + 16;
+            into.Add(new Bx { X = 30, Y = off + at + 8, W = tw, H = th, Text = a.Text, Size = 13, Ink = Txt, Wrap = true, TipTitle = a.Ours ? "Suggestion" : null, Tip = a.Ours ? new() { ("", "Outlier's own reading of this week and your tactic's scores") } : null });
+            if (bw > 0) RecruitDraw.Button(into, 16 + iw - bw, off + at + 8 + Math.Max(0, (th - 26) / 2), bw, "Swap", a.Act, h: 26); at += th + 16;
         }
         if (mh <= 0) return; y += ah + Gap;
         t = page.Add(new Bx { Key = "best", X = x, Y = y, W = SideW, H = mh, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, SideW - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Training Performances");

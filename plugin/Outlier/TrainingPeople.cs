@@ -28,12 +28,12 @@ internal static class TrainingPeople
         new() { Key = key, Name = name, Head = head, Group = group, Want = want, Least = least, Grows = grows, Sort = sort, Tells = tells };
     private static readonly ListCol Player_ = C("name", "Player", 248, 240, 1, PlayerCols.Player, sort: "name"), Position = C("position", "Position", 138, 120, 0, PlayerCols.Player), Age = C("age", "Age", 34, 30, 0, PlayerCols.Player, sort: "age"),
         RatingOf = C("rating", "Training rating", 58, 54, 0, head: "Rating", sort: "rating"), Recent = C("recent", "Recent change", 132, 98, head: "Recent Change"), Praise = C("praise", "Praise and criticise", 76, 72, head: "Praise"),
-        Role = C("role", "In possession role", 214, 168, head: "IP Role"), Oop = C("oop", "Out of possession role", 196, 132, head: "OOP Role"), Intensity = C("intensity", "Intensity", 148, 122),
+        Role = C("role", "In possession role", 214, 168, head: "IP Role"), Oop = C("oop", "Out of possession role", 196, 148, head: "OOP Role"), Intensity = C("intensity", "Intensity", 148, 122),
         Now = C("now", "Current ability", 80, 76, 0, PlayerCols.Ability, "Current"), Then = C("then", "Potential ability", 80, 76, 0, PlayerCols.Ability, "Potential"), Line__ = C("line", "Ability over time", 150, 96, 0, head: "Ability"),
         Moves = C("changes", "Attribute changes", 232, 120, 0.95f, head: "Attribute Changes", sort: "change"), Works = C("works", "Focus attributes", 108, 104, head: "Focus Attributes"), Load = C("load", "Workload", 92, 72), Mentor = C("mentor", "Mentoring group", 150, 116, head: "Mentoring");
     private static ListCol Focus(float want, float least) => C("focus", "Individual focus", want, least, head: "Individual Focus");
     private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.All);
-    internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "oop" }, Training_(Focus(186, 158))),
+    internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "oop" }, Training_(Focus(186, 162))),
         OfDevelopment = new("development", new[] { "name", "age", "position", "now", "then", "line", "changes", "focus", "works" }, Training_(Focus(152, 118)));
     // Training Intensity: how the players are, and the choice for each (Levels: how wide FM's words for it are; Rules: the panel of what each condition gets)
     private static readonly float LevelsW = TrainingGroups.SegmentsW(new[] { "Automatic", "No Pitch or Gym Work", "Half Intensity", "Normal Intensity", "Double Intensity" }, 12);
@@ -122,7 +122,7 @@ internal static class TrainingPeople
     private static readonly string NoWork = TrainingRule.Level(0);
     internal static void Choose(Bx p, float x, float y, float w, TrainMan m, string drop, string s, TrainFacts f, float h = 30)
     {
-        string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym"; else if (drop is Drop.Role or Drop.Oop && Wide(s, 11) > w - 32) s = TrainingRule.Shorter(s);
+        string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym"; else if (drop is Drop.Role or Drop.Oop) s = TrainingRule.Role(s, q => Wide(q, 11) <= w - 32);
         var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : Wide(s, 12) <= w - 32 ? 12 : 11); if (s != said) { b.TipTitle = said; b.Tip = new() { ("Player", m.P.Name) }; } if (m.Src == null) return;
         b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = said, Key = $"{m.Id} {said}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
@@ -252,10 +252,10 @@ internal static class TrainingPeople
         const float rh = 29, gap = 20; float w = (side - 2 - 32 - gap) / 2, rx = 16 + w + gap; string learns = TrainingRule.Learns(m), role = m.Role;
         void Title(float x, float yy, string s) { t.Add(new Bx { X = x, Y = yy, W = w, H = 19, Text = s.ToUpperInvariant(), Size = 13.5f, Ink = Head, Narrow = true }); t.Add(new Bx { X = x, Y = yy + 22, W = w, H = 1, Fill = Edge }); }
         void Press(Bx r, float right, float mid, string s, string act, bool main = false) { float bw = Wide(s, 12.5f) + 20; RecruitDraw.Button(r, right - bw, mid - 12, bw, s, act, main: main, h: 24); }
-        static bool Can(TrainTrait o) => o.Data is not NxgnItem i || i.Goes;
+        static bool Can(TrainTrait o) => !o.Idle && (o.Data is not NxgnItem i || i.Goes);
         void Now(Bx r, float right, float mid) { if (m.Stop != null) Press(r, right, mid, "Stop", "notrait:"); else T(r, right - 72, mid - 9.5f, 70, learns, 12.5f, Olr.GoodText, true, 1); }
         // FM gives nothing to choose from: its own list then, which says why
-        if (m.Offers.Count == 0 && m.Drops.Count == 0) { Title(rx, y, "All traits"); T(t, rx, y + 32, w, "FM offers none to train now", 13, Mute); Choose(t, rx, y + 58, w, m, TrainingPlan.Act.Trait, Tells.Trait, "FM's own list", true); }
+        if (m.Offers.Count == 0 && m.Drops.Count == 0) { Title(rx, y, "All traits"); T(t, rx, y + 32, w, m.Stop != null ? "One at a time: stop this one to train another" : "FM offers none to train now", 13, Mute); if (m.Stop == null) Choose(t, rx, y + 58, w, m, TrainingPlan.Act.Trait, Tells.Trait, "FM's own list", true); }
         // left: what would suit, then what is there
         var best = m.Offers.Where(o => o.Score > 0).OrderByDescending(o => o.Score).Take(4).ToList(); Title(16, y, role == "" ? "Recommended" : "Recommended for " + role); float yy = y + 27;
         t.Add(new Bx { X = 16, Y = y, W = w, H = 22, TipTitle = "Recommended", Tip = new() { ("", "Outlier's own reading of the role, the attributes and the traits already there") } });
@@ -270,7 +270,8 @@ internal static class TrainingPeople
         foreach (string s in m.Trait == "" || m.Traits.Contains(m.Trait) || m.Offers.Exists(o => o.Name == m.Trait) ? m.Traits : m.Traits.Prepend(m.Trait)) { bool on = s == m.Trait; var r = has.Add(new Bx { X = 0, Y = n * rh, W = w, H = rh - 1, Fill = n++ % 2 == 0 ? Bar : null }); float tw = w - 8 - 78; T(r, 8, 4.5f, tw, s, SizeFor(s, tw - 4), Txt); if (on) Now(r, w - 6, 14); else if (m.Drops.GetValueOrDefault(s) is { Goes: true }) Press(r, w - 6, 14, "Unlearn", "untrait:" + s); }
         // right: all there are, by FM's groups
         var groups = m.Offers.Select(o => o.Group).Distinct().ToList(); if (groups.Count == 0) return; string open = groups.Contains(l.Traits) ? l.Traits : groups.FirstOrDefault() ?? ""; yy = y; Title(rx, yy, "All traits"); yy += 30; float gx = rx;
-        foreach (string g in groups) { float gw = Wide(g, 12.5f) + 22; if (gx + gw > rx + w && gx > rx) { gx = rx; yy += 31; } gx = RecruitDraw.Choice(t, gx, yy, g, g == open, "traits:" + g, h: 26); } yy += 34;
+        foreach (string g in groups) { if (g == "") continue; float gw = Wide(g, 12.5f) + 22; if (gx + gw > rx + w && gx > rx) { gx = rx; yy += 31; } gx = RecruitDraw.Choice(t, gx, yy, g, g == open, "traits:" + g, h: 26); } yy += groups is [""] ? 0 : 34;
+        if (m.Offers.Exists(o => o.Idle)) { T(t, rx + 8, yy, w - 8, "One at a time: stop this one to train another", 12.5f, Mute); yy += 24; }
         var list = t.Add(new Bx { X = rx, Y = yy, W = w + 4, H = ph - 8 - yy, Scrolls = true, Sig = "traits " + open }); int k = 0;
         foreach (var o in m.Offers.Where(o => o.Group == open)) { bool on = o.Name == m.Trait; var r = list.Add(new Bx { X = 0, Y = k * rh, W = w, H = rh - 1, Fill = on ? Olr.Picked : k % 2 == 0 ? Bar : null }); T(r, 8, 4.5f, w - 74, o.Name, SizeFor(o.Name, w - 78), Txt); if (on) Now(r, w - 6, 14); else if (Can(o)) Press(r, w - 6, 14, "Train", "trait:" + o.Name); k++; }
     }
@@ -290,10 +291,10 @@ internal static class TrainingPeople
     private static void Legend(Bx t, TrainMan m, bool oop, float right, float y)
     {
         void One(string s, Action<float> mark, string tells) { float w = Wide(s, 12) + 4; right -= w; T(t, right, y + 6, w, s, 12, Soft); right -= 16; mark(right); t.Add(new Bx { X = right, Y = y + 2, W = w + 16, H = 26, TipTitle = s, Tip = new() { ("", tells) } }); right -= 12; }
-        var all = m.Attrs.SelectMany(a => a.All).ToList(); string role = (oop ? m.Oop : m.Role) is { Length: > 0 } r ? r : "the role trained for";
+        var all = m.Attrs.SelectMany(a => a.All).ToList(); string role = (oop ? m.Oop : m.Role) is { Length: > 0 } r ? r : "the role trained for", ours = oop && m.OopOurs ? " (Outlier's own reading)" : "";
         if (all.Any(a => Focused(m, a))) One("Focus", x => t.Add(new Bx { X = x + 3, Y = y + 11, W = 6, H = 6, Fill = Olr.Accent, Round = 3 }), "Trained by the individual focus");
-        if (all.Any(a => a.Prefers(oop))) One("Preferable", x => Marked(t, x, y + 7, 11, 14, false), "Preferable for " + role);
-        if (all.Any(a => a.Key(oop))) One("Key", x => Marked(t, x, y + 7, 11, 14, true), "Key for " + role);
+        if (all.Any(a => a.Prefers(oop))) One("Preferable", x => Marked(t, x, y + 7, 11, 14, false), "Preferable for " + role + ours);
+        if (all.Any(a => a.Key(oop))) One("Key", x => Marked(t, x, y + 7, 11, 14, true), "Key for " + role + ours);
     }
     private static bool Focused(TrainMan m, TrainAttr a) => a.Mark == 3 || a.Oop == 3 || m.Trained.Contains(a.Name);
     private const uint KeyFill = Olr.Action, PrefersFill = Olr.Picked;
