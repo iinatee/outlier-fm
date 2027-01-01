@@ -503,7 +503,7 @@ internal static class Fade
     // ScreenTime's hook for every table FM fills
     public static void Bound(StreamedListView l)
     {
-        if (l == null || !Enabled || Adopt(l)) return;
+        if (l == null || !Enabled || PageKeep.Collects(l) || Adopt(l)) return;
         Early.Enqueue((l, Time.realtimeSinceStartup));
         while (Early.Count > 40) Early.Dequeue();
     }

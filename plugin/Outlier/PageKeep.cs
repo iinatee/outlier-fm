@@ -32,7 +32,8 @@ namespace Outlier;
 //  * One second after it came back it is looked at whether it is there, in FM's words too. If not, this is off for the session, and FM opens the page.
 // FM's own things are written to in one place only: the three lists a page is in while it is open.
 // [Views] PagesKept, MorePagesKept: off, all of this is as it was seen to work in 0.53.0. Log: "pagekeep:".
-internal static class PageKeep
+// After 0.55.0, with [Views] PagesAhead: one can also be made ready before anybody has opened it (PageAhead.cs). Fresh, below, is one of those that nobody has seen yet.
+internal static partial class PageKeep
 {
     private const string Part = "pagekeep";
     private static readonly string[] Pages = { "MenuBody", "ReportBody", "Report" };       // from the lowest up
@@ -41,7 +42,8 @@ internal static class PageKeep
     // A page that was opened by its own row: what it was asked for
     private sealed class Own { public PageKeepRule.Page Page; public string Asked; public List<PageKeepRule.Given> About; public float At; }
     // One that stands beside the screen. Over: why it isn't to come back any more, null: it may
-    private sealed class One { public Panel P; public IntPtr At; public uint Number; public Own Of; public Info Info; public string Over; public float Since, None; public (int, int, int, bool) Room; }
+    private sealed class One { public Panel P; public IntPtr At; public uint Number; public Own Of; public Info Info; public string Over; public float Since, None; public (int, int, int, bool) Room;
+        public bool Fresh; public float Bound; public int Asks; public readonly List<StreamedListView> Tables = new(); }
 
     private static readonly List<One> Kept = new();
     // One that is being taken apart, a step at a time
@@ -83,8 +85,9 @@ internal static class PageKeep
         // After PageStay and HomeTurn, which let FM wait for the page they hold
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.PanelClosed), new[] { typeof(Panel), typeof(bool) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Shuts)) { priority = Priority.Last });
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(PageKeep), nameof(Hides)) { priority = Priority.Last });
-        _on = true;
-        Out.Line($"{Part}: {string.Join(", ", PageKeepRule.Kept(_more).Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something" + (_more ? "; taken apart while nobody touches the mouse" : ""));
+        _on = true; _ahead = Settings.On("PagesAhead");
+        Out.Line($"{Part}: {string.Join(", ", PageKeepRule.Kept(_more).Select(p => "#" + p.Name))} stay standing once they are left, until the game goes on or is told something" + (_more ? "; taken apart while nobody touches the mouse" : "")
+            + (_ahead ? $"; {string.Join(", ", PageKeepRule.Pages.Where(p => p.Ahead).Select(p => "#" + p.Name))} are made ready beforehand" : ""));
     }
 
     // ---- for the other parts -----------------------------------------------------------------------------------------------------------------------
@@ -95,8 +98,8 @@ internal static class PageKeep
     // This row's page will be there by itself
     internal static bool Stands(string row)
     {
-        if (Kept.Count == 0 || !On) return false;
-        Mark();
+        if (Kept.Count == 0 && _making == null || !On) return false;
+        Mark(); Ready(row);
         try { foreach (var k in Kept) if (k.Of.Page.Row == row) return k.Over == null && Rail.OpenPage() is var open && open != 0 && open != k.Of.Page.Uid; } catch { }
         return false;
     }
@@ -107,8 +110,8 @@ internal static class PageKeep
     // Beside the screen, or on its way out and put there: not one of the pages that are open
     internal static bool Away(VisualElement e)
     {
-        if (Kept.Count + Gone.Count + Going.Count == 0 || e == null) return false;
-        var at = e.Pointer;
+        if (Kept.Count + Gone.Count + Going.Count == 0 && _making == null || e == null) return false;
+        var at = e.Pointer; if (_making is { } m && m.K.At == at) return true;
         foreach (var k in Kept) if (k.At == at) return true;
         foreach (var l in Going) if (l.K.At == at) return true;
         foreach (var g in Gone) if (g.El.Pointer == at) return true;
@@ -118,7 +121,7 @@ internal static class PageKeep
     // A part of one of those: whoever works on a page rests meanwhile (after 0.53.0: RecruitData)
     internal static bool Beside(VisualElement e)
     {
-        if (Kept.Count + Gone.Count + Going.Count == 0) return false;
+        if (Kept.Count + Gone.Count + Going.Count == 0 && _making == null) return false;
         int up = 0; for (var a = e; a != null && up < 60; a = a.hierarchy.parent, up++) if (Away(a)) return true;
         return false;
     }
@@ -143,7 +146,7 @@ internal static class PageKeep
                 if (a.name != own.Page.Layer || page?.TryCast<Panel>() is not { } p || p.PanelID?.ID != own.Page.Uid || p.Identifier == 0) return;
                 if (!Same(p, own)) { _asked = null; Note($"#{own.Page.Name} came about something else than it was asked for ({own.Asked})"); return; }
                 if (Owns.Count > 100) Owns.Clear();
-                Owns[p.Identifier] = own; _asked = null;
+                Owns[p.Identifier] = own; _asked = null; Planned(p, own);
                 return;
             }
         }
@@ -152,8 +155,8 @@ internal static class PageKeep
 
     // Something that no page can be kept over, told by whoever knows of it. That may be in the middle of FM's work: it is only written down here
     private static volatile string _over;
-    internal static void Over(string why) { if (Kept.Count > 0) _over ??= why; }
-    private static void Mark() { if (_over is not { } why) return; _over = null; foreach (var k in Kept) k.Over ??= why; }
+    internal static void Over(string why) { if (Kept.Count > 0 || _making != null) _over ??= why; }
+    private static void Mark() { if (_over is not { } why) return; _over = null; foreach (var k in Kept) k.Over ??= why; if (_making is { } m) m.K.Over ??= why; }
 
     // ---- what the game is told ----------------------------------------------------------------------------------------------------------------------
 
@@ -161,7 +164,7 @@ internal static class PageKeep
     private static readonly HashSet<string> Heard = new();               // each once, for the log
     private static int _main;                                            // the thread the screen is drawn in
     // With no page kept it is only listened to for the log, and to know what pages say by themselves as they open
-    private static bool Hears => Kept.Count > 0 ? _over == null : Heard.Count < 80 && !MatchMode.Live && Ear.Since(Now) < PageKeepRule.Ear.Settles;
+    private static bool Hears => Kept.Count > 0 || _making != null ? _over == null : Heard.Count < 80 && !MatchMode.Live && Ear.Since(Now) < PageKeepRule.Ear.Settles;
 
     private static void Tells(uint __0)
     {
@@ -196,7 +199,7 @@ internal static class PageKeep
     private static void Presses()
     {
         var m = UnityEngine.InputSystem.Mouse.current; var k = UnityEngine.InputSystem.Keyboard.current; var g = UnityEngine.InputSystem.Gamepad.current;
-        if (_more && Going.Count > 0)
+        if (_more && Going.Count > 0 || _ahead)
         {
             var at = m?.position.ReadValue() ?? _mouse;
             if ((at - _mouse).sqrMagnitude > 1f || m != null && (m.leftButton.isPressed || m.rightButton.isPressed || m.scroll.ReadValue().y != 0f) || k != null && k.anyKey.isPressed) { _mouse = at; _touched = Now; }
@@ -277,7 +280,7 @@ internal static class PageKeep
     // FM is asked for a page: is it one that stands?
     private static void Asked(OpenPanelEvent __0)
     {
-        _took = IntPtr.Zero; _takes = null;
+        _took = _fresh = IntPtr.Zero; _takes = null;
         if (__0 == null || !On) return;
         try
         {
@@ -288,14 +291,15 @@ internal static class PageKeep
             for (int i = Going.Count - 1; i >= 0; i--) if (Going[i].K.Of.Page == page) Finish(Going[i]);      // two of one page at a time would be one too many for whoever looks for it by name
             bool row = _row == page.Row && Now - _rowAt < PageKeepRule.Press, plain = __0.RebindMethod == RebindMethod.None && string.IsNullOrEmpty(__0.Anchor);
             if (row) _row = "";
-            _asked = null;
+            _asked = null; if (_making is { } m && m.Of.Page == page && !Ready(page.Row)) Drop("it was asked for before it was ready");
             var about = row && plain ? MarkPages.Given(uid, __0.Arguments) : null; string asked = PageKeepRule.Asked(uid, about);
             if (row && asked == null && _unlike++ < 6) Note($"#{page.Name} can't be kept: {(about == null ? "it is to show something of its own" : "what it is about can't be told: " + string.Join(", ", about.Where(g => g.What == null).Select(g => g.Name)))}");
-            if (asked != null) _asked = new Own { Page = page, Asked = asked, About = about, At = Now };
+            if (asked != null) { _asked = new Own { Page = page, Asked = asked, About = about, At = Now }; Plans(_asked, __0); }
             var k = Kept.Find(x => x.Of.Page == page); if (k == null) return;
             string why = k.Over ?? PageKeepRule.Ends(State()) ?? PageKeepRule.Not(Asks(k, row && Rail.History.Of is { m_ignoreEvents: false }, plain, asked == k.Of.Asked));
             if (why != null) { LetGo(k, why); return; }
-            _took = __0.Pointer; _takes = k; __0.RebindMethod = RebindMethod.MaintainPanel;      // for whoever looks at it after this: nothing is made
+            _takes = k; if (k.Fresh) { _fresh = __0.Pointer; return; }                                        // for everybody else a page that FM makes now
+            _took = __0.Pointer; __0.RebindMethod = RebindMethod.MaintainPanel;      // for whoever looks at it after this: nothing is made
         }
         catch (Exception x) { Fail(x); }
     }
@@ -303,8 +307,8 @@ internal static class PageKeep
     // And FM's turn now. False: it is there
     private static bool Brings(OpenPanelEvent __0)
     {
-        if (!Took(__0) || _takes is not { } k) return true;
-        _took = IntPtr.Zero; _takes = null; bool came = false;
+        if (_takes is not { } k || !(k.Fresh ? Readied(__0) : Took(__0))) return true;
+        _took = _fresh = IntPtr.Zero; _takes = null; bool came = false;
         try
         {
             __0.RebindMethod = RebindMethod.None;
@@ -315,7 +319,7 @@ internal static class PageKeep
         catch (Exception x)
         {
             if (!came) LetGo(k, "a fault");
-            Fail(x);
+            if (k.Fresh) NotAhead(x); else Fail(x);
             return !came;                                       // FM makes one, whatever became of this one: it closes what is open in that layer
         }
     }
@@ -324,7 +328,7 @@ internal static class PageKeep
     private static bool Returns(PanelHistoryManager __instance, int __0, Panel.TransitionCompleteCallback __1)
     {
         _asks++; if (On) Ear.Asked(Beat.Count, Now, true);
-        if (Kept.Count + Going.Count == 0 || __instance == null) return true;
+        if (Kept.Count + Going.Count == 0 && _making == null || __instance == null) return true;
         One k = null; bool came = false;
         try
         {
@@ -332,6 +336,7 @@ internal static class PageKeep
             var list = __instance.m_history; if (list == null || __0 < 0 || __0 >= list.Count) return true;
             var node = list[__0]; uint uid = node.PanelID;
             for (int i = Going.Count - 1; i >= 0; i--) if (Going[i].K.Of.Page.Uid == uid) Finish(Going[i]);      // as in Asked: never two of one page
+            if (_making is { } m && m.Of.Page.Uid == uid) Drop("Back leads to an earlier visit");
             k = Kept.Find(x => x.Of.Page.Uid == uid); if (k == null) return true;
             string why = k.Over ?? (On ? null : "it is off") ?? PageKeepRule.Ends(State()) ?? PageKeepRule.Not(Asks(k, true, true, node.Identifier == k.Number) with { Open = false });
             if (why != null) { LetGo(k, why); return true; }
@@ -379,7 +384,8 @@ internal static class PageKeep
         return new(straight && k.P.panel != null && !k.P.IsVisible, plain, same, Rail.OpenPage() == k.Of.Page.Uid, over, holds);
     }
 
-    // As PanelManager.Open does it for a page it makes, and OnPanelLoadedInternal once that is there, in their order
+    // As PanelManager.Open does it for a page it makes, and OnPanelLoadedInternal once that is there, in their order. One that nobody has seen yet (Fresh) comes as any page FM makes does: the one
+    // before it stays until it is whole (PageStay), and every part of Outlier's hears of it (Fade)
     private static void Comes(One k, string how, Il2CppSystem.Collections.Generic.List<IOpenPanelEvent.Argument> about)
     {
         var p = k.P; var pm = Fms; float from = Now; long at = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -388,7 +394,7 @@ internal static class PageKeep
         bool walks = nav != null && layer <= pm.m_navigationManagerHighestLayer, resets = id.Description.ResetFocusBeforeAttaching;
         var history = Rail.History.Of ?? throw new InvalidOperationException("FM's history isn't there");
         var names = about != null ? Names(about) : default;
-        PageStay.Let(); HomeTurn.Let();                          // one may be giving way to a page that isn't there yet
+        bool fresh = k.Fresh; if (!fresh) { PageStay.Let(); HomeTurn.Let(); }      // one may be giving way to a page that isn't there yet
         Kept.Remove(k); Gone.RemoveAll(g => g.El.Pointer == k.At);
         try
         {
@@ -399,7 +405,7 @@ internal static class PageKeep
             if (about != null) { history.OnPanelOpening(id, p.Identifier, names, RebindMethod.None); Unname(p); Named.Add((p, names)); }
             var others = new List<Panel>(); for (int i = open.Count - 1; i >= 0; i--) if (open[i] is { } q && q.Pointer != k.At) others.Add(q);
             foreach (var q in others) pm.CloseInternal(q, PanelCloseOptions.CausedByOpen);
-            for (int i = 0; i < closing.Count; i++)
+            for (int i = 0; i < closing.Count && !fresh; i++)
                 if (closing[i] is { } q)
                 {
                     if (!Gone.Exists(g => g.El.Pointer == q.Pointer)) Gone.Add(new(q, Whole(q), q.IsVisible));      // before the next line, which changes both
@@ -410,16 +416,17 @@ internal static class PageKeep
             // Its place for the keyboard and the pad was closed as it was put aside, with all that is in it: opened as for a page FM makes (Panel.SetState). What is in it follows once it shows
             p.m_focusContentInitialised = false; p.m_focusAcquired = false; p.EnsureFocusPaneOpen();
             pm.m_registry.m_panelInfos.Add(k.Info);
+            if (fresh) PageStay.Comes(p, root);
             open.Add(p);
             pm.m_onPanelOpened?.Invoke(p);
             p.style.opacity = new StyleFloat(StyleKeyword.Null);
             p.Show(Panel.ShowTransition.None, null);
             pm.m_onPanelReady?.Invoke(p);
-            _quiet = true; try { nav?.OnPanelOpened(p); } finally { _quiet = false; }
+            if (fresh) foreach (var t in k.Tables) if (t.panel != null) Fade.Bound(t);      // what is waited for before it is shown
+            _quiet = !fresh; try { nav?.OnPanelOpened(p); } finally { _quiet = false; }
         }
         catch { Kept.Add(k); throw; }                            // whoever asked lets it go
-        Beneath.Opened(p, true);                                 // what lies under a page that comes, or is a main screen that does
-        PagePicture.Main(p);
+        if (!fresh) { Beneath.Opened(p, true); PagePicture.Main(p); }      // what lies under a page that comes, or is a main screen that does
         _back = k; _backAt = from; _backAsks = _asks; _how = how; Lengths.Clear();
         _ms = (System.Diagnostics.Stopwatch.GetTimestamp() - at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         Beat.Wake();
@@ -431,7 +438,7 @@ internal static class PageKeep
     // when it may (MayGo); it is out of the running from now on either way
     private static void LetGo(One k, string why, bool slowly = false)
     {
-        Kept.Remove(k); PagePicture.Changed(k.Of.Page.Name);
+        Kept.Remove(k); PagePicture.Changed(k.Of.Page.Name); if (k.Fresh) Unseen(k);
         var l = new Leaving { K = k, Why = why, At = Now }; Going.Add(l);
         if (slowly) { _touched = Now; Step(l); } else Finish(l);
     }
@@ -451,7 +458,7 @@ internal static class PageKeep
                 Do(() => Fade.Cancel(p));
                 Do(() => GameSubsystems.Get<FocusSubsystem>()?.ReleaseUnityFocusWithin(p));
                 break;
-            case 1: Do(p.Unbind); break;
+            case 1: if ((int)p.CurrentState > Made) Do(p.Unbind); break;
             case 2:
                 Do(p.RemoveFromHierarchy);
                 Do(() => { if (l.Root != null && Array.IndexOf(Pages, l.Root.name) >= 0 && l.Root.childCount == 0) l.Root.style.display = DisplayStyle.None; });
@@ -476,7 +483,7 @@ internal static class PageKeep
     internal static void DayGoes()
     {
         if (!_more) return;
-        try { while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on"); while (Going.Count > 0) Finish(Going[^1]); }
+        try { Drop("the game goes on"); while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on"); while (Going.Count > 0) Finish(Going[^1]); }
         catch (Exception x) { Fail(x); }
     }
 
@@ -492,6 +499,7 @@ internal static class PageKeep
             else if (PageKeepRule.Hurries(_more, State())) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
             else if (Going[0] is { } l && (PageKeepRule.MayGo(_more, Calm, now - _touched, now - l.At) || _more && l.Step == 1 && Twice(l.K.P))) Step(l);
         }
+        if (_ahead) try { Ahead(now); } catch (Exception x) { NotAhead(x); }
         if (Kept.Count == 0 && _back == null) return;
         try
         {
@@ -532,7 +540,7 @@ internal static class PageKeep
             case PageKeepRule.Is.Right: Said(""); return;
             case PageKeepRule.Is.Wrong:
                 Said(there ? "FM's history doesn't have it" : "it isn't on the screen");
-                Fail(new InvalidOperationException("a page didn't come back whole"), true);
+                if (k.Fresh) NotAhead(new InvalidOperationException("a page made ready wasn't there")); else Fail(new InvalidOperationException("a page didn't come back whole"), true);
                 Rail.Press(k.Of.Page.Row);
                 return;
         }
@@ -541,7 +549,7 @@ internal static class PageKeep
     private static void Said(string but)
     {
         var k = _back; _back = null;
-        Note($"#{k.Of.Page.Name} was there at once, {_how}, after {_backAt - k.Since:0} s: {_ms:0.0} ms of work, then frames of {string.Join(" ", Lengths)} ms{(but == "" ? "" : $" ({but})")}");
+        Note($"#{k.Of.Page.Name} was {(k.Fresh ? "ready beforehand" : "there at once")}, {_how}, after {_backAt - k.Since:0} s: {_ms:0.0} ms of work, then frames of {string.Join(" ", Lengths)} ms{(but == "" ? "" : $" ({but})")}");
     }
 
     // The uppermost page that is on the screen?
@@ -559,9 +567,10 @@ internal static class PageKeep
 
     // ---- FM's lists -----------------------------------------------------------------------------------------------------------------------------------
 
-    private static List<Layer> Layers(PanelManager pm, Panel p)
+    private static List<Layer> Layers(PanelManager pm, Panel p) => Layers(pm, p.Document);
+    private static List<Layer> Layers(PanelManager pm, SI.UI.Document document)
     {
-        var o = new List<Layer>(); if (p.Document is not { } document) return o;
+        var o = new List<Layer>(); if (document == null) return o;
         var all = new Il2CppSystem.Collections.Generic.List<Layer>(); pm.GetLayersForDocument(document.Handle, all);
         for (int i = 0; i < all.Count; i++) if (all[i] is { } l) o.Add(l);
         return o;
@@ -615,7 +624,7 @@ internal static class PageKeep
     // Without the list on the left (Team Selection) the pages are wider, and what comes and goes then is a picture of the whole screen
     private static (int, int, int, bool) Room => (Screen.width, Screen.height, PagePicture.Looks, Rail.Beside);
 
-    public static void NewSave() { _asked = null; _back = null; _took = IntPtr.Zero; _takes = null; _over = null; _rowAt = -100f; _row = ""; while (Kept.Count > 0) LetGo(Kept[^1], "another save"); while (Going.Count > 0) Finish(Going[^1]); Owns.Clear(); }
+    public static void NewSave() { NoPlans(); _asked = null; _back = null; _took = IntPtr.Zero; _takes = null; _over = null; _rowAt = -100f; _row = ""; while (Kept.Count > 0) LetGo(Kept[^1], "another save"); while (Going.Count > 0) Finish(Going[^1]); Owns.Clear(); }
 
     // Whatever failed, FM makes its pages as without this. The first fault is enough
     private static void Fail(Exception x, bool said = false)
