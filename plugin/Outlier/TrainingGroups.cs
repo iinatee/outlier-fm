@@ -19,7 +19,9 @@ internal static class TrainingGroups
         var page = new Bx { W = w, H = h }; float gw = R((w - 2 * Left - Gap) * 0.633f), ph = h - 2 * Top; var t = page.Add(new Bx { Key = "groups", X = Left, Y = Top, W = gw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, gw - 2, HeadH); int n = f.Groups.Count;
         float x = RecruitDraw.Head2(t, 16, 7.5f, "Mentoring Groups") + 12; const string ask = "Ask Assistant to assign groups"; float right = gw - 2 - 12, aw = Wide(ask, 13) + 20; right -= aw; Ask(t, right, 5, aw, 27, ask, TrainingPlan.Act.Groups, f.Team, TrainingPeople.Tells.Groups);
         if (l.Undo > 0) { right -= 8 + 62; RecruitDraw.Button(t, right, 5, 62, "Undo", "undo", h: 27); }
-        if (l.Said != "") T(t, x, 9, right - x - 12, TrainingPlan.Fitted(l.Said, right - x - 12), 13, Olr.Amber);
+        // FM didn't save what was pressed: said until something else is pressed, and its own editor is a press away
+        if (l.Refused) { const string own = "Open FM's editor"; float ow = Wide(own, 13) + 20; right -= 8 + ow; RecruitDraw.Button(t, right, 5, ow, own, "editor", h: 27); T(t, x, 9, right - x - 12, TrainingPlan.Fitted("FM did not save this group. The last change was undone.", right - x - 12), 13, Olr.Amber); }
+        else if (l.Said != "") T(t, x, 9, right - x - 12, TrainingPlan.Fitted(l.Said, right - x - 12), 13, Olr.Amber);
         else
         {
             T(t, x, 9, 160, f.GroupsIn ? $"{n} of {MentorRule.Most}" : "Reading\u2026", 13.5f, Soft); float kx = right - 18; for (int k = 3; k >= 0; k--) { string s = TrainingRule.Pull(k); kx -= Wide(s, 12); T(t, kx, 10, Wide(s, 12), s, 12, Soft); kx -= BarsW + 6; Bars(t, kx, 16.5f, k); kx -= 14; }

@@ -191,7 +191,7 @@ internal static class CrewPages
         bool open = _page != null && (_host == null || _seen && !_fms); if (open && !_looked) { _looked = true; _idle = false; } bool soon = open && _own == null;
         // (to 0.57.0 three thousand questions after every day, and more than five thousand more for who had looked once, whether the page was opened again or not)
         if (open) _openAt = now; else if (_ahead || _looked) { if (now - _openAt > 0.5f) DayGoes(); return; }
-        if (.Pressed) return;                                                                       // the day goes: what was open is let go, and nothing new is asked until it has
+        if (ContinueCard.Pressed) return;                                                                       // the day goes: what was open is let go, and nothing new is asked until it has
         if (open && _own != null && _watch == null && _base == null && _voids == 0 && _again.Count == 0) Want(now);
         if (_own == null && _base == null && _again.Count == 0 && _voids == 0) Want(now); bool due = _base == null && _again.Exists(t => now >= t) && (open || Calm.MayRead(Part)); if (!due && _base == null && (_idle || _own == null) && !(open && _watch is { Empty: false })) return;
         long until; if (soon) until = Idle.ForPage(5); else if (open) until = Idle.ForPage(1.5); else if (!Idle.Take(now, out until)) return;
