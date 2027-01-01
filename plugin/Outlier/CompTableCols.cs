@@ -20,12 +20,12 @@ internal static partial class CompTablePlan
     internal static readonly ColList OfTable = new("league-table", new[] { First_, "nation", "played", "won", "drawn", "lost", "for", "against", "diff", "points", "form", "xg", "xga", "xgd", "ball" }, new[]
     {
         new ListCol { Key = First_, Name = "Team", Group = Of_, Want = 220, Least = 170, Grows = 1, Most = 320 },
-        C("played", "Played", "Pld", Of_, 36), C("won", "Won", "W", Of_, 36), C("drawn", "Drawn", "D", Of_, 36), C("lost", "Lost", "L", Of_, 36), C("for", "Goals scored", "For", Of_, 38), C("against", "Goals conceded", "Ag", Of_, 38),
-        C("diff", "Goal difference", "GD", Of_, 42), C("points", "Points", "Pts", Of_, 40), C("nation", "Nation", "Nation", Of_, 70, -1),
+        C("played", "Played", "Pld", Of_, 36, 1, 26), C("won", "Won", "W", Of_, 36, 1, 26), C("drawn", "Drawn", "D", Of_, 36, 1, 26), C("lost", "Lost", "L", Of_, 36, 1, 26), C("for", "Goals scored", "For", Of_, 38, 1, 28), C("against", "Goals conceded", "Ag", Of_, 38, 1, 28),
+        C("diff", "Goal difference", "GD", Of_, 42, 1, 34), C("points", "Points", "Pts", Of_, 40, 1, 32), C("nation", "Nation", "Nation", Of_, 70, -1),
         C("ppg", "Points per game", "Pts/game", Per, 52), C("win", "Matches won", "Won %", Per, 48), C("gfg", "Goals scored per game", "For/game", Per, 52), C("gag", "Goals conceded per game", "Ag/game", Per, 52),
         C("xgg", "xG per game", "xG/game", Per, 52), C("xgag", "xG against per game", "xGA/game", Per, 52),
         C("form", "Form, last five", "Form", Play, 118, -1), C("last", "Last match", "Last match", Play, 226, -1, 186), C("next", "Next match", "Next match", Play, 184, -1, 146),
-        C("xg", "xG", "xG", Stat, 52), C("xga", "xG against", "xG against", Stat, 56), C("xgd", "xG difference", "xG diff.", Stat, 56), C("ball", "Possession", "Possession", Stat, 56),
+        C("xg", "xG", "xG", Stat, 52, 1, 40), C("xga", "xG against", "xG against", Stat, 56), C("xgd", "xG difference", "xG diff.", Stat, 56), C("ball", "Possession", "Possession", Stat, 56),
         C("clean", "Clean sheets", "Clean sheets", Stat, 48), C("yellow", "Yellow cards", "Yellow", Stat, 44), C("red", "Red cards", "Red", Stat, 40),
     });
 
