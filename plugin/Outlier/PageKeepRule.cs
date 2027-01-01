@@ -116,6 +116,10 @@ internal static class PageKeepRule
     internal readonly record struct State(bool Quits, bool Match, bool Career, bool Goes, bool Loads, bool Room);
     internal static string Ends(in State s) => s.Quits ? "FM closes" : s.Match ? "a match" : !s.Career ? "no career is open" : s.Goes ? "the game goes on" : s.Loads ? "a save is loaded" : !s.Room ? "the screen has another size or look" : null;
 
+    // Must what is on its way out go at once, all of it? What it is bound to may be about to go. Not for the room alone: a press conference takes the list on the left off the screen, and on 0.54.0
+    // three pages went in one frame of 73 ms for that, just as it opened. Without more: as in 0.53.0
+    internal static bool Hurries(bool more, in State s) => Ends(more ? s with { Room = true } : s) != null;
+
     // ---- may it stay as it is left ---------------------------------------------------------------------------------------------------------------
 
     // Whole: nothing of it was still to come. Same: about what it was opened for. Another: a page is open that takes its place. Twice: FM has made the same page anew.

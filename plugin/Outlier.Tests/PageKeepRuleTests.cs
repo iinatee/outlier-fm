@@ -249,6 +249,29 @@ public class PageKeepRuleTests
         Assert.Equal(not.Length, not.Distinct().Count());
     }
 
+    // On 0.54.0 a press conference opened with three pages on their way out: it takes the list on the left off the screen, and all three went in one frame of 73 ms
+    [Fact]
+    public void Only_the_room_is_no_reason_to_hurry()
+    {
+        var calm = new PageKeepRule.State(false, false, true, false, false, true);
+        Assert.False(PageKeepRule.Hurries(true, calm)); Assert.False(PageKeepRule.Hurries(false, calm));
+        Assert.False(PageKeepRule.Hurries(true, calm with { Room = false })); Assert.True(PageKeepRule.Hurries(false, calm with { Room = false }));      // without the trial as in 0.53.0
+        Assert.NotNull(PageKeepRule.Ends(calm with { Room = false }));                 // but none may stay, or come back
+        foreach (var s in new[] { calm with { Quits = true }, calm with { Match = true }, calm with { Career = false }, calm with { Goes = true }, calm with { Loads = true } })
+            foreach (bool more in new[] { true, false }) Assert.True(PageKeepRule.Hurries(more, s with { Room = false }) && PageKeepRule.Hurries(more, s));
+    }
+
+    // On 0.54.0 News was never kept: Squad came back in its place and News was put out of sight for that, so that FM's own "is it to be seen", which looks at where a page stands, said no
+    [Fact]
+    public void How_a_page_was_is_noted_before_it_is_put_out_of_sight()
+    {
+        string source = Source("PageKeep.cs"); int at = source.IndexOf("private static void Comes(One k", StringComparison.Ordinal), to = source.IndexOf("\n    }\n", at, StringComparison.Ordinal);
+        string comes = source[at..to]; int noted = comes.IndexOf("q.IsVisible", StringComparison.Ordinal);
+        Assert.True(noted > 0 && noted < comes.IndexOf("Fade.Cancel(q)", StringComparison.Ordinal) && noted < comes.IndexOf("Aside(q)", StringComparison.Ordinal));
+        at = source.IndexOf("private static bool Stays(Panel p)", StringComparison.Ordinal); to = source.IndexOf("\n    }\n", at, StringComparison.Ordinal);
+        Assert.Contains("gave < 0 ? p.IsVisible : Gone[gave].Seen", source[at..to]);
+    }
+
     // ---- is it there ----
 
     [Fact]

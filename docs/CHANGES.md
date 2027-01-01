@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: News is kept too, in the trial of kept pages (NOT YET SEEN IN GAME)
+
+The owner's first session of 0.54.0 with `[Views] MorePagesKept` on: Squad and Tactics were there at once 6 times of 6, Player Database was kept, News never: "#NewsHomeSite goes as FM has it: FM has hidden it", both times it was left for Squad. Plugin only, no new hook.
+
+- **It was Outlier that had hidden it.** FM tells from where a page stands whether it is to be seen (`Panel.IsVisible`: its place compared with the one off the screen). A kept page that comes back puts the page before it off the screen at once (`PageKeep.Comes`), and FM closes that one a moment later, which is when it is looked at whether it can stay. So any page that gave way to a kept one of its own layer was taken for hidden: News, Squad and Player Database among each other. How it was, whole and to be seen, is noted now before it is moved.
+- **Three kept pages went in one frame of 73 ms, just as a press conference opened.** It takes the list on the left off the screen, and with another room for the pages everything went at once. No page may be kept or come back then, as before, but those on their way out go one after another, while the mouse rests (`PageKeepRule.Hurries`). A match, a load, a Continue and leaving FM still take all of them at once.
+- Only with `[Views] MorePagesKept`, still off unless switched on; without it all is as in 0.54.0. Tests: `PageKeepRuleTests`. The code before it: f2b59737.
+
 ## 29 Dec 2026: The colours of training ratings in Preferences, and the Outlier tab on the start screen (NOT YET SEEN IN GAME)
 
 The owner, 19:12: "Make training rating colours adjustable somewhere in the outlier tab in preferences." and "You can't select the outlier preferences tab from the game start screen."
