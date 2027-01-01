@@ -12,6 +12,8 @@ internal static partial class CrewPlan
 {
     private sealed record Col(string Key, string Head, float W, sbyte Align, Action<Bx, CrewMan, float, float, float> Cell);      // x, width, middle
     private const float LabelH = 26, RowLeast = 25, RowMost = 44, NameX = Pad + 15 + 10 + 26 + 10;
+    // the one who is chosen: wide enough for FM's longest names of attributes; and each of the three under "Best at"
+    private const float ManW = 576; private static readonly float BestW = Crew.All.Max(a => Wide(a.Short, 14)) + 7 + Wide("20", 16, true) + 12;
 
     // FM's own table is there for what isn't here (its columns can be changed): the last of the views
     internal static readonly string[] ViewNames = Crew.Views.Append("FM's own table").ToArray();
@@ -55,27 +57,32 @@ internal static partial class CrewPlan
         Col Words(string key, string head, float cw, Func<CrewMan, string> s, sbyte al = -1, uint ink = Soft) => new(key, head, cw, al, (r, m, x, c, mid) => T(r, x, mid - 10.5f, c - 8, Cut(Or(s(m)), c - 8, 15), 15, ink, false, al));
         float Most(Func<CrewMan, string> s, float min) => Math.Max(min, f.Men.Select(m => Wide(s(m), 15)).DefaultIfEmpty(0).Max() + 12); float wage = Most(m => m.Wage, 80) + 8, until = Most(m => m.Until, 80) + 8;
         var l2 = new List<Col>(); var figures = new List<Col>();
-        if (view < 0) { figures.Add(new("best", "Best at", 300, -1, (r, m, x, c, mid) => { float bx = x; foreach (int a in CrewRule.Best(f, m, 3)) bx += Said(r, a, m.V[a], bx, mid, false) + 16; if (bx == x && m.Answers > 0) T(r, x, mid - 10, c, "No attributes", 14, Mute); })); figures.Add(Words("age", "Age", 50, m => m.Age, 0, Txt)); figures.Add(Words("wage", "Wage", wage, m => m.Wage, 1, Txt)); figures.Add(Words("until", "Contract to", until, m => m.Until, 1, Txt)); }
+        // three they are best at, two where a job or a team would be cut otherwise
+        const float suits = 92, age = 50, leastName = 200; int best3 = w - NameX - Pad - Slim - suits - age - wage - until - Most(m => m.Job, 90) - 4 - Most(m => m.Team, 50) - leastName >= 3 * BestW ? 3 : 2;
+        if (view < 0) { figures.Add(new("fit", "Suits job", suits, 0, (r, m, x, c, mid) => T(r, x, mid - 11.5f, c, Suit(m.Fit), 16, double.IsNaN(m.Fit) ? Mute : Fitness(m.Fit), !double.IsNaN(m.Fit), 0))); figures.Add(new("best", "Best at", best3 * BestW, -1, (r, m, x, c, mid) => { var best = CrewRule.Best(f, m, best3); for (int i = 0; i < best.Count; i++) Said(r, best[i], m.V[best[i]], x + i * BestW, mid, false); if (best.Count == 0 && m.Answers > 0) T(r, x, mid - 10, c, "No attributes", 14, Mute); })); figures.Add(Words("age", "Age", age, m => m.Age, 0, Txt)); figures.Add(Words("wage", "Wage", wage, m => m.Wage, 1, Txt)); figures.Add(Words("until", "Contract to", until, m => m.Until, 1, Txt)); }
         else if (view == Crew.Contract) { figures.Add(Words("age", "Age", 50, m => m.Age, 0, Txt)); figures.Add(Words("nation", "Nationality", 130, m => m.Nation)); if (f.Men.Any(m => m.Type != "")) figures.Add(Words("type", "Contract", 110, m => m.Type)); figures.Add(Words("wage", "Wage", wage, m => m.Wage, 1, Txt)); figures.Add(Words("until", "Contract to", until, m => m.Until, 1, Txt)); }
         else { var cols = Crew.Columns(view); float cw = cols.Length > 7 ? 54 : all ? 84 : 78; foreach (int a in cols) figures.Add(new("a" + a, Crew.All[a].Short, cw, 0, (r, m, x, c, mid) => Value(r, x, 0, c, r.H, m, a, CrewRule.Counts(f, m, a)))); }
         // job and team as wide as their words, the name what is left
-        float left = w - NameX - Pad - Slim - figures.Sum(c => c.W); float job = Most(m => m.Job, 90) + 4, team = Most(m => m.Team, 50), name = left - job - team, least = Math.Min(200, left * 0.45f); if (name > left * 0.5f) { float more = (name - left * 0.5f) / 2; job += more; team += more; name = left * 0.5f; }
+        float left = w - NameX - Pad - Slim - figures.Sum(c => c.W); float job = Most(m => m.Job, 90) + 4, team = Most(m => m.Team, 50), name = left - job - team, least = Math.Min(leastName, left * 0.45f); if (name > left * 0.5f) { float more = (name - left * 0.5f) / 2; job += more; team += more; name = left * 0.5f; }
         if (name < least) { float less = least - name; job -= less * 0.7f; team -= less * 0.3f; name = least; }
         l2.Add(new("name", "Name", name, -1, (r, m, x, c, mid) => Who(r, l, m, x, mid, c - 8, 15))); l2.Add(Words("job", "Job", job, m => m.Job, -1, Olr.Second)); l2.Add(Words("team", "Team", team, m => m.Team)); l2.AddRange(figures); return l2;
     }
 
+    // The rings of a good club's staff are all nearly full (0.57.0's log: 16 to 20), so the list says the figure too, out of 20 as FM has it
+    private static string Suit(double fit) => double.IsNaN(fit) ? "-" : Math.Round(fit * 20).ToString(Inv);
+
     private static void Table(Bx t, CrewFacts f, CrewLook l, List<CrewRule.Row> rows, List<Col> cols, float w, float top, float foot, string name, CrewDept dept, bool pick)
     {
         float x = NameX; var xs = new List<float>(); foreach (var c in cols) { xs.Add(x); x += c.W; }
-        Head("fit", "", Pad + 25, 26, 0); for (int i = 0; i < cols.Count; i++) Head(cols[i].Key, cols[i].Head, xs[i], cols[i].Align == 1 ? cols[i].W - 8 : cols[i].W, cols[i].Align);
+        if (!cols.Exists(c => c.Key == "fit")) Head("fit", "", Pad + 25, 26, 0); for (int i = 0; i < cols.Count; i++) Head(cols[i].Key, cols[i].Head, xs[i], cols[i].Align == 1 ? cols[i].W - 8 : cols[i].W, cols[i].Align);
         void Head(string key, string s, float hx, float hw, sbyte al)
         {
-            bool on = l.Sort == key || l.Sort == "" && key == "fit" && pick; var b = t.Add(new Bx { X = hx, Y = top + 1, W = hw, H = LabelH - 2, Do = "sort:" + key, Lit = true, TipTitle = key == "fit" ? "How well they suit their job" : null, Tip = key == "fit" ? new() { ("", "Press to sort by it") } : null });
+            bool on = l.Sort == key || l.Sort == "" && key == "fit" && pick; var b = t.Add(new Bx { X = hx, Y = top + 1, W = hw, H = LabelH - 2, Do = "sort:" + key, Lit = true, TipTitle = key == "fit" ? "How well they suit their job" : null, Tip = key == "fit" ? new() { ("", "FM's own figure, out of 20"), ("", "Press to sort by it") } : null });
             float sw = Wide(s, 12) + 2, ax = al < 0 ? sw + 3 : al == 0 ? (hw + sw) / 2 + 2 : hw - sw - 12; if (s != "") T(b, 0, 4, hw, s, 12, on ? Txt : Mute, false, al); if (on) { if (s == "") ax = hw / 2 - 4; bool up = l.Up; b.Add(new Bx { X = Math.Clamp(ax, 0, hw - 9), Y = 9, W = 9, H = 7, Sig = "way" + up, Draw = g => g.Path(up ? new[] { 0.5f, 5.5f, 4.5f, 1f, 8.5f, 5.5f } : new[] { 0.5f, 1f, 4.5f, 5.5f, 8.5f, 1f }, Txt, 1, 1.5f) }); }
         }
         Hair(t, 0, top + LabelH - 1, w, 0.12f); top += LabelH; float room = foot - top - 4; if (rows.Count == 0) { T(t, 0, top + 30, w, "Nobody with this filter.", 14, Soft, false, 0); return; }
-        float rh = Math.Clamp(room / rows.Count, RowLeast, RowMost); bool scrolls = rh * rows.Count > room + 0.5f; if (scrolls) rh = 28; float rw = w - (scrolls ? Slim : 0);
-        t.Add(new Bx { X = 0, Y = top, W = w, H = room, Scrolls = true, Sig = "staff " + name, Rows = rows.Count, RowH = rh, Turn = l.Turn, To = pick ? Math.Max(0, rows.FindIndex(q => q.Man?.Key == l.Man) * rh - room / 2) : 0,
+        float rh = Math.Clamp(room / rows.Count, RowLeast, RowMost); bool scrolls = rh * rows.Count > room + 0.5f; if (scrolls) rh = RowRest.High(room, 28); float rw = w - (scrolls ? Slim : 0);
+        t.Add(new Bx { X = 0, Y = top, W = w, H = room, Scrolls = true, Whole = true, Sig = "staff " + name, Rows = rows.Count, RowH = rh, Turn = l.Turn, To = pick && scrolls ? Math.Clamp((rows.FindIndex(q => q.Man?.Key == l.Man) - (int)(room / rh / 2)) * rh, 0, Math.Max(0, rows.Count * rh - room)) : 0,
             Holds = TrainingPeople.Said(rows.Select((r, i) => (r.Man == null ? "open " + r.Open.Name + (dept?.Tag != null) : Words(f, l, r.Man, Enumerable.Range(0, Crew.All.Length))) + New(i)).Append($"{rh}{w}{string.Join(",", cols.Select(c => c.Key + c.W))}{(pick ? l.Man : "")}")), Row = i =>
         {
             var (m, open) = rows[i]; var r = new Bx { Y = i * rh, W = rw, H = rh }; float mid = rh / 2;
@@ -124,9 +131,9 @@ internal static partial class CrewPlan
         for (int i = 0; i < segs.Length; i++) { float w = Wide(segs[i], 14) + 26 - (i == segs.Length - 1 ? 2 : 0); bool on = l.Seg == i - 1; var b = g.Add(new Bx { X = sx, W = w, H = 32, Fill = on ? Main : null, Round = 3, Do = on ? null : "seg:" + (i - 1), Lit = !on }); T(b, 0, 6, w, segs[i], 14, on ? White : Olr.Second, false, 0); sx += w; } right -= sw + 12;
         int all = f.Depts.Sum(d => d.Count), places = f.Depts.All(d => d.Places >= 0) ? f.Depts.Sum(d => d.Places) : -1; Facts(s, right, new[] { Staffed("Staff", all, places) }.Concat(f.Depts.Select(d => new Fact(d.Name, d.Count.ToString(Inv), d.Places < 0 ? "" : $"of {d.Places}"))));
 
-        float lw = iw - RightW - Gap, h = foot - top; var men = CrewRule.Listed(f, l); var one = CrewRule.Chosen(f, l, men); l.Man = one?.Key ?? "";
+        float lw = iw - ManW - Gap, h = foot - top; var men = CrewRule.Listed(f, l); var one = CrewRule.Chosen(f, l, men); l.Man = one?.Key ?? "";
         var t = page.Add(new Bx { Key = "list", X = LeftX, Y = top, W = lw, H = h, Fill = Tile, Edge = Edge, Round = 8 }); Table(t, f, l, men.Select(m => new CrewRule.Row(m, null)).ToList(), Shown(f, l, l.View[4], lw - 2, true), lw - 2, 2, h - 2, "all", null, true);
-        if (one != null) Man(page, f, l, one, LeftX + lw + Gap, top, RightW, h);
+        if (one != null) Man(page, f, l, one, LeftX + lw + Gap, top, ManW, h);
     }
 
     private static void Man(Bx page, CrewFacts f, CrewLook l, CrewMan m, float x, float y, float w, float h)
@@ -140,10 +147,13 @@ internal static partial class CrewPlan
         {
             float bw = (iw - 2 * Pad - 10) / 2; if (!m.You) { var b = t.Add(new Bx { X = Pad, Y = foot + 6, W = bw, H = 34, Fill = Main, Edge = Olr.MainEdge, Round = 4 }); b.Add(new Bx { Y = 6, W = bw - 2, H = 21, Text = "Open Profile", Size = 14, Ink = White, Align = 0, Link = m.P }); t.Add(new Bx { X = Pad + bw + 10, Y = foot + 6, W = bw, H = 34, Act = new FmAct { On = m.Tag, Text = "Actions", Key = m.Key } }); }
         }
+        // a name is never cut: where another language has longer ones, all of them are smaller
+        float small = 15; void Room(IEnumerable<string> names, float room) { foreach (string s in names) while (small > 11 && Wide(s, small) > room) small -= 0.5f; }
         float Head(string s, float hx, float hy, float hw) { Head3(t, hx, hy, hw, s); Hair(t, hx, hy + 23, hw, 0.12f); return hy + 28; }
-        void Line(float lx, float ly, float lw, string what, string v, uint ink, bool bold, bool lit) { var r = t.Add(new Bx { X = lx, Y = ly, W = lw, H = row - 1, Fill = lit ? Olr.Picked : null }); if (lit) r.Add(new Bx { W = 2, H = row - 1, Fill = Accented }); float vw = Math.Min(lw * 0.7f, Wide(v, bold ? 16 : 15, bold) + 6); T(r, 8, 2, lw - vw - 20, Cut(what, lw - vw - 20, 15), 15, Olr.Second); T(r, lw - 8 - vw, bold ? 1 : 2, vw, Cut(v, vw, bold ? 16 : 15, bold), bold ? 16 : 15, ink, bold, 1); }
+        void Line(float lx, float ly, float lw, string what, string v, uint ink, bool bold, bool lit) { var r = t.Add(new Bx { X = lx, Y = ly, W = lw, H = row - 1, Fill = lit ? Olr.Picked : null }); if (lit) r.Add(new Bx { W = 2, H = row - 1, Fill = Accented }); float vw = Math.Min(lw * 0.7f, Wide(v, bold ? 16 : 15, bold) + 6); T(r, 8, 2 + (15 - small) * 0.7f, lw - vw - 20, Cut(what, lw - vw - 20, small), small, Olr.Second); T(r, lw - 8 - vw, bold ? 1 : 2, vw, Cut(v, vw, bold ? 16 : 15, bold), bold ? 16 : 15, ink, bold, 1); }
         float Of(string title, List<ManagerPlan.Attr> l1, float lx, float ly) { if (l1.Count == 0) return ly; ly = Head(title, lx, ly, cw); foreach (var q in l1) { bool none = StaffFacts.None(q); Line(lx, ly, cw, q.Name, none ? "-" : q.Text != "" ? q.Text : N(q.Value), none ? Mute : Scale.Attr((float)q.Value), true, a.Key(q)); ly += row; } return ly + 10; }
         if (a == null) { T(t, Pad, top + 8, iw - 2 * Pad, m.Tag == null ? "Not known" : $"Reading about {(m.You ? "you" : "them")}\u2026", 14, Soft); return; }
+        Room(new[] { a.Own, a.Analysis, a.Medical, a.Knowledge, a.Mental }.Where(q => q != null).SelectMany(q => q).Select(q => q.Name), cw - 20 - Wide("20", 16, true) - 6);
         float end = top; if (!a.Plain)
         {
             // what their job is looked at for stands first: a physio's two with their department's, a scout's with what they know
@@ -152,7 +162,7 @@ internal static partial class CrewPlan
         else if (m.Answers > 0) { T(t, Pad, top + 4, iw - 2 * Pad, "No attributes", 14, Soft); end += 36; }
         var info = new[] { ("Reputation", a.Reputation), ("Qualification", a.Badge), ("Personality", a.Personality), ("Coaching style", a.Style) }.Where(q => q.Item2 != "").ToList(); float left = foot - end - (info.Count == 0 ? 0 : 28 + info.Count * row);
         var jobs = a.Jobs.Where(j => j.Name != "" && ManagerPlan.Ring(j.Value) > 0).GroupBy(j => j.Name).Select(q => q.First()).OrderByDescending(j => j.Value).Take(Math.Clamp((int)((left - 38) / row), 0, 6)).ToList(); float wide = iw - 2 * Pad;
-        if (jobs.Count > 0) { end = Head("Suits these jobs", Pad, end, wide); foreach (var j in jobs) { float part = ManagerPlan.Ring(j.Value); T(t, Pad + 8, end + 2, wide - 140, Cut(j.Name, wide - 140, 15), 15, Olr.Second); t.Add(new Bx { X = Pad + wide - 118, Y = end + 9, W = 110, H = 7, Fill = Olr.Lifted, Round = 2 }); t.Add(new Bx { X = Pad + wide - 118, Y = end + 9, W = Math.Max(3, 110 * part), H = 7, Fill = Fitness(part), Round = 2 }); end += row; } end += 10; }
+        if (jobs.Count > 0) { end = Head("Suits these jobs", Pad, end, wide); foreach (var j in jobs) { float part = ManagerPlan.Ring(j.Value); T(t, Pad + 8, end + 2, wide - 180, Cut(j.Name, wide - 180, 15), 15, Olr.Second); T(t, Pad + wide - 38, end + 1, 30, Suit(part), 16, Fitness(part), true, 1); t.Add(new Bx { X = Pad + wide - 158, Y = end + 9, W = 110, H = 7, Fill = Olr.Lifted, Round = 2 }); t.Add(new Bx { X = Pad + wide - 158, Y = end + 9, W = Math.Max(3, 110 * part), H = 7, Fill = Fitness(part), Round = 2 }); end += row; } end += 10; }
         if (info.Count > 0) { end = Head("Info", Pad, end, wide); foreach (var (what, v) in info) { Line(Pad, end, wide, what, v, Olr.Second, false, false); end += row; } }
     }
 }

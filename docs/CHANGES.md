@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: All Staff after 0.57.0: names in full, whole rows, the figure beside the ring (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Some cut off attribute names. Could be cleaner I think."
+
+- **Names of attributes** are never cut. The card at the right is wider (576, was 530), and where another language has longer names all of them are written smaller.
+- **Whole rows.** The list is so many rows high, and comes to rest at a row once scrolling has stopped, on the way it was going (`RowRest`, `Bx.Whole`; the same for the team tabs and for a job pressed on the Overview). It waits while a list is being put back to where it was left (`PagePlaces.Minds`) and while the bar is held.
+- **Best at** stands in columns. Where a job or a team would be cut, two are named and not three.
+- **Suits job.** The rings all lay between 16 and 20 of 20, so the list and the jobs that suit somebody say FM's figure as well. The ring itself is as it was.
+- Files: `CrewTeamPlan`, `CrewPlan`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.

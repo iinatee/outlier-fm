@@ -73,6 +73,9 @@ internal static class PagePlaces
     // ClubView: how far this list of the page that is coming is to be scrolled, so that its rows are made as far as that from the start
     internal static float Ahead(string list) => _v is { } v && !v.Rule.Through && On ? v.Was.Of.At(list) : 0f;
 
+    // The lists of the page on the screen are still looked after, and nobody has scrolled yet: whoever else moves one waits
+    internal static bool Minds => _v != null && !_touched;
+
     // This page goes to something in it
     internal static void Elsewhere(VisualElement page) { _else = page?.name ?? ""; _elseAt = Time.realtimeSinceStartup; if (_v != null && _v.Page.name == _else) _v = null; }
 
