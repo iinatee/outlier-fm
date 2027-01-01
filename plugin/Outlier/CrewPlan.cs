@@ -71,6 +71,13 @@ internal static partial class CrewPlan
         for (int i = all.Count - 1; i >= 0; i--) { right -= Said(p, all[i], m.V[all[i]], right, mid, true); right -= 12; }
         return right + 12;
     }
+    private static float BestsWide(CrewFacts f, CrewMan m, int most) => CrewRule.Best(f, m, most).Sum(a => Wide(Crew.All[a].Short, 14) + Wide(N(m.V[a]), 16, true) + 19) - 12;
+    // "Assistant, General and 2 more": only whole words, as many as there is room for
+    private static string Whole(string all, float w, float size)
+    {
+        var each = all.Split(", "); for (int n = each.Length; n > 0; n--) { string s = string.Join(", ", each.Take(n)) + (n < each.Length ? $" and {each.Length - n} more" : ""); if (Wide(s, size) <= w) return s; }
+        return all;
+    }
     private static float Said(Bx p, int a, double v, float x, float mid, bool end)
     {
         string what = Crew.All[a].Short, n = N(v); float ww = Wide(what, 14) + 2, nw = Wide(n, 16, true) + 1, w = ww + 4 + nw; if (end) x -= w;
@@ -155,13 +162,14 @@ internal static partial class CrewPlan
                 bool open = j.Open > 0; if (open) Free(r, Pad, mid - s / 2, s); else r.Add(new Bx { X = Pad, Y = mid - s / 2, W = s, H = s, Sig = "none", Draw = g => Dashes(g, s, Olr.EdgeStrong, 1.5f) });
                 T(r, x, mid - 21, w - x - Pad, open ? "Open place" : j.Limit == 0 ? "No places" : "Nobody", 16, open ? Amber : Mute, true); T(r, x, mid + 2, w - x - Pad, Cut(j.Name, w - x - Pad, 14), 14, Soft); return;
             }
-            Ring(r, Pad, mid - s / 2, s, m.P, m.Fit); float end = Bests(r, f, m, w - Pad, mid, 2); Who(r, l, m, x, mid - 10, end - 10 - x, 16); T(r, x, mid + 2, end - 10 - x, Cut(m.Job == "" ? j.Name : m.Job, end - 10 - x, 14), 14, Soft); return;
+            Ring(r, Pad, mid - s / 2, s, m.P, m.Fit); string job = m.Job == "" ? j.Name : m.Job; float end = Bests(r, f, m, w - Pad, mid, w - Pad - BestsWide(f, m, 2) - 10 - x < Wide(job, 14) ? 1 : 2);   // the job in full comes before the second figure
+            Who(r, l, m, x, mid - 10, end - 10 - x, 16); T(r, x, mid + 2, end - 10 - x, Cut(job, end - 10 - x, 14), 14, Soft); return;
         }
         bool on = l.Group == key; var b = to.Add(new Bx { Y = y, W = w, H = h - 1, Fill = on ? Olr.Picked : null, Do = "group:" + (on ? "" : key), Lit = !on }); if (on) b.Add(new Bx { W = 3, H = h - 1, Fill = Accented });
         var who = CrewRule.ByFit(j.Now).ToList(); int per = Per(w == 0 ? 1 : w, face), all = who.Count + j.Open, rows = Math.Max(1, (int)Math.Ceiling(all / (float)per)); float high = Head1 + 7 + rows * (face + FaceGap) - FaceGap, at = Math.Max(4, (float)Math.Floor((h - 1 - high) / 2));
         string count = j.Limited ? $"{j.Count} of {j.Limit}" : j.Count.ToString(Inv); float cw = Wide(count, 15) + 2, right = w - Pad - cw; T(b, right, at, cw, count, 15, Olr.Second, false, 1); right -= 10;
         if (j.Open > 0) { string o = $"{j.Open} open"; float ow = Wide(o, 15, true) + 2; T(b, right - ow, at, ow, o, 15, Amber, true, 1); right -= ow + 10; }
-        float tw = Math.Min(Wide(j.Title, 16, true) + 2, right - Pad); T(b, Pad, at - 1, tw, Cut(j.Title, tw, 16, true), 16, Txt, true); if (j.Sub != "" && right - Pad - tw > 90) T(b, Pad + tw + 9, at + 1, right - Pad - tw - 9, Cut(j.Sub, right - Pad - tw - 9, 13), 13, Mute);
+        float tw = Math.Min(Wide(j.Title, 16, true) + 2, right - Pad); T(b, Pad, at - 1, tw, Cut(j.Title, tw, 16, true), 16, Txt, true); if (j.Sub != "" && right - Pad - tw > 90) T(b, Pad + tw + 9, at + 1, right - Pad - tw - 9, Cut(Whole(j.Sub, right - Pad - tw - 9, 13), right - Pad - tw - 9, 13), 13, Mute);
         for (int i = 0; i < all; i++) { float fx = Pad + i % per * (face + FaceGap), fy = at + Head1 + 7 + i / per * (face + FaceGap); if (i < who.Count) Ring(b, fx, fy, face, who[i].P, who[i].Fit); else Free(b, fx, fy, face); }
     }
 

@@ -104,6 +104,13 @@ public class CrewTests
         Assert.DoesNotContain(Every(Page(Crews.Club(full: true), Crew.Tab.Overview)), b => b.Act?.In == "PlaceAdvertAction"); Assert.DoesNotContain("Open places", Words(Page(Crews.Club(full: true), Crew.Tab.Overview)).Skip(20));
     }
 
+    // 16:9 draws the page at its narrowest: jobs stand in full, and the kinds of coaches as whole words
+    [Fact]
+    public void Jobs_arent_cut_on_a_narrow_page()
+    {
+        var w = Words(CrewPlan.Build(Crews.Club(), new(), Crew.Tab.Overview, CrewPlan.MinW, 960)).ToList(); Assert.Contains("Head of Sports Science", w); Assert.DoesNotContain(w, s => s.EndsWith("…") || s.EndsWith("...")); Assert.Contains(w, s => s.StartsWith("Assistant, ") && s.EndsWith(" more"));
+    }
+
     [Fact]
     public void Before_fm_has_said_which_department_it_is_none_of_its_buttons_stand_there()
     {
