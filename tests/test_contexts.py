@@ -8,8 +8,8 @@ import pytest
 
 PLUGIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier')
 # Written on purpose: the number of the page FM's own stack shows, a value of the page itself and not of a club or person (selectedTabIndex): on the Data Hub,
-# and on a page that is put back to the tab it was left on
-ON_PURPOSE = {'Expand.cs': 1, 'PageLeft.cs': 1}
+# and on a page that is put back to the tab it was left on. And the players ticked in a mentoring group (SelectedPlayers), which FM's own editor writes there too
+ON_PURPOSE = {'Expand.cs': 1, 'PageLeft.cs': 1, 'MentorWrite.cs': 1}
 
 
 def code(text):

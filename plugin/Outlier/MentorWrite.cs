@@ -9,8 +9,9 @@ using UnityEngine;
 
 namespace Outlier;
 
-// Training > Mentoring: what was pressed is passed on to FM as its own editor does it (SetMentoringGroupContent): what was being chosen for the group is cleared, it is given its players,
-// and its name last. A new one is asked for first and known by a number that wasn't there before. FM is only told of groups of three (MentorRule.ForFm); one that isn't full yet is kept
+// Training > Mentoring: what was pressed is passed on to FM as its own editor does it (SetMentoringGroupContent): what was being chosen for the group is cleared, its players are ticked (they
+// are written into the group's selectedplayers, as the editor's table does with its ticked rows), then FM is told to keep them, and its name last. FM takes no notice of players that come with
+// that order itself: it keeps those that are ticked, and nobody ticked is nothing to do (0.56.0: a full group was refused). A new one is asked for first and known by a number that wasn't there before. FM is only told of groups of three (MentorRule.ForFm); one that isn't full yet is kept
 // here. The page shows what is wanted at once; then the groups are read anew, and only what FM says counts. Where it hasn't done it everything is put back as it was before the press, a
 // group made for it deleted again, and the page says so; after two such in a row the next press opens FM's own page. What is pressed meanwhile waits its turn. Never during a match.
 internal static class MentorWrite
@@ -21,14 +22,14 @@ internal static class MentorWrite
     private static List<MentorSet> _wants, _target, _start, _drafts = new(), _draftsWas = new(); private static List<string> _order;
     private static readonly Queue<MentorRule.Step> Steps = new(); private static readonly Queue<(uint What, Func<TypedValue> To, Func<TypedValue> With, string Says)> Line = new();
     private static readonly Stack<List<MentorSet>> Undone = new(); private static readonly Dictionary<string, string> Is = new(); private static readonly Dictionary<string, TypedValue> Made = new();
-    private static MentorRule.Step _makes, _fills; private static TypedValue _group; private static HashSet<string> _had = new(); private static ClubAsk _looks; private static List<TypedValue> _offer;
+    private static MentorRule.Step _makes, _fills, _ticks; private static List<TypedValue> _men; private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> _table = new(); private static ClubAsk.Place _tableAt; private static bool _tableIn, _ticked; private static int _count = -1; private static TypedValue _group; private static HashSet<string> _had = new(); private static ClubAsk _looks; private static List<TypedValue> _offer;
     private static float _next, _askAt, _until, _sentAt = -1f, _readAt, _need = -1f; private static int _tries, _no, _notes, _gen, _rounds; private static bool _putsBack;
     internal static int Failed; internal static int Undos => Undone.Count; internal static bool Busy => _wants != null; internal static bool CanSet => Failed < 2;
     private static void Note(string s) { if (_notes++ < 90) Out.Line("mentoring: " + s); }
 
     internal static void NewSave() { Stop(); Undone.Clear(); Is.Clear(); Made.Clear(); Failed = 0; _anew.Clear(); _before = null; _drafts = new(); _draftsWas = new(); _order = null; Real = new(); }
     internal static void DayWent() { Undone.Clear(); }
-    private static void Quiet() { _gen++; Steps.Clear(); Line.Clear(); _makes = _fills = null; _group = null; _offer = null; _looks?.End(); _looks = null; _sentAt = -1f; }
+    private static void Quiet() { _gen++; Steps.Clear(); Line.Clear(); _makes = _fills = _ticks = null; _group = null; _offer = null; _men = null; Fm.Release(_table); _looks?.End(); _looks = null; _sentAt = -1f; }
     private static void Stop() { Quiet(); _wants = _target = _start = null; _putsBack = false; _need = -1f; _rounds = 0; }
 
     internal static string NewId() => "new:" + ++_no;
@@ -73,6 +74,7 @@ internal static class MentorWrite
             if (Line.Count > 0) { if (now < _next) return; _next = now + 0.02f; Send(Line.Dequeue()); if (Line.Count == 0 && _makes != null) { _askAt = now + 0.05f; _until = now + 3f; } if (Line.Count == 0 && _fills != null) Offers(now); return; }
             if (_makes != null) { Found(now); return; }
             if (_fills != null) { Filled(now); return; }
+            if (_ticks != null) { Ticked(now); return; }
             if (Steps.Count > 0) { Take(Steps.Dequeue()); return; }
             if (_sentAt < 0) { Plan(now); return; }
             if (_sentAt == 0f) { _sentAt = now; _askAt = now + 0.15f; return; }
@@ -141,7 +143,24 @@ internal static class MentorWrite
             var own = ClubAsk.Record(src) is { Kind: >= 0 } no ? _offer?.Find(r => ClubAsk.Record(r) == no) : null; if (own != null) of++; men.Add(own ?? src);
         }
         Note($"FM offers {(_offer == null ? "no list of players" : _offer.Count + " players")}, {of} of the {men.Count} among them"); _fills = null; _looks?.End(); _looks = null;
-        Line.Enqueue((Players, () => group, () => List(men), $"its {men.Count} players")); Line.Enqueue((Name, () => group, () => TypedValue.Create(s.To.Name), "its name"));
+        _ticks = s; _men = men; _tableIn = _ticked = false; _count = -1; _askAt = now; _until = now + 0.4f; Fm.Release(_table); int gen = _gen; _tableAt = TrainingRead.Place();      // (held: it goes when nobody has it any more)
+        _table.Add(Fm.Request(group, Ticks, _ => { if (gen == _gen) _tableIn = true; }, _tableAt.Key, _tableAt.Ours));
+    }
+    // The players are ticked: written where the editor's table writes its ticked rows. FM then counts them, and only when it has them all is it told to keep them
+    private const string Ticks = "SelectedPlayers";
+    private static void Ticked(float now)
+    {
+        if (!_ticked)
+        {
+            if (!_tableIn && now < _until) return; var key = _table[0].Key; Fm.B.Set(ref key, List(_men), Bindings.SetFlags.Default); _ticked = true; _until = now + 1.5f; _askAt = now + 0.05f; Note($"{_men.Count} players are ticked{(_tableIn ? "" : ", though FM said nothing of those ticked before")}"); return;
+        }
+        if (_count != _men.Count && now < _until)
+        {
+            if (now < _askAt) { _looks?.Pump(long.MaxValue); return; } _askAt = now + 0.2f; _looks?.End(); int gen = _gen; var a = _looks = new ClubAsk("mentoring") { Stays = true, At = TrainingRead.Place() }; a.Num(_group, "Count", n => { if (gen == _gen) _count = (int)n; }); a.Pump(long.MaxValue); return;
+        }
+        // (where it doesn't say so it is told all the same: FM then keeps whoever is ticked, and the groups are read anew in any case)
+        Note($"FM counts {_count} ticked"); var s = _ticks; var group = _group; var men = _men; _ticks = null; _men = null; _looks?.End(); _looks = null;
+        Line.Enqueue((Players, () => group, () => List(men), $"keep its {men.Count} players")); Line.Enqueue((Name, () => group, () => TypedValue.Create(s.To.Name), "its name"));
     }
     // FM's own form for several at once (NxgnPage.ListOf)
     private static TypedValue List(List<TypedValue> men) { var l = new Il2CppSystem.Collections.Generic.List<TypedValue>(); foreach (var m in men) l.Add(m); return Fm.AsTyped(l); }

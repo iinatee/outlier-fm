@@ -81,7 +81,7 @@ internal static class MentorRule
     internal static List<TrainGroup> As(List<MentorSet> wants, TrainFacts f) => wants.Select(w =>
     {
         var g = new TrainGroup { Id = w.Id, Name = w.Name }; if (f.Groups.Find(q => q.Id == w.Id) is { } was) { g.Src = was.Src; g.IdValue = was.IdValue; }
-        for (int i = 0; i < w.Who.Count && i < Size; i++) { g.Ids[i] = w.Who[i]; if (f.Kin.TryGetValue(w.Who[i], out var m)) g.Who[i] = m.P; }
+        var who = Ordered(f, w.Who); for (int i = 0; i < who.Count && i < Size; i++) { g.Ids[i] = who[i]; if (f.Kin.TryGetValue(who[i], out var m)) g.Who[i] = m.P; }
         g.Draft = w.Who.Count is > 0 and < Size && (f.Groups.Find(q => q.Id == w.Id) is not { Draft: false } on || !on.Ids.Where(s => s != "").OrderBy(s => s).SequenceEqual(w.Who.OrderBy(s => s))); return g;
     }).ToList();
 
@@ -101,12 +101,47 @@ internal static class MentorRule
 
     internal static TrainGroup Group(TrainFacts f, string man) => f.Groups.Find(g => g.Ids.Contains(man));
 
-    // Who can be chosen for a place: nobody who is in that group already; the most influence on the others first, then whoever is free
-    internal static List<TrainMan> Choice(TrainFacts f, string place, string only, bool sorted)
+    // What a personality is worth as an example to others. FM says no more than the word; which of them are good ones is our reading (the ones with much or little determination and
+    // professionalism in them), and a word that isn't here counts as neither
+    private static readonly HashSet<string> Best = Words("Model Citizen,Model Professional,Professional,Perfectionist,Resolute,Iron Willed,Driven,Born Leader,Charismatic Leader,Leader,Determined,Resilient,Spirited"),
+        Good = Words("Fairly Professional,Fairly Determined,Fairly Ambitious,Ambitious,Very Ambitious,Fairly Loyal,Loyal,Very Loyal,Devoted,Sporting,Fairly Sporting,Honest,Jovial,Light-Hearted"),
+        Poor = Words("Slack,Casual,Temperamental,Unambitious,Easily Discouraged,Low Determination,Low Self-Belief,Spineless,Fickle,Unsporting");
+    private static HashSet<string> Words(string s) => new(s.Split(','), StringComparer.OrdinalIgnoreCase);
+    internal static double Example(string nature) => Best.Contains(nature) ? 1 : Good.Contains(nature) ? 0.75 : Poor.Contains(nature) ? -0.5 : 0.5;
+
+    // How well someone fits a group: what they would pass on to the others, and the others to them, each by how much it is and by whose example it is. With nobody in the group yet: who would
+    // lead one. Whoever would have to leave a full group for it comes a little later
+    internal static double Fit(TrainFacts f, string man, List<string> others)
+    {
+        double Of(string id) => Example(f.Kin.TryGetValue(id, out var k) ? k.Nature : ""); int weight = f.Kin.TryGetValue(man, out var m) ? m.Weight : 0;
+        double d = others.Sum(o => Math.Max(0, Sway(f, man, o)) * Of(man) + Math.Max(0, Sway(f, o, man)) * Of(o)); if (others.Count == 0) d = weight + Of(man); else d += 0.1 * weight * Of(man);
+        return Group(f, man)?.Ids.All(s => s != "") == true ? d - 2 : d;
+    }
+
+    // In a group the one with the most influence on the others stands first
+    internal static List<string> Ordered(TrainFacts f, IEnumerable<string> who)
+    {
+        var all = who.Where(s => s != "").ToList(); int On(string a) => all.Sum(b => a == b ? 0 : Math.Max(0, Sway(f, a, b))); int By(string a) => all.Sum(b => a == b ? 0 : Math.Max(0, Sway(f, b, a)));
+        return all.OrderByDescending(On).ThenBy(By).ThenByDescending(s => f.Kin.TryGetValue(s, out var k) ? k.Weight : 0).ToList();
+    }
+    // The same for the groups on the page, once more is known of them; true: someone stands elsewhere now
+    internal static bool Order(TrainFacts f)
+    {
+        bool any = false; foreach (var g in f.Groups) { var now = Ordered(f, g.Ids); if (now.SequenceEqual(g.Ids.Where(s => s != ""))) continue; any = true; var who = now.Select(s => g.Who[Array.IndexOf(g.Ids, s)]).ToList(); for (int i = 0; i < Size; i++) { g.Ids[i] = i < now.Count ? now[i] : ""; g.Who[i] = i < now.Count ? who[i] : new Named(); } } return any;
+    }
+
+    // A player who is being replaced stays the one who is, wherever they stand in the group by now; "": they are no longer in it
+    internal static string Follow(TrainFacts f, string place, string held)
+    {
+        if (held == "" || At(place) is not { } at || at.Group >= f.Groups.Count) return place; int k = Array.IndexOf(f.Groups[at.Group].Ids, held); return k < 0 ? "" : $"{at.Group}:{k}";
+    }
+
+    // Who can be chosen for a place: nobody who is in that group already; whoever fits it best first, by as much of it as is known yet
+    internal static List<TrainMan> Choice(TrainFacts f, string place, string only)
     {
         if (At(place) is not { } at) return new(); var on = at.Group < f.Groups.Count ? f.Groups[at.Group] : null; var others = Others(f, place);
-        var men = f.Men.Where(m => on?.Ids.Contains(m.Id) != true && (only != "free" || Group(f, m.Id) == null)).ToList(); if (!sorted) return men;
-        return men.OrderByDescending(m => others.Sum(o => Math.Max(0, Sway(f, m.Id, o)))).ThenByDescending(m => f.Kin.TryGetValue(m.Id, out var k) ? k.Weight : 0).ThenBy(m => Group(f, m.Id) == null ? 0 : 1).ToList();
+        var men = f.Men.Where(m => on?.Ids.Contains(m.Id) != true && (only != "free" || Group(f, m.Id) == null)).ToList();
+        return men.OrderByDescending(m => Fit(f, m.Id, others)).ThenBy(m => Group(f, m.Id) == null ? 0 : 1).ToList();
     }
     internal static List<TrainMan> Shown(TrainFacts f, string only) => f.Men.Where(m => only switch { "free" => Group(f, m.Id) == null, "young" => m.Age <= Young, _ => true }).ToList();
 }
