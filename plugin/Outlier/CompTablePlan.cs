@@ -133,6 +133,7 @@ internal static partial class CompTablePlan
         void Head(float x, float cw, string s, sbyte align = 1) => T(top, x, 5, cw, s, 12, Mute, false, align);
         float nameX = own?.Find(q => q.C.Key == First_).X ?? c.Name, nameW = own?.Find(q => q.C.Key == First_).W ?? c.NameW; if (v != null) Hears(top, v, 0, -1);
         Head(16, 40, "Pos", -1); if (own != null) { OwnHeads(top, own); goto rows; }
+        if (v != null) OwnGrounds(top, t, c, w);
         Head(c.Name, 100, "Team", -1);
         if (t.Nations) Head(c.Nation, 70, "Nation", -1);
         foreach (var (x, s) in new[] { (c.Pld, "Pld"), (c.W, "W"), (c.D, "D"), (c.L, "L"), (c.For, "For"), (c.Ag, "Ag"), (c.Gd + 4, "GD"), (c.Pts, "Pts") }) Head(x - 4, c.Step + 4, s);
@@ -151,7 +152,7 @@ internal static partial class CompTablePlan
         for (int i = 0; i < n; i++) { var b = page.Add(new Bx { Key = "row" + i, Y = Heads + i * row, W = w, H = row }); Row(b, t, f.Table[i], c, i, row, n, by, own, ranks); if (v != null) Hears(b, v, nameX, nameW); }
         if (t.Data && own == null) top.Add(new Bx { X = c.Bar, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
         var key = page.Add(new Bx { Key = "key", Y = h - Key, W = w, H = Key });
-        float used = v == null ? 0 : ColButton(key, w); if (used > 0) Hair(key, w - used, 0, used, 0.12f);
+        float used = v == null ? 0 : ColButton(key, w, v); if (used > 0) Hair(key, w - used, 0, used, 0.12f);
         Legend(key, f, 0, w - used, Key);
         if (v != null && ColMenu(t, v, w, h) is { } menu) page.Add(menu);
         return page;

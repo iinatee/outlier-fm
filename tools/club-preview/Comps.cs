@@ -239,7 +239,7 @@ internal static class Comps
             var v = new TableLook(); CompTablePlan.Own(t, v, a.W - 2); foreach (string k in new[] { "nation", "xga", "ppg", "clean", "last" }) v.Cols.Turn(CompTablePlan.OfTable, k); v.Pick.X = 700; v.Pick.Y = 120; v.Pick.Col = "ppg"; v.Pick.Group = "Per game";
             foreach (bool open in new[] { false, true })
             {
-                v.Pick.Open = open; var own = new Bx { W = w, H = h }; var into = own.Add(new Bx { Key = "tile", X = a.X, Y = a.Y, W = a.W, H = a.H, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = 6 }); Put(into, "table", CompTablePlan.Table(t, a.W - 2, a.H - 2 - 54, v), 0, 54); yield return ("stages-" + n + (open ? "-menu" : "-own"), own);
+                v.Pick.Open = open; var own = new Bx { W = w, H = h }; var into = own.Add(new Bx { Key = "tile", X = a.X, Y = a.Y, W = a.W, H = a.H, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = 6 }); Put(into, "table", CompTablePlan.Table(t, a.W - 2, a.H - 2 - 54, v), 0, 54); yield return ("stages-" + n + (open ? "-menu" : "-own"), own); if (open) continue; own = new Bx { W = w, H = h }; into = own.Add(new Bx { Key = "tile", X = a.X, Y = a.Y, W = a.W, H = a.H, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = 6 }); Put(into, "table", CompTablePlan.Table(t, a.W - 2, a.H - 2 - 54, new TableLook()), 0, 54); yield return ("stages-" + n + "-comes", own);
             }
         }
         foreach (var (n, t) in Rounds())

@@ -94,8 +94,8 @@ internal static class TrainingPeople
     // The list's heading bar and columns, with the way to its menu; returns where the bar's free room ends
     internal static float Columns_(Bx t, TrainLook l, ColList list, List<ColAt> cols, float lw, float ph, float right)
     {
-        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); float bw = Wide("Columns", 13) + 24; var b = RecruitDraw.Button(t, right - bw, 5, bw, "Columns", $"cols:button:{TileX(l, list) + right - bw:0}:{Top + 30:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same") };
-        foreach (var c in cols) ColumnMenu.Heading(t, c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort); return right - bw - 8;
+        t.Alt = "cols:open"; t.AltAt = Where(cols, lw, ph); t.Mends = true; right = ColumnMenu.Buttons(t, l.Cols, list, right, 5, TileX(l, list), Top);
+        foreach (var c in cols) ColumnMenu.Heading(t, c.C.Key == list.First ? c with { W = c.W - 12 } : c, c.C.Key == list.First ? 12 : c.X, HeadH + 5, c.C.Sort != "" ? c.C.Sort : c.C.As != ColAs.Page ? ColumnRule.By + c.C.Key : null, l.Sort, stays: c.C.Key == list.First); return right;
     }
     internal static Bx ColMenu(TrainLook l, ColList list, List<ColAt> cols, float w, float h, float lw, float ph) { var at = Where(cols, lw, ph); return ColumnMenu.Draw(w, h, l.Cols, list, l.Pick, Room(l, list, w), GapOf(list), list == OfIntensity ? "intensity rules" : "player details", (x, y) => at(x - TileX(l, list), y - Top)); }
 

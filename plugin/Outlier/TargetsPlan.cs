@@ -154,16 +154,15 @@ internal static class TargetsPlan
             int k = n.Targets.Count(p => (p.By & by) != 0);
             at = Choice(t, at, 4, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
         }
-        float cw = Wide("Columns", 13) + 24, fw = w - 14 - 244 - 8 - cw >= at + 8 ? 244 : 108;
+        float cw = Wide("Columns", 13) + 24 + (v.Cols.Own(OfTargets) ? Wide("Reset", 13) + 32 : 0), fw = w - 14 - 244 - 8 - cw >= at + 8 ? 244 : 108;
         Button(t, w - 14 - fw, 4, fw, fw > 200 ? "Find More in Player Database" : "Find More", "go:Players", h: 28);
-        var cb = Button(t, w - 14 - fw - 8 - cw, 4, cw, "Columns", $"cols:button:{x + w - 14 - fw - 8 - cw:0}:{y + 30:0}", h: 28);
-        cb.TipTitle = "Columns"; cb.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same.") };
+        ColumnMenu.Buttons(t, v.Cols, OfTargets, w - 14 - fw - 8, 4, x, y, 28);
 
         const float px = Inset;
         float iw = w - 2 - px * 2;
         var c = Cols(v, iw - 8);
         t.Alt = "cols:open"; float right = c[0].W + px + 1; t.AltAt = (ax, ay) => ay >= HeadLine && (ay < HeadLine + Labels || ax > right);
-        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, HeadLine + 3, q.C.Key, v.Sort, Olr.ColSize);
+        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, HeadLine + 3, q.C.Key, v.Sort, Olr.ColSize, q.C.Key == OfTargets.First);
         list = InOrder(f, v, n, list);
         float top = HeadLine + Labels;
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });

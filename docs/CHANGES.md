@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Columns moved by dragging, ready-made sets, a Reset button and no stutter (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets throughout. All columns should be slightly highlighted and show a hover cursor when actionable.", "Need a reset button." and "List stutters when adding columns." Plugin only, no new hook. In every list with columns of one's own: Individual Training, Development, Intensity, Targets, Scouting reports, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table and the teams in Competition Analytics.
+
+- **Drag a heading** and let it go between two others: its name goes with the mouse and a line shows where it will land. A press without a move sorts, as before (now on letting go). The name or team column stays where it is, except in the lists where something may stand before it (`ColumnDrag`).
+- **Each heading has a ground of its own**, a little lighter than the page, brighter under the mouse and with the hand. Its tip says whether it sorts and moves.
+- **Ready-made sets**, the first group of the menu, which "Columns" now opens on: season so far, fitness, contract and value, ability, attributes for five kinds of player, stats for four; results, form, expected goals, per game and defence for a league table; a set per tab and a mixed one for the teams. As many columns as there is room for, the most telling first (`ColumnSets`).
+- **Reset** beside "Columns" while a list isn't as it comes. The menu's own says "Reset columns".
+- **The stutter**: a new column made the whole list again, and with it about 150 of FM's own buttons (praise, focus, roles), once for the column and again for each answer. The three Training lists now keep what is up: what moved is moved, and only the new cells are made (`BxMend`, `ClubViewMend`). If anything but that is other, the list is made as before.
+- Log: "columns:". Tests: `BxMendTests`, `ColumnTests`. Back to the standard columns everywhere: delete `BepInEx/config/outlier-columns.txt`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

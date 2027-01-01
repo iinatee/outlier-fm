@@ -69,7 +69,7 @@ internal static partial class TransferHistory
 
     private static void ColsTick(float now)
     {
-        var p = _page; foreach (var q in Parts) { Cols[q].Over(_body); if (Cols[q].Open && (_next != null || p == null)) Cols[q].Close(); Cols[q].Tick(); }
+        var p = _page; foreach (var q in Parts) { Cols[q].Strip ??= () => StripOf(q); Cols[q].Over(_body); if (Cols[q].Open && (_next != null || p == null)) Cols[q].Close(); Cols[q].Tick(); }
         if (p is not { Complete: true } || _next != null) return;
         if (p.ToDraw.Count == 0) { foreach (var q in Anew) Relist(p, q); Anew.Clear(); }
         bool look = now >= _extraLook; if (look) _extraLook = now + 0.25f;
@@ -85,6 +85,7 @@ internal static partial class TransferHistory
             }
         }
     }
+    private static ColumnDrag.Strip StripOf(Part q) => _page is { Complete: true } p && _next == null && p.Lists.TryGetValue(q, out var l) && l.Head.worldBound is var b ? ColumnDrag.Of(l.Head, l.View, PadL, l.Cols.Select(c => (c.Of?.Key ?? OwnCols.Key(c.Col), (c.Of ?? OwnCols.Of(q).Of(OwnCols.Key(c.Col))).Name, c.Width, true)), "name", false) : null;
     private static void ColsDrop() { foreach (var q in Parts) { Cols[q].Close(); Cols[q].Over(null); Extra[q].End(); } Anew.Clear(); Seen_.Clear(); }
     private static void ColsNewSave() { ColsDrop(); foreach (var q in Parts) Extra[q].NewSave(); _extraAt = null; }
 }

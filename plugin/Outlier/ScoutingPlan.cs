@@ -139,10 +139,10 @@ internal static class ScoutingPlan
         string sub = all.Count == 0 ? null : without == 0 ? "click a report to compare with your players" : without == 1 ? "and 1 player found without one yet" : $"and {without} players found without one yet";
         var t = Panel(page, "reports", x, y, w, h, "Reports", sub, f.FoundIn ? n : -1);
         Fm(t, w - 2 - 12 - 180, 4, 180, Do.Range, f.TeamRef, "Edit Scouting Range", false, 28);
-        float cw = Wide("Columns", 13) + 24; var cb = Button(t, w - 2 - 12 - 180 - 8 - cw, 4, cw, "Columns", $"cols:button:{x + w - 202 - cw:0}:{y + 30:0}", h: 28); cb.TipTitle = "Columns"; cb.Tip = new() { ("", "Add, remove or move them. A right click on the list does the same.") };
+        ColumnMenu.Buttons(t, v.Cols, OfReports, w - 2 - 12 - 180 - 8, 4, x, y, 28);
         const float px = Inset, top = RowsTop, rh = 38; float iw = w - 2 - px * 2;
         var c = Placed(f, v, full); t.Alt = "cols:open"; t.AltAt = Where(c, w, h);
-        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, 55, q.C.Key, v.SortOf, Olr.ColSize);
+        foreach (var q in c) ColumnMenu.Heading(t, q, px + q.X, 55, q.C.Key, v.SortOf, Olr.ColSize, q.C.Key == OfReports.First);
         if (OfReports.Of(v.SortOf) is { } by && v.Cols.Has(OfReports, by.Key)) all = ColumnRule.Sorted(all, q => TargetsPlan.Of(f, v, q.N, q.P, by), by.Low);
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
         var unseen = Unseen(f);
