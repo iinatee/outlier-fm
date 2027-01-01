@@ -128,7 +128,7 @@ internal static partial class MatchDay
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
-        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt, StoodAt = -1, LeaveAt = -1; public int LeaveStep; public bool Under; public bool Took, Loose, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
+        public MeetKind? Meet; public bool Window => Meet is MeetKind.Agent or MeetKind.Chat; public Vector2 At = new(float.MinValue, 0); public bool Shutting; public bool Held; public VisualElement Root; public float ShownAt, PressedAt = -10, StandAt, StoodAt = -1, LeaveAt = -1; public int LeaveStep; public bool Under; public bool Took, Loose, ComesIn, Inked, Soon, Away;        // a talk with players (MatchDayMeet.cs); Window: over what was open, and where it stands
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
         public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
@@ -196,9 +196,9 @@ internal static partial class MatchDay
 
     private static void Close()
     {
-        if (_p is not { } p) return;
+        if (_p is not { } p) return; p.ComesIn = false;
         if (p is { Which: Talk, Shown: true } && _r is { Late: true } r) _heard = (r.F.Us.Eleven.ToList(), r.F.Us.Bench.ToList());
-        Carry(p); bool stays = Stays(p); _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
+        Carry(p); bool stays = Stays(p); _windowed = p.Window; _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
         if (!stays) { try { p.View?.Dispose(); } catch { } try { p.Behind?.RemoveFromHierarchy(); p.Host?.RemoveFromHierarchy(); } catch { } }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; if (p.Boxed) e.style.translate = StyleKeyword.Null; } catch { }
         if (p.Room) Barred(p);
@@ -207,7 +207,7 @@ internal static partial class MatchDay
 
     private static void Leave(string why)
     {
-        string name = _p == null ? Called[0] : Name(_p); _left = _p?.Panel;
+        string name = _p == null ? Called[0] : Name(_p); _left = _p?.Panel; if (_p is { Window: true, Held: true } own) Fade.Paced(own.Panel, OpeningRule.FadeIn);      // FM's own comes in as it did
         Close();
         Note($"{name}: {why}: FM's own shown");
     }
@@ -231,7 +231,10 @@ internal static partial class MatchDay
     }
 
     internal static bool Moving => _going != null || _p is { FadeFrom: >= 0 } && Fade.Enabled;
-    internal static void Between() { Goes(); if (_p is { FadeFrom: >= 0, Host: not null } && Fade.Enabled) _p.Host.style.opacity = Mathf.Clamp01((float)((Beat.Clock - _p.FadeFrom) / FadeIn)); }      // its end is for the next beat
+    // A talk in a window is on the screen or on its way off it: nothing that can wait is done now (PageKeep)
+    internal static bool InTalk => _going is { Window: true } || _staying != null || _p is { Window: true } || Time.realtimeSinceStartup - _goneAt < 0.6f && _windowed;
+    private static bool _windowed;
+    internal static void Between() { Goes(); if (_p is { FadeFrom: >= 0, Host: not null } p && Fade.Enabled) Seen(p, Mathf.Clamp01((float)((Beat.Clock - p.FadeFrom) / (p.ComesIn ? OpeningRule.Comes : FadeIn)))); }      // its end is for the next beat
 
     private static void Live(Page p, float now)
     {
@@ -336,7 +339,7 @@ internal static partial class MatchDay
         p.Host.Add(p.View.Root);
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
-        if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) p.Panel.hierarchy.Add(p.Behind = Behind()); p.Panel.hierarchy.Add(p.Host); }
+        if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) Loosed(p); else p.Panel.hierarchy.Add(p.Host); }
         if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
@@ -348,7 +351,7 @@ internal static partial class MatchDay
         if (Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f && Math.Abs(k - p.K) < 0.002f) return true;
         if (!Fits(p, w, h)) { Leave($"the page became {w:0} x {h:0}"); return false; }
         p.W = w; p.H = h; p.Top = top; p.K = p.View.Zoom = k; p.Built = -1; p.At = new(float.MinValue, 0); p.Framed = false;
-        var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; if (p.Took) Centred(p);
+        var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; if (p.Took || p.Loose) Centred(p);
         return true;
     }
 
@@ -935,7 +938,7 @@ internal static partial class MatchDay
         try
         {
             // the window that follows an answer is on the screen before FM's own panel is let onto it: it can be pressed from the moment its answers stand
-            if (_p != p || Coming && !p.Took || p.Took && !p.Shown && what != "close") return;
+            if (_p != p || Coming && !p.Loose || p.Loose && !p.Shown && what != "close") return;
             if (p.Which == Gaps) { Chosen(p, what); return; }
             var r = p.Boxed ? _box : _r; if (r == null) return;
             var f = r.F; int at = what.IndexOf(':'); string head = at < 0 ? what : what.Substring(0, at), arg = at < 0 ? "" : what.Substring(at + 1);
@@ -1093,7 +1096,7 @@ internal static partial class MatchDay
             return;
         }
         if (r.Again >= 0) return;       // (what it is held against has to be whole; some tenths of a second at most)
-        if (now < d.Next) return;
+        if (now < d.Next || p.Window && !p.Took && now - p.From < OpeningRule.Cap && !Rests(p)) return;      // (FM's own window is still opening: it is pressed once it stands)
         var root = p.Panel.Q("SpeakToContainerExpect", (string)null) ?? p.Fm[0];
         if (d.Item >= 0)
         {
@@ -1102,7 +1105,7 @@ internal static partial class MatchDay
             if (hit != null && d.Item < hit.ChoicesCount) { Send(); hit.TriggerSelectionEvent(d.Item); return; }
         }
         else if (Said(root, d.Text, 0) is { } b) { Send(); b.SimulateButtonClick(false); return; }
-        void Send() { Watch(p); d.Before = Sign(r); d.Turns = p.Turns; d.Sent = true; d.From = now; }
+        void Send() { Watch(p); d.Before = Sign(r); d.Turns = p.Turns; d.Sent = true; d.From = now; Times(p, "after the answer"); }
         d.Next = now + 0.034f;
         if (d.Path.StartsWith("more") && !d.Opened)
         {
@@ -1288,6 +1291,7 @@ internal static partial class MatchDay
             if (p.Which == Instant && MatchMode.Live) { Leave("asked in a match"); return; }
             if (r.Meet != null) { if (r.Meet.Quick && !r.Meet.Sure || !r.Meet.Good) some = false; }
             if (!some && since > GiveUp) { Leave($"not enough came (not answered: {r.Missing})"); return; }
+            if (p.ComesIn && !p.Inked) p.Inked = Tip.Font(p.Panel, p.Host);
             if (!some || !r.Final && since < (p.Card || p.Boxed ? CardAt : FirstAt)) { if (p.Speaks) Framed(p, r); return; }
         }
         int v = r.Version;
@@ -1311,9 +1315,11 @@ internal static partial class MatchDay
 
     private static void Faded(Page p, float now)
     {
+        if (p.ComesIn && !p.Inked) p.Inked = Tip.Font(p.Panel, p.Host);      // FM's screen as a whole has no font, and its panel has one from its first layout on
+        if (p.ComesIn && p.Shown && p.FadeFrom < 0 && (p.Inked || !p.Loose) && OpeningRule.May(Faces.All(p.Host), now - p.ShownAt)) { p.FadeFrom = Beat.Clock; if (_notes < 300) Note($"{Name(p)}: on the screen {(now - p.From) * 1000:0} ms after FM's, {(now - p.ShownAt) * 1000:0} ms after its words, before FM's own stands"); }
         if (p.FadeFrom < 0) return;
-        float k = Fade.Enabled ? Mathf.Clamp01((float)((Beat.Clock - p.FadeFrom) / FadeIn)) : 1;
-        p.Host.style.opacity = k; if (k >= 1) p.FadeFrom = -1;
+        float k = Fade.Enabled ? Mathf.Clamp01((float)((Beat.Clock - p.FadeFrom) / (p.ComesIn ? OpeningRule.Comes : FadeIn))) : 1;
+        Seen(p, k); if (k >= 1) { p.FadeFrom = -1; p.ComesIn = false; }
     }
 
     // FM's own words in the box

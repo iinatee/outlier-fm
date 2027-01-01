@@ -182,7 +182,7 @@ internal static class Probe
     // stood still in every third frame for it.
     private static void Moves(float t)
     {
-        RowPace.Frame(Time.unscaledDeltaTime); PageKeep.Frame(Time.unscaledDeltaTime);
+        RowPace.Frame(Time.unscaledDeltaTime); PageKeep.Frame(Time.unscaledDeltaTime); MatchDay.Timed();
         if (RowPace.Moving) { if (RowPace.Off) RowPace.Tick(t); else Run("rowpace", BRows, t, false); }      // after 0.51.0: first, FM lays them out in this same frame; its rows are FM's
         if (PageStay.Moving) Run("pagestay", BStay, t);
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);

@@ -12,6 +12,16 @@ The owner on 0.55.0: "I should be able to click and drag, add in useful pre-sets
 - **Reset** beside "Columns" while a list isn't as it comes. The menu's own says "Reset columns".
 - **The stutter**: a new column made the whole list again, and with it about 150 of FM's own buttons (praise, focus, roles), once for the column and again for each answer. The three Training lists now keep what is up: what moved is moved, and only the new cells are made (`BxMend`, `ClubViewMend`). If anything but that is other, the list is made as before.
 - Log: "columns:". Tests: `BxMendTests`, `ColumnTests`. Back to the standard columns everywhere: delete `BepInEx/config/outlier-columns.txt`. The code before it: d40dc0f.
+
+## 1 Jan 2027: Talks in a window are there at once when clicked through quickly (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, on clicking quickly through talks: "Stuttery and make you feel like the game is going to crash". Second time (28 Dec, 23:34). Plugin only, no new hook.
+
+- **The cause in the logs of 0.53 to 0.55: a wait of Outlier's own.** A talk's words were ready about 55 ms after FM opened its window, and then the window stood unseen until FM's own opening movement was over: 250 ms, in 39 talks of 39, and a fade of 160 ms after that. Presses in that time were dropped. Only an agent's second window, which goes on in the first, was there in 70 ms.
+- **Now the window lies over everything as soon as it is made**, fades in over 100 ms and can be pressed at once. It goes into FM's panel when that stands (`MatchDay.Loosed`, `Lands`). A press before then is passed on to FM once its window has stopped. A window left to FM comes as before.
+- **Kept pages go later.** A talk makes FM say that something has changed, and the kept Squad or Tactics page was then taken apart, 28 to 42 ms in one frame, often as the talk left. Not while a talk in a window is open, or within 0.6 s of it.
+- **What is left is FM's**: a frame of 83 to 161 ms after about half of the answers in player talks (17 of 33 in the three logs), with none of Outlier's code in it. What FM does then isn't in the log. The next log has each frame of such a moment, and how many pages were kept: "frames after the answer", "frames as it leaves".
+- Tests: `PressRoomTests`. The code before it: d40dc0f.
 ## 1 Jan 2027: The Data Hub compares defenders with defenders, midfielders with midfielders, attackers with attackers (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "Can this change so that players are compared with their general position? Defenders with defenders, midfielders with midfielders?" It replaces the comparison with every player of the league. Plugin only, no new hook.
