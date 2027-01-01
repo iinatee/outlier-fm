@@ -56,6 +56,7 @@ internal static class Settings
         new("MatchUp", "The key players match-up box on an upcoming match in Fixture Schedule.", "matchup"),
         new("Loans", "Outlier's loan summary and chart on Squad > Loans.", "loans"),
         new("YouthSetup", "Outlier's youth table on Squad > Youth Setup.", "youth"),
+        new("SquadPlannerPage", "Recruitment > Squad Planner as Outlier's: the plan on a pitch with every place by itself, all three seasons beside one another or as a list; players are dragged from place to place, each place says how good they would be there, and Undo. Off: FM's page.", "plannerpage"),
         new("SquadPlanner", "The First XI check and position issues under Squad Planner's position table.", "planner"),
         new("Staff", "The 'against the league' box on the Staff tabs.", "staff"),
         new("Finances", "Outlier's finance charts and graph axis years, and Outlier's Finances > Wages page (wages by squad status, the table by player type, the budget, each group's players and contracts; FM's header tidied).", "finance", "financewages"),

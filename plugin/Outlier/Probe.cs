@@ -25,7 +25,7 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { HubKeep.Frame(); HubHeader.Frame(); TileRows.Frame(); Picker.Frame(); }, PSlots = t => { Slots.Tick(t); TacticCheck.Tick(t); },
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), PHome = t => HomeSite.Tick(t), PFixtureOpen = t => FixtureOpen.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => { SaveLoad.Tick(t); SaveCheck.Tick(t); }, PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PTrainingPages = t => TrainingPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => { ProCon.Tick(t); FlagRows.Tick(t); }, PHidden = t => HiddenView.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), PHome = t => HomeSite.Tick(t), PFixtureOpen = t => FixtureOpen.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => { SaveLoad.Tick(t); SaveCheck.Tick(t); }, PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PTrainingPages = t => TrainingPages.Tick(t), PPlannerPages = t => PlannerPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => { ProCon.Tick(t); FlagRows.Tick(t); }, PHidden = t => HiddenView.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PLastMatch = t => { LastMatch.Tick(t); LastMatchOpen.Tick(t); LastMatchMen.Tick(t); SetPiecePage.Tick(t); }, PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => { ProcTime.Tick(t); DayWatch.Tick(t); }, PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
@@ -80,7 +80,7 @@ internal static class Probe
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
-            Run("training", PTrainingPages, t);   // 0.49: Training's pages
+            Run("training", PTrainingPages, t); Run("planner page", PPlannerPages, t);   // 0.49: Training's pages
             Run("recruit", PRecruitPages, t);   // 0.10.22: Scouting (Find Players) and Transfers
             Run("feedback", PFeedback, t);   // 0.12: Club Vision > Performance Feedback
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
@@ -553,6 +553,26 @@ internal static class Fm
         return (BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, cb), cb);
     }
 
+    // Something of FM's on a node of our own, so that what it has can be written as well as read, as FM's own elements do. A Request is no good for that: it is answered
+    // once and then let go, and the key it gives back is that of the thing asked about, not of what was asked (27.2.1, BindingUtils.Request: RequestBuilder.Root). Left with Leave.
+    public static Bindings.Key Hold(Bindings.Key under, TypedValue what)
+    {
+        var key = Child(under.IsValid() ? under : Bindings.RootKey, "olrheld", Bindings.NodeFlags.Temporary);
+        if (key.IsValid()) B.Set(ref key, what, Bindings.SetFlags.Default);
+        return key;
+    }
+
+    // What the thing on such a node says under a name, now and whenever it changes, until it is released. The key is that of the named value itself
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Live(Bindings.Key node, string name, Action<TypedValue> sink)
+    {
+        var ask = new Asked { Sink = sink };
+        Action<Bindings.Key, TypedValue> act = (_, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"live {name}: sink error {e.Message}"); } };
+        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = ask;
+        var span = Span(name);
+        return (B.Bind(ref node, ref span, ask.Owner, cb), cb);
+    }
+
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
     // CreateUniqueChild, tells nodes of one name apart by two digits, 00 to FF, and once those 256 stand under one parent it gives
     // none, without a word (27.2.1). A place (below) never goes by itself, so from 0.10.17 to 0.13.0 every ask that needs a name
@@ -716,6 +736,7 @@ internal static class Fm
     // stopAt: the climb ends below this element (0.7.68: a table's cell asks only bindings inside the table; B67's
     // Competitions screen answered a fixture cell's 'competition' from the page's own remapper, the Eredivisie, so the
     // UCL and Super Cup cells were barred in the Eredivisie's colour until the rows' own colours came in).
+    internal static Bindings.Key Found;       // where Context found what it gave back last: the squad planner writes the tactic that is looked at there
     public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where, bool remappers,
         UnityEngine.UIElements.VisualElement stopAt)
     {
@@ -758,6 +779,7 @@ internal static class Fm
                     var v = B.Get(ref nk);
                     if (v == null) continue;
                     where = $"#{a.name} ({a.GetIl2CppType().Name})";
+                    Found = nk;
                     return v;
                 }
                 catch { }
