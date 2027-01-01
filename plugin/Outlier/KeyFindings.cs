@@ -304,7 +304,7 @@ internal static class KeyFindings
             }
             if (!on) return;
             if (_steps != null) RunSteps();
-            TickPin(); _area?.Tick();
+            TickPin(); if (_area != null && _areaFaults < 3) try { _area.Tick(); } catch (Exception e) { if (++_areaFaults <= 3) Note($"keyfindings: the squad by area: {e.Message} {ClubPage.Where(e)}"); }
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
             if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
@@ -947,7 +947,7 @@ internal static class KeyFindings
             try { more = _steps.MoveNext(); }
             catch (Exception e)
             {
-                Note("keyfindings: build failed: " + e.Message);
+                Note($"keyfindings: build failed: {e.Message} {ClubPage.Where(e)}");
                 _steps = null;
                 _next2?.RemoveFromHierarchy();
                 _next2 = null;
@@ -1158,8 +1158,8 @@ internal static class KeyFindings
         _pinNext = null;
         if (Squad.Players.Count > 0)
         {
-            foreach (var _ in SquadBoards(content, cw, layout)) yield return true;
-            foreach (var _ in SquadTable(content, cw, layout)) yield return true;
+            foreach (var _ in Whole("the squad's leaders", SquadBoards(content, cw, layout), null)) yield return true;
+            foreach (var _ in Whole("the squad's table", SquadTable(content, cw, layout), null)) yield return true;
         }
         _layoutNote = layout.Count == 0 ? "" : $"; at {cw:0} units: {string.Join("; ", layout)} ({_measured} texts measured, {_estimated} estimated)";
 
@@ -1304,6 +1304,20 @@ internal static class KeyFindings
     // A slice per group of rows (0.7.63): the caller yields between them. 0.7.88 (16:9 check 2, dump c2kf: 1,627 units
     // for 2,002 of columns, names cut to six letters and the last two columns past the table's edge): the columns are the
     // ones KfFit.Squad keeps for this width, so the longest name is whole (21:9: all of them, as before).
+    // A part of the page with its faults kept to itself: one missing figure emptied everything under it (0.57.0, the owner: "I now can't scroll to squad data")
+    private static IEnumerable<bool> Whole(string part, IEnumerable<bool> steps, Action without)
+    {
+        using var s = steps.GetEnumerator();
+        while (true)
+        {
+            bool more;
+            try { more = s.MoveNext(); }
+            catch (Exception e) { Note($"keyfindings: {part}: a fault, the rest of the page stands: {e.Message} {ClubPage.Where(e)}"); try { without?.Invoke(); } catch (Exception x) { Note("keyfindings: " + x.Message); } yield break; }
+            if (!more) yield break;
+            yield return s.Current;
+        }
+    }
+
     private static IEnumerable<bool> SquadTable(VisualElement parent, float contentW, List<string> layout)
     {
         var panel = new VisualElement();
@@ -1357,7 +1371,12 @@ internal static class KeyFindings
                 Set(lensNote, !on); Set(chips, !on); Set(keys, !on); Set(note, on); Set(area.Root, on); Set(sets[0], on); Set(sets[1], !on);
             };
             _areaShowNext(_byArea);
-            foreach (var _ in area.Steps(Squad.Players.ToArray())) yield return true;
+            // a fault in it leaves the key figures, with nothing to switch to
+            foreach (var _ in Whole("the squad by area", area.Steps(Squad.Players.ToArray()), () =>
+            {
+                _areaShowNext?.Invoke(false); sets[1].style.display = DisplayStyle.None; area.Root.RemoveFromHierarchy();
+                _areaNext = null; _areaPinNext = null; _areaShowNext = null; area.End();
+            })) yield return true;
         }
         panel.Add(keys);
 
@@ -1608,7 +1627,7 @@ internal static class KeyFindings
     }
 
     // The squad by area (SquadArea) or by key figures: which one is up, for as long as FM runs
-    private static bool _byArea = true;
+    private static bool _byArea = true; private static int _areaFaults;
     private static PinnedHead _keysPin, _areaPin, _areaPinNext; private static SquadArea _area, _areaNext; private static Action<bool> _areaShow, _areaShowNext;
     private static void ByArea(bool on)
     {
