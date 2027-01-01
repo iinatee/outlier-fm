@@ -318,7 +318,7 @@ internal sealed partial class ClubView
         if (b.Round > 0) Radius(e, b.Round);
         if (b.Clip) s.overflow = Overflow.Hidden;
         if (b.Faint < 1) s.opacity = b.Faint;
-        bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
+        bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null || b.Solid;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
         if (b.Hand) { e.AddToClassList("HasSIClickable"); e.AddToClassList("sitext-hover-cursor"); }

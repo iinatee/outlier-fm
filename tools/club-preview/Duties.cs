@@ -53,19 +53,22 @@ static class Duties
         yield return ("duties-few", StaffDutiesPlan.Page(Look("Markus Pilarski|Chief Scout"), 2027, 820));
         yield return ("staffcard-coach", Behind(StaffCardPlan.Card(Coach()))); yield return ("staffcard-board", Behind(StaffCardPlan.Card(Board()))); yield return ("staffcard-director", Behind(StaffCardPlan.Card(Director())));
         yield return ("staffcard-whole", Behind(StaffCardPlan.Card(Whole(Coach())))); yield return ("staffcard-whole-free", Behind(StaffCardPlan.Card(Free()))); yield return ("staffcard-whole-director", Behind(StaffCardPlan.Card(Whole(Board()))));
+        // a job pressed in the card: what counts for it is lit in place of what counts for the one they have
+        var pressed = Whole(Coach()); pressed.Role = "Chief Scout"; pressed.Kind = "Scouting"; pressed.Needs = new() { "Judging Player Ability", "Judging Player Potential", "Adaptability", "Determination", "Authority", "People Management" }; yield return ("staffcard-role", Behind(StaffCardPlan.Card(pressed)));
         yield return ("duties-tab", StaffDutiesPlan.Tab(Look().Areas[3], 260));
     }
 
     // The pop-up of one of the staff, over the page it is opened on
     private static Bx Behind(Bx card) { var p = StaffDutiesPlan.Page(Look("Markus Pilarski|"), 2061, 841); (card.X, card.Y) = TipRule.Under(60, 440, 16, 22, card.W, card.H, 2061, 841, StaffDutiesPlan.Left + StaffDutiesPlan.Gap); p.Add(card); return p; }
     private static List<ManagerPlan.Attr> Attrs(string s) => s.Split(',').Select(a => a.Split(':')).Select(a => new ManagerPlan.Attr { Name = a[0].TrimStart('*'), Value = double.Parse(a[1]), Key = a[0][0] == '*' }).ToList();
+    private static List<ManagerPlan.Attr> Jobs(string s) => s.Split(';').Select(k => k.Split('=')).SelectMany(k => { var l = Attrs(k[1]); foreach (var j in l) j.Kind = k[0]; return l; }).ToList();
     private static StaffFacts Coach() => new()
     {
         P = new("Aaron Delacroix") { Ref = "face-coach" }, Club = new("Roda JC Kerkrade") { Ref = "badge" }, Nation = new("FRA") { Ref = "fra" }, Job = "Assistant Manager", Age = "47", Born = "3/3/1985", Wage = "\u00a39.5K p/w", Until = "30/6/2034",
         Reputation = "Continental", Badge = "Continental Pro", Personality = "Professional", Media = "Level-headed", Formation = "4-2-3-1", Style = "Gegenpress", Tends = new() { "Uses young players", "Rotates the team", "Praises in public" },
         Own = Attrs("*Attacking:15,*Defending:13,Fitness:8,GK Distribution:4,GK Handling:3,GK Shot Stopping:3,*Mental:14,Set Pieces:11,*Tactical:16,*Technical:15,Working With Youngsters:12"),
         Mental = Attrs("Adaptability:11,*Authority:14,*Determination:16,*Motivating:15,*People Management:17"), Knowledge = Attrs("*Judging Player Ability:15,Judging Player Potential:13,Judging Staff Ability:10,Negotiating:6,*Tactical Knowledge:16"), Analysis = Attrs("Analysing Data:7"), Medical = Attrs("Physiotherapy:2,Sports Science:5"),
-        Jobs = Attrs("Assistant Manager:18,Manager:14,Coach:13,Under 21s Manager:11,Set Piece Coach:6"), Count = 5, Areas = new() { ("Training", 3), ("Match Day", 1), ("Media", 1) }
+        Jobs = Jobs("Managerial=Manager:14,Director of Football:6,Technical Director:5;Coaching=Assistant Manager:18,Coach:13,Head of Youth Development:12,Set Piece Coach:6,Fitness Coach:4,Goalkeeping Coach:1,Loan Manager:9;Scouting=Chief Scout:12,Scout:11,Recruitment Analyst:5,Performance Analyst:4,Head Performance Analyst:4;Medical=Physio:1,Head Physio:1,Sports Scientist:2,Head of Sports Science:2"), Count = 5, Areas = new() { ("Training", 3), ("Match Day", 1), ("Media", 1) }
     };
     // The card on Staff offers: the career where the responsibilities would be
     private static StaffFacts Whole(StaffFacts f)

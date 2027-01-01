@@ -83,6 +83,17 @@ The owner's test of 0.55.0. Plugin only, no new hook.
 - A list of Outlier's needs nothing for this but to be a ScrollView with the same name at each visit.
 - `[Views] ListPlaces` switches it off. Log: "places:". Tests: `PagePlacesRuleTests`, `PagePictureTests`, `PlaceRuleTests`, `TeamGapsTests`. The code before it: d40dc0f.
 
+## 1 Jan 2027: The staff pop-up can be looked at for another role (NOT YET SEEN IN GAME)
+
+The owner on 0.55.0, where the pop-up with every attribute works: "You should be able to change the staff role the attributes are highlighted for". Every staff pop-up, both shapes, no new hook.
+
+- **Press a job in the list** and the attributes that count for it are lit, in place of those for the job they have. Its row is lit and the heading says "Role: Chief Scout". The pop-up stays while the mouse is on it. Opened again it starts with their own job.
+- **Four buttons over the list**, Managerial, Coaching, Scouting and Medical, so all 19 jobs can be reached. Until now only one kind stood there. The card keeps its size; each line of the career is 4 units less high for it.
+- **On every FM screen** (`builder/staffpopup.py`) it is FM's own choice, which its card had and ours had left out: the table writes the row pressed to `selectedstaff`. That name now belongs to the whole card and is nothing until a row is pressed, and the lists of attributes stand twice, by `person.ContextJob.JobType` and by `selectedstaff.JobType`; FM makes only the one that shows. The buttons are those of FM's page of a member of staff. `perf_budget.REPLACES` goes from 100 to 135 for it.
+- **On Responsibilities and Staff offers** the card is the plugin's. It used to go as soon as the mouse left the icon. Now it stays on the way to it (up to a second, `TipRule.Reach`) and while the mouse is on it (`Tip.Stays`), and a press doesn't reach the page below (`Bx.Solid`). FM is asked once what counts for a role (`AttributeHighlightCategory` 2, with the role's `JobType` as `jobtype`) and that is kept. The list begins with the kind their own job is of.
+- To look at in FM: that nothing is lit wrongly when the pop-up of the next person is opened after a press, and that the plugin's card can be reached from the icon without going away.
+- Log: "staffcard: role". Tests: `test_staffpopup`, `StaffDutiesTests`, `TipRuleTests`. The code before it: d40dc0f.
+
 ## 1 Jan 2027: Every attribute on the manager pages, and a role to look at them for (NOT YET SEEN IN GAME)
 
 The owner on 0.54.0: "Manager screens should show attributes, and be able to change roles", and on the drawing of 14:18: "Build it as drawn". Plugin only, no new hook.

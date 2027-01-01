@@ -52,6 +52,7 @@ internal sealed class Bx
     public bool Mends, Apart; public object Made, Part;      // ClubView's: Apart: a part of its own; Made: the element; Part: what goes with it
     public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
+    public bool Solid;                         // a press on it doesn't reach what lies under it: a card over the page that can be pressed
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it

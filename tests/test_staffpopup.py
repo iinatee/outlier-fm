@@ -38,7 +38,7 @@ def test_a_director_has_no_attributes_and_no_jobs():
 
 
 def test_the_career_and_the_jobs_have_room_beside_the_attributes():
-    whole = S.BANNER + S.GAP + S.MAIN; jobs = 8 + S.HEAD + S.JOB_ROWS * S.ROW + 6
+    whole = S.BANNER + S.GAP + S.MAIN; jobs = 8 + S.HEAD + S.KINDS + S.JOB_ROWS * S.ROW + 6
     assert whole - jobs - S.GAP >= 8 + S.HEAD + S.SPELLS * S.SPELL_ROW and S.BANNER + S.GAP + S.INFO >= 8 + S.HEAD + 3 * S.SPELL_ROW
 
 
@@ -50,6 +50,17 @@ def test_every_patch_is_registered_before_the_hand_cursor():
 def test_the_row_written_over_is_not_one_fm_asks_for(): assert S.HISTORY[1] not in taken.outside() and S.JOBS[1] not in taken.outside()
 
 
+def test_the_attributes_go_by_the_job_pressed_or_else_by_their_own():
+    """the side FM shows while nothing was pressed comes first. FM's own first choice, the job that suits best, isn't theirs"""
+    assert "zip(self.when(parent, PICKED, 'flex-no-shrink-class', inner=()), (HIS, PICKED + '.JobType'))" in SOURCE and S.HIS == 'person.ContextJob.JobType'
+    assert SOURCE.count('b.holds(root, PICKED, ROLE') == 1 and "sets['ReferenceVariables'], sets['BindFunction'], maps['Mappings'] = [], keep, []" in SOURCE
+
+
+def test_the_four_kinds_have_room():
+    """at 11 units on the owner's PC: 64, 53, 49 and 44, with an outline and a unit between"""
+    assert S.SIDE - 2 - 16 >= 64 + 53 + 49 + 44 + 4 * 2 + 3
+
+
 def test_captions_are_plain_nouns():
     words = set(re.findall(r"(?:heading|fact)\([^,]+(?:\([^)]*\))?, '([^']+)'", SOURCE)); assert {'Coaching', 'Preferred jobs', 'Career', 'Style'} <= words
-    assert not [w for w in words if re.search(r'[.!?:,]', w)]
+    assert not [w for w in words - {'Role:'} if re.search(r'[.!?:,]', w)]
