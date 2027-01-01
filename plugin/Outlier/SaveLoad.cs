@@ -19,7 +19,7 @@ internal static class SaveLoad
     private static readonly (string Name, Action<float> Go)[] Parts =
     {
         ("League", League.NewSave), ("Squad", Squad.NewSave),
-        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PageKeep", _ => PageKeep.NewSave()), ("PagePicture", _ => PagePicture.NewSave()),
+        ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PageKeep", _ => PageKeep.NewSave()), ("PagePicture", _ => PagePicture.NewSave()), ("PagePlaces", _ => PagePlaces.NewSave()),
         ("OpenWait", _ => OpenWait.End()), ("Beneath", _ => Beneath.NewSave()), ("HubKeep", _ => HubKeep.DayGoes()),
         ("Answers", _ => Answers.NewSave()), ("HiddenView", _ => HiddenView.NewSave()), ("DayWatch", _ => DayWatch.NewSave()),
         ("Loans", _ => Loans.NewSave()), ("Staff", _ => Staff.NewSave()), ("Youth", _ => Youth.NewSave()), ("Contracts", _ => Contracts.NewSave()),

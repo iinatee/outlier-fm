@@ -405,7 +405,7 @@ internal sealed class ClubView
         {
             var sv = new ScrollView(ScrollViewMode.Vertical);
             sv.style.width = b.W; sv.style.height = b.H;
-            SlimScroll(sv);
+            SlimScroll(sv); sv.name = "olr-list " + t.Key + " " + b.Sig;      // PagePlaces finds it again by that
             float end = b.Rows * b.RowH;
             if (b.Kids != null) foreach (var k in b.Kids) end = Math.Max(end, k.Y + k.H);
             home = sv.contentContainer;

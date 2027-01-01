@@ -104,6 +104,16 @@ public class PlaceRuleTests
         Assert.InRange(t, 0.4f, 0.8f); Assert.InRange(most, 0f, 41f * 15f * 15f / rate / rate);      // no step differs much from the one before
     }
 
+    // In the log of 0.55.0: FM lays its pitch out again in the frames in which it opens it, and the markers glided by 2 to 6 for that, though no role had changed
+    [Theory]
+    [InlineData(451, 434, 69.8, 451, 434, 69.8, false, true)]     // a place was taken or left: the others make room
+    [InlineData(451, 434, 69.8, 451, 636, 69.8, false, false)]    // the pitch has another size
+    [InlineData(451, 460, 70.8, 451, 460, 76.7, false, false)]    // the markers have
+    [InlineData(451, 460, 70.8, 451, 460, 76.7, true, true)]      // and a role was changed in the same go
+    [InlineData(0, 0, 0, 451, 460, 76.7, true, false)]            // not seen before
+    public void MarkersGlideForARoleAndNotForALayout(float w, float h, float tall, float w2, float h2, float tall2, bool other, bool glides)
+        => Assert.Equal(glides, PlaceRule.Glides((w, h, tall), (w2, h2, tall2), other));
+
     [Fact]
     public void TheGlideIsTheSameAtEveryRate()
     {

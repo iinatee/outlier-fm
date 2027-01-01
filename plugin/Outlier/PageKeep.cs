@@ -431,7 +431,7 @@ internal static class PageKeep
     // when it may (MayGo); it is out of the running from now on either way
     private static void LetGo(One k, string why, bool slowly = false)
     {
-        Kept.Remove(k);
+        Kept.Remove(k); PagePicture.Changed(k.Of.Page.Name);
         var l = new Leaving { K = k, Why = why, At = Now }; Going.Add(l);
         if (slowly) { _touched = Now; Step(l); } else Finish(l);
     }

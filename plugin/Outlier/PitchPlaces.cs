@@ -35,7 +35,7 @@ internal static class PitchPlaces
     private static readonly PlaceRule.Mark[] Marks = new PlaceRule.Mark[Most];
     private static readonly Dictionary<IntPtr, Seen> Known = new();
     private static readonly List<Move> Moves = new();
-    private static readonly Dictionary<IntPtr, float> Heights = new();     // of a pitch's markers
+    private static readonly Dictionary<IntPtr, (float W, float H, float Tall)> Sizes = new();     // of a pitch, and of its markers
     private static readonly float[] High = new float[Most];
     private static int _errors, _said, _changes, _ends, _offset = -1, _size;
     private static bool _glide => Fade.Enabled;
@@ -53,7 +53,7 @@ internal static class PitchPlaces
             prefix: new HarmonyMethod(typeof(PitchPlaces), nameof(Before)), postfix: new HarmonyMethod(typeof(PitchPlaces), nameof(After)));
     }
 
-    public static void NewSave() { Now.Clear(); Known.Clear(); Moves.Clear(); Heights.Clear(); }
+    public static void NewSave() { Now.Clear(); Known.Clear(); Moves.Clear(); Sizes.Clear(); }
 
     private static void Before(FMTacticsPanel __instance)
     {
@@ -93,8 +93,10 @@ internal static class PitchPlaces
             if (!(pitch.width > 0f) || !(pitch.height > 0f)) return;
             float step = pitch.height / 90f, column = pitch.width / 5f, row = pitch.height / 6f; int n = Now.Count;
             for (int i = 0; i < n; i++) High[i] = __instance.GetCardSize(Now[i].Index, new Rect(0f, 0f, column, row)).y * PlaceRule.Tight;
-            Heights.TryGetValue(__instance.Pointer, out float known); if (Heights.Count > 60) Heights.Clear();
-            float wide = column * 0.975f, tall = Heights[__instance.Pointer] = PlaceRule.Steady(known, High, n);      // 88 of 90 on Tactics
+            Sizes.TryGetValue(__instance.Pointer, out var was); if (Sizes.Count > 60) Sizes.Clear();
+            float wide = column * 0.975f, tall = PlaceRule.Steady(was.Tall, High, n);      // 88 of 90 on Tactics
+            bool other = false; foreach (var o in Now) other |= Known.TryGetValue(o.Slot.Pointer, out var k) && k.Gone <= 0f && k.Want != o.Want;
+            bool may = PlaceRule.Glides(was, (pitch.width, pitch.height, tall), other); Sizes[__instance.Pointer] = (pitch.width, pitch.height, tall);
             for (int i = 0; i < n; i++)
             {
                 var o = Now[i]; var s = o.Slot.style;
@@ -116,7 +118,7 @@ internal static class PitchPlaces
                 if (!float.IsFinite(m.Dx) || !float.IsFinite(m.Dy)) continue;
                 if (m.Dx != 0f) o.Slot.style.left = o.BaseX + m.Dx;
                 if (m.Dy != 0f) o.Slot.style.top = o.BaseY + m.Dy;
-                float went = Remember(o, m, now); if (went > 0f) { glides++; far = Math.Max(far, went); }
+                float went = Remember(o, m, now, may); if (went > 0f) { glides++; far = Math.Max(far, went); }
             }
             if (glides > 0 && _changes++ < 20) Out.Line($"pitchplaces: a change: {glides} markers glide, the longest way {far:0}; the frame before took {Time.unscaledDeltaTime * 1000f:0} ms");
             if (_said < Lines) { _said++; Say(n, pitch, step, t0); }
@@ -155,13 +157,13 @@ internal static class PitchPlaces
 
     // Another way to go from the same place of the formation: glide there, and say how far. Everything else (a page opened, a formation
     // changed, a player put on an empty place) is at its place at once
-    private static float Remember(One o, PlaceRule.Mark m, float now)
+    private static float Remember(One o, PlaceRule.Mark m, float now, bool may)
     {
         IntPtr id = o.Slot.Pointer; float way = 0f;
         bool here = Known.TryGetValue(id, out var k) && !(k.Gone > 0f && now - k.Gone > 0.5f) && Math.Abs(k.X - o.BaseX) < 1f && Math.Abs(k.Y - o.BaseY) < 1f;
         if (k == null) { if (Known.Count > 200) Known.Clear(); Known[id] = k = new Seen(); }
         float dx = k.Dx - m.Dx, dy = k.Dy - m.Dy; var under = Moves.Find(v => v.Slot.Pointer == id);
-        if (_glide && here && Math.Abs(dx) + Math.Abs(dy) > 0.3f && o.Slot.panel != null)
+        if (_glide && may && here && Math.Abs(dx) + Math.Abs(dy) > 0.3f && o.Slot.panel != null)
         {
             way = Math.Abs(dx) + Math.Abs(dy);
             if (under == null)

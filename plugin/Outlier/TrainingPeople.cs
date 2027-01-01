@@ -206,7 +206,7 @@ internal static class TrainingPeople
         var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training"); var c = Placed(l, list, w);
         float right = Columns_(t, l, list, c, lw, ph, Filters(t, lw - 2 - 12, f, l)); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27); if (l.Said != "") T(t, 230, 9, right - 206 - 242, TrainingPlan.Fitted(l.Said, right - 206 - 246), 13, Olr.Amber);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
-        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c), l.Turn, on);
+        else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) => { Cells(f, m, r, c, list); return true; }, true, m => Says(f, m, c), l.Turns, on);
         if (on != null && !alone) Detail(page, f, l, on, w - Left - side, side, ph);
         if (ColMenu(l, list, c, w, h, lw, ph) is { } cols) page.Add(cols); else if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }

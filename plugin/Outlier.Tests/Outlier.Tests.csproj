@@ -90,6 +90,7 @@
     <Compile Include="../Outlier/GlideRule.cs" Link="Plugin/GlideRule.cs" />
     <Compile Include="../Outlier/NewsSiteRule.cs" Link="Plugin/NewsSiteRule.cs" />
     <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
+    <Compile Include="../Outlier/PagePlacesRule.cs" Link="Plugin/PagePlacesRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
