@@ -308,10 +308,10 @@ public class ColumnTests
     public void A_right_click_on_find_players_takes_the_column_under_it_and_leaves_the_names_to_FM()
     {
         var f = Finds.Full(); var v = Finds.View(); var l = FindPlan.OfFind; var page = FindPlan.Build(f, v, 2061, 889); var t = page.Kids.First(k => k.Key == "list"); Assert.Equal("cols:open", t.Alt); var seen = new List<string>();
-        for (float x = t.X; x < t.X + t.W; x += 4) { string c = FindPlan.ColumnAt(v, 2061, x); if (string.IsNullOrEmpty(c)) continue; if (!seen.Contains(c)) seen.Add(c); Assert.True(t.AltAt(x - t.X, 125)); if (c != "name") Assert.True(t.AltAt(x - t.X, 300)); }
+        for (float x = t.X; x < t.X + t.W; x += 4) { string c = FindPlan.ColumnAt(v, 2061, x); if (string.IsNullOrEmpty(c)) continue; if (!seen.Contains(c)) seen.Add(c); Assert.True(t.AltAt(x - t.X, 69)); if (c != "name") Assert.True(t.AltAt(x - t.X, 300)); }
         Assert.Equal(v.Cols.Shown(l).Select(c => c.Key), seen); float mid = Enumerable.Range(0, (int)t.W).Select(i => t.X + i).Where(x => FindPlan.ColumnAt(v, 2061, x) == "name").Average(); Assert.False(t.AltAt(mid - t.X, 300)); Assert.False(t.AltAt(mid - t.X, 20));
         float age = Enumerable.Range(0, (int)t.W).Select(i => t.X + i).Where(x => FindPlan.ColumnAt(v, 2061, x) == "age").Average(); Assert.True(ColumnMenu.Press($"open:{age}:300", v.Cols, l, v.Pick, x => FindPlan.ColumnAt(v, 2061, x))); Assert.Equal("age", v.Pick.Col); Assert.Contains(FindPlan.Build(f, v, 2061, 889).Kids, k => k.Key == "menu");
-        ColumnMenu.Press("drop:age", v.Cols, l, v.Pick); Assert.False(v.Cols.Has(l, "age")); Assert.Equal("find|name,ability,role,score,price", v.Cols.Write().Trim().Split('\n')[0].TrimEnd('|'));
+        ColumnMenu.Press("drop:age", v.Cols, l, v.Pick); Assert.False(v.Cols.Has(l, "age")); Assert.Equal("finding|name,why,price,joins", v.Cols.Write().Trim().Split('\n')[0].TrimEnd('|'));
     }
 
     // ---- Training > Intensity
