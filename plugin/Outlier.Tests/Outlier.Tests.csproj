@@ -12,6 +12,9 @@
   <ItemGroup>
     <Compile Include="../Outlier/FrameRule.cs" Link="Plugin/FrameRule.cs" />
     <Compile Include="../Outlier/SeasonBook.cs" Link="Plugin/SeasonBook.cs" />
+    <Compile Include="../Outlier/OverRule.cs" Link="Plugin/OverRule.cs" />
+    <Compile Include="../Outlier/OverPlan.cs" Link="Plugin/OverPlan.cs" />
+    <Compile Include="../../tools/club-preview/Overs.cs" Link="Preview/Overs.cs" />
     <Compile Include="../Outlier/Theme.cs" Link="Plugin/Theme.cs" />
     <Compile Include="../Outlier/PrefPlan.cs" Link="Plugin/PrefPlan.cs" />
     <Compile Include="../Outlier/Display.cs" Link="Plugin/Display.cs" />

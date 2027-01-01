@@ -28,7 +28,7 @@ internal static class SaveLoad
         ("ClubHistory", _ => ClubHistory.NewSave()), ("SaveCheck", _ => SaveCheck.NewSave()), ("RecruitPages", _ => RecruitPages.NewSave()), ("TrainingPages", _ => TrainingPages.NewSave()), ("FeedbackPage", _ => FeedbackPage.NewSave()),
         ("ManagerPage", _ => ManagerPage.NewSave()), ("RecruitData", _ => RecruitData.NewSave()), ("FinanceWages", _ => FinanceWages.NewSave()), ("Negotiation", _ => Negotiation.NewSave()),
         ("Menus", _ => Menus.NewSave()), ("CompPage", _ => CompPage.NewSave()), ("TacticCheck", _ => TacticCheck.NewSave()), ("TacticStars", _ => TacticStars.NewSave()),
-        ("OppReport", _ => OppReport.NewSave()), ("CompSite", _ => CompSite.NewSave()), ("CompTable", _ => CompTable.NewSave()), ("CompStats", _ => CompStats.NewSave()),
+        ("OppReport", _ => OppReport.NewSave()), ("CompSite", _ => CompSite.NewSave()), ("CompTable", _ => CompTable.NewSave()), ("CompStats", _ => CompStats.NewSave()), ("OverTime", _ => OverTime.NewSave()),
         ("ContinueCard", _ => ContinueCard.NewSave()), ("HomeSite", _ => HomeSite.NewSave()), ("FixtureOpen", _ => FixtureOpen.NewSave()), ("StartKeep", _ => StartKeep.NewSave()),
         ("MatchDay", _ => MatchDay.NewSave()), ("PressPage", _ => PressPage.NewSave()), ("MatchNow", _ => MatchNow.NewSave()), ("MatchShape", _ => MatchShape.NewSave()),
         ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()), ("Glide", _ => Glide.NewSave()), ("NewsSite", _ => NewsSite.NewSave()),

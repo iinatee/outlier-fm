@@ -277,9 +277,18 @@ internal static class SeasonKeep
             var v = None(Mine.LeagueKeys.Count); for (int i = 0; i < _map.Length && i < p.Values.Length; i++) if (float.IsFinite(p.Values[i])) v[_map[i]] = Math.Round(p.Values[i], 3);
             t.L.Men.Add(new BookPlayer { Rec = p.Src == null ? -1 : ClubAsk.Record(p.Src).No, Club = club, Name = p.Name, V = v });
         }
-        if (t.Next < t.Men.Count) return; t.A.End(); _lg = null; if (!BookRule.Take(Mine, t.L)) { Note("a reading of the league was not taken: the record has been further"); _againAt = now; _leagueDay = 0; return; }
+        if (t.Next < t.Men.Count) return; t.A.End(); _lg = null; Shares(t.L, Mine.Leagues.Count > 0 ? Mine.Leagues[^1] : null); if (!BookRule.Take(Mine, t.L)) { Note("a reading of the league was not taken: the record has been further"); _againAt = now; _leagueDay = 0; return; }
         Version++; _dirty = true; Note($"the league as it stands: {t.L.Clubs.Count(c => c.V.Count > 0)} clubs, {t.L.Men.Count} players; {Mine.Leagues.Count} seasons kept"); Write();
     }
+
+    // The share of the ball is no figure of FM's graphs: from Competition Analytics' reading, or the one before of the same season, if that isn't six weeks old
+    private static bool Shares(BookLeague l, BookLeague was)
+    {
+        if (l.Clubs.Exists(c => c.V.ContainsKey("possession"))) return false; var all = CompStats.Shares(); bool any = false;
+        foreach (var c in l.Clubs) if (all != null && all.TryGetValue(c.Name, out double v) || all == null && was != null && was.Comp == l.Comp && was.Ends == l.Ends && l.Day - was.Day < 42 && was.Clubs.Find(q => q.Name == c.Name) is { } q && q.V.TryGetValue("possession", out v)) { c.V["possession"] = v; any = true; } return any;
+    }
+    // A page that is looked at: what has been read since (no question of its own)
+    internal static void Late() { if (Mine is { Leagues.Count: > 0 } && Mine.Leagues[^1] is { } l && Today - l.Day < 8 && Shares(l, null)) { Version++; _dirty = true; } }
 
     // ---- the file ------------------------------------------------------------------------------------------------------------------------------------------------------
 

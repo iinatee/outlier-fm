@@ -2,6 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Data Hub: Over Time, past seasons, and statistics that are kept by themselves (NOT YET SEEN IN GAME)
+
+The owner: "Can you add a data hub option to filter for periods of time, to for example check for how changes to a tactic have affected the statistics. These should be fluid and autonomously maintainable. Similarly, as statistics reset each season, I want outlier to save an uber efficient copy of the statistics that can be loaded for team & outlier analysis", then "Build both as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] OverTime = false (the tab), KeepStatistics = false (the keeping).
+
+- **Kept by themselves** (`SeasonKeep`, `SeasonBook`). Every match of the team with both sides' figures, each player's, shape, roles and instructions; and the league's figures as each season stands, taken again as it goes on and in its last days. In `BepInEx/config/outlier-seasons`, never in FM's save; about 80 KB a season. An older save that is played on in another way gets a record of its own from the day they part; at most twelve of one career. Matches FM still lists from before are read too, the newest first.
+- **Over Time**, a ninth tab at the end of the Data Hub. The season's matches on a line, a bar for expected goals less those against, and a line where the tactic changed: another shape, else two roles, else instructions, if it lasted. Two periods are held against each other for the team and every player: since the change, last 5 or 10, since January, the season, against the time before, as many matches before, the season, or the last one. Their ends are dragged; a match is pressed to begin there. By competition and season.
+- **Against the league**: both periods stand on the league's scale of that season, worst club to best, the median dotted. "Clear", "Likely" or "Could be chance" is Welch's test over the single matches (1 and 10 in 100), so eight good matches aren't taken for more than they are.
+- **Players**: their figures of a period ranked among the league's players of their part of the team, from 180 minutes. The data score on other screens is by exact position, so the two needn't be the same. xG prevented isn't known of single matches and is left out. A row is pressed for all of a player's figures.
+- **Past Seasons**: team, squad or the whole league as each season stood. From the league's own figures alone, never mixed with those of matches. A season that FM had already started anew is said to be missing.
+- **What FM is asked**: the tab asks nothing. The keeping has about 700 questions open once after a load and 60 after a Continue (the list of matches), up to 750 for the moment one match is read, one match at a time and only in quiet moments; none afterwards, and all are given up as soon as a Continue begins.
+- The Data Hub's tabs: with nine, the short names stand where the room is under what the whole ones need (16:9: Team, Players, Formations, Goals, Set Pieces, Competition). `HubOwn` holds which of Outlier's two tabs is open.
+- NOT PROVEN: how far back FM lists matches, its day of the yearly reset, minutes worked out from substitutions, which figures a past match answers, the time of it all in a long career; that an end can be dragged without the match under it being pressed.
+- Log: "seasonkeep:", "overtime:". Tests: `SeasonBookTests`, `OverTests`, `BarTabsRuleTests`. Pictures: `tools/club-preview`, "over". The code before it: 774ad63.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.
