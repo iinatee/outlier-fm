@@ -110,6 +110,19 @@ internal static class MatchReports
             f.Says.AddRange(MatchDays.Three(new[] { "We've worked on it all week, and I believe we have the players to hurt anybody.", "If we move the ball quickly the chances will come. They always do here." }, new[] { "We respect what they do, but we'll concentrate on our own game." }, new[] { "They'll sit deep and make it ugly. It's up to us to deal with it.", "I'd rather talk about that after the match." })); yield return ("day-i-everton", false, f);
         }
     }
+    // The interview in the tunnel
+    internal static IEnumerable<(string, Bx)> Tunnels(float w, float h)
+    {
+        DayFacts Before()
+        {
+            var f = MatchDays.Press(MatchDays.Roda()); f.Over = false; f.Score = ""; f.Asker = MatchStages.P("Bart Maas", "tv_him"); f.You.Ref = "tv_you"; f.Paper = "The Dutch Football Messenger"; f.AskerSaid = "Positive"; f.AskerLevel = 7; f.Asked = f.Of = 3; f.Said = "";
+            f.Question = "Does it make it easier to be without Mauricio Reyna for this sort of match?"; f.Past.Clear(); f.Past.Add(("Your side go into this one as favourites. How do you keep their feet on the ground?", "We respect every opponent and prepare the same way each week")); f.Past.Add(("Have you found the recent schedule tough going?", "I'll say it again, there are no easy games anymore, and it's true")); f.Says.Clear();
+            f.Says.AddRange(MatchDays.Three(new[] { "We could probably have had tougher fixtures at this point in time but that doesn't necessarily mean I'm happy", "It's still a challenge we have to be up for but I'm confident that his absence won't prove too costly" }, new[] { "I don't really know how to answer that question" }, new[] { "FC Groningen are a very good team and there's no way we'd disrespect them by assuming we're going to walk all over them", "Mauricio is always a major loss, regardless of opponent, and we'll be poorer without him" })); return f;
+        }
+        Bx Of(DayFacts f) => MatchGrid.Tunnelled(f, w, h, true);
+        yield return ("day-u-before", Of(Before())); { var f = Before(); f.Open = "facts"; yield return ("day-u-facts", Of(f)); } { var f = Before(); f.Open = "said"; yield return ("day-u-said", Of(f)); } { var f = Before(); f.Past.Clear(); f.Asked = 1; f.AskerSaid = ""; yield return ("day-u-first", Of(f)); }
+        { var f = Interview(); f.Asker.Ref = "tv_him"; f.You.Ref = "tv_you"; f.Past.Clear(); f.Past.Add(("How do you rate that performance?", "We were outstanding from the first minute to the last, and the lads deserve all the praise that is coming their way")); yield return ("day-u-over", Of(f)); } { var f = Before(); f.Past.Add((f.Question, f.Says[0].In[1].Text)); f.Says.Clear(); f.Question = ""; f.Done = true; yield return ("day-u-done", Of(f)); } { var f = Before(); f.Open = "more"; yield return ("day-u-more", Of(f)); }
+    }
     private static DayFacts Talk(bool over)
     {
         var f = MatchDays.Break(); var r = Facts(over); f.Report = r; f.Over = over; f.Score = r.Score; f.Stage = over ? "Full-time" : "Half-time"; if (over) return f; f.Said = ""; f.Done = false;

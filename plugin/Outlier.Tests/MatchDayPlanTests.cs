@@ -33,7 +33,7 @@ public class MatchDayPlanTests
             if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside" or "stage" or "say" or "before";       // what others lie on
             static bool Clear(Bx page) { var past = page.Kids.Single(k => k.Key == "past"); var leave = page.Kids.Single(k => k.Key == "leave"); return past.Kids.Where(k => k.Sig == "spoken").All(k => past.Y + k.Y + k.H <= leave.Y) && leave.Y + leave.H <= past.Y + past.H; }      // the way out stands in the talk's own panel, under what was said
             // the team talk's lockers, its panel, its count and the bench carry what comes and goes as tiles of their own, each wholly inside
-            bool On(Bx a, Bx b) => name.StartsWith("day-t-") && (a.Key is "talk" or "sum" || a.Key[0] is 'm' or 's' && a.Key[1..].All(char.IsDigit) && b.Pop) && b.X >= a.X && b.Y >= a.Y && b.X + b.W <= a.X + a.W && b.Y + b.H <= a.Y + a.H;
+            bool On(Bx a, Bx b) => (name.StartsWith("day-i-") && (a.Key, b.Key) is ("asker", "who") or ("asker", "mood") or ("who", "mood") || name.StartsWith("day-t-") && (a.Key is "talk" or "sum" || a.Key[0] is 'm' or 's' && a.Key[1..].All(char.IsDigit) && b.Pop)) && b.X >= a.X && b.Y >= a.Y && b.X + b.W <= a.X + a.W && b.Y + b.H <= a.Y + a.H;
             foreach (var a in page.Kids) foreach (var b in page.Kids)
                 if (!On(a, b) && !On(b, a) && a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
@@ -191,6 +191,16 @@ public class MatchDayPlanTests
     {
         var f = MatchDays.Roda(); var page = MatchGrid.Speak(f, true, 2258, 883); Assert.Contains(page.Kids, k => k.Do == "menu:facts"); Assert.DoesNotContain(page.Kids, k => k.Key == "table");
         page = Facts(f); foreach (string k in new[] { "table", "met", "last", "theirs", "shape", "them" }) Assert.Contains(page.Kids, b => b.Key == k); Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Distinct().Count()); Assert.Equal("menu:", page.Kids.Single(k => k.Key == "shade").Do);
+    }
+    // The interview in the tunnel (owner 1 Jan 2027: "Maybe there's a bit too much going on here"): the two of you, what was asked and what can be said; all the rest is a press away
+    [Fact]
+    public void TheInterviewHasTheRestAPressAway()
+    {
+        var f = MatchDays.Press(MatchDays.Roda()); Assert.NotEmpty(f.Past); string[] Keys() { var p = MatchGrid.Speak(f, false, 2258, 883); var k = p.Kids.Select(b => b.Key).ToArray(); Assert.Equal(k.Length, k.Distinct().Count()); return k; }
+        var page = MatchGrid.Speak(f, false, 2258, 883); foreach (string k in new[] { "asker", "who", "you", "question", "say", "asks" }) Assert.Contains(k, Keys()); foreach (string k in new[] { "table", "people", "others", "told", "shade" }) Assert.DoesNotContain(k, Keys());
+        int said = f.Says.Sum(s => s.Head ? s.In.Count : 1); Assert.Equal(said, All(page).Count(b => b.Do?.StartsWith("say:") == true)); Assert.Equal(new[] { "menu:facts", "menu:said" }, page.Kids.Where(b => b.Do is "menu:facts" or "menu:said").Select(b => b.Do));
+        f.Open = MatchGrid.FactsOpen; foreach (string k in new[] { "table", "people", "others", "shade", "shut" }) Assert.Contains(k, Keys()); f.Open = MatchGrid.SaidOpen; Assert.Contains("told", Keys()); page = MatchGrid.Speak(f, false, 2258, 883); Assert.Equal("menu:", page.Kids.Single(k => k.Key == "shade").Do);
+        var words = string.Join(" ", All(page.Kids.Single(k => k.Key == "told")).Select(k => k.Text)); foreach (var (q, a) in f.Past) { Assert.Contains(q, words); Assert.Contains(a, words); }
     }
     private static Bx Facts(DayFacts f, float h = 883) { f.Open = "facts"; var p = MatchGrid.Speak(f, true, 2258, h); f.Open = ""; return p; }
 

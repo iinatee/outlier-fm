@@ -869,7 +869,7 @@ internal static partial class MatchDay
         foreach (var m in menus) f.More.AddRange(menus.Count == 1 ? m.In.Where(q => q.Text != "") : m.In.Where(q => q.Text != "").Select(q => new Say { Text = $"{m.Text}: {q.Text}", Hint = q.Hint, Off = q.Off || m.Off, Path = q.Path }));
         f.More.AddRange(w.Mores.Where(s => !s.Menu && s.Text != "")); f.More.AddRange(w.Exits.Where(s => s.Text != ""));
         f.MoreName = menus.Count == 1 && f.More.Count == menus[0].In.Count(q => q.Text != "") ? menus[0].Text : name != "" ? name : f.More.Count == 1 ? f.More[0].Text : "More";
-        if (f.More.Count == 0 && f.Open != MatchGrid.FactsOpen) f.Open = "";
+        if (f.More.Count == 0 && f.Open is not (MatchGrid.FactsOpen or MatchGrid.SaidOpen)) f.Open = "";
         // what you said stays lit among what there was to say, for as long as FM offers nothing else
         if (talk && r.Chose != "" && r.Kept != null && (says.Count == 0 || says.Any(s => s.Text == r.Chose)))
             says = r.Kept.Select(k => says.FirstOrDefault(s => s.Text == k.Text) ?? new Say { Text = k.Text, Sub = k.Sub, Path = k.Path, Off = true }).ToList();

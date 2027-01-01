@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: the interview before and after a match is in the tunnel (NOT YET SEEN IN GAME)
+
+The owner, on 0.57.0: "Maybe there's a bit too much going on here - can it feel more like a tunnel interview in a similar manner to the dressing room team talk", then "Build as drawn". Plugin only, no new hook, no bundle and no style sheet. Off, together with the team talk: as before, outlier.cfg, [Views] MatchDayPages = false.
+
+- **Where it is.** A drawn tunnel in your club's colours, with the pitch and the stand at its end: daylight before the match, floodlights after it. The one who asks stands at the left and you at the right, large; name, paper and how they take it stand at their feet. The question is in a bubble over them, your last answer in one over you.
+- **What can be said** is in one panel between the two, in FM's groups, with how far along the interview is. When it is over, the whole conversation stands there with Leave Interview in the middle.
+- **Nothing is lost.** The panels that stood round it (table, form, line-ups, or the match that was played and your players) are behind Match facts, what was said before is behind Previous answers, and FM's further actions are beside them.
+- The former page, with its wall, three columns and "Previous answers" along the foot, is gone from the code.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.
