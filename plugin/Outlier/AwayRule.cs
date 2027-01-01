@@ -21,6 +21,10 @@ internal static class AwayRule
     // A window leaves at once, over the page that was under it all the time. An interview stays until the next page is no longer held back
     public static bool Goes(bool window, bool held, int frames, float since) => window || frames > 1 && (!held || since >= Next);
 
+    // Whatever holds it up, by the time of day: ours is taken off then. Longer than the wait for the next page and the slowest fade
+    public const float Limit = 2.5f;
+    public static bool Over(float since) => !(since < Limit);
+
     // The page he comes back to after a press conference or a meeting. there: all of it, and no other on its way; came: FM has made it anew for this; news: it does that after
     // this one; off: FM's panel is gone; list: the list on the left stands beside the page again
     public static bool Whole(bool there, bool came, bool news, bool off, bool list, float since)

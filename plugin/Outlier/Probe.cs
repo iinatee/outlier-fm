@@ -189,6 +189,7 @@ internal static class Probe
         if (ClubView.Moving) Run("pages", BPages, t);
         if (MatchNow.Turning) Run("matchnow", BTurns, t);
         if (MatchGround.Moving) Run("matchnow", BGround, t);
+        if (MatchDay.Moving) Run("matchday", BDay, t);      // after 0.54: until then only between two beats, and at 60 frames a second there are none: a talk that had left stayed on the screen
         if (PrefHelp.Moving) Run("prefs", BLit, t);
         if (MatchLoadFade.Moving) Run("mload", BMload, t);
         if (Glide.Moving) Run("glide", BGlide, t);
@@ -230,7 +231,6 @@ internal static class Probe
         if (CardCancel.Moving) Run("cardcancel", BCancel, t);
         if (RoleMap.Runs) Run("rolemap", BRoles, t);
         if (PitchPlaces.Moving) Run("pitchplaces", PPitchPlaces, t);
-        if (MatchDay.Moving) Run("matchday", BDay, t);
         if (StartScreen.Moving) Run("startscreen", BStart, t);
         if (Loader.Moving) Run("loader", PLoader, t);
         if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
