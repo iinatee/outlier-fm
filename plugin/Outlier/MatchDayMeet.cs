@@ -18,8 +18,10 @@ namespace Outlier;
 //    AgentChatCard (player, agent) and QuickChatDynamicCard (person), windows with the answers in a panel beside them. In all of them SpeakTo has what is said.
 //  * FM asks an agent in the window of a short talk as well (run of 0.48.0: Ask Agent About Availability, Discuss New Contract With Agent): "person" is the player then and
 //    the one who speaks his agent. Who speaks decides which of the two it is (MeetRule.With); neither, or not known: FM's window.
-//  * What an agent asks for has to be on the screen before anything can be answered: until it is in, no answer can be pressed, and if it doesn't come FM's own window is
-//    shown (Demanded). It is asked for again with everything he says.
+//  * An agent who comes with an offer (owner 1 Jan 2027, 14:03, on 0.54): "person" is the agent himself, and whom it is about is conversation.ConversationSubject, as FM's own
+//    page has it (QuickChatHeader: "[surname]'s agent"). Until then he was taken for a member of staff, and FM's window was shown.
+//  * What an agent asks for has to be on the screen before anything can be answered: until it is in, no answer can be pressed, and if FM doesn't answer its own window is
+//    shown (Demanded). It is asked for again with everything he says. Where FM says there is nothing, the page says so and the talk goes on: FM's own window says no more.
 //  * FM opens that window anew after an answer: the talk goes on in the new one (Carry).
 //  * The talk itself is looked for by its name on FM's page ("conversation", else "speakto"), for FM tells several possible ones apart by names there.
 //  * A window is hidden whole, and ours stands in the middle of the screen. Its cross is FM's own. It has a ground of its own: a view draws only what is in it.
@@ -41,7 +43,7 @@ internal static partial class MatchDay
         public readonly MeetFacts F; public MeetFacts Before; public MeetRead(MeetFacts f) { F = f; }
         public readonly List<(Named By, string Said, bool Mine)> Lines = new(); public string Owed = "";           // Owed: what was pressed, until FM has gone on from there
         public bool Quick, Sure, Taken, Good, Need; public Spoken Of; public float OfAt, WantAt; public bool Answered, Heard, Twice;   // Quick: FM's window for short talks; Sure: whose it is is known; Of: for which words of his the demands are read
-        public TypedValue Who, Agent; public bool? Plays; public bool Told; public float Looked;
+        public TypedValue Who, Agent, With, Subject; public bool Offer, Bare; public bool? Plays; public bool Told; public float Looked;
         public List<Sat> In = new(), Beside = new(); public bool ShowsMood = true, ShowsRoom; public string Mood = "";
         public List<string> High = new(), Acts = new(); public List<(string Said, string Right)> Vows = new(), Aims = new(); public string Sum = "";
     }
@@ -90,7 +92,7 @@ internal static partial class MatchDay
     {
         var m = r.Meet; if (now < m.Looked) return; m.Looked = now + 0.1f; var e = Inside(p);
         if (m.Agent == null && p.Meet == MeetKind.Agent && !m.Quick && On(e, "agent") is { } a) { m.Agent = a; Bond(r, a); }
-        if (m.Who == null && p.Meet != MeetKind.Team && On(e, p.Meet == MeetKind.Agent && !m.Quick ? "player" : "person") is { } who) { m.Who = who; About(r, who); }
+        if (m.Who == null && p.Meet != MeetKind.Team && (m.Offer ? m.Subject : On(e, p.Meet == MeetKind.Agent && !m.Quick ? "player" : "person")) is { } who) { m.Who = who; About(r, who); }
     }
     private static void Bond(Reading r, TypedValue agent)
     {
@@ -149,13 +151,13 @@ internal static partial class MatchDay
     {
         var e = Inside(p); var here = ClubAsk.PlaceIn(e) ?? r.A.At; bool found = false;
         void Speak(TypedValue to) { found = true; a.Ask(to, "InteractionIsComplete", x => w.Done = ClubAsk.Yes(x), false, here); Words(r, w, a, to, here); if (r.Meet.Quick) { const string npc = "Actions.PrimaryNpcWithActions.NPC"; a.Ask(to, npc + ".IsAgent", x => w.ByAgent = ClubAsk.Yes(x), false, here); a.Ask(to, npc, x => { if (x.Get() != null) r.Meet.Agent ??= Fm.Rewrap(x); }, false, here); } }
-        void Whole(TypedValue v) { if (found || v?.Get() == null || r.Over || r.Now != w) return; found = true; var t = Fm.Rewrap(v); Here(r, t, here); a.Ask(t, "SpeakTo", x => { if (x.Get() != null) Speak(Fm.Rewrap(x)); }, true, here); }
+        void Whole(TypedValue v) { if (found || v?.Get() == null || r.Over || r.Now != w) return; found = true; var t = Fm.Rewrap(v); Here(r, t, here); if (r.Meet.Quick) a.Ask(t, "ConversationSubject", x => { if (x.Get() != null) r.Meet.Subject = Fm.Rewrap(x); }, false, here); a.Ask(t, "SpeakTo", x => { if (x.Get() != null) Speak(Fm.Rewrap(x)); }, true, here); }
         void Alone(TypedValue v) { if (found || v?.Get() == null || r.Over || r.Now != w) return; Speak(Fm.Rewrap(v)); }
         if (p.Meet == MeetKind.Agent && !r.Meet.Quick) { if (On(e, "speakto") is { } s) { Alone(s); return; } Fm.Release(Hold); try { Hold.Add(Fm.Within(Fm.Scope(e, out _), "speakto", Alone)); } catch { } }
         else if (On(e, "conversation") is { } c) { Whole(c); return; }
         else { Fm.Release(Hold); try { Hold.Add(Fm.Within(Fm.Scope(e, out _), "conversation", Whole)); } catch { } }
         // by way of who it is with, as FM's page finds it
-        var with = p.Meet == MeetKind.Team ? r.Ours : r.Meet.Who; if (with != null) a.Ask(with, "ConversationEditSession", p.Meet == MeetKind.Agent && !r.Meet.Quick ? v => { if (!found && v.Get() != null) a.Ask(Fm.Rewrap(v), "SpeakTo", Alone, false, here); } : Whole, false, here);
+        var with = p.Meet == MeetKind.Team ? r.Ours : r.Meet.With ?? r.Meet.Who; if (with != null) a.Ask(with, "ConversationEditSession", p.Meet == MeetKind.Agent && !r.Meet.Quick ? v => { if (!found && v.Get() != null) a.Ask(Fm.Rewrap(v), "SpeakTo", Alone, false, here); } : Whole, false, here);
     }
     // Whose window it is: FM has one for short talks and for questions to an agent. False: not known yet, or left to FM
     private static bool Sure(Page p, Reading r, float now)
@@ -166,20 +168,23 @@ internal static partial class MatchDay
             case MeetRule.Who.Player: if (!MeetWanted(MeetKind.Chat)) { Leave("switched off"); return false; } m.Sure = true; return true;
             case MeetRule.Who.Agent:
                 if (!MeetWanted(MeetKind.Agent)) { Leave("an agent's, switched off"); return false; }
-                m.Sure = true; p.Meet = m.F.Kind = MeetKind.Agent; p.Framed = p.Took; m.F.Man = new MeetMan(); About(r, m.Who); if (m.Agent != null) Bond(r, m.Agent); r.A.Version++; Note("Agent: FM asks him in its window for short talks"); return true;
+                m.Sure = true; p.Meet = m.F.Kind = MeetKind.Agent; p.Framed = p.Took; m.F.Man = new MeetMan();
+                // he came himself: the player is the one FM says it is about
+                if (m.Plays == false) { m.Offer = true; m.With = m.Agent = m.Who; m.Who = null; m.Looked = 0; Sought(p, r, now); } else About(r, m.Who);
+                if (m.Agent != null) Bond(r, m.Agent); r.A.Version++; Note($"Agent: {(m.Offer ? $"he comes with an offer, {(m.Who != null ? "the player is known" : "the player is not known yet")}" : "FM asks him in its window for short talks")}"); return true;
             case MeetRule.Who.Else: Leave("with somebody else"); return false;
             default: if (late) Leave("not known whom it is with"); return false;
         }
     }
 
-    // What the agent asks for, read with everything he says. True: it is in, or there is nothing yet to be had. Not in time: FM's own window
+    // What the agent asks for, read with everything he says. True: it is in, or FM says there is nothing. No answer of FM's: its own window, but for an offer, where that has no more
     private static bool Demanded(Page p, Reading r, float now)
     {
         var m = r.Meet; if (p.Meet != MeetKind.Agent) return true;
         if (m.Of != r.Now) { m.Of = r.Now; m.OfAt = now; m.WantAt = 0; m.Answered = m.Heard = m.Twice = false; m.Need = m.Owed != "" || m.Lines.Any(l => l.Mine) || _carried is { } c && r.From - c.At < 1.5f; }
-        if (m.Who != null && now >= m.WantAt && (!m.Heard || !m.Twice && now - m.OfAt > 0.6f)) { if (m.Heard) m.Twice = true; m.WantAt = now + (m.Answered ? 0.15f : 0.4f); Wants(r); }
-        bool good = MeetRule.Told(m.Heard, m.Answered, m.Need, r.Now.Done); if (good) return true;
-        if (now - m.OfAt > (m.Answered ? QuickRule.Asked : 1.5f)) { Leave($"what the agent asks for was not {(m.Answered ? "there" : "answered")}"); return false; }
+        if (m.Who != null && now >= m.WantAt && now - m.OfAt < 5 && (!m.Heard || !m.Twice && now - m.OfAt > 0.6f)) { if (m.Heard) m.Twice = true; m.WantAt = now + (m.Answered ? 0.15f : 0.4f); Wants(r); }
+        float since = now - m.OfAt; if (MeetRule.Told(m.Heard, m.Answered, m.Need, r.Now.Done, m.Offer, m.F.Man.P.Is, since)) { if (!m.Heard && !r.Now.Done && (m.Need || !m.Answered) && !m.Bare) { m.Bare = true; Note($"{Name(p)}: {(m.Answered ? "FM says he asks for nothing" : "FM doesn't say what he asks for")}: it goes on"); } return true; }
+        if (!m.Answered && since > 1.5f) { Leave("what the agent asks for was not answered"); return false; }
         // nothing can be pressed until it is on the screen
         if (p.Shown) { if (!r.F.Turning) { r.F.Turning = true; p.Light = true; } p.TurnTill = now + 0.1f; }
         return false;
@@ -191,7 +196,7 @@ internal static partial class MatchDay
             if (m.Of != of) return; m.Answered = true; m.F.Wanted = true; var l = new List<Named>(); if (rows.Count == 0) { m.F.Wants = l; m.Heard = false; return; }
             foreach (var _ in rows) l.Add(new Named());
             // shown when every one of them has its words: none is missing without a sign of it
-            for (int i = 0; i < l.Count; i++) { var q = l[i]; a.Words(rows[i], "AgentPlayerDemandsStringDataString", s => { q.Name = q.Raw = s; if (m.Of == of && l.All(n => n.Is)) { m.F.Wants = l; m.Heard = true; } }, false); }
+            for (int i = 0; i < l.Count; i++) { var q = l[i]; a.Words(rows[i], "AgentPlayerDemandsStringDataString", s => { q.Name = q.Raw = s; if (m.Of == of && l.All(n => n.Is)) { m.F.Wants = l; if (!m.Heard && m.Good && _p is { } p) p.StandAt = Time.realtimeSinceStartup; m.Heard = true; } }, false); }
         }, false, null, 100);
     }
 

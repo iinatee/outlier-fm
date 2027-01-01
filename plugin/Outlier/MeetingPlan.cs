@@ -51,11 +51,17 @@ internal static class MeetRule
         f.Out = outs[0]; f.More.Remove(f.Out); if (f.More.Count == 0) f.Open = "";
     }
 
-    // Whose talk FM's window for short talks holds: the player's it is about, his agent's, or somebody else's (staff). Unknown: not enough has come yet
+    // Whose talk FM's window for short talks holds: the player's it is about, his agent's, or somebody else's (staff, a journalist). Unknown: not enough has come yet.
+    // An agent who comes by himself is the person it is with, so that one is no player (owner 1 Jan 2027, 14:03)
     internal enum Who { Unknown, Player, Agent, Else }
-    internal static Who With(bool? plays, bool? agent, string speaks, string him) => plays == false ? Who.Else : plays == null ? Who.Unknown : agent == true ? Who.Agent : speaks == "" || him == "" ? Who.Unknown : speaks == him ? Who.Player : agent == false ? Who.Else : Who.Unknown;
-    // Whether an agent may be answered: what he asks for is on the page (heard); before anything was said he may have asked for nothing yet (answered: FM says so); it is over
-    internal static bool Told(bool heard, bool answered, bool said, bool done) => heard || done || answered && !said;
+    internal static Who With(bool? plays, bool? agent, string speaks, string him) => plays == false ? agent switch { true => Who.Agent, false => Who.Else, _ => Who.Unknown } : plays == null ? Who.Unknown : agent == true ? Who.Agent : speaks == "" || him == "" ? Who.Unknown : speaks == him ? Who.Player : agent == false ? Who.Else : Who.Unknown;
+    // FM says an agent asks for nothing, after an answer, for this long: so it is; and where he came with an offer himself
+    internal const float Names = 0.6f, Offered = 0.3f;
+    // Whether an agent may be answered: what he asks for is on the page (heard); before anything was said he may have asked for nothing yet (answered: FM says so); it is over; or
+    // FM has said for long enough (since: seconds from his last words) that he asks for nothing. An offer names a player and seldom terms: it goes on sooner, once the player is
+    // known (named), and doesn't wait for an answer FM may not have
+    internal static bool Told(bool heard, bool answered, bool said, bool done, bool offer = false, bool named = true, float since = 0) =>
+        heard || done || since >= Names && (answered || offer) || answered && named && (!said || offer && since >= Offered);
     // FM's words for somebody who isn't angry yet: amber, not red
     private static readonly string[] Doubts = { "pessimistic", "unhappy", "concerned" };
     internal static int Tone(string said, int level) => Doubts.Contains((said ?? "").Trim().ToLowerInvariant()) ? -2 : DayRule.Tone(said, level, false);
