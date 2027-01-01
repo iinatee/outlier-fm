@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 1 Jan 2027: Lit attributes follow the training role (NOT YET SEEN IN GAME)
+
+The owner on 0.57.0: "Highlighted attributes don't update when the training role is changed". Plugin only, no new hook.
+
+- After a role (in or out of possession) or an individual focus is chosen, in the row or in the panel, the player's details are read again at once and three more times in four seconds, as FM takes a moment to have the new one. So are the traits that suit and the progress report. The same when FM changes the role by itself, as with Ask Assistant to assign all.
+- FM's tactic was never asked which attributes count out of possession: its question needs "boolean" beside it. It is sent now; whether FM then names them is not known, and our own reading stays for when it doesn't.
+- Log: "training: attributes read for", "training: the role out of possession". The code before it: 774ad63.
+
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 
 The owner, on 0.56.0: "Can this screen also be overhauled to better present the given information", then "Give me an ability overview rather than contract, and also rebuild the other screens", and "Build all as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: outlier.cfg, [Views] StaffPages = false.

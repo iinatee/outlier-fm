@@ -406,13 +406,17 @@ internal static partial class TrainingRead
             case TrainingPeople.Drop.Oop: Put("oop", man.Oop, s => man.Oop = s); break; case TrainingPeople.Drop.Intensity: Put("intensity", man.Intensity, s => man.Intensity = s); break; default: return;
         }
         if (_picks++ < 12) Out.Line($"training: chosen for {which}: {(words == "" ? "FM's drop-down says the same as before" : words)}"); _anew.Clear(); _anew.AddRange(new[] { now + 0.3f, now + 1f, now + 2.2f });
+        if (which is "role" or "oop" or "focus") { if (which == "role" && man.OffersIn) TraitRule.Suggest(man.Offers, man); Anew(man.Id, now); }
     }
+    // What hangs on a role or a focus is read again: which attributes are lit, the traits that suit, the progress FM reports for the role (0.57.0: they stayed those of the role before). A few
+    // times, as FM takes a moment to have the new one
+    private static void Anew(string id, float now) { _later.RemoveAll(x => x.Id == id); foreach (float by in new[] { 0.1f, 0.5f, 1.5f, 4f }) _later.Add((now + by, id)); foreach (string k in new[] { "detail:", "traits:", "report:" }) if (In(k + id)) Old.Add(k + id); }
     private static int _picks;
     // When a player's details are read again after such a press. FM's Actions can change what stands in the row too
     private static readonly List<(float At, string Id)> _later = new();
     internal static void Later(float now)
     {
-        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); if (In("traits:" + id)) Old.Add("traits:" + id); _watched = null;
+        if (_later.Count == 0) return; int i = _later.FindIndex(x => now >= x.At); if (i < 0 || Reading("detail:" + _later[i].Id)) return; string id = _later[i].Id; _later.RemoveAt(i); Old.Add("detail:" + id); if (In("traits:" + id)) Old.Add("traits:" + id); if (In("report:" + id)) Old.Add("report:" + id); _watched = null;
     }
     private static bool Before(string which, string s)
     {
@@ -426,7 +430,7 @@ internal static partial class TrainingRead
         foreach (var m in F.Men)
         {
             if (m.Src is not TypedValue src) continue; const string t = "PlayerTraining.";
-            void One(string of, string path, Func<string> was, Action<string> set) => a.Text(src, t + path, s => { if (s == "" || Before(m.Id + of, s)) return; bool same = s == was(); if (same && (of != "focus" || !_past.ContainsKey(m.Id + of))) return; if (!same) { set(s); Version++; } if (of == "focus") Trained(m, src); }, false);
+            void One(string of, string path, Func<string> was, Action<string> set) => a.Text(src, t + path, s => { if (s == "" || Before(m.Id + of, s)) return; bool same = s == was(); if (same && (of != "focus" || !_past.ContainsKey(m.Id + of))) return; if (!same) { set(s); Version++; if (of is "role" or "oop" && !_later.Exists(x => x.Id == m.Id) && In("detail:" + m.Id)) Anew(m.Id, Time.realtimeSinceStartup); } if (of == "focus") Trained(m, src); }, false);
             One("focus", "AdditionalFocus.IndividualTrainingType.Name", () => m.Focus, s => m.Focus = s); One("role", "TrainingPosition.NewPositionAndRole.DisplayValue", () => m.Role, s => m.Role = s); One("oop", "OOPTraining.IndividualOOPTrainingRole.Name", () => m.Oop, s => m.Oop = s); One("intensity", "TrainingIntensityOrRest.IndividualTrainingIntensityRow.DisplayValue", () => m.Intensity, s => m.Intensity = s);
         }
         void Trained(TrainMan m, TypedValue src) => a.List(src, "PlayerTraining.AdditionalFocus.IndividualTrainingType.ImportantAttributes", rows => { m.Trained.Clear(); foreach (var x in rows) Attribute(a, x, s => { if (s != "" && !m.Trained.Contains(s)) { m.Trained.Add(s); Version++; } }); }, false, most: 12);
@@ -472,12 +476,12 @@ internal static partial class TrainingRead
 
     // The one looked at on Individual Training
     private static readonly string[] Groups_ = { "Goalkeeping", "TechnicalGoalkeeping", "Technical", "Mental", "Physical", "SetPieces" };
-    private static int _lit;
+    private static int _lit, _ip;
     private static bool Detail(Part p, string id)
     {
         if (ManOf(id) is not { Src: TypedValue src }) return false; var a = p.A; a.At = At(); var all = Groups_.Select(g => new TrainAttrs { Name = g switch { "TechnicalGoalkeeping" => "Technical", "SetPieces" => "Set Pieces", _ => g } }).ToArray(); var pros = new List<string>(); var cons = new List<string>(); string words = "", glad = ""; bool keeper = false;
         // FM gives a player's attributes for a role: the one he trains for
-        bool asked = false; void Attrs(TypedValue role)
+        double number = double.NaN; bool asked = false; void Attrs(TypedValue role)
         {
             if (asked || role == null) return; asked = true; var at = At(("rolemask", role)); a.Ask(src, "PlayerTraining.ProgressReport.IsGoalkeeper", v => keeper = ClubAsk.Yes(v), false, at);
             for (int i = 0; i < Groups_.Length; i++)
@@ -496,7 +500,7 @@ internal static partial class TrainingRead
         // neither brings a thing, our own reading (OopRule) is lit, and the key above the list says so
         TypedValue own = null, tactic = null; string ownName = ""; var lit = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); string litBy = "";
         a.Ask(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole", v => { if (v.Get() != null) own = Fm.Rewrap(v) ?? TypedValue.CreateCopyFrom(v); }, false); a.Text(src, "PlayerTraining.OOPTraining.IndividualOOPTrainingRole.Name", s => ownName = s, false);
-        a.Ask(Team, "Tactic", v => { if (v.Get() != null) tactic ??= Fm.Rewrap(v); }, false);
+        a.Ask(Team, "Tactic", v => { if (v.Get() != null) tactic ??= Fm.Rewrap(v); }, false, At(("boolean", TypedValue.Create(true))));      // (never sent without "boolean")
         p.More = () =>
         {
             long number = OopRule.Number(ownName); if (tactic == null || ownName == "" || number == 0 && own == null) return false;
@@ -508,7 +512,7 @@ internal static partial class TrainingRead
             }
             if (number != 0) Count(TypedValue.Create(number), "its number"); Count(own, "the role itself"); return true;
         };
-        a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() != null) Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
+        a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() == null) return; number = ClubAsk.Number(v); Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
         var traits = new List<string>(); string trait = ""; double no = double.NaN; bool foot = false, can = true; const string pt = "PlayerTraining.";
         a.Text(src, pt + "Traits.TraitInDevelopment.Text", s => trait = s, false); a.Num(src, pt + "Traits.TraitInDevelopment.PropertyValue", n => no = n, false); a.Ask(src, pt + "IsTrainingWeakerFoot", v => foot = ClubAsk.Yes(v), false); a.Ask(src, pt + "CanTrainWeakerFoot", v => can = ClubAsk.Yes(v), false);
@@ -517,8 +521,10 @@ internal static partial class TrainingRead
         {
             if (ManOf(id) is not { } m) return; bool gk = keeper || m.Position.StartsWith("GK"); m.Happiness = glad; m.Pros = pros; m.Cons = cons; m.Trait = Taught(id, no < 0 ? "" : trait); m.Traits = traits; m.Foot = foot; m.FootCan = can;
             var use = all.Where((g, i) => g.All.Any(x => x.Name != "") && (gk ? Groups_[i] is not ("Technical" or "SetPieces") : Groups_[i] is not ("Goalkeeping" or "TechnicalGoalkeeping"))).Select(g => new TrainAttrs { Name = g.Name, All = g.All.Where(x => x.Name != "").ToList() }).ToList();
-            bool fms = use.SelectMany(g => g.All).Count(x => lit.ContainsKey(x.Name)) >= 3; var marks = fms ? lit : OopRule.Marks(ownName); foreach (var x in use.SelectMany(g => g.All)) x.Oop = marks.GetValueOrDefault(x.Name); m.OopOurs = !fms && marks.Count > 0;
-            if (ownName != "" && _lit++ < 6) Out.Line($"training: the role out of possession '{ownName}', FM's number {OopRule.Number(ownName)}: {(fms ? $"FM names {lit.Count} attributes, asked with {litBy}: {string.Join(", ", lit.Select(q => q.Key + " " + q.Value))}" : $"FM names {lit.Count} attributes{(tactic == null ? " (no tactic)" : "")}, {marks.Count} lit by our own reading")}");
+            // (in the first moments after a choice FM still has the role from before)
+            string oop = ownName != "" && Before(id + "oop", ownName) ? m.Oop : ownName; if (_picks > 0 && _ip++ < 12) Out.Line($"training: attributes read for '{m.Role}', FM's number {number}: {use.SelectMany(g => g.All).Count(x => x.Mark is 2 or 5)} key, {use.SelectMany(g => g.All).Count(x => x.Mark is 1 or 4)} preferable");
+            bool fms = oop == ownName && use.SelectMany(g => g.All).Count(x => lit.ContainsKey(x.Name)) >= 3; var marks = fms ? lit : OopRule.Marks(oop); foreach (var x in use.SelectMany(g => g.All)) x.Oop = marks.GetValueOrDefault(x.Name); m.OopOurs = !fms && marks.Count > 0;
+            if (oop is not ("" or "None") && _lit++ < 12) Out.Line($"training: the role out of possession '{oop}', FM's number {OopRule.Number(oop)}: {(fms ? $"FM names {lit.Count} attributes, asked with {litBy}: {string.Join(", ", lit.Select(q => q.Key + " " + q.Value))}" : $"FM names {lit.Count} attributes{(tactic == null ? " (no tactic)" : "")}, {marks.Count} lit by our own reading")}");
             m.Attrs = use.OrderBy(g => g.Name switch { "Goalkeeping" => 0, "Technical" => gk ? 3 : 0, "Mental" => 1, "Physical" => 2, _ => 4 }).ToList(); m.DetailIn = use.Count > 0 || p.A.AllIn; m.Tells = words; if (m.OffersIn) TraitRule.Suggest(m.Offers, m);
         };
         return true;
