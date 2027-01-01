@@ -25,6 +25,10 @@
     <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
     <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
     <Compile Include="../Outlier/GroupRule.cs" Link="Plugin/GroupRule.cs" />
+    <Compile Include="../Outlier/LastMatchMenPlan.cs" Link="Plugin/LastMatchMenPlan.cs" />
+    <Compile Include="../Outlier/SquadAreaPlan.cs" Link="Plugin/SquadAreaPlan.cs" />
+    <Compile Include="../../tools/club-preview/MatchMen.cs" Link="Preview/MatchMen.cs" />
+    <Compile Include="../../tools/club-preview/SquadAreas.cs" Link="Preview/SquadAreas.cs" />
     <Compile Include="../Outlier/HiddenRule.cs;../Outlier/PlayerMemory.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
     <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />

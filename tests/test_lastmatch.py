@@ -63,3 +63,12 @@ def test_the_condition_column_has_room_for_its_heading():
     try: L.condition(ctx)
     except L.Unexpected: return
     raise AssertionError('another width than FM\'s was taken')
+
+
+def test_the_players_tab_is_named_for_the_plugins_page():
+    """the owner, 1 Jan 2027: FM's table of the players is a "Wildly unhelpful screen"; LastMatchMen.cs puts a page in its tab"""
+    read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
+    assert "name='olr-lm-men'" in read('builder', 'lastmatch.py') and 'Prefix + "men"' in read('plugin', 'Outlier', 'LastMatch.cs')
+    men = read('plugin', 'Outlier', 'LastMatchMen.cs')
+    assert 'Settings.On("LastMatchPlayers")' in men and 'new("LastMatchPlayers"' in read('plugin', 'Outlier', 'Settings.cs')
+    assert 'LastMatchMen.Tick' in read('plugin', 'Outlier', 'Probe.cs') and 'LastMatchMen.NewSave' in read('plugin', 'Outlier', 'SaveLoad.cs')

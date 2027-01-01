@@ -304,7 +304,7 @@ internal static class KeyFindings
             }
             if (!on) return;
             if (_steps != null) RunSteps();
-            TickPin();
+            TickPin(); _area?.Tick();
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
             if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
@@ -405,7 +405,7 @@ internal static class KeyFindings
         _grid = _root = _content = _switch = _host = _head = _sv = _next2 = null;
         _headOf = null; _headIn = IntPtr.Zero;
         _rulerName = _rulerStat = null;
-        _pin = _pinNext = null;
+        _pin = _pinNext = null; AreaGone();
         _steps = null;
         _sig = null;
     }
@@ -1331,7 +1331,35 @@ internal static class KeyFindings
         lensNote.style.flexGrow = 1;
         lensNote.style.marginLeft = 16;
         lensNote.style.unityTextAlign = TextAnchor.MiddleRight;
-        LensChips(top, Keep);
+        var chips = LensChips(top, Keep);
+
+        // by area or by key figures (the owner, 1 Jan 2027: "Build both as drawn"). Both are made, so that the switch shows the other at once; without the league there is only one
+        var keys = new VisualElement();
+        bool both = League.Ready && contentW > 0f;
+        if (both)
+        {
+            var note = Lbl(top, $"Each number: the share of the league's players in the same part of the team that the player beats \u00b7 {League.MinMinutes}+ minutes \u00b7 all competitions", 12, Muted);
+            Clip(note); note.style.flexGrow = 1; note.style.marginLeft = 16; note.style.unityTextAlign = TextAnchor.MiddleRight;
+            var sets = new[] { Row(top), Row(top) };
+            for (int i = 0; i < 2; i++)
+            {
+                bool now = i == 0; sets[i].style.flexShrink = 0; sets[i].style.marginLeft = 16;
+                ChipButton(sets[i], "By area", now, () => ByArea(true), Keep); ChipButton(sets[i], "Key figures", !now, () => ByArea(false), Keep);
+            }
+            float w = contentW - 2f * SectionPad; PinnedHead at = null;
+            var area = new SquadArea(w, () => at == null || _sv == null ? 0f : _sv.worldBound.y - at.Table.worldBound.y);
+            panel.Add(area.Root); at = new PinnedHead { Table = area.Root, Bar = area.Bar };
+            area.Bar.style.position = Position.Absolute; area.Bar.style.backgroundColor = Ground; area.Bar.style.display = DisplayStyle.None;
+            _areaNext?.End(); _areaNext = area; _areaPinNext = at;
+            _areaShowNext = on =>
+            {
+                static void Set(VisualElement e, bool up) => e.style.display = up ? DisplayStyle.Flex : DisplayStyle.None;
+                Set(lensNote, !on); Set(chips, !on); Set(keys, !on); Set(note, on); Set(area.Root, on); Set(sets[0], on); Set(sets[1], !on);
+            };
+            _areaShowNext(_byArea);
+            foreach (var _ in area.Steps(Squad.Players.ToArray())) yield return true;
+        }
+        panel.Add(keys);
 
         // the table's inside: the content less the section's padding; the player column: its 12 + 12 padding, the
         // picture, the hover icon and the longest name
@@ -1354,7 +1382,7 @@ internal static class KeyFindings
         // outline, no column rules, no filled bands; the column heads and the group's measure names stay in view while its
         // rows scroll (Pin below).
         var t = new VisualElement();
-        panel.Add(t);
+        keys.Add(t);
         var pin = new PinnedHead { Table = t, Bar = new VisualElement { name = "olr-squad-pinned" } };
         SquadHead(t, set);
         // the same heads again over the scroll view, shown while the table's own are scrolled past
@@ -1493,9 +1521,9 @@ internal static class KeyFindings
         }
         Rules(t, set);
         Rules(pin.Bar, set);
-        var note = Lbl(panel, $"Grey: under {League.MinMinutes} minutes, not rated.", 12, Muted);
-        note.style.marginTop = 8;
-        note.style.whiteSpace = WhiteSpace.Normal;
+        var grey = Lbl(keys, $"Grey: under {League.MinMinutes} minutes, not rated.", 12, Muted);
+        grey.style.marginTop = 8;
+        grey.style.whiteSpace = WhiteSpace.Normal;
         _pinNext = pin;
     }
 
@@ -1570,11 +1598,26 @@ internal static class KeyFindings
     // The build is complete: its heads take over from the last build's.
     private static void SwapPin()
     {
-        _pin?.Bar.RemoveFromHierarchy();
-        _pin = _pinNext;
-        _pinNext = null;
-        if (_pin != null) _root.Add(_pin.Bar);
+        _pin?.Bar.RemoveFromHierarchy(); _keysPin?.Bar.RemoveFromHierarchy(); _area?.End();
+        _keysPin = _pinNext; _area = _areaNext; _areaPin = _areaPinNext; _areaShow = _areaShowNext;
+        _pinNext = _areaPinNext = null; _areaNext = null; _areaShowNext = null;
+        if (_keysPin != null) _root.Add(_keysPin.Bar);
+        if (_areaPin != null) _root.Add(_areaPin.Bar);
+        _areaShow?.Invoke(_byArea);      // the switch may have been pressed while this was made
+        _pin = _areaPin != null && _byArea ? _areaPin : _keysPin;
     }
+
+    // The squad by area (SquadArea) or by key figures: which one is up, for as long as FM runs
+    private static bool _byArea = true;
+    private static PinnedHead _keysPin, _areaPin, _areaPinNext; private static SquadArea _area, _areaNext; private static Action<bool> _areaShow, _areaShowNext;
+    private static void ByArea(bool on)
+    {
+        if (on == _byArea) return;
+        _byArea = on; _areaShow?.Invoke(on);
+        if (_pin != null) { _pin.Bar.style.display = DisplayStyle.None; _pin.On = false; _pin.At = float.NaN; }
+        _pin = _areaPin != null && on ? _areaPin : _keysPin;
+    }
+    private static void AreaGone() { _area?.End(); _areaNext?.End(); _area = _areaNext = null; _keysPin = _areaPin = _areaPinNext = null; _areaShow = _areaShowNext = null; }
 
     // Each frame Key Findings shows: three rectangles read; nothing is set unless the table moved.
     private static void TickPin()
