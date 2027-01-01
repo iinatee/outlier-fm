@@ -311,7 +311,7 @@ internal sealed class ClubView
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic).Append('/').Append(b.Shirt.Dye?[2] ?? 0);
         if (b.Sig != null && (b.Live == null || b.Draw == null)) s.Append('g').Append(b.Sig);
         if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
-        if (b.Do != null) s.Append('d').Append(b.Do);
+        if (b.Do != null) s.Append('d').Append(b.Do); if (b.Alt != null) s.Append('R').Append(b.Alt);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
         if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Own).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
         if (b.Pick != null) s.Append('P').Append(b.Pick);
@@ -387,6 +387,7 @@ internal sealed class ClubView
         }
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
+        if (b.Alt != null && tile) Right(t, e, b);
         if (b.Stars.Known) { var stars = DealView.Stars(e, b.Stars); if (_small != 1) Sized(stars, _small); }      // FM's pictures have a size of their own
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small, t.Key); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
@@ -422,6 +423,29 @@ internal sealed class ClubView
             }
         }
         foreach (var k in b.Kids) t.Left.Enqueue((home, k));
+    }
+
+    // The right mouse button on a tile (Bx.Alt). Taken on its way down, before anything in the tile hears of it, and its release with it: FM's buttons act on the release of any button, so
+    // a right click on Praise would have praised
+    private void Right(Tile t, VisualElement e, Bx b)
+    {
+        string act = b.Alt; var at = b.AltAt; float x = b.X, y = b.Y; bool mine = false; e.pickingMode = PickingMode.Position;
+        void Hear<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
+        {
+            Action<T> safe = q => { try { if (!t.Gone) what(q); } catch (Exception fault) { if (_notes++ < 6) Out.Line($"{_part}: right click: {Hover.FirstLine(fault.Message)}"); } };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); t.Keep.Add(safe); t.Keep.Add(d); e.RegisterCallback(d, TrickleDown.TrickleDown);
+        }
+        Hear<PointerDownEvent>(q =>
+        {
+            if (q.button != 1) return; var o = e.worldBound; float k = _small > 0 ? _small : 1, px = (q.position.x - o.x) / k, py = (q.position.y - o.y) / k; mine = at == null || at(px, py); if (!mine) return;
+            q.StopPropagation(); _do($"{act}:{Math.Round(x / k + px).ToString(Sheet.Inv)}:{Math.Round(y / k + py).ToString(Sheet.Inv)}");
+        });
+        // A release is stopped wherever a right click is the page's own, though the press wasn't heard here: it may have been on a tile that was made anew since, or beside this one
+        Hear<PointerUpEvent>(q =>
+        {
+            if (q.button == 0) return; var o = e.worldBound; float k = _small > 0 ? _small : 1; bool stop = mine || at == null || at((q.position.x - o.x) / k, (q.position.y - o.y) / k);
+            mine = false; if (stop) q.StopPropagation();
+        });
     }
 
     // A pizza and what stands for its slices round it and beside it light up together (Glow). By name, so that a table in a tile of its own is

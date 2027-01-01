@@ -163,6 +163,33 @@ public class ContinuePlanTests
         f.Coming(); Assert.Equal("Club 4", f.Next.Opp.Name); Assert.Equal("LLLLL", f.NextForm);
     }
 
+    // 0.53, two weeks' holiday: the foot stood on one story and one message from the first day to the last
+    [Theory]
+    [InlineData("4h ago", 4)] [InlineData("9d ago", 216)] [InlineData("2w ago", 336)] [InlineData("23 days ago", 552)] [InlineData("5 mins ago", 5 / 60.0)] [InlineData("3 months ago", 2190)] [InlineData("Just now", 0)] [InlineData("", double.NaN)] [InlineData("once", double.NaN)]
+    public void An_age_in_hours(string s, double hours) => Assert.Equal(hours, ContinueFacts.Hours(s), 6);
+
+    [Fact]
+    public void FMs_top_story_gives_way_once_it_is_old_and_something_newer_is_there()
+    {
+        static CompStory S(string t, string age) => new() { Title = t, Age = age };
+        static string First(params CompStory[] l) => string.Join(",", ContinueFacts.Fresh(l).Select(s => s.Title));
+        Assert.Equal("top,new,own", First(S("top", "1d ago"), S("new", "2h ago"), S("own", "3h ago")));       // a day like any other: as FM has it
+        Assert.Equal("new,own,top", First(S("top", "9d ago"), S("", "1h ago"), S("new", "2h ago"), S("own", "3d ago"), S("new", "2h ago")));
+        Assert.Equal("top,old", First(S("top", "9d ago"), S("old", "2w ago")));
+        Assert.Equal("a,b", First(S("a", ""), S("b", "")));
+    }
+
+    [Fact]
+    public void The_newest_messages_show_whichever_end_of_FMs_list_they_stand_at()
+    {
+        static ContinueNote N(string t, string age) => new() { Title = t, Age = age };
+        static string Two(params ContinueNote[] l) => string.Join(",", ContinueFacts.Newest(l).Select(n => n.Title));
+        Assert.Equal("d,c", Two(N("a", "2w ago"), N("b", "9d ago"), N("c", "1d ago"), N("d", "2h ago")));
+        Assert.Equal("a,b", Two(N("a", "2h ago"), N("b", "1d ago"), N("c", "9d ago"), N("d", "2w ago")));
+        Assert.Equal("a,b", Two(N("a", "2h ago"), N("", ""), N("b", "2h ago")));
+        Assert.Equal("a", Two(N("a", ""))); Assert.Equal("", Two());
+    }
+
     // The owner 29 Dec 2026: "Can this show the training schedule a bit cleaner?"
     [Theory, InlineData(Look_.Full), InlineData(Look_.Strip)]
     public void A_days_three_sessions_stand_in_order_in_their_kinds_colours_and_rest_is_words(int look)

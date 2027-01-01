@@ -249,6 +249,25 @@ public class TrainingTests
         try { Directory.CreateDirectory(Path.Combine(at, "in")); File.WriteAllText(Path.Combine(at, "a.fmf"), ""); File.WriteAllText(Path.Combine(at, "b.txt"), ""); File.WriteAllText(Path.Combine(at, "in", "c.fmf"), ""); Assert.Equal(1, TrainingFiles.Count(at)); } finally { Directory.Delete(at, true); }
     }
 
+    // The owner, 29 Dec 2026 19:04: "Can we add nationality flags here too, next to the player's name"; and his picture had positions in three sizes
+    [Theory]
+    [InlineData(2061, 889)] [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void Every_row_has_a_flag_and_its_position_whole_in_one_size(float w, float h)
+    {
+        var f = Trainings.Facts(); f.Men[3].Position = "D (RLC), WB (RL), M (RLC)"; f.Men[4].Position = "D/WB/M/AM (RL)"; f.Men[5].Nation = new Named();
+        foreach (var page in new[] { TrainingPeople.Individual(f, new TrainLook(), w, h), TrainingPeople.Development(f, new TrainLook(), w, h) })
+        {
+            var list = All(page).First(b => b.Rows == f.Men.Count); var at = new HashSet<float>();
+            for (int i = 0; i < list.Rows; i++)
+            {
+                var all = All(list.Row(i)).ToList(); var m = TrainingPeople.Men(f, new TrainLook())[i]; var parts = m.Position.Split(", ");
+                Assert.Equal(m.Nation.Is ? 1 : 0, all.Count(b => b.Badge == m.Nation)); at.Add(all.Single(b => b.Link == m.P).X);
+                var said = all.Where(b => b.Text != null && parts.Any(p => b.Text.Contains(p))).ToList(); Assert.InRange(said.Count, 1, 2); Assert.All(said, b => Assert.Equal(13, b.Size)); Assert.Equal(m.Position, string.Join(" ", said.Select(b => b.Text)));
+            }
+            Assert.Single(at);      // the names stay in one line, with or without a flag
+        }
+    }
+
     // At the first opening after a load only the next match was in the calendar: the other side comes after all the rest, and nobody waited for it
     [Fact]
     public void A_match_without_its_other_side_is_waited_for()

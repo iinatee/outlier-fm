@@ -34,7 +34,7 @@ internal static partial class MatchNow
         }
     }
     // One of a side's pitches opened: it grows out of the small one and goes back into it. On: what of it can be seen, 0 to 1, by itself
-    private sealed class Spread : Layer { public string What = ""; public float On; public bool Ready; }
+    private sealed class Spread : Layer { public string What = ""; public float On; public bool Ready, Sized; }
     private sealed class GridHost
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided, Growing;      // Again: something was chosen: the whole page looks at itself again; Growing: the live match is on its way between small and large
@@ -80,7 +80,7 @@ internal static partial class MatchNow
             var l = g.Wide[i]; bool home = i == 0; string want = f.Grid.Wide[i]; if (!here) { l.Show(false); l.On = 0; l.What = ""; l.Ready = false; continue; } if (want == "" && l.What == "") continue;
             if (l.Host == null) { Made(p, l, home ? "olr-match-wide-h" : "olr-match-wide-a", what => { if (_p == p && _m != null) Clicked(p, what); }, p.Card?.Host); var c = l.Host.style; c.borderTopLeftRadius = c.borderTopRightRadius = c.borderBottomLeftRadius = c.borderBottomRightRadius = 6; }
             if (want != "" && want != l.What) { l.What = want; l.New = true; l.At = 0; } var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
-            if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; }
+            if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; l.Sized = false; }
             if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
             bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } l.Ready = false; continue; }
             l.Ready = true;
@@ -94,7 +94,7 @@ internal static partial class MatchNow
         for (int i = 0; i < 2; i++)
         {
             var l = g.Wide[i]; if (!l.Ready || l.Host == null) continue; bool home = i == 0; string want = f.Grid.Wide[i]; if (l.What == "") continue; var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
-            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? step : -step), 0, 1); if (l.Seen && l.On == was) continue;
+            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? step : -step), 0, 1); if (l.Seen && l.On == was && l.Sized) continue; l.Sized = true;      // the bar made low or high gives it another height while it stands open
             if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; l.Ready = false; continue; }
             var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = MatchGrid.Eased(l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
             var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 2.5f); l.Show(true);

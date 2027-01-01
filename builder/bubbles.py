@@ -20,6 +20,10 @@ intensity, recommended intensity) share the risk bubble's look and keep FM's siz
 from engine import BOOL_T, GAMEWORLD, GLOBAL, Tree, patch
 
 RATING, RISK = 'olr-avr', 'olr-risk'
+# on FM's setter of a training rating: the plugin gives those a scale of their own (RatingInk.cs, owner 29 Dec 2026)
+TRAINED = 'olr-training-rating'
+TRAININGS = ('PlayerTrainingRatingCell', 'PlayerTrainingRatingRow', 'YouthSetupTrainingRatingRow', 'TrainingOverviewTile_2x2', 'TrainingOverviewTile_4x2',
+             'TrainingOverviewTile_4x4', 'TrainingOverviewTile_8x4')
 FM_RATING = 'data_display-average_rating-default-default-rating-'      # FM's classes: null, less-than-6, 6, 7, 8, 9
 FM_WORD = 'data_display-cell-standard-small-active-type-standard'
 AVERAGE, TRAINING, INJURY = (b'811fb08fa30b5a94d9649e9000dbb878', b'7b4b2c7b31a7a4d4298f7d11fe0f9822',      # the tables FM
@@ -111,6 +115,9 @@ def _one_size(ctx, bundle):
             # the award lists keep 8 units either side of the digits as well, which left them 16 of the bubble's 50
             for k in _under(t, rid):
                 if TEXT_MARGIN in _classes(t, k): _classes(t, k).remove(TEXT_MARGIN)
+        if name in TRAININGS:
+            for table in (AVERAGE, TRAINING):
+                for _, setter in _setters(t, table): t.add_class(setter, TRAINED)
         t.save(); n += count
     return f'{n} bubbles' if n else None
 

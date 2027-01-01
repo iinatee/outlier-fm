@@ -40,6 +40,9 @@ internal sealed class Bx
     public Action<IPen> Draw;
     public string Sig;                         // what the drawing depends on and no other field of the tile says (ClubView makes only changed tiles again)
     public string Do;                          // what a click does (the page's Clicked)
+    // What the right mouse button does: Do's words with the place in the page after them ("cols:open:812:64"). AltAt: only where it says so, in the tile's own units; elsewhere the press goes on
+    // to what lies there, so that FM's own menu on a player's name stays. Only on a tile
+    public string Alt; public Func<float, float, bool> AltAt;
     public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
@@ -223,12 +226,12 @@ internal static class Sheet
     }
 
     // picture, hover icon, name: what every row of a player begins with. Returns where the name ends.
-    internal static void Player(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt)
+    internal static void Player(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt, float lead = 0)      // lead: room kept before the name
     {
         if (p == null || !p.Is) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
-        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, Fitted(p.Name, w - FaceIcon - 5, size, bold, true), size, ink, bold, -1, p);
+        T(row, x + FaceIcon + 5 + lead, mid - size * 0.7f, w - FaceIcon - 5 - lead, Fitted(p.Name, w - FaceIcon - 5 - lead, size, bold, true), size, ink, bold, -1, p);
     }
     // A player's name as it fits: whole, else with an initial, never cut in the middle (owner 13 Dec, 23 Dec 00:32)
     // linked: drawn as FM's link (Drawn)

@@ -55,6 +55,7 @@ internal static class TrainingRead
     internal static void Again(string key) { Hush(key); if (Open.Remove(key, out var p)) p.A.End(); Old.Add(key); }
 
     private static ClubAsk.Place At(params (string Name, TypedValue Value)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, more.Append(("judge", Judge)).Append(("numberofplayers", TypedValue.Create(3))).ToArray());
+    internal static ClubAsk.Place Place() => At();
     private static TypedValue Judge => TrainingPeople.ClubJudge as TypedValue;
     private static TypedValue Human => ClubOurs.Human;
     private static TypedValue Team => ClubOurs.Team;
@@ -352,7 +353,7 @@ internal static class TrainingRead
             var men = all.Where(m => m.P.Is).ToList();
             foreach (var m in men)
             {
-                m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue;
+                m.Id = Id(m); if (F.Men.Find(q => q.Id == m.Id) is not { } was || ReferenceEquals(was, m)) continue; if (!m.Nation.Is && was.Nation.Is) m.Nation = was.Nation;
                 if (!m.ReportIn && was.ReportIn) { m.Changes = was.Changes; m.Line = was.Line; m.Summary = was.Summary; m.Report = was.Report; m.ReportIn = true; }
                 if (!m.DetailIn && was.DetailIn) { m.Attrs = was.Attrs; m.Pros = was.Pros; m.Cons = was.Cons; m.Words = was.Words; m.Happiness = was.Happiness; m.Tells = was.Tells; m.Trait = was.Trait; m.Traits = was.Traits; m.Foot = was.Foot; m.FootCan = was.FootCan; m.DetailIn = true; }
             }
@@ -362,7 +363,7 @@ internal static class TrainingRead
 
     private static void Man(ClubAsk a, TypedValue r, TrainMan m)
     {
-        a.Named(r, "", m.P); a.Text(r, "FullContract.AgreedPlayingTime.DisplayValue", s => m.Status = s, false); a.Text(r, "PositionCombinedString", s => m.Position = s); a.Num(r, "Age", n => m.Age = n); a.Num(r, "Condition", n => m.Condition = n < 0 ? double.NaN : Hundred(n), false);          // under nought: injured, FM gives none
+        a.Named(r, "", m.P); a.Named(r, "Nation", m.Nation, 3, false); a.Text(r, "FullContract.AgreedPlayingTime.DisplayValue", s => m.Status = s, false); a.Text(r, "PositionCombinedString", s => m.Position = s); a.Num(r, "Age", n => m.Age = n); a.Num(r, "Condition", n => m.Condition = n < 0 ? double.NaN : Hundred(n), false);          // under nought: injured, FM gives none
         a.Num(r, "InjuryRiskLevel", n => m.Injury = TrainingRule.Risk(n), false); Stars(a, r, m); const string t = "PlayerTraining.";
         a.Ask(r, "PlayerTraining", v => m.Training = Fm.Rewrap(v)); a.Num(r, t + "TrainingRating", n => m.Rating = Mark(n)); a.Text(r, t + "Workload.DisplayValue", s => m.Words = s, false); a.Text(r, t + "Workload", s => { if (m.Words == "" && !double.TryParse(s, out _)) m.Words = s; }, false);
         a.Text(r, t + "AdditionalFocus.IndividualTrainingType.Name", s => { m.Focus = s; m.FocusIn = true; }); a.Text(r, t + "TrainingPosition.NewPositionAndRole.DisplayValue", s => m.Role = s); a.Text(r, t + "OOPTraining.IndividualOOPTrainingRole.Name", s => m.Oop = s, false);

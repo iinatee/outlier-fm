@@ -31,7 +31,7 @@ internal static class RatingInk
         public VisualElement Box;                 // the pill, the bar's setter, or the attribute's setter
         public readonly List<VisualElement> Bars = new(1);
         public TextElement Te;                    // the figure's own text (none for a bar)
-        public bool Leave, Placed;                // Leave: training's, or not one of ours. Placed: decided where it stands
+        public bool Leave, Placed, Training;      // Leave: not one of ours. Placed: decided where it stands. Training: a training rating, with a scale of its own
         public bool Set, InMatch, Own;            // Set: something of ours may be on it. Own: the figure is FM's binding's, not the text's
         public float Figure = float.NaN;
         public uint? Rgb;                         // our colour on it (null: FM's)
@@ -46,10 +46,11 @@ internal static class RatingInk
     private const int Most = 4000;
     private const float Keep = 60f;                      // FM takes a hidden page off the panel and puts it back
     private const double CheckMs = 0.15;
+    internal const string TrainingClass = "olr-training-rating";
     private const float Fill = 0.4f, Rim = 0.85f;        // FM's fill for the pill, and its edge in the full colour
 
     private static bool _on;
-    private static int _errors, _seen, _read, _odd, _put, _left, _right, _wrong, _tellAt = 100, _sweep, _notes, _kinds;
+    private static int _errors, _seen, _read, _odd, _put, _trained, _right, _wrong, _tellAt = 100, _sweep, _notes, _kinds;
     private static long _calls, _ticks;
     private static readonly int[] NotRead = new int[4];  // by kind
     private static VisualElement _opened;
@@ -111,6 +112,8 @@ internal static class RatingInk
         if (!k.Placed) { Place(k); if (k.Leave) return; }
         k.Own = true;
         if (InkRule.Empty(kind, cls)) k.Figure = float.NaN;
+        // FM chooses a training rating's class by a number that need not be the rating (TrainingRatingColourIndex): the text is what is read
+        else if (k.Training) { k.Own = false; float was = k.Figure; k.Figure = k.Te == null ? float.NaN : Text(k); if (float.IsNaN(k.Figure)) k.Figure = was; if (k.Te != null) Wait(k); }
         else
         {
             float f = Read(core, kind) is { } v ? InkRule.Figure(kind, v) : float.NaN;
@@ -140,7 +143,13 @@ internal static class RatingInk
         switch (k.Kind)
         {
             case InkRule.Kind.Pill:
-                // #Expect > #ValidRating > #Background > #text. Training's pills have the same classes and other elements.
+                // training's: named by a class of ours on FM's setter (bubbles.py), which colours itself or its first child
+                if (e.ClassListContains(TrainingClass))
+                {
+                    k.Training = k.Placed = true; var on = k.Core.m_visualElementContent; if (child && on != null && on.Count > 0 && on[0] != null) k.Box = on[0];
+                    k.Te = e.Q("text", (string)null)?.TryCast<TextElement>(); k.Leave = k.Te == null; if (!k.Leave && _trained++ == 0) Out.Line("ratingink: training ratings of FM's own have their scale"); break;
+                }
+                // #Expect > #ValidRating > #Background > #text
                 if (e.name != "Background" || e.hierarchy.parent?.name != "ValidRating") { k.Leave = true; return; }
                 k.Te = e.Q("text", (string)null)?.TryCast<TextElement>();
                 break;
@@ -164,9 +173,8 @@ internal static class RatingInk
     {
         if (k.Box.panel == null) return;
         k.Placed = true;
-        k.Leave = CellColour.Training(k.Box.hierarchy.parent, out string where, out _);
-        if (k.Leave) _left++;
-        if (where != null && _notes++ < 10) Out.Line($"ratingink: a rating {(k.Leave ? "of training's, left to FM" : "coloured")}, in {where}");
+        k.Training = CellColour.Training(k.Box.hierarchy.parent, out string where, out _); if (k.Training) k.Own = false;
+        if (where != null && _notes++ < 10) Out.Line($"ratingink: a rating {(k.Training ? "of training's, with its own scale" : "coloured")}, in {where}");
     }
 
     // ---- the figure ------------------------------------------------------------------------------------------------
@@ -220,7 +228,7 @@ internal static class RatingInk
 
     private static void Paint(Ink k)
     {
-        uint? rgb = InkRule.Rgb(k.Kind, k.Figure);
+        uint? rgb = InkRule.Rgb(k.Kind, k.Figure, k.Training);
         if (rgb == null) { Plain(k); return; }
         if (rgb == k.Rgb) return;
         var col = Hex(rgb.Value);
@@ -309,7 +317,7 @@ internal static class RatingInk
         bool last = ++k.Try >= Looks.Length;
         float shown = Text(k);
         if (float.IsNaN(shown)) return last || Later(k, frame, Looks[k.Try]);
-        if (InkRule.Rgb(k.Kind, shown) == k.Rgb) { if (k.Own) { _right++; return true; } }
+        if (InkRule.Rgb(k.Kind, shown, k.Training) == k.Rgb) { if (k.Own) { _right++; return true; } }
         else if (k.Own && !last) { }                                    // the last player's text may still stand beside a new figure
         else
         {
@@ -349,7 +357,7 @@ internal static class RatingInk
                 if (k.Leave || k.Te == null || k.Look >= 0 || MatchMode.Live) continue;
                 if (!k.Placed) { Wait(k); continue; }
                 float shown = Text(k);
-                if (!float.IsNaN(shown) && InkRule.Rgb(k.Kind, shown) != k.Rgb)
+                if (!float.IsNaN(shown) && InkRule.Rgb(k.Kind, shown, k.Training) != k.Rgb)
                 {
                     if (k.InMatch) { k.InMatch = false; if (k.Placed) { k.Figure = shown; Paint(k); } } else Wait(k);
                 }
@@ -418,5 +426,5 @@ internal static class RatingInk
     }
 
     private static void Tell() =>
-        Out.Line($"ratingink: {_seen} figures from FM, {_read} read and coloured in the same call ({_put} changes of colour), {NotRead[1]} ratings, {NotRead[2]} bars, {NotRead[3]} attributes not read; {_right} agree with their text, {_wrong} put right; {All.Count} followed, {_left} left to FM; {_ticks * 1000.0 / Stopwatch.Frequency:0.0} ms in all, of {_calls} classes FM set");
+        Out.Line($"ratingink: {_seen} figures from FM, {_read} read and coloured in the same call ({_put} changes of colour), {NotRead[1]} ratings, {NotRead[2]} bars, {NotRead[3]} attributes not read; {_right} agree with their text, {_wrong} put right; {All.Count} followed; {_ticks * 1000.0 / Stopwatch.Frequency:0.0} ms in all, of {_calls} classes FM set");
 }

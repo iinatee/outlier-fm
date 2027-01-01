@@ -28,6 +28,7 @@ internal sealed class NowBook
     private readonly List<NowEvent> _told = new();
     private readonly HashSet<int>[] _on = new HashSet<int>[2];                // the eleven as last seen, by number
     private readonly Dictionary<int, int>[] _came = { new(), new() }, _went = { new(), new() };      // the minutes seen here; FM's own stand before them
+    private readonly HashSet<int>[] _onSaid = { new(), new() }, _offSaid = { new(), new() };           // whose minute FM gave
 
     public NowBook(NowFacts f) { _f = f; }
 
@@ -89,8 +90,10 @@ internal sealed class NowBook
     }
     private void Timed(int i)
     {
-        foreach (var (no, at) in _came[i]) if (_men[i].TryGetValue(no, out var m) && m.On <= 0) m.On = at;
-        foreach (var (no, at) in _went[i]) if (_men[i].TryGetValue(no, out var m) && m.Off <= 0) m.Off = at;
+        // one change has one minute (the run of 0.53.0: on 11', off 10'): FM gives it for who comes on, counted from one, and hardly ever for who went off
+        int Said(Dictionary<int, int> with, HashSet<int> said, int at, Func<NowMan, int> of) { foreach (var (no, then) in with) if (then == at && said.Contains(no) && _men[i].TryGetValue(no, out var m) && Math.Abs(of(m) - at) <= 2) return of(m); return 0; }
+        foreach (var (no, at) in _came[i]) if (!_onSaid[i].Contains(no) && _men[i].TryGetValue(no, out var m)) { int fm = Said(_went[i], _offSaid[i], at, q => q.Off); if (fm > 0) m.On = fm; else if (m.On <= 0) m.On = at; }
+        foreach (var (no, at) in _went[i]) if (!_offSaid[i].Contains(no) && _men[i].TryGetValue(no, out var m)) { int fm = Said(_came[i], _onSaid[i], at, q => q.On); if (fm > 0) m.Off = fm; else if (m.Off <= 0) m.Off = at; }
     }
 
     // All of a side's: their marks, who came on and who went off
@@ -107,8 +110,7 @@ internal sealed class NowBook
         for (int i = 0; i < m.V.Length; i++) if (!double.IsNaN(r.V[i])) m.V[i] = r.V[i];
         // the mark on FM's squad bar; that of its list of figures, which may be another, only where there is none
         if (NowRule.Mark(r.Rating) is > 0 and var mark) { m.Rating = mark; m.Marked = true; } else if (!m.Marked && NowRule.Mark(r.Total) is > 0 and var total) m.Rating = total;
-        if (r.On > 0) m.On = (int)r.On;
-        if (r.Off > 0) m.Off = (int)r.Off;
+        if (r.On > 0 || r.Off > 0) { int side = home ? 0 : 1; bool news = false; if (r.On > 0) { news |= _onSaid[side].Add(r.No) || m.On != (int)r.On; m.On = (int)r.On; } if (r.Off > 0) { news |= _offSaid[side].Add(r.No) || m.Off != (int)r.Off; m.Off = (int)r.Off; } if (news) Timed(side); }
         if (!double.IsNaN(r.Fit)) m.Fit = r.Fit; if (!double.IsNaN(r.Sharp)) m.Sharp = r.Sharp;
         if (!double.IsNaN(r.MoodLevel)) m.MoodLevel = (int)r.MoodLevel;
         if (r.Mood != "") m.Mood = r.Mood;
@@ -137,6 +139,7 @@ internal sealed class NowBook
         for (int i = 0; i < 2; i++)
         {
             foreach (var (no, at) in was._came[i]) _came[i].TryAdd(no, at); foreach (var (no, at) in was._went[i]) _went[i].TryAdd(no, at);
+            _onSaid[i].UnionWith(was._onSaid[i]); _offSaid[i].UnionWith(was._offSaid[i]);
             if (was._on[i] is { } then) { var now = _on[i]; _on[i] = then; if (now != null) Swapped(i == 0, now); }
             Known(i, was._men[i], was._f.Of(i == 0).Men); Timed(i);
         }
