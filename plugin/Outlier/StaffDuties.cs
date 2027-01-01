@@ -34,7 +34,7 @@ internal static class StaffDuties
     // All that FM said at one time
     private sealed class Book
     {
-        public ClubAsk Ask; public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public bool Own; public float At;
+        public ClubAsk Ask; public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public bool Own; public bool? Waits; public float At;       // Waits: FM has changes that were not confirmed
         public readonly Dictionary<object, List<TypedValue>> Lists = new();      // the lists as they came, to know the same one when FM says it again
         public ClubAsk.Place Team;                                               // FM gives a job only beside a team and who is looking
         public bool Whole => Staff.Count > 0 && Staff.All(p => p.P.Is && p.P.Ref != null) && Areas.Any(x => x.All.Any()) && Areas.All(x => x.Name != "" && x.All.All(d => d.Name != "" && d.Can != null && (d.Who.Name == "" || d.Who.Ref != null)));
@@ -106,6 +106,7 @@ internal static class StaffDuties
     // The lists are let go of. A page of ours that is brought back keeps what it shows until they are whole again, FM's comes after Cap (Show)
     private static void Leave()
     {
+        if (_b?.Waits == true) Say("left with changes that were not confirmed");
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
         _said = _due = _twice = _thrice = _wait = _picked = 0f; _guess = default; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; StaffCard.Leave(); _pageAt = 0f; _version++;
         foreach (var l in new[] { _ruler, _bold }) try { l?.RemoveFromHierarchy(); } catch { }
@@ -213,7 +214,7 @@ internal static class StaffDuties
     // The new answers in the place of the old. Drawn again only if they say something else
     private static void Take(float now)
     {
-        Settle(_b); Settle(_n); string was = Says(_b), says = Says(_n); int you = You(_b), took = (int)((now - _n.At) * 1000);
+        Settle(_b); Settle(_n); if (_b.Waits != _n.Waits) Say(_n.Waits == true ? "FM waits for Confirm" : "nothing waits for Confirm any more: confirmed, or undone"); string was = Says(_b), says = Says(_n); int you = You(_b), took = (int)((now - _n.At) * 1000);
         _b.End(); _b = _n; _n = null; if (_staff.FirstOrDefault(p => p.Key == _chosen) is { } p) Rows(p);
         if (was == says) { if (_twice != 0f) { _due = Math.Max(now, _twice); _twice = _thrice; _thrice = 0f; } return; }
         // FM may do it one by one (all of a group): until it says the same twice
@@ -234,6 +235,7 @@ internal static class StaffDuties
         var session = Fm.Rewrap(Fm.Context(at, "teamsettings", out _, true)); if (session == null || !ClubOurs.Who(now)) return null;
         var b = new Book { At = now, Team = ClubOurs.Team == null ? null : ClubAsk.PlaceOf(null, ClubOurs.Team, null) };
         var a = b.Ask = new ClubAsk(Part) { Stays = true }; a.At = ClubAsk.PlaceIn(at); void New() { if (_b == b) _version++; }
+        a.Ask(session, "CanRevert", v => b.Waits = ClubAsk.Yes(v), false);
         a.List(session, "responsibilitytablist", rows =>
         {
             if (Again(b, Tabs, rows)) return; var areas = new List<DutyArea>();
@@ -313,7 +315,7 @@ internal static class StaffDuties
             if (o.Partial == 0f) o.Partial = now; if (now - o.Partial < Quiet) return true;
         }
         o.Partial = 0f;
-        if (_said == 0f) { _said = now; Say($"{_areas.Count} areas, {_areas.Sum(x => x.All.Count())} responsibilities (you {_areas.Sum(x => x.All.Count(d => d.You))}), {_staff.Count} staff with {_staff.Sum(p => p.Count)}, known after {(now - _b.At) * 1000:0} ms"); }
+        if (_said == 0f) { _said = now; Say($"{_areas.Count} areas, {_areas.Sum(x => x.All.Count())} responsibilities (you {_areas.Sum(x => x.All.Count(d => d.You))}), {_staff.Count} staff with {_staff.Sum(p => p.Count)}, known after {(now - _b.At) * 1000:0} ms{(_b.Waits == true ? "; changes of an earlier visit wait for Confirm" : "")}"); Say($"you have of {StaffDutiesPlan.Mine(_areas, 4)}"); }
         o.Key = key; o.Changes = new();
         if (o.View == null) { o.View = new ClubView("olr-duties", Part, act => Pressed(o, act)); o.Host.Add(o.View.Root); }
         Rulers(o.Room); Settle(_b); var you = _areas.SelectMany(x => x.All).FirstOrDefault(d => d.You)?.Key;
