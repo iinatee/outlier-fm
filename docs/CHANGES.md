@@ -12,6 +12,14 @@ The owner on 0.56.0, with pictures of "Match -2 / 0" and of four attributes unde
 - NOT PROVEN: that the forty times came from presses (the log doesn't say what was pressed; it now says how long ago the last one was). That FM's drop-down takes a number while it is out of sight. What the groups need of FM, as in the section on them below.
 - Log: "editsearch: match:", "editsearch: groups:", "editsearch: conditions:". Tests: `GiveAgainTests`, `AttributeGroupsTests`. In the stand-in for FM both lines of the log came as on 0.56.0 before this, and don't after it. The code before it: 8693bb61.
 
+## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
+
+Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.
+
+- `PageAhead.Returns` is `LeadsBack` now. Nothing else of it changed.
+- `tests/test_hooks.py`: what a hook calls has to stand once in its class, over all its files.
+- What was seen of page changes and of talks in 0.56.0 was seen without kept pages.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.
