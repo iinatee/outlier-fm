@@ -63,4 +63,14 @@ public class EditorTests
         Assert.Equal("Said", EditorPlan.Words(" Said ", "b", f)); Assert.Equal("b", EditorPlan.Words("", "b", f)); Assert.Equal("Appearances: 20, x, Fee: £500K", EditorPlan.Words("", "FM.UI.EditorFieldReference", f));
         Assert.Equal("Fee: £1", EditorPlan.Words(null, null, new[] { ("Club", "Il2CppSystem.Object"), ("Fee", "£1") })); Assert.Null(EditorPlan.Words("", null, Array.Empty<(string, string)>()));
     }
+
+    [Fact]
+    public void TheOpenPageIsTheOneOnTheScreenWhicheverWasAnnounced()
+    {
+        // 0.58.0 on a club: the panel never came
+        int Open(int least, params (int, bool, bool)[] all) => EditorPlan.Open(all.ToList(), least);
+        Assert.Equal(1, Open(3, (0, true, false), (3, true, false), (3, false, false))); Assert.Equal(2, Open(1, (0, true, false), (2, false, false), (2, false, false))); Assert.Equal(-1, Open(1, (0, true, false), (0, false, false))); Assert.Equal(-1, Open(1));
+        // at first only what shows without a doubt; a tab that was left and kept its size gives way to the open one, and of two that show alike ours stays
+        Assert.Equal(-1, Open(3, (2, true, false), (1, true, false))); Assert.Equal(1, Open(1, (1, true, true), (2, true, false))); Assert.Equal(0, Open(1, (2, true, true), (2, true, false)));
+    }
 }

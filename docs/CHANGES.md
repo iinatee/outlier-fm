@@ -23,6 +23,16 @@ Seen in 0.58.0: "Players aren't saved in the position and then it reverts back t
 - Log: "FM's page is at season ..., after ... ms", "sent: a player added to ...", "FM took N orders".
 - Files: `PlannerWrite`, `PlannerRead`, `PlannerPages`, `PlannerPlan`.
 
+## 1 Jan 2027: The in-game editor's panel after 0.58.0: it never came (NOT YET SEEN IN GAME)
+
+Seen in the log of 0.58.0: the editor was open on a club for 12 s, the panel's code ran, no panel came and no line said why. FM's own tabs were there. Plugin only.
+
+- **What is known**: the panel looks for the section that is open, and found none it took for visible. Which of two things it was the log doesn't say: FM announced another editor page than the one on the screen, or something above the section counts as hidden though it is seen. Both are dealt with.
+- **The open section is the one that shows best**: with a size on the screen and nothing above it hidden; if there is none for 0.6 s, one with a size in a page that is shown, though something above the page says otherwise. It is looked for in the page FM announced, and after 0.6 s in every page of the editor there is; then that page gets the panel (`EditorPage.Find`, `EditorPlan.Open`).
+- **Every way out writes a line** after 2.5 s: how many pages and sections there are, how large they are and what hides them, or that a page has one section and needs no panel. The search slows down, from 20 times a second to once.
+- FM saying the same sections once more no longer starts the reading over.
+- Tests: `EditorTests`.
+
 ## 1 Jan 2027: Find Players in three steps, and every position by itself (NOT YET SEEN IN GAME)
 
 The owner, on 0.57.0: "This doesn't work. I think you need to show each position in the tactic rather than trying to clump positions together; CBs and DMs wouldn't necessarily share the same role and you're missing a position. I still don't understand how to use it? It's not very intuitive still.", then "Build it as drawn". Plugin only, no new hook, no bundle and no style sheet. Off: as before, outlier.cfg, [Views] Recruitment = false.
