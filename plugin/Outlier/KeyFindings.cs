@@ -1179,7 +1179,7 @@ internal static class KeyFindings
             Fade.Reveal(content, 0.15f, 0f);
         }
         SwapPin();
-        if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
+        Lent.Over(Keep, keepStart);
         // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (the build that answered it)
         string after = "";
         float since = Time.realtimeSinceStartup - _buildShownAt;
@@ -2520,9 +2520,7 @@ internal static class KeyFindings
     // A small Outlier toggle button (lens chips, view switches).
     internal static Button ChipButton(VisualElement row, string text, bool on, System.Action a, List<object> keep)
     {
-        var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(a);
-        keep.Add(a); keep.Add(d);
-        var b = new Button(d) { text = text };
+        var b = new Button(Lent.Press(a, keep)) { text = text };
         b.style.marginLeft = 4; b.style.marginRight = 0; b.style.marginTop = 0; b.style.marginBottom = 0;
         b.style.paddingLeft = 9; b.style.paddingRight = 9; b.style.paddingTop = 0; b.style.paddingBottom = 0;
         b.style.height = 22;
@@ -2775,11 +2773,7 @@ internal static class KeyFindings
             try { draw(ctx.painter2D, e.contentRect); }
             catch (Exception ex) { Note("keyfindings: draw failed: " + ex.Message); }
         };
-        var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(a);
-        keep ??= Keep;
-        keep.Add(a);
-        keep.Add(d);
-        e.generateVisualContent = d;
+        e.generateVisualContent = Lent.Brush(a, keep ?? Keep);
         e.MarkDirtyRepaint();
     }
 

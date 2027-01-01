@@ -315,6 +315,7 @@ internal sealed partial class ClubView
         foreach (var x in t.Pics) try { UnityEngine.Object.Destroy(x); } catch { }
         t.Pics.Clear();
         if (whole) try { t.El?.RemoveFromHierarchy(); } catch { }
+        Lent.Over(t.Keep);
     }
 
     // ---- what a tile says ---------------------------------------------------------------------------------------------------------
@@ -433,7 +434,7 @@ internal sealed partial class ClubView
         void Hear<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
         {
             Action<T> safe = q => { try { if (!t.Gone) what(q); } catch (Exception fault) { if (_notes++ < 6) Out.Line($"{_part}: right click: {Hover.FirstLine(fault.Message)}"); } };
-            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); t.Keep.Add(safe); t.Keep.Add(d); e.RegisterCallback(d, TrickleDown.TrickleDown);
+            e.RegisterCallback(Lent.Ear(safe, t.Keep), TrickleDown.TrickleDown);
         }
         Hear<PointerDownEvent>(q =>
         {
@@ -576,10 +577,7 @@ internal sealed partial class ClubView
         void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) { uint? own = live != null ? live.Edge : b.Edge; Border(e, on || own != null ? 1 : 0, Hex(on ? line : own ?? line, on ? 1 : live?.EdgeA ?? b.EdgeA)); } if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
-        var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);
-        var dz = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(z);
-        t.Keep.Add(a); t.Keep.Add(z); t.Keep.Add(da); t.Keep.Add(dz);
-        e.RegisterCallback(da); e.RegisterCallback(dz);
+        e.RegisterCallback(Lent.Ear(a, t.Keep)); e.RegisterCallback(Lent.Ear(z, t.Keep));
     }
 
     // A row that is lit under the mouse (the history's list of clubs)
@@ -588,10 +586,7 @@ internal sealed partial class ClubView
         void Set(bool on) { try { e.style.backgroundColor = on ? lit : rest ?? new Color(0, 0, 0, 0); } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
-        var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);
-        var dz = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(z);
-        keep.Add(a); keep.Add(z); keep.Add(da); keep.Add(dz);
-        e.RegisterCallback(da); e.RegisterCallback(dz);
+        e.RegisterCallback(Lent.Ear(a, keep)); e.RegisterCallback(Lent.Ear(z, keep));
     }
 
     private static void Note(string s) { if (_notes++ < 4) Out.Line("clubview: " + s); }

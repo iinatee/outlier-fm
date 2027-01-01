@@ -191,7 +191,7 @@ internal static class HiddenView
 
     private static void Bar()
     {
-        _bar.Clear(); Keep.Clear();
+        _bar.Clear(); Lent.Over(Keep);
         var parts = HiddenRule.Parts(_wide); var on = HiddenRule.On(Chosen, _wide);
         for (int i = 0; i < parts.Length; i++)
         {

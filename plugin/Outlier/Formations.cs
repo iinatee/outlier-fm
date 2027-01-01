@@ -265,7 +265,7 @@ internal static class Formations
 
         var slot = s.Slot;
         slot.Clear();
-        s.Keep.Clear();
+        Lent.Over(s.Keep);
         s.RowEls.Clear();
         slot.style.display = DisplayStyle.Flex;
         slot.style.flexShrink = 0;

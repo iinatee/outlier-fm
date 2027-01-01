@@ -152,6 +152,7 @@ public class PageKeepRuleTests
     [InlineData("game.records", true)]
     [InlineData("a.b.Action", true)]
     [InlineData("records", true)]
+    [InlineData("SquadPlanner.SelectedPositionMask", true)]   // on 0.57: which position the Squad Planner looks at, written as it opens. Player Database went for it, twice
     [InlineData("report.ReportSelectedPosition", true)]        // on 0.53: which position of a player is looked at in the coach's report, as the player's page opens
     [InlineData("report.SelectedPosition", false)]
     [InlineData("person.transferstatus", false)]
@@ -258,8 +259,20 @@ public class PageKeepRuleTests
         Assert.False(PageKeepRule.Hurries(true, calm)); Assert.False(PageKeepRule.Hurries(false, calm));
         Assert.False(PageKeepRule.Hurries(true, calm with { Room = false })); Assert.True(PageKeepRule.Hurries(false, calm with { Room = false }));      // without the trial as in 0.53.0
         Assert.NotNull(PageKeepRule.Ends(calm with { Room = false }));                 // but none may stay, or come back
-        foreach (var s in new[] { calm with { Quits = true }, calm with { Match = true }, calm with { Career = false }, calm with { Goes = true }, calm with { Loads = true } })
+        foreach (var s in new[] { calm with { Quits = true }, calm with { Match = true }, calm with { Career = false }, calm with { Loads = true } })
             foreach (bool more in new[] { true, false }) Assert.True(PageKeepRule.Hurries(more, s with { Room = false }) && PageKeepRule.Hurries(more, s));
+    }
+
+    // On 0.57.0 a Continue with two pages standing had FM's answer 221 ms after the press, without them 129: they were taken apart first, 54 and 34 ms
+    [Fact]
+    public void A_Continue_waits_for_none_and_then_they_go_a_step_a_frame()
+    {
+        var goes = new PageKeepRule.State(false, false, true, true, false, true);
+        Assert.False(PageKeepRule.Hurries(true, goes)); Assert.True(PageKeepRule.Steps(true, goes)); Assert.NotNull(PageKeepRule.Ends(goes));      // and none comes back
+        Assert.True(PageKeepRule.Hurries(false, goes)); Assert.False(PageKeepRule.Steps(false, goes));      // without the trial as in 0.53.0
+        Assert.True(PageKeepRule.Hurries(true, goes with { Loads = true })); Assert.False(PageKeepRule.Steps(true, goes with { Goes = false }));
+        string run = Source("ContinueRun.cs"); int press = run.IndexOf("                HandOn();\n", StringComparison.Ordinal);
+        Assert.True(press > 0 && run.IndexOf("PageKeep.DayGoes()", StringComparison.Ordinal) > press);
     }
 
     // On 0.54.0 News was never kept: Squad came back in its place and News was put out of sight for that, so that FM's own "is it to be seen", which looks at where a page stands, said no

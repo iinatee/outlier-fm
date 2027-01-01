@@ -149,15 +149,10 @@ internal sealed class FmButton
             catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
         };
         Action<PointerLeaveEvent> off = e => _desk.Held.Off();
-        var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
-        var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
-        var u = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
-        var o = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(off);
-        _keep.Add(down); _keep.Add(click); _keep.Add(up); _keep.Add(off); _keep.Add(d); _keep.Add(c); _keep.Add(u); _keep.Add(o);
-        _box.RegisterCallback<PointerUpEvent>(u, TrickleDown.TrickleDown);
-        _box.RegisterCallback<PointerLeaveEvent>(o);
-        _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
-        _holder.RegisterCallback<ClickEvent>(c, TrickleDown.TrickleDown);
+        _box.RegisterCallback(Lent.Ear(up, _keep), TrickleDown.TrickleDown);
+        _box.RegisterCallback(Lent.Ear(off, _keep));
+        _box.RegisterCallback(Lent.Ear(down, _keep), TrickleDown.TrickleDown);
+        _holder.RegisterCallback(Lent.Ear(click, _keep), TrickleDown.TrickleDown);
     }
 
     // FM's button has been pressed, by the mouse or for a press that was held
@@ -202,14 +197,14 @@ internal sealed class FmButton
     internal bool Chooses => ReferenceEquals(_choosing, this);
     private void Opens()
     {
-        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
-        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } };
+        _box.RegisterCallback(Lent.Ear(down, _keep), TrickleDown.TrickleDown);
     }
     // FM's button keeps the press to itself, so what lies round it never hears of it: told on the press's way down, which goes on to FM's
     private void Along()
     {
-        Action<PointerDownEvent> down = e => { try { if (e.button == 0) _do?.Invoke(_act.Along); } catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
-        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+        Action<PointerDownEvent> down = e => { try { if (e.button == 0) _do?.Invoke(_act.Along); } catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); } };
+        _box.RegisterCallback(Lent.Ear(down, _keep), TrickleDown.TrickleDown);
     }
     // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
     private static bool _listed, _counted; private static string _said = "";

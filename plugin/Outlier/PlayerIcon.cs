@@ -192,9 +192,7 @@ internal static class PlayerIcon
 
             Action<PointerEnterEvent> enter = e => { try { Enter(ic); } catch (Exception ex) { if (_shows++ < 5) Out.Line("playericon: show: " + ex.Message); } };
             Action<PointerLeaveEvent> leave = e => { try { Leave(ic); } catch { } };
-            ic.OnEnter = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(enter);
-            ic.OnLeave = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(leave);
-            ic.Keep.Add(enter); ic.Keep.Add(leave);
+            ic.OnEnter = Lent.Ear(enter, ic.Keep); ic.OnLeave = Lent.Ear(leave, ic.Keep);
             holder.RegisterCallback(ic.OnEnter);
             holder.RegisterCallback(ic.OnLeave);
 
@@ -317,7 +315,7 @@ internal static class PlayerIcon
             if (now - ic.OffAt < 20f) continue;
             if (ic.Card != null) DropCard(ic);
             try { ic.Holder.UnregisterCallback(ic.OnEnter); ic.Holder.UnregisterCallback(ic.OnLeave); } catch { }
-            Icons.Remove(k);
+            Lent.Over(ic.Keep); Icons.Remove(k);
         }
     }
 

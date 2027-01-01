@@ -151,8 +151,6 @@ internal static class Slots
         el.AddToClassList("HasSIClickable");
         el.pickingMode = PickingMode.Position;
         Action<PointerDownEvent> h = e => { try { if (e.button == 0) a(); } catch (Exception ex) { if (_clickNotes++ < 6) Out.Line("slots: click " + Hover.FirstLine(ex.Message)); } };
-        var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(h);
-        keep.Add(h); keep.Add(d);
-        el.RegisterCallback(d);
+        el.RegisterCallback(Lent.Ear(h, keep));
     }
 }

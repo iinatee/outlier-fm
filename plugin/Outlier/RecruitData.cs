@@ -371,7 +371,7 @@ internal static partial class RecruitData
         // the three rulers stay, first: they measure only once FM has laid them out
         if (_ruler?.parent == null || _ruler.parent.Pointer != _bar.Pointer) { _bar.Clear(); Rulers(_bar); }
         while (_bar.childCount > 3) _bar.RemoveAt(3);
-        BarKeep.Clear();
+        Lent.Over(BarKeep);
         bool tight = _frame != null && _frame.layout.width < 1900;      // 16:9: smaller buttons, so the menus keep their words
         var sw = Row(_bar);
         sw.style.height = FieldH; sw.style.marginRight = tight ? 10 : 16; sw.style.flexShrink = 0; sw.style.overflow = Overflow.Hidden;
@@ -476,7 +476,7 @@ internal static partial class RecruitData
     {
         foreach (var e in new[] { _menu, _catcher }) try { e?.RemoveFromHierarchy(); } catch { }
         _menu = _catcher = _menuFor = null; LeaguesGone();
-        MenuKeep.Clear();
+        Lent.Over(MenuKeep);
     }
 
     // An empty menu under its button: top: how far down the page it starts. A click anywhere else puts it away.
@@ -676,7 +676,7 @@ internal static partial class RecruitData
 
     private static void Titles()
     {
-        _title.Clear(); HeadKeep.Clear();
+        _title.Clear(); Lent.Over(HeadKeep);
         var pos = Picked;
         string who = Who_(pos, _rows.Count);
         Lbl(_title, $"{_rows.Count} {who}", 18, Color.white, true).style.whiteSpace = WhiteSpace.NoWrap;
@@ -933,7 +933,7 @@ internal static partial class RecruitData
     {
         if (_side == null) return;
         foreach (var r in SideRoots) try { r?.Unbind(true); } catch { }
-        SideRoots.Clear(); SideKeep.Clear();
+        SideRoots.Clear(); Lent.Over(SideKeep);
         _side.Clear();
         if (_me == null)
         {

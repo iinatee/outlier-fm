@@ -615,7 +615,7 @@ internal static class Hover
     private static void StartBuild(Card c)
     {
         var s = c.Section;
-        Keep.Clear();
+        Lent.Over(Keep);      // the card before this one is gone
         c.Result = new FillResult();
         var box = new VisualElement { name = "olr-hover-build" };
         box.pickingMode = PickingMode.Ignore;
@@ -1029,9 +1029,7 @@ internal static class Hover
             }
             catch { }
         };
-        var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(draw);
-        keep.Add(draw); keep.Add(d);
-        canvas.generateVisualContent = d;
+        canvas.generateVisualContent = Lent.Brush(draw, keep);
         canvas.MarkDirtyRepaint();
 
         // 0.7.59 (owner 19:56: "Pass %" ran into "Passes"): labels placed by PizzaLabels, which keeps them apart,

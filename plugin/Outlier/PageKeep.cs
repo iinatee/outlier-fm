@@ -28,7 +28,7 @@ namespace Outlier;
 //  * It is only ever shown again as good as new (PageKeepRule): FM goes on writing its figures into it, and it goes as soon as the game is told anything that could change one, with each
 //    Continue, match and save, and with what is saved in Preferences. Then FM makes it anew, as always. Taking it apart is one frame of 30 to 59 ms, nearly all of
 //    it in one call of FM's, and that comes right after whatever you had just pressed. With MorePagesKept it waits beside the screen for a moment in which nothing moves and nobody touches the mouse
-//    (PageKeepRule.MayGo), and with a Continue until Outlier's panel is up and FM is about to work for half a second itself (DayGoes).
+//    (PageKeepRule.MayGo), and with a Continue until FM has the press and works under Outlier's panel (DayGoes).
 //  * One second after it came back it is looked at whether it is there, in FM's words too. If not, this is off for the session, and FM opens the page.
 // FM's own things are written to in one place only: the three lists a page is in while it is open.
 // [Views] PagesKept, MorePagesKept: off, all of this is as it was seen to work in 0.53.0. Log: "pagekeep:".
@@ -480,11 +480,12 @@ internal static partial class PageKeep
     private static bool Calm => !Fade.HoldsPage && !PagePicture.Moving && !RowPace.Moving && Ear.Since(Now) > 0.8f
         && (_more ? !Fade.Busy && !Glide.Moving : UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true);
 
-    // With MorePagesKept. Continue was pressed: Outlier's panel is up and stands still, and FM gets the press in this very frame. It works everything that is still bound out again as the day moves, so nothing stays
+    // With MorePagesKept. Continue was pressed, Outlier's panel is up and stands still, and FM has just had the press. None is shown again from here on; they are taken apart in the frames that
+    // follow, a step in each (Tick). To 0.57.0 that came first, in one go: two pages held the press up by 88 ms
     internal static void DayGoes()
     {
         if (!_more) return;
-        try { Drop("the game goes on"); while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on"); while (Going.Count > 0) Finish(Going[^1]); }
+        try { Drop("the game goes on", true); while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on", true); }
         catch (Exception x) { Fail(x); }
     }
 
@@ -496,8 +497,9 @@ internal static partial class PageKeep
         Unname(null);
         if (Going.Count > 0)
         {
-            if (_more && ContinueCard.Comes) { }                                                              // DayGoes, in a moment
+            if (_more && ContinueCard.Comes) { }                                                              // not before FM has the press (DayGoes)
             else if (PageKeepRule.Hurries(_more, State())) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
+            else if (PageKeepRule.Steps(_more, State())) Step(Going[0]);
             else if (MatchDay.InTalk && now - Going[0].At < PageKeepRule.Lingers) { }                          // 30 to 40 ms at a time: not while talks are clicked through
             else if (Going[0] is { } l && (PageKeepRule.MayGo(_more, Calm, now - _touched, now - l.At) || _more && l.Step == 1 && Twice(l.K.P))) Step(l);
         }

@@ -380,25 +380,57 @@ internal static class Probe
 internal static class Fm
 {
     private static Bindings _b;
-    private static readonly List<object> Keep = new();
-    // Objects behind each Request, by callback pointer, so a release frees them (a list removal per
-    // handle was O(n) and cost 367 ms when the league read released 9,000 handles at once).
-    private static readonly Dictionary<IntPtr, Asked> Owned = new();
-
-    // One ask: what has to live for as long as FM can answer it. Let go, it empties: FM's callback holds the C# side of itself until
-    // the game's own collection has been (Il2CppInterop frees that handle in the game's finaliser), and the game collects hardly
-    // ever: not once in the owner's 17 minutes of 23 Dec 2026 on 0.14.0. All that every answer was for, whole readings with the
-    // places they asked from, stayed until then: 256 places made, none given back.
+    // One ask: what has to live for as long as FM can answer it. Over, it empties: what an answer was for, whole readings with the places they
+    // asked from, would otherwise stay as long as what FM calls does (to 0.14.0: 256 places made in the owner's 17 minutes, none given back).
     private sealed class Asked
     {
         public Il2CppSystem.Object Owner = new();
         public Action<TypedValue> Sink;
-        public Bindings.ValueChangedCallback Cb;
+        public Ear Ear;
+        public Bindings.ValueChangedCallback Mine;      // this ask's own word for its ear: what its page holds, so that one given back late is never taken for the ask that came after it
         public Bindings.Key Key;
-        public bool Page, Came;      // Page: one of a page that is read anew after a Continue (ClubAsk); Came: FM has said something
-        public void Over() { Owner = null; Sink = null; Cb = null; }
+        public bool Bound;                              // FM says it again with every change, until it is let go (Within)
+        public string Path; public AskWatch.Kind Kind;
     }
+
+    // What FM calls when it answers, used for one ask after another (Spares says why).
+    private sealed class Ear
+    {
+        public readonly Bindings.ValueChangedCallback Cb;
+        public Asked For;
+        public Ear() { Action<Bindings.Key, TypedValue> hears = Hears; Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(hears); }
+
+        private void Hears(Bindings.Key key, TypedValue v)
+        {
+            var ask = For;
+            if (ask == null) { if (Ears.Stray()) Out.Line($"asks: FM answered one a second time, after {Ears.Asked} asks: from now on each has a piece of its own again"); return; }
+            // FM has taken the ask away before it calls (Node.NotifyDataChanged, 27.2.1): it is over, and this is free
+            if (!ask.Bound) { if (Waiting.Remove(ask)) ask.Kind.Came++; Free(ask); }
+            try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"ask {ask.Path}: sink error {e.Message}"); }
+            if (!ask.Bound) ask.Sink = null;
+        }
+    }
+    private static readonly Spares<Ear> Ears = new();
+    private static double Clock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    // The asks FM can still answer, by what their page holds of them: that very object, not FM's behind it, which is another ask's later
+    private static readonly Dictionary<Bindings.ValueChangedCallback, Asked> Owned = new(ReferenceEqualityComparer.Instance);
     private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
+    // Let go of without an answer: FM may still be at it, and what it calls is free only once it has
+    private static readonly Queue<(Asked Ask, double Until)> Late = new();
+    public static int Open => Owned.Count;
+    // For the log at a Continue (ContinueRun): all asks so far, the pieces they were made with, and what FM's memory holds
+    public static string Held => $"{Ears.Asked} asks so far with {Ears.Made} pieces, {Open} not answered, FM's memory {MemoryMb} MB";
+    public static long MemoryMb { get { try { return IL2CPP.il2cpp_gc_get_used_size() >> 20; } catch { return -1; } } }
+
+    private static Asked Ask(string path, Action<TypedValue> sink, bool bound = false)
+    {
+        var ear = Ears.Take(Clock, () => new Ear());
+        var ask = ear.For = new Asked { Path = path, Sink = sink, Ear = ear, Bound = bound, Mine = new(ear.Cb.Pointer) };
+        return Owned[ask.Mine] = ask;
+    }
+
+    private static void Free(Asked ask) { Owned.Remove(ask.Mine); ask.Owner = null; ask.Ear.For = null; Ears.Back(ask.Ear, Clock); }
 
     public static Bindings B
     {
@@ -410,14 +442,6 @@ internal static class Fm
                 _b = new BindingSubsystem(sub.Cast<Il2CppSystem.Object>().Pointer);
             return _b;
         }
-    }
-
-    public static Bindings.ValueChangedCallback Cb(Action<Bindings.Key, TypedValue> a)
-    {
-        var d = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(a);
-        Keep.Add(a);
-        Keep.Add(d);
-        return d;
     }
 
     public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
@@ -484,10 +508,8 @@ internal static class Fm
     // One-shot read of an absolute binding path.
     public static void Once(string path, Action<TypedValue> sink)
     {
-        var owner = new Il2CppSystem.Object();
-        Keep.Add(owner);
-        var span = Span(path);
-        B.BindOneShot(ref span, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"once {path}: sink error {e.Message}"); } }));
+        var ask = Ask(path, sink); var span = Span(path);
+        B.BindOneShot(ref span, ask.Owner, ask.Ear.Cb);
     }
 
     // Read a path relative to a value FM handed us (e.g. one player from a list).
@@ -496,26 +518,14 @@ internal static class Fm
     // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
     // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false, bool page = false)
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
-        var ask = new Asked { Sink = sink, Page = page };
-        IntPtr me = IntPtr.Zero;
-        var kind = Asks.Of(path, named || scope.IsValid());
-        Action<Bindings.Key, TypedValue> act = (k, v) =>
-        {
-            if (me != IntPtr.Zero && Waiting.Remove(me)) kind.Came++;   // first answer: no longer in flight
-            if (v != null) ask.Came = true;
-            try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
-        };
-        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        me = cb.Pointer;
-        Owned[me] = ask;
-        Waiting[me] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
+        var ask = Ask(path, sink); var kind = ask.Kind = Asks.Of(path, named || scope.IsValid());
+        Waiting[ask] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();
-        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, cb) : BindingUtils.Request(B, source, path, ask.Owner, cb);
-        ask.Key = key;
+        ask.Key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, ask.Ear.Cb) : BindingUtils.Request(B, source, path, ask.Owner, ask.Ear.Cb);
         kind.Sent++;
-        return (key, cb);
+        return (ask.Key, ask.Mine);
     }
 
     // One figure asked for again and again (Mail.cs). FM works a figure out as an ask for it is opened, and not again while anybody has
@@ -545,12 +555,8 @@ internal static class Fm
     // the scope upwards, and what the ask needs beside it is found in the scope. Released like a Request.
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Within(Bindings.Key scope, string path, Action<TypedValue> sink)
     {
-        var ask = new Asked { Sink = sink };
-        Action<Bindings.Key, TypedValue> act = (k, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"within {path}: sink error {e.Message}"); } };
-        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        Owned[cb.Pointer] = ask;
-        var span = Span(path);
-        return (BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, cb), cb);
+        var ask = Ask(path, sink, true); var span = Span(path);
+        return (ask.Key = BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, ask.Ear.Cb), ask.Mine);
     }
 
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
@@ -634,7 +640,7 @@ internal static class Fm
 
     // 0.7.64: Outlier's requests FM has not answered yet, with when each was asked (for "screenfill:" and "calm:").
     // Only those asked in the last 10 s are counted: a binding FM never answers stays until its owner lets it go.
-    private static readonly Dictionary<IntPtr, (long At, AskWatch.Kind Kind)> Waiting = new();
+    private static readonly Dictionary<Asked, (long At, AskWatch.Kind Kind)> Waiting = new();
     private static readonly AskWatch Asks = new();
     public static int InFlight
     {
@@ -652,55 +658,33 @@ internal static class Fm
     private static void Prune()
     {
         long since = System.Diagnostics.Stopwatch.GetTimestamp() - 60 * System.Diagnostics.Stopwatch.Frequency;
-        var old = new List<IntPtr>();
+        var old = new List<Asked>();
         foreach (var kv in Waiting) if (kv.Value.At < since) old.Add(kv.Key);
         foreach (var k in old) Waiting.Remove(k);
         _pruneAt = Waiting.Count + 20000;
     }
 
-    // Release bindings made by Request: queued, and unbound a few hundred a frame from Update (Pump).
+    // Release what Request or Within gave: what FM still has is queued, and unbound a few hundred a frame from Update (Pump).
     public static void Release(List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
     {
-        foreach (var h in handles) ToRelease.Enqueue(h);
+        foreach (var h in handles) if (h.Cb is not null && Owned.ContainsKey(h.Cb)) ToRelease.Enqueue(h);
         handles.Clear();
     }
 
-    // After 0.18: a day of the game's changes much of what FM holds, and FM works every ask still open out again (0.18: 700 to 900 ms in one
-    // frame at every Continue, 340 in 0.13, with fewer of Outlier's pages asking). Those of Outlier's pages (ClubAsk) that have
-    // had their answer only wait for their page to let them go, and those pages read anew after a Continue: gone before the day moves.
-    // Everything else stays asked for. Some at a time, until the time given is up: how many went, and whether that was all.
-    private static List<IntPtr> _going;
-    public static int LetAnswered(double ms, out bool all)
-    {
-        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * ms / 1000.0);
-        if (_going == null) { _going = new(); foreach (var (p, a) in Owned) if (a.Page && a.Came) _going.Add(p); }
-        int n = 0;
-        while (_going.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until)
-        {
-            var p = _going[^1]; _going.RemoveAt(_going.Count - 1);
-            if (!Owned.Remove(p, out var a)) continue;
-            try { var k = a.Key; B.Unbind(ref k, a.Cb); } catch { }
-            GoneEarly.Enqueue(a.Cb); a.Over(); n++;
-        }
-        all = _going.Count == 0;
-        if (all) _going = null;
-        return n;
-    }
-    // A page still has its handle on such an ask and gives it back later: until then no other ask may come to stand at the same address
-    private static readonly Queue<Bindings.ValueChangedCallback> GoneEarly = new();
-    public static int Open => Owned.Count;
-
     public static void Pump()
     {
-        while (GoneEarly.Count > 20000) GoneEarly.Dequeue();
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
         Clear();
+        while (Late.Count > 0 && Late.Peek().Until < Clock) Late.Dequeue().Ask.Owner = null;
         for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
         {
-            var h = ToRelease.Dequeue();
-            try { if (!Owned.ContainsKey(h.Cb.Pointer)) continue; } catch { }     // let go before (LetAnswered)
-            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
+            if (!Owned.TryGetValue(ToRelease.Dequeue().Cb, out var ask)) continue;      // answered since
+            try { var k = ask.Key; B.Unbind(ref k, ask.Ear.Cb); } catch { }
+            ask.Sink = null; Owned.Remove(ask.Mine);
+            // What FM says again and again keeps its piece: there are few, and nothing here says that FM has really stopped. An ask of one answer isn't found by
+            // Unbind (FM keeps it under the figure's own name): its answer may still come, to nobody, and then its piece is free
+            if (ask.Bound) ask.Owner = null; else Late.Enqueue((ask, Clock + 10));
+            if (Waiting.Remove(ask, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++;
         }
     }
 
