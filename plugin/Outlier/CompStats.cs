@@ -688,13 +688,18 @@ internal static class CompStats
             if (what.StartsWith("comp:"))
             {
                 if (!int.TryParse(what.Substring(5), out int i) || i < 0 || i >= Comps.Count) return;
-                _chosen = Comps[i].Comp; s.Pick.List = ""; s.Pick.Sort = ""; s.Pick.Back = false; s.Pressed = true;
+                _chosen = Comps[i].Comp; s.Pick.List = ""; s.Pick.Sort = ""; s.Pick.Back = s.Pick.Menu.Open = false; s.Pressed = true;
                 // what is on show stays until the other one is in
                 s.OpenedAt = Time.realtimeSinceStartup;
                 Begin(s, _chosen, s.OpenedAt);
                 return;
             }
-            if (!CompStatsPlan.Press(s.R.F, s.Pick, what)) return;
+            if (what.StartsWith("cols:", StringComparison.Ordinal))
+            {
+                var list = ListOfTab(CompStatsPlan.TabOf(s.R.F, s.Pick)); var book = s.Pick.Cols = ColumnStore.Book; int was = book.Version; if (Halves(s.R.F) || !ColumnMenu.Press(what.Substring(5), book, list, s.Pick.Menu, x => CompStatsPlan.ColumnAt(s.R.F, s.Pick, s.W, x))) return;
+                if (book.Version != was) ColumnStore.Save(list); s.Built = -1; s.Pressed = true; return;
+            }
+            if (!CompStatsPlan.Press(s.R.F, s.Pick, what)) return; s.Pick.Menu.Open = false;
             if (what.StartsWith("list:")) s.Asked = false;
             s.Built = -1; s.Pressed = true;
         }
@@ -716,7 +721,7 @@ internal static class CompStats
             f.Tint = ClubTint.Ours.Any ? ClubTint.Ours.MarkRgb : Olr.EdgeStrong;
             f.Comps.Clear(); f.At = -1;
             if (s.Hub) { f.Comps.AddRange(Comps.Select(q => q.Who)); f.At = Comps.FindIndex(q => Same(q.Comp, r.Comp)); }
-            s.View.Show(CompStatsPlan.Build(f, s.Pick, s.W, s.H));
+            s.Pick.Cols = ColumnStore.Book; s.View.Show(CompStatsPlan.Build(f, s.Pick, s.W, s.H));
         }
         if (!s.View.Pump(!s.Shown ? 6 : s.Pressed ? 5 : 2)) return;
         if (f.Settled) s.Pressed = false;

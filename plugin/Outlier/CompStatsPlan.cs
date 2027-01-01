@@ -32,6 +32,7 @@ internal static class CompStatsPlan
         float a = table ? (float)Math.Round(wide * 0.6348f) : 0, x = table ? Left + a + Gap : Left;
         if (table) Compared(page, f, v, Left, Top, a, high);
         Players(page, f, v, x, Top, w - Right - x, high, table ? 2 : 3);
+        if (Chooses(f, v) && ColumnMenu.Draw(w, h, v.Cols, ListOfTab(TabOf(f, v)), v.Menu, ColRoom(a), 0, where: (ax, ay) => ax > Left + NameEnd && ax < Left + a && ay > Top + HeadH && ay < Top + high) is { } menu) page.Add(menu);
         return page;
     }
 
@@ -91,27 +92,44 @@ internal static class CompStatsPlan
 
     internal static string TabOf(CsFacts f, CsPick v) => TabsOf(f).Contains(v.Tab) ? v.Tab : Overview;
 
+    // The columns of the comparison (one list of teams, not a cup's two halves): from CX on
+    private const float CX = 6 + 30 + 10 + 26 + 10 + 204 + 42, NameEnd = CX - 42;
+    private static bool Chooses(CsFacts f, CsPick v) => v.Cols != null && f.Teams.Count > 1 && !Halves(f);
+    private static float ColRoom(float a) => a - 2 - 10 - CX;
+    private static List<ColAt> Stand(CsPick v, string tab, List<CsCol> cols, float room)
+    {
+        if (v.Cols == null || !v.Cols.Own(ListOfTab(tab))) return cols.Select((c, i) => new ColAt(ListOfTab(tab).Of(c.Key), i * room / cols.Count, room / cols.Count)).ToList();
+        return ColumnRule.Fit(cols.Select(c => ListOfTab(tab).Of(c.Key)), room, 0);
+    }
+    internal static string ColumnAt(CsFacts f, CsPick v, float w, float x)
+    {
+        string tab = TabOf(f, v); float a = (float)Math.Round((w - Left - Right) * 0.6348f); return ColumnRule.At(Stand(v, tab, ColumnsOf(f, tab, v.Cols), ColRoom(a)), x - Left - CX);
+    }
+
     private static void Compared(Bx page, CsFacts f, CsPick v, float x, float y, float w, float h)
     {
         var t = TileAt(page, "teams", x, y, w, h, "All teams");
         if (f.Teams.Count < 2) { t.Add(new Bx { Y = h / 2 - 12, W = w - 2, H = 24, Text = "Reading the table", Size = 15, Ink = Mute, Align = 0 }); return; }
         string tab = TabOf(f, v); var tabs = TabsOf(f);
-        if (tabs.Count > 1)
+        float r = w - 12;
+        if (tabs.Count > 1) foreach (string s in Enumerable.Reverse(tabs)) r = Tab(t, r, s, s == tab, "tab:" + s, Best) - 4;
+        if (Chooses(f, v))
         {
-            float r = w - 12;
-            foreach (string s in Enumerable.Reverse(tabs)) r = Tab(t, r, s, s == tab, "tab:" + s, Best) - 4;
+            float bw = Wide("Columns", 13) + 24, bx = r - bw - 12; var b = RecruitDraw.Button(t, bx, 6, bw, "Columns", $"cols:button:{x + bx:0}:{y + 34:0}", h: 27); b.TipTitle = "Columns"; b.Tip = new() { ("", "Add, remove or move them. A right click on the table does the same") };
+            t.Alt = "cols:open"; t.AltAt = (ax, ay) => ay > HeadH && ax > NameEnd;
         }
-        var cols = ColumnsOf(f, tab); var rows = Sorted(f, v, cols);
+        var cols = ColumnsOf(f, tab, v.Cols); var rows = Sorted(f, v, cols);
         int parts = Halves(f) ? 2 : 1, per = (rows.Count + parts - 1) / parts;
         // what a figure is counted in stands beside its name; under it where one of the tab's has no room
-        float pw = (w - 2) / parts, room = (pw - 10 - (parts == 1 ? 328 : 300)) / Math.Max(1, cols.Count) - 18;
-        bool under = cols.Any(c => c.Unit != "" && Wide(c.Name, 13.5f, true) + 5 + Wide(c.Unit, 13) > room);
-        float name = cols.Any(c => Wide(c.Name, 13.5f, true) + 2 > room + 1) ? 12.5f : 13.5f;
+        float pw = (w - 2) / parts; var at_ = parts > 1 ? null : Stand(v, tab, cols, ColRoom(w)); if (at_ != null && at_.Count < cols.Count) cols = cols.Where(c => at_.Exists(q => q.C.Key == c.Key)).ToList();      // a smaller window: the last ones wait
+        float Room(int i) => (at_ != null ? at_[i].W : (pw - 10 - 300) / Math.Max(1, cols.Count)) - 18;
+        bool under = cols.Where((c, i) => c.Unit != "" && Wide(c.Name, 13.5f, true) + 5 + Wide(c.Unit, 13) > Room(i)).Any();
+        float name = cols.Where((c, i) => Wide(c.Name, 13.5f, true) + 2 > Room(i) + 1).Any() ? 12.5f : 13.5f;
         float y0 = HeadH, heads = under ? 48 : 38, rh = Math.Min(50, (h - 2 - y0 - heads - 4) / per);
         var values = cols.Select(c => f.Teams.Select(c.Of).ToList()).ToList();
         for (int k = 0; k < parts; k++)
         {
-            float px = k * pw, i0 = 6, posW = 30, crest = 26, nameW = parts == 1 ? 204 : pw > 640 ? 200 : 178, ptW = 42, nameX = i0 + posW + 10 + crest + 10, ptX = nameX + nameW, cx = ptX + ptW, cw = (pw - 10 - cx) / Math.Max(1, cols.Count), numW = 52;
+            float px = k * pw, i0 = 6, posW = 30, crest = 26, nameW = parts == 1 ? 204 : pw > 640 ? 200 : 178, ptW = 42, nameX = i0 + posW + 10 + crest + 10, ptX = nameX + nameW, cx = ptX + ptW, each = (pw - 10 - cx) / Math.Max(1, cols.Count), numW = 52; float XOf(int c) => cx + (at_ != null ? at_[c].X : c * each); float WOf(int c) => at_ != null ? at_[c].W : each;
             if (k > 0) t.Add(new Bx { X = px, Y = HeadH, W = 1, H = h - 2 - HeadH, Fill = Line, FillA = 0.12f });
             void H(float hx, float hw, string s, sbyte al, string act, bool on, string unit = "")
             {
@@ -123,7 +141,7 @@ internal static class CompStatsPlan
             }
             bool byTable = !cols.Any(c => c.Key == v.Sort);
             H(i0, posW + 2, "#", 1, "sort:", false); H(nameX, nameW, "Team", -1, null, false); H(ptX, ptW, "Pts", 1, "sort:", byTable);
-            for (int c = 0; c < cols.Count; c++) H(cx + c * cw, cw, cols[c].Name, -1, "sort:" + cols[c].Key, cols[c].Key == v.Sort, cols[c].Unit);
+            for (int c = 0; c < cols.Count; c++) H(XOf(c), WOf(c), cols[c].Name, -1, "sort:" + cols[c].Key, cols[c].Key == v.Sort, cols[c].Unit);
 
             for (int i = 0; i < per && k * per + i < rows.Count; i++)
             {
@@ -138,7 +156,7 @@ internal static class CompStatsPlan
                 S(ptX, ptW, N(q.Points), 1, White, true, 16);
                 for (int c = 0; c < cols.Count; c++)
                 {
-                    var col = cols[c]; double val = col.Of(q); float bx = cx + c * cw + 18 - i0, bw = cw - 18 - numW - 6;
+                    var col = cols[c]; double val = col.Of(q); float cw = WOf(c), bx = XOf(c) + 18 - i0, bw = cw - 18 - numW - 6;
                     double most = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Max(), least = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Min();
                     b.Add(new Bx { X = bx, Y = my - 6, W = bw, H = 12, Fill = Line, FillA = 0.05f, Round = 4 });
                     bool lit = !double.IsNaN(val) && !col.Plain && f.Teams.Count > 5 && most > least && Better(values[c], val, col.Low) < 3;
@@ -147,7 +165,7 @@ internal static class CompStatsPlan
                         float fw = (float)(bw * Math.Clamp((val - col.From) / (most - col.From), 0, 1));
                         b.Add(new Bx { X = bx, Y = my - 6, W = Math.Max(2, fw), H = 12, Fill = q.Ours ? UsMark : lit ? Best : Rest, Round = Math.Min(3, Math.Max(2, fw) / 2) });
                     }
-                    S(cx + c * cw + cw - numW - 4, numW, col.Say(val), 1, lit || q.Ours ? White : Value_, lit);
+                    S(XOf(c) + cw - numW - 4, numW, col.Say(val), 1, lit || q.Ours ? White : Value_, lit);
                 }
             }
         }

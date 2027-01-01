@@ -34,7 +34,7 @@ namespace Outlier;
 //    (Ahead): a page whose rows are known is drawn from that as it opens. FM is asked again behind it all the same.
 //
 // Read only. Where FM's lists don't come, or on a fault, FM's own page is shown. [Views] TransferHistory.
-internal static class TransferHistory
+internal static partial class TransferHistory
 {
     private const string InSwitch = "BindableSwitchElement_HasTransfersInList", OutSwitch = "BindableSwitchElement_HasTransferOutList";
     private const float HoldCap = 1.5f, AnswerCap = 0.9f, LateGap = 0.25f, FadeAfter = 0.2f, FontSize = 14f;
@@ -53,6 +53,7 @@ internal static class TransferHistory
         public bool Asked, More;       // More: what only the tip shows
         public readonly Deal D = new();
         public VisualElement El, Icon;
+        public TypedValue Man; public string No = "", Said = "";      // the player, for the columns added; its place in the reading; what those said when the row was made (TransferHistoryCols)
     }
 
     // One season of one club, from FM's rows to the lists on screen.
@@ -77,9 +78,10 @@ internal static class TransferHistory
         public bool MoreAsked;         // what only the tips show
         public int Arrivals;
         public VisualElement El, Old;     // Old: the same page's lists before, on screen until the new ones are ready
+        public readonly Dictionary<Part, float> Widths = new();
         public readonly Dictionary<Part, Vector2> At = new();   // where they were scrolled to
         public readonly Dictionary<Part, List<R>> Order = new();   // each list's rows as they stand
-        public readonly Dictionary<Part, (VisualElement Head, VisualElement List, ScrollView View, List<(Col Col, float Width)> Cols)> Lists = new();
+        public readonly Dictionary<Part, (VisualElement Head, VisualElement List, ScrollView View, List<(Col Col, float Width, ListCol Of)> Cols)> Lists = new();
     }
 
     private static VisualElement _root, _in, _out, _body, _figures, _left;   // _left: a page left to FM
@@ -212,6 +214,7 @@ internal static class TransferHistory
 
     private static void Drop()
     {
+        ColsDrop();
         foreach (var p in new[] { _page, _next }) Release(p);
         _page = _next = null;
         foreach (var e in Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
@@ -241,7 +244,7 @@ internal static class TransferHistory
     // Another career: nothing read before is of use.
     public static void NewSave()
     {
-        Drop();
+        Drop(); ColsNewSave();
         Release(_aheadPage);
         Before.Clear();
         _aheadPage = null; _aheadTeam = _aheadYear = null; _aheadScope = default; if (_ahead != Off) _ahead = 0; _aheadStale = false;
@@ -284,6 +287,7 @@ internal static class TransferHistory
                 if (p.ToAsk.Count > 0 && (!p.Known || p.Complete)) Asks(p, now, waited);
                 Draw(p, waited);
             }
+            ColsTick(now);
             if (!_dirty && now < _look) return;
             _look = _page is not { Complete: true } || _next != null ? now : now + 0.1f;   // every frame until the page is there
             _dirty = false;
@@ -444,7 +448,7 @@ internal static class TransferHistory
             var row = Fm.AsTyped(list[i]);
             if (row == null) continue;
             var r = new R { Src = row };
-            r.D.In = arrivals; r.D.Order = i; r.D.Tag = r;
+            r.D.In = arrivals; r.D.Order = i; r.D.Tag = r; r.No = (arrivals ? "i" : "o") + i;
             p.Rows.Add(r);
             p.ToAsk.Enqueue(r);
         }
@@ -472,7 +476,7 @@ internal static class TransferHistory
 
     private static void Copy(R a, R b)
     {
-        b.Person = a.Person; b.Team = a.Team;
+        b.Person = a.Person; b.Man = a.Man; b.Team = a.Team;
         b.Raw = a.Raw; b.ClubRaw = a.ClubRaw; b.Worth = a.Worth; b.Board = a.Board;
         b.Best = a.Best; b.Yellow = a.Yellow; b.Red = a.Red;
         Deal x = a.D, y = b.D;
@@ -638,7 +642,7 @@ internal static class TransferHistory
         Req(p, r, "Date", v => { var s = Str(v); d.Date = DateOf(s); if (d.Date.Year == 0 && !s.Contains("{")) d.DateText = s; });
         Req(p, r, "IsOnLoan", v => d.Loan = Yes(v));
         Req(p, r, "Fee", v => d.Fee = Num(v));
-        Req(p, r, "Player", v => { try { r.Person = v.Get(); } catch { } });
+        Req(p, r, "Player", v => { try { r.Person = v.Get(); r.Man = Fm.Rewrap(v) ?? v; } catch { } });
         Req(p, r, "Player.Name", v => { r.Raw = v.AsString() ?? ""; d.Name = Fm.Text(r.Raw); if (d.Name != "") Out.AddPrivate(new[] { d.Name }); });
         Req(p, r, "Player.Age", v => d.Age = Num(v));
         Req(p, r, "Player.BestPositionShortString", v => d.Pos = Str(v));
@@ -725,6 +729,7 @@ internal static class TransferHistory
         t.style.height = TitleH; t.style.alignItems = Align.Center; t.style.paddingLeft = PadL; t.style.paddingRight = PadR; t.style.flexShrink = 0;
         Lbl(t, title, 17, Name, true);
         Lbl(t, deals.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), 16, Quiet).style.marginLeft = 10;
+        var gap = new VisualElement(); gap.style.width = 12; gap.style.flexShrink = 0; t.Add(gap); Cols[part].Button(t, p.Keep);
         if (sum != "")
         {
             var s = Lbl(t, sum, 17, Name, true);
@@ -733,7 +738,7 @@ internal static class TransferHistory
             Tip.Add(s, (_, __) => AddOns(p, title, deals));
         }
 
-        var cols = Columns(width, part != Part.Loan, p.Stats);
+        var cols = Placed(p, part, width);
         var head = Row(into);
         head.style.height = HeadH; head.style.alignItems = Align.Center; head.style.flexShrink = 0;
         head.style.paddingLeft = PadL; head.style.paddingRight = PadR;
@@ -743,7 +748,8 @@ internal static class TransferHistory
         sv.style.height = height; sv.style.flexShrink = 0;
         SlimScroll(sv);
         into.Add(sv);
-        p.Lists[part] = (head, sv.contentContainer, sv, cols);
+        p.Lists[part] = (head, sv.contentContainer, sv, cols); p.Widths[part] = width;
+        Cols[part].Hear(head, at_ => ColumnAt(p, part, at_), p.Keep); Cols[part].Hear(sv, at_ => ColumnAt(p, part, at_), p.Keep);
         Head(p, part);
         foreach (var d in deals) ((R)d.Tag).El = null;
         if (deals.Count == 0)
@@ -752,16 +758,15 @@ internal static class TransferHistory
             none.style.marginLeft = PadL; none.style.height = RowH; none.style.unityTextAlign = TextAnchor.MiddleLeft;
             return;
         }
-        var (col, down) = Order[part];
         int seen = (int)(height / RowH) + 1, at = 0;
-        var rows = p.Order[part] = Sorted(deals, col, down).Select(d => (R)d.Tag).ToList();
+        var rows = p.Order[part] = InOrder(p, part, deals);
         foreach (var r in rows)
             (at++ < seen || p.Old != null ? p.ToDraw : p.Later).Enqueue(() => { if (r.El == null) sv.contentContainer.Add(r.El = Line_(p, r, part, cols)); });
         Tip.Add(sv, (at_, _) => Under(p, part, sv, at_));
     }
 
-    private static string Title(Col c, Part part) => c switch { Col.Club => part == Part.In ? "From" : "To", _ => c.ToString() };
-    private static bool Right(Col c) => c is not (Col.Date or Col.Player or Col.Position or Col.Club);
+    private static string Title(Col c, Part part, ListCol of) => c switch { Col.More => of.Heading, Col.Club => part == Part.In ? "From" : "To", _ => c.ToString() };
+    private static bool Right(Col c, ListCol of) => c == Col.More ? of.Align > 0 : c is not (Col.Date or Col.Player or Col.Position or Col.Club);
 
     // The headings of a list; a click sorts by one, another turns the order round. The arrow is drawn: FM's font has none.
     private static void Head(Page p, Part part)
@@ -769,16 +774,18 @@ internal static class TransferHistory
         var (head, _, _, cols) = p.Lists[part];
         head.Clear();
         var (by, down) = Order[part];
-        foreach (var (c, w) in cols)
+        foreach (var (c, w, of) in cols)
         {
-            var cell = Cell(head, c, w);
+            var cell = Cell(head, c, w, of);
             cell.style.height = HeadH;
-            var l = Lbl(cell, Title(c, part), 12, c == by ? ClubC : Quiet);
-            if (c == by)
+            bool on = c == by && (c != Col.More || of.Key == By.GetValueOrDefault(part));
+            var l = Lbl(cell, Title(c, part, of), 12, on ? ClubC : Quiet); l.style.whiteSpace = WhiteSpace.NoWrap;
+            if (c == Col.More && of.Heading != of.Name) Tip.Add(cell, (_, __) => new Tip.Info { Title = of.Name, Note = of.Tells, Accent = Hex(Olr.Accent) });
+            if (on)
             {
                 var arrow = new VisualElement();
                 arrow.pickingMode = PickingMode.Ignore;
-                arrow.style.width = 8; arrow.style.height = 6; arrow.style.marginLeft = 5; arrow.style.flexShrink = 0;
+                arrow.style.width = 8; arrow.style.height = 6; arrow.style.marginLeft = c == Col.More ? 2 : 5; arrow.style.flexShrink = 0;
                 Paint(arrow, (g, r) =>
                 {
                     g.fillColor = Hex(Olr.Accent);
@@ -789,35 +796,37 @@ internal static class TransferHistory
                 }, p.Keep);
                 cell.Add(arrow);
             }
-            Slots.Click(cell, () => Sort(p, part, c), p.Keep);
+            cell.pickingMode = PickingMode.Position; Slots.Click(cell, () => Sort(p, part, c, of), p.Keep);
         }
     }
 
-    private static void Sort(Page p, Part part, Col c)
+    private static void Sort(Page p, Part part, Col c, ListCol of = null)
     {
         if (!p.Complete) return;
         var (by, down) = Order[part];
-        Order[part] = (c, c == by ? !down : DownFirst(c));
+        bool again = c == by && (c != Col.More || of?.Key == By.GetValueOrDefault(part)); if (c == Col.More) By[part] = of.Key;
+        Order[part] = (c, again ? !down : c == Col.More ? !of.Low : DownFirst(c));
         Head(p, part);
         var (_, list, view, cols) = p.Lists[part];
         list.Clear();
-        var rows = p.Order[part] = Sorted(Of(p, part), c, Order[part].Down).Select(d => (R)d.Tag).ToList();
+        var rows = p.Order[part] = InOrder(p, part, Of(p, part));
         foreach (var r in rows) list.Add(r.El ??= Line_(p, r, part, cols));
         view.scrollOffset = Vector2.zero;
     }
 
-    private static VisualElement Cell(VisualElement row, Col c, float w)
+    private static VisualElement Cell(VisualElement row, Col c, float w, ListCol of)
     {
         var e = Row(row);
         e.style.width = w; e.style.flexShrink = 0; e.style.alignItems = Align.Center;
-        e.style.justifyContent = Right(c) ? Justify.FlexEnd : Justify.FlexStart;
+        e.style.justifyContent = Right(c, of) ? Justify.FlexEnd : Justify.FlexStart;
         if (c == Col.Position) e.style.paddingLeft = 18;   // clear of the age's right edge
+        else if (of != null && !Right(c, of) && c != Col.Player) e.style.paddingLeft = OwnCols.Pad;      // what stands before it may be at its right edge
         e.style.overflow = Overflow.Hidden;
         e.pickingMode = PickingMode.Ignore;
         return e;
     }
 
-    private static VisualElement Line_(Page p, R r, Part part, List<(Col Col, float Width)> cols)
+    private static VisualElement Line_(Page p, R r, Part part, List<(Col Col, float Width, ListCol Of)> cols)
     {
         var d = r.D;
         var e = Flat(null);
@@ -826,9 +835,10 @@ internal static class TransferHistory
         e.style.borderBottomWidth = 1; e.style.borderBottomColor = Hair;
         e.pickingMode = PickingMode.Position;
         VisualElement icon = null;
-        foreach (var (c, w) in cols)
+        r.Said = SaysOf(p, r, part, cols);
+        foreach (var (c, w, of) in cols)
         {
-            var cell = Cell(e, c, w);
+            var cell = Cell(e, c, w, of);
             void Text(string s, Color col) => Lbl(cell, s, FontSize, s == "-" ? None_ : col);
             switch (c)
             {
@@ -851,6 +861,7 @@ internal static class TransferHistory
                 case Col.Assists: Text(Whole(d.Assists), Name); break;
                 case Col.Rating: Text(RatingText(d.Rating), RatingCol((float)d.Rating)); break;
                 case Col.Fee: Text(TransferPlan.Fee(d, p.Factor, p.Sym), d.Loan ? Quiet : Name); break;
+                case Col.More: ColumnHost.Value(cell, Val(p, r, part, of), Known(p, r, part, of), w - (Right(c, of) ? 4 : OwnCols.Pad + 2), FontSize, Name, None_); break;
             }
         }
         e.RegisterCallback(Enter); e.RegisterCallback(Leave);

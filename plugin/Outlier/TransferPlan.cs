@@ -10,7 +10,7 @@ namespace Outlier;
 internal static class TransferPlan
 {
     internal enum Part { In, Sold, Loan }
-    internal enum Col { Date, Player, Age, Position, Club, Apps, Goals, Assists, Rating, Fee }
+    internal enum Col { Date, Player, Age, Position, Club, Apps, Goals, Assists, Rating, Fee, More }      // More: a column the player has added (OwnCols)
 
     // FM's fee where there is no figure (its fee cell: ActualFee from 0 up, NominalFee at -3, UndisclosedFee at -2)
     internal const double Undisclosed = -2, Nominal = -3;

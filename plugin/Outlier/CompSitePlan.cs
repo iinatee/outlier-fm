@@ -20,7 +20,7 @@ internal sealed class CompRow
     public int Pos, Zone; public sbyte Move; public Named Team = new(); public bool Ours;
     public string Played = "", Won = "", Drawn = "", Lost = "", For = "", Against = "", Diff = "", Points = "";
     // the table's own page alone (CompTablePlan): the team's country and its three letters, FM's letter for what is decided, the last results, and the team's figures
-    public Named Nation = new() { Kind = 3 }; public string Code = "", Fate = "", Form = ""; public double Xg = double.NaN, Xga = double.NaN, Ball = double.NaN;
+    public Named Nation = new() { Kind = 3 }; public string Code = "", Fate = "", Form = ""; public double Xg = double.NaN, Xga = double.NaN, Ball = double.NaN, Clean = double.NaN, Yellow = double.NaN, Red = double.NaN;
 }
 internal sealed class CompZone { public int Id; public string Name = ""; }
 

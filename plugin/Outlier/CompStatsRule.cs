@@ -36,7 +36,7 @@ internal sealed class CsFacts
 }
 
 // What is chosen on the page
-internal sealed class CsPick { public string Tab = CompStatsRule.Overview, Sort = "", List = "", Men = CompStatsRule.Leading; public bool Back; }   // List: the one shown whole; Back: worst first
+internal sealed class CsPick { public string Tab = CompStatsRule.Overview, Sort = "", List = "", Men = CompStatsRule.Leading; public bool Back; public ColumnBook Cols; public readonly ColPick Menu = new(); }   // Cols, Menu: the columns chosen for each tab; List: the one shown whole; Back: worst first
 
 // A column of the comparison
 internal sealed class CsCol
@@ -116,6 +116,16 @@ internal static class CompStatsRule
         int of = 0, has = 0;
         foreach (var t in f.Teams) if (t.Games > 0) { of++; if (!double.IsNaN(c.Of(t))) has++; }
         return of > 1 && has >= of - (of >= 10 ? 1 : 0);
+    }
+    // Each tab's columns can be chosen from all there are (a right click, 1 Jan 2027). A figure a column was chosen for stands as "-" where FM has none of it in this competition
+    private static readonly Dictionary<string, ColList> Lists_ = Tabs.ToDictionary(t => t, t => new ColList("teams-" + t.ToLowerInvariant(), All.Where(c => c.Tab == t).Take(1).Select(c => c.Key).Prepend("team").ToArray(),
+        All.OrderBy(c => c.Tab == t ? 0 : 1).Select(c => new ListCol { Key = c.Key, Name = c.Name, Group = c.Tab, Want = LeastOf(c), Least = LeastOf(c), Grows = 1, Most = 9999 }).Prepend(new ListCol { Key = "team", Name = "Team", Group = Overview })));
+    private static float LeastOf(CsCol c) => (float)Math.Ceiling(Math.Max(112, 18 + Math.Max(Sheet.Wide(c.Name, 12.5f, true) + 4, Sheet.Wide(c.Unit, 13) + 4)));
+    internal static ColList ListOfTab(string tab) => Lists_[tab]; internal static IEnumerable<ColList> AllLists => Tabs.Select(t => Lists_[t]);
+    internal static List<CsCol> ColumnsOf(CsFacts f, string tab, ColumnBook book)
+    {
+        var l = ColumnsOf(f, tab); if (book == null || Halves(f)) return l; var list = Lists_[tab]; book.Comes(list, l.Select(c => c.Key).Prepend("team").ToList());
+        return book.Own(list) ? book.Shown(list).Where(c => c.Key != "team").Select(c => Array.Find(All, q => q.Key == c.Key)).ToList() : l;
     }
     internal static List<CsCol> ColumnsOf(CsFacts f, string tab)
     {

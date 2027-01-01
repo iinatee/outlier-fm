@@ -19,6 +19,8 @@ internal static class Stats
         yield return ("league", league, new());
         foreach (string t in CompStatsRule.Tabs.Skip(1)) yield return ("league-" + t.ToLowerInvariant(), league, new() { Tab = t });
         foreach (string t in CompStatsRule.MenTabs.Skip(1)) yield return ("men-" + t.ToLowerInvariant(), league, new() { Men = t, Tab = t == CompStatsRule.Keepers ? CompStatsRule.Duels : t == CompStatsRule.Creating ? CompStatsRule.Passing : t });
+        var more = new CsPick { Cols = new() }; foreach (string k in new[] { "oposs", "shots", "ppda" }) { CompStatsRule.ColumnsOf(league, more.Tab, more.Cols); more.Cols.Turn(CompStatsRule.ListOfTab(more.Tab), k); } yield return ("league-own", league, more);
+        var menu = new CsPick { Cols = more.Cols }; menu.Menu.Open = true; menu.Menu.X = 700; menu.Menu.Y = 200; menu.Menu.Col = "shots"; menu.Menu.Group = "Attack"; yield return ("league-menu", league, menu);
         yield return ("league-sorted", league, new() { Sort = "ga" });
         yield return ("league-back", league, new() { Sort = "xg", Back = true });
         yield return ("league-list", league, new() { List = "goals" });

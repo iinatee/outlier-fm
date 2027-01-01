@@ -38,7 +38,7 @@ internal static class CompTable
         public readonly List<(string Name, int Index)[]> Stages = new();
         public readonly Dictionary<CompRow, string> Forms = new();
         public readonly Dictionary<int, List<(Named Who, double Value)>> Figures = new();
-        public readonly HashSet<int> FiguresIn = new();
+        public readonly HashSet<int> FiguresIn = new(), Added = new();
         public readonly List<CompSite.Tie> Ties = new(); public string Entry = ""; public bool Enters;   // of a round of ties (view -1)
         public bool Cup => View == Round;
         public ClubAsk.Place At; public readonly List<ClubAsk.Place> More = new();
@@ -105,6 +105,7 @@ internal static class CompTable
 
     private static void Drop()
     {
+        Look_.Pick.Open = _again = false;
         PageStay.Loses(_card);
         foreach (var b in Back) try { b(); } catch { }
         Back.Clear();
@@ -357,7 +358,7 @@ internal static class CompTable
     private static void Choose(float now)
     {
         _next?.End(); _next = null;
-        _r?.End(); _r = null;
+        _r?.End(); _r = null; Look_.Pick.Open = false;
         if (now - _startAt > 5f) { _starts = 0; _startAt = now; }
         if (++_starts > 40) { LeaveToFm("FM's choice does not come to rest: its page left as it is"); return; }
         if (_stage == null || double.IsNaN(_view) || _view < Round || _view > 3) return;
@@ -448,9 +449,9 @@ internal static class CompTable
         return all;
     }
 
-    private static void Figures(Reading r)
+    private static void Figures(Reading r, IEnumerable<int> types)
     {
-        foreach (int type in Types)
+        foreach (int type in types)
         {
             var at = PlaceOf(r.Comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(r.Index)));
             r.More.Add(at);
@@ -531,8 +532,10 @@ internal static class CompTable
             // no list of stages, no way to tell whose figures they are, except in a league that is all one
             r.Index = r.Stages.Count == 0 ? -2 : CompTablePlan.StageFor(r.Name, r.Stages[0]);
             r.A.Version++;
-            if (r.Index >= -1) Figures(r);
+            if (r.Index >= -1) Figures(r, Types);
         }
+        // of a column the player has added: asked when it is in the table
+        if (!r.Cup && r.Index >= -1 && ColumnStore.Book.Own(CompTablePlan.OfTable)) foreach (var (key, type) in CompTablePlan.Asked) if (r.Added.Add(type)) { if (ColumnStore.Book.Has(CompTablePlan.OfTable, key)) Figures(r, new[] { type }); else r.Added.Remove(type); }
         if (r.Final) return;
         if (!(r.Rows && r.Type >= 0 && r.Index != -3) && now - r.From < StageBy) return;
         if (!r.A.Settled(now, r.Rows && (r.Cup ? r.Ties.Any(q => q.T.Home.Is) : CompSitePlanNamed(r.T.F)), Cap)) return;
@@ -553,7 +556,8 @@ internal static class CompTable
     }
 
     // Has FM the figures of this table's teams, and of no others?
-    private static bool Has(Reading r) => Types.All(t => r.Figures.TryGetValue(t, out var l) && CompTablePlan.SameTeams(r.T.F.Table.Where(q => q.Team.Is).Select(q => q.Team.Name), l.Where(q => q.Who.Is).Select(q => q.Who.Name)));
+    private static bool Has(Reading r) => Types.All(t => Has(r, t));
+    private static bool Has(Reading r, int t) => r.Figures.TryGetValue(t, out var l) && CompTablePlan.SameTeams(r.T.F.Table.Where(q => q.Team.Is).Select(q => q.Team.Name), l.Where(q => q.Who.Is).Select(q => q.Who.Name));
 
     private static void Whole(Reading r)
     {
@@ -579,15 +583,29 @@ internal static class CompTable
             if (r.Forms.TryGetValue(q, out var all)) q.Form = r.View == 0 ? CompTablePlan.Last(all, N(q.Won), N(q.Drawn), N(q.Lost)) : all.Length > 5 ? all.Substring(all.Length - 5) : all;
             double Of(int type) => r.Figures.TryGetValue(type, out var l) ? l.FirstOrDefault(x => x.Who.Name == q.Team.Name) is { Who: not null } hit ? hit.Value : double.NaN : double.NaN;
             q.Xg = Of(54); q.Xga = Of(55); q.Ball = Of(28);
+            double More(int type) => Has(r, type) ? Of(type) : double.NaN; q.Clean = More(41); q.Yellow = More(24); q.Red = More(25);
         }
         t.Near = !t.Data && r.This && r.View == 0 && CompTablePlan.Nears(f);
+        t.NoFigures = r.Index == -2; t.NoMatches = !r.This || r.View != 0;
         t.Form = r.This && (!r.Final || r.Forms.Count > 0);
     }
 
     // ---- on screen -----------------------------------------------------------------------------------------------------------------------------------------
 
+    private static readonly TableLook Look_ = new(); private static bool _again;      // the columns, and the table to be drawn for them
     private static void Clicked(string what)
     {
+        if (what.StartsWith("cols:", StringComparison.Ordinal))
+        {
+            try
+            {
+                if (_r == null || _r.Cup) return; var book = Look_.Cols = ColumnStore.Book; int was = book.Version;
+                if (!ColumnMenu.Press(what.Substring(5), book, CompTablePlan.OfTable, Look_.Pick, x => CompTablePlan.ColumnAt(_r.T, Look_, _tw / _k, x))) return;
+                if (book.Version != was) ColumnStore.Save(CompTablePlan.OfTable); _again = true;
+            }
+            catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
+            return;
+        }
         if (MatchLink.Clicked(what, _under)) return;
         if (what == "go:fixtures") try { if (!Rail.PressTab("Fixtures", 2)) Note("FM's Fixtures tab not found"); } catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
@@ -620,11 +638,11 @@ internal static class CompTable
         // last and next match stand in the table, a tie's day comes from the matches: drawn again when those are in
         if (first && _m is { Final: false } && now - _r.From < DataBy && (_r.Cup || !_r.T.Data)) return;
         int drawn = _r.A.Version * 1000 + (_m?.A.Version ?? 0) % 1000;
-        if (_built != drawn && !_table.Busy && (_built < 0 || now - _drawnAt >= Pause))
+        if (_again && !_table.Busy || _built != drawn && !_table.Busy && (_built < 0 || now - _drawnAt >= Pause))
         {
-            _built = drawn; _drawnAt = now;
+            _again = false; Look_.Cols = ColumnStore.Book; _built = drawn; _drawnAt = now;
             Whole(_r);
-            _table.Show(_r.Cup ? CompTiesPlan.Ties(_r.T, _tw / _k, _th / _k) : CompTablePlan.Table(_r.T, _tw / _k, _th / _k));
+            _table.Show(_r.Cup ? CompTiesPlan.Ties(_r.T, _tw / _k, _th / _k) : CompTablePlan.Table(_r.T, _tw / _k, _th / _k, Look_));
         }
         if (!_table.Pump(_shown && _mine ? 2 : 5) || _built < 0) return;
         Turn(true);

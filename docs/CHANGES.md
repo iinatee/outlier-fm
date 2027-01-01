@@ -14,6 +14,18 @@ The owner on 0.54.0: "Manager screens should show attributes, and be able to cha
 - A button or a picked row keeps its own ground after the mouse has been over it (`ClubView.Light`). "Very Attacking" no longer touches the word beside it at 16:9.
 - Off with `[Views] ManagerProfile`. Log: "managerpage: role". Tests: `ManagerPlanTests`, `tools/manager-bench` (it no longer built; mended). The code before it: c90e6ec.
 
+## 1 Jan 2027: Your own columns in Contracts, Finances, Transfer History and the competition tables, by a right click (NOT YET SEEN IN GAME)
+
+The last four places of the owner's "throughout outlier screens" (29 Dec 19:12). Plugin only, no new hook. The menu is the one of Individual Training: a right click on a heading or a row, or "Columns". Each list keeps a choice of its own, and stands as it did until something is chosen.
+
+- **Recruitment > Contracts**: any column of a player beside age, contract end, the wages by season and the share of now. A press on a heading sorts. Without "Wages by season" the sums under the list go too.
+- **Finances > Wages**, the players of a squad status: the same, one choice for every status.
+- **Transfer History**: arrivals, sales and loans each have their own. Besides any player's columns there are player of the match, cards, the fee with every add-on, the board's verdict and the profit. A player's other columns are as he is now, not as he was at the deal; a past season without figures shows none for it.
+- **Competition > Stages**, the league table: points, goals and xG per game, matches won, clean sheets, cards, the last and next match and the nation can be added to any table. Place and team stay. FM has expected goals, possession, clean sheets and cards only for the whole table of this season, so the home and away tables leave those out. The order stays the table's.
+- **Competition Analytics**, all teams: every tab can show any of the figures of all tabs, as many as fit, with their bars. A cup's table in two halves stays as it is.
+- Not in it: a cup's ties and the lists of leading players, which have no columns. FM's own tables have FM's own view editing. "Not in it" in the entry of 29 Dec below no longer holds.
+- Code: `OwnCols`, `ColumnHost` (the menu over a list that isn't made of boxes), `ContractsCols`, `FinanceWagesCols`, `TransferHistoryCols`, `CompTableCols`, `CompStatsRule.ListOfTab`. Log: "columns:". Tests: `ColumnTests`. The code before it: c90e6ec.
+
 ## 1 Jan 2027: Staff > Responsibilities: the pop-up of a member of staff has every attribute (NOT YET SEEN IN GAME)
 
 The owner on 0.54: "Staff pop ups should show all staff attributes". The card on FM's own pages and on Staff offers had them all. The one on Responsibilities, which is older, asked FM for one kind by the job: a scout had no coaching attributes, a coach no "Analysing Data".
