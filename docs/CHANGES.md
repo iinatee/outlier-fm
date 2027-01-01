@@ -10,7 +10,8 @@ The owner, on 0.57.0: "Some cut off attribute names. Could be cleaner I think."
 - **Whole rows.** The list is so many rows high, and comes to rest at a row once scrolling has stopped, on the way it was going (`RowRest`, `Bx.Whole`; the same for the team tabs and for a job pressed on the Overview). It waits while a list is being put back to where it was left (`PagePlaces.Minds`) and while the bar is held.
 - **Best at** stands in columns. Where a job or a team would be cut, two are named and not three.
 - **Suits job.** The rings all lay between 16 and 20 of 20, so the list and the jobs that suit somebody say FM's figure as well. The ring itself is as it was.
-- Files: `CrewTeamPlan`, `CrewPlan`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`.
+- **Questions to FM.** FM is asked about the staff once after a career is loaded, and from then on only while one of the pages is on the screen. Half a second after the page is left, and as Continue is pressed, everything still open is let go. Before, about 2,300 questions went to FM after every day, and about 5,600 more for the league in a career where a page had been opened. At the two slow Continues of 0.57.0's log the staff had been read to the end, so this isn't shown to be their cause.
+- Files: `CrewTeamPlan`, `CrewPlan`, `CrewPages`, `CrewRead`, `ContinueRun`, `RowRest`, `ClubScene`, `ClubView`, `PagePlaces`. Tests: `CrewTests`, `tests/test_crew.py`.
 
 ## 1 Jan 2027: Staff's Overview, team tabs and All Staff as Outlier's pages (NOT YET SEEN IN GAME)
 

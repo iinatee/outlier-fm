@@ -70,12 +70,15 @@ internal static class CrewPages
     private static void ToFm(string why) { var p = _page; Drop(); _left = p; Note(why); }
 
     private static void EndReads() { _base?.A.End(); _people?.A.End(); _marks?.A.End(); _league?.A.End(); _watch?.End(); _base = null; _people = null; _marks = null; _league = null; _watch = null; }
+    // Nothing stays open with FM: the page is left, or the day is about to go (ContinueRun). What was half read is read again when the page is next looked at
+    private static void Let() { if (_people != null) _peopleDay = -1; if (_league != null) _leagueAt[_league.Dept] = -1; EndReads(); _again.Clear(); _idle = false; }
+    internal static void DayGoes() { if (_base != null || _people != null || _marks != null || _league != null || _watch != null) Let(); }
     internal static void NewSave()
     {
-        try { Drop(); EndReads(); } catch { } _own = null; _idle = false; _again.Clear(); _voids = 0; _readAt = -100f; _looked = false; Lit.Clear(); Types.Clear(); for (int i = 0; i < 3; i++) _leagueAt[i] = -1; _day = 0; _peopleDay = -1; _root = _menu = _report = _left = null; Turns.Forget();
+        try { Drop(); EndReads(); } catch { } _own = null; _idle = false; _again.Clear(); _voids = 0; _readAt = -100f; _looked = _ahead = false; Lit.Clear(); Types.Clear(); for (int i = 0; i < 3; i++) _leagueAt[i] = -1; _day = 0; _peopleDay = -1; _root = _menu = _report = _left = null; Turns.Forget();
         Look.Group = Look.Man = Look.Job = Look.Team = Look.Sort = ""; Look.Up = false; Look.Ticked.Clear(); Look.Seg = -1; for (int i = 0; i < 3; i++) Look.Area[i] = -1;
     }
-    internal static void Stale() { _day++; _idle = false; _voids = 0; Want(Time.realtimeSinceStartup); }
+    internal static void Stale() { _day++; _idle = false; _voids = 0; if (_page != null) Want(Time.realtimeSinceStartup); }
 
     // ---- each frame ----------------------------------------------------------------------------------------------------------------------------------------
 
@@ -180,12 +183,16 @@ internal static class CrewPages
     private static CrewFacts _own; private static CrewRead.Base _base; private static CrewRead.People _people; private static CrewRead.Marks _marks; private static CrewRead.League _league; private static ClubAsk _watch;
     private static readonly List<float> _again = new(); private static readonly Dictionary<string, HashSet<int>> Lit = new(); private static readonly Dictionary<string, (TypedValue Who, TypedValue Type)> Types = new();
     private static readonly int[] _leagueAt = { -1, -1, -1 };                                // the day each department of the league was read on
-    private static float _readAt = -100f, _filled, _rush; private static int _voids, _day, _peopleDay = -1; private static bool _looked, _idle;      // _idle: nothing is left to be read; _looked: the pages were opened in this career
+    private static float _readAt = -100f, _filled, _rush; private static int _voids, _day, _peopleDay = -1; private static float _openAt; private static bool _looked, _idle, _ahead;      // _idle: nothing is left to be read; _looked: the pages were opened in this career; _ahead: who is there and how good they are has been read once, before anybody looked. After that FM is asked only while the page is
     private static void Want(float at) { if (!_again.Exists(t => Math.Abs(t - at) < 0.1f)) _again.Add(at); }
 
     private static void Reads(float now)
     {
         bool open = _page != null && (_host == null || _seen && !_fms); if (open && !_looked) { _looked = true; _idle = false; } bool soon = open && _own == null;
+        // (to 0.57.0 three thousand questions after every day, and more than five thousand more for who had looked once, whether the page was opened again or not)
+        if (open) _openAt = now; else if (_ahead || _looked) { if (now - _openAt > 0.5f) DayGoes(); return; }
+        if (.Pressed) return;                                                                       // the day goes: what was open is let go, and nothing new is asked until it has
+        if (open && _own != null && _watch == null && _base == null && _voids == 0 && _again.Count == 0) Want(now);
         if (_own == null && _base == null && _again.Count == 0 && _voids == 0) Want(now); bool due = _base == null && _again.Exists(t => now >= t) && (open || Calm.MayRead(Part)); if (!due && _base == null && (_idle || _own == null) && !(open && _watch is { Empty: false })) return;
         long until; if (soon) until = Idle.ForPage(5); else if (open) until = Idle.ForPage(1.5); else if (!Idle.Take(now, out until)) return;
         if (due && (open ? ClubOurs.Now(now) : ClubOurs.Ready(now, Part)) && ClubOurs.Team != null && ClubOurs.Human != null) { _again.RemoveAll(t => now >= t); _base = new(now); }
@@ -209,7 +216,7 @@ internal static class CrewPages
             g.A.Pump(until); if (!g.A.Settled(now, false, 6f)) return; var l = g.Take(); bool whole = l.Clubs.Count > 1; if (whole || _own.League[g.Dept] == null) _own.League[g.Dept] = l;
             Note($"the league's {Crew.Depts[g.Dept]}: {l.Clubs.Count} clubs, {g.Staff} staff in {(now - g.From) * 1000:0} ms, ours {(l.Clubs.Any(c => c.Own) ? "found" : "not found")}{(g.A.AllIn ? "" : "; not answered: " + g.A.Missing)}"); g.A.End(); _league = null; _change++; return;
         }
-        if (!_looked) { _idle = true; return; }                                                                // (about four thousand questions: not for somebody who never looks)
+        _ahead = true; if (!_looked) { _idle = true; return; }                                                                // (more than five thousand questions: not for somebody who never looks)
         int want = (_to ?? _tab)?.Of is { } on && Crew.DeptOf(on) is >= 0 and var at && _leagueAt[at] != _day ? at : Array.FindIndex(_leagueAt, d => d != _day); if (want >= 0) { _leagueAt[want] = _day; _league = new(now, want); } else _idle = true;
     }
 
@@ -219,12 +226,11 @@ internal static class CrewPages
         {
             string missing = b.A.Missing; b.A.End(); if (++_voids <= 4) { Note($"FM said nothing of the staff ({missing}): asked again"); Want(now + 0.5f * _voids); } return;
         }
-        _voids = 0; _readAt = now; b.Take(_own); foreach (var (job, n) in Lit) b.F.Needs[job] = n; string said = CrewRule.Said(b.F); bool first = _own == null; _idle = false;
+        _voids = 0; _readAt = now; if (_watch == null && _page != null) _watch = CrewRead.Watch(() => Want(Time.realtimeSinceStartup + 0.2f)); b.Take(_own); foreach (var (job, n) in Lit) b.F.Needs[job] = n; string said = CrewRule.Said(b.F); bool first = _own == null; _idle = false;
         if (!first && said == CrewRule.Said(_own)) { b.A.End(); return; }                                   // the one shown stays, and its buttons with it
         // whoever is asked about now belongs to the facts that go: asked again for the new ones
         if (_people != null) { _people.A.End(); _people = null; _peopleDay = -1; } _own = b.F; CrewRule.Settle(_own, Look); _change++; b.A.End();
         Note($"{_own.Men.Count()} people in {(now - b.From) * 1000:0} ms, {b.A.Count} asks: {string.Join("; ", _own.Depts.Select(d => $"{d.Name} {string.Join(", ", d.Jobs.Select(j => $"{j.Title} {j.Now.Count}/{j.Count}/{j.Limit}"))}"))}{(b.A.AllIn ? "" : "; not answered: " + b.A.Missing)}");
-        if (_watch == null) _watch = CrewRead.Watch(() => Want(Time.realtimeSinceStartup + 0.2f));
     }
 
     // FM has no name for its words on how far the staff search reaches: they stand in its tile, which is hidden, not gone
