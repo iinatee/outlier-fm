@@ -9,12 +9,14 @@ namespace Outlier;
 // through everything it holds at every Continue (ContinueManagerModule.ContinueGame ends with GC.Collect, 27.2.1).
 //
 // FM takes an ask away before it answers it, so one that was called is free. It rests for some seconds all the same: should FM ever call
-// one while it rests, then that isn't so, a figure could go to the wrong ask, and none is used again in this session. No Unity: tested.
+// one while it rests, then that isn't so, a figure could go to the wrong ask, and none is used again in this session. What becomes of an answer
+// that comes later still: Replies. No Unity: tested.
 internal sealed class Spares<T> where T : class
 {
     internal const double Rest = 5;
     private readonly Queue<(T One, double At)> _rest = new();
     private bool _off;
+    public bool Off => _off;
     public int Asked { get; private set; }
     public int Made { get; private set; }
 

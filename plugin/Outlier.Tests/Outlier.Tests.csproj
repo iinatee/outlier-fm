@@ -117,6 +117,7 @@
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/AskWatch.cs" Link="Plugin/AskWatch.cs" />
     <Compile Include="../Outlier/Spares.cs" Link="Plugin/Spares.cs" />
+    <Compile Include="../Outlier/Replies.cs" Link="Plugin/Replies.cs" />
     <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
     <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
     <Compile Include="../Outlier/PickRule.cs" Link="Plugin/PickRule.cs" />

@@ -17,18 +17,29 @@ def test_an_ask_makes_no_piece_of_its_own():
     probe = source('Probe.cs')
     for head in ('public static void Once(', 'Cb) Request(TypedValue source', 'Cb) Within(', 'private static Asked Ask('):
         assert 'ConvertDelegate' not in method(probe, head), head
-    assert probe.count('DelegateSupport.ConvertDelegate') == 2      # Ear, Repeated
+    assert probe.count('DelegateSupport.ConvertDelegate') == 2      # Heard, Repeated
 
 
 def test_a_page_holds_its_own_word_for_an_ask():
     # two asks may have the same piece one after the other: what is given back late must not end the later one
     probe = source('Probe.cs')
-    assert 'ReferenceEqualityComparer.Instance' in probe and 'return (ask.Key, ask.Mine);' in probe and 'Mine = new(ear.Cb.Pointer)' in probe
+    assert 'ReferenceEqualityComparer.Instance' in probe and 'return (ask.Key, ask.Mine);' in probe and 'ask.Mine = new(ask.On.Fms.Pointer)' in probe
 
 
-def test_what_fm_says_again_and_again_keeps_its_piece():
-    pump = method(source('Probe.cs'), 'public static void Pump()')
-    assert 'Ears.Back' not in pump and 'Free(' not in pump
+def test_a_piece_is_free_only_once_fm_has_called_it():
+    # let go of without an answer FM may still call it, so nothing but an answer gives one back (RepliesTests have the rest)
+    assert '.Back(' not in source('Probe.cs') and source('Replies.cs').count('.Back(') == 1
+    assert '.Back(' in method(source('Replies.cs'), 'private void Hears(')
+
+
+def test_every_answer_is_held_against_the_figure_that_was_asked_for():
+    probe = source('Probe.cs')
+    assert 'hears(key.m_key, v)' in probe and 'ask.Figure = B.BindOneShot(ref span, ask.Owner, ask.On.Fms).m_key;' in method(probe, 'public static void Once(')
+    assert 'ask.Figure = Bindings.MakeKey(ref root, ref span).m_key;' in method(probe, 'Cb) Request(TypedValue source')
+
+
+def test_the_switch_puts_back_a_piece_for_each():
+    assert 'Settings.On("AsksReused")' in source('Probe.cs') and 'new("AsksReused", ' in source('Settings.cs')
 
 
 def test_tiles_rows_and_menus_lend_what_they_hear_with():
