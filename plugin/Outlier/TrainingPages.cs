@@ -78,7 +78,7 @@ internal static class TrainingPages
     internal static bool Fills(VisualElement page) { foreach (var s in All) if (s.Shown && s.On != null && s.On.Pointer == page.Pointer && s.Stage.On && !s.Stage.Away) return true; return false; }
 
     private static void Drop(Slot s) { if (s == Overview) Lifted(); s.Stage.Leave(); s.Stage.Home = true; s.On = s.Page = null; s.GoneAt = -1f; s.Seen = s.Shown = false; s.Built = -1; s.Spent = 0; s.Kept.Clear(); }
-    private static void ToFm(Slot s, string why) { var p = s.Page ?? s.On; Drop(s); s.Left = p; Note($"{s.Key}: {why}"); }
+    private static void ToFm(Slot s, string why) { var p = s.Page ?? s.On; Drop(s); s.Left = p; L.Pick.Open = false; L.Menu = ""; Note($"{s.Key}: {why}"); }
     private static void Fail(Slot s, Exception e)
     {
         _broken = ++_faults > ClubStage.MaxFaults; try { if (s != null) ToFm(s, "left to FM"); if (_broken) Off(); else if (s == null) TrainingRead.End(); } catch { }

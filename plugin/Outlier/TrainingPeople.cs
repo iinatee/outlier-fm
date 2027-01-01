@@ -32,7 +32,7 @@ internal static class TrainingPeople
         Now = C("now", "Current ability", 80, 76, 0, PlayerCols.Ability, "Current"), Then = C("then", "Potential ability", 80, 76, 0, PlayerCols.Ability, "Potential"), Line__ = C("line", "Ability over time", 150, 96, 0, head: "Ability"),
         Moves = C("changes", "Attribute changes", 232, 120, 0.95f, head: "Attribute Changes", sort: "change"), Works = C("works", "Focus attributes", 108, 104, head: "Focus Attributes"), Load = C("load", "Workload", 92, 72), Mentor = C("mentor", "Mentoring group", 150, 116, head: "Mentoring");
     private static ListCol Focus(float want, float least) => C("focus", "Individual focus", want, least, head: "Individual Focus");
-    private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.All);
+    private static IEnumerable<ListCol> Training_(ListCol focus) => new[] { Player_, Position, Age, RatingOf, Recent, Praise, focus, Role, Oop, Intensity, Load, Mentor, Now, Then, Line__, Moves, Works }.Concat(PlayerCols.Right);
     internal static readonly ColList OfIndividual = new("individual", new[] { "name", "position", "rating", "recent", "praise", "focus", "role", "oop" }, Training_(Focus(186, 162))),
         OfDevelopment = new("development", new[] { "name", "age", "position", "now", "then", "line", "changes", "focus", "works" }, Training_(Focus(152, 118)));
     // Training Intensity: how the players are, and the choice for each (Levels: how wide FM's words for it are; Rules: the panel of what each condition gets)
@@ -66,17 +66,17 @@ internal static class TrainingPeople
             {
                 case "name": Faced(r, m, w, RowH); break;
                 case "position": Place(r, x, mid, w, m.Position); break;
-                case "age": T(r, x, mid - 9.5f, w, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); break;
-                case "rating": Rating(r, x, mid, m.Rating); break;
+                case "age": T(r, x, mid - 9.5f, w, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13, Txt, false, 0); break;
+                case "rating": Rating(r, x + (w - 50) / 2, mid, m.Rating); break;
                 case "recent": Changes(r, x, mid, w, m.Recent, m.RecentIn); break;
-                case "praise": Judge(r, x, top, m, true); Judge(r, x + 38, top, m, false); break;
+                case "praise": { float jx = x + (w - 70) / 2; Judge(r, jx, top, m, true); Judge(r, jx + 38, top, m, false); } break;
                 case "focus": if (dev) Said_(r, x, mid, w, m.Focus); else Choose(r, x, top, w, m, Drop.Focus, m.Focus, f); break;
                 case "role": Choose(r, x, top, w, m, Drop.Role, m.Role, f); break;
                 case "oop": Choose(r, x, top, w, m, Drop.Oop, m.Oop, f); break;
                 case "intensity": Choose(r, x, top, w, m, Drop.Intensity, m.Intensity, f); break;
                 case "load": Said_(r, x, mid, w, m.Words); break;
                 case "mentor": Said_(r, x, mid, w, m.Mentor == "" && f.GroupsIn ? "None" : m.Mentor); break;
-                case "now": case "then": { var s = c.Key == "now" ? m.Now : m.Then; if (s.Known) r.Add(new Bx { X = x, Y = mid - 8, W = 72, H = 16, Stars = s }); else T(r, x, mid - 9.5f, 40, "-", 13, Mute); break; }
+                case "now": case "then": { var s = c.Key == "now" ? m.Now : m.Then; if (s.Known) r.Add(new Bx { X = x + (w - 72) / 2, Y = mid - 8, W = 72, H = 16, Stars = s }); else T(r, x, mid - 9.5f, w, "-", 13, Mute, false, 0); break; }
                 case "line": Line(r, x, 7, w, RowH - 14, m, false); break;
                 case "changes": Changes(r, x, mid, w, m.Changes, m.ReportIn); break;
                 case "works": { string work = TrainingRule.Working(m); T(r, x, mid - 9.5f, w, work == "" ? "-" : work, 13, TrainingRule.WorkInk(work)); break; }

@@ -49,9 +49,9 @@ internal static class RecruitCols
     private static void Score(Bx r, ColAt c, float m, Prospect p)
     {
         var (s, why) = RecruitRule.ScoreCell(p);
-        if (p.HasData) { T(r, c.X, m - 10, c.W, s, 14, Scale.Band(p.Score), true, 1); return; }
+        if (p.HasData) { T(r, c.X, m - 10, c.W, s, 14, Scale.Band(p.Score), true, 0); return; }
         float size = 12.5f; while (size > 11.5f && Wide(s, size) > c.W - 1) size -= 0.5f;
-        var t = T(r, c.X, m - 9.5f, c.W, s, size, Mute, false, 1);
+        var t = T(r, c.X, m - 9.5f, c.W, s, size, Mute, false, 0);
         t.TipTitle = "No data score yet"; t.Tip = new() { ("", why) };
     }
 
@@ -59,11 +59,11 @@ internal static class RecruitCols
     {
         foreach (var c in cols)
         {
-            void Say(string s, uint ink, float size = 14) { while (size > 11 && Wide(s, size) > c.W) size -= 0.5f; T(r, c.X, m - 9.5f, c.W, s, size, ink, false, c.C.Align); }
+            void Say(string s, uint ink, float size = 14) { while (size > 11 && Wide(s, size) > c.W) size -= 0.5f; T(r, c.X, m - 9.5f, c.W, s, size, ink, false, c.C.Stands); }
             switch (c.C.Key)
             {
                 case "club": ClubAt(r, c.X, m, c.W, p.Club); break;
-                case "ability": Stars(r, c.X, m, p.Now, p.Could, "Not scouted", c.W + 6); break;
+                case "ability": if (p.Now.Known) Stars(r, c.X + Math.Max(0, (c.W - 72) / 2), m, p.Now, p.Could); else Say("Not scouted", Mute, 12.5f); break;
                 case "score": Score(r, c, m, p); break;
                 case "scouts": Grade(r, c.X + (c.W - 27) / 2, m, p.Grade); break;
                 case "rank": if (RecruitRule.Among(n, p) is { } a) { Strip(r, c.X, m, 74, a); T(r, c.X + 80, m - 9.5f, c.W - 80, Place(a), 12.5f, Txt); } else Say("Unknown", Mute); break;

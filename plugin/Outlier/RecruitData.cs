@@ -707,7 +707,7 @@ internal static partial class RecruitData
         foreach (var c in _cols)
         {
             var cell = Cell(_heads, c);
-            if (c.Col == Col.Measure) cell.style.paddingLeft = HeadPad;     // room for the longest name
+            cell.style.justifyContent = Justify.Center; cell.style.paddingLeft = c.Col == Col.Measure ? HeadPad / 2 : 0; if (c.Col == Col.Measure) cell.style.paddingRight = HeadPad / 2;     // room for the longest name
             string s = c.Col switch
             {
                 Col.Measure => League.Measures[c.At].Label, Col.Best => c.At == 0 || _cols[_cols.IndexOf(c) - 1].Col != Col.Best ? "Strength" : "", Col.Weak => "Weakness", Col.Pos => "Position", Col.Extra => c.Of.Heading, _ => c.Col.ToString(),
@@ -735,7 +735,7 @@ internal static partial class RecruitData
     {
         var e = Row(row);
         e.style.width = c.W; e.style.flexShrink = 0; e.style.alignItems = Align.Center; e.style.overflow = Overflow.Hidden;
-        e.style.justifyContent = c.Col == Col.Scouts ? Justify.Center : RecruitPlan.Right(c.Col) || c.Of is { Align: 1 } ? Justify.FlexEnd : Justify.FlexStart;
+        e.style.justifyContent = c.Col == Col.Scouts || RecruitPlan.Right(c.Col) || c.Of is { Align: 1 } ? Justify.Center : Justify.FlexStart;
         if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = c.Col == Col.Measure ? FigPad : SaidPad;
         if (c.Of is { Align: not 1 } || c.Col == Col.Club && ColumnStore.Book.Own(DataCols.OfData)) e.style.paddingLeft = DataCols.ExtraPad;
         e.pickingMode = PickingMode.Ignore;

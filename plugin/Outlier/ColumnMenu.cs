@@ -114,7 +114,7 @@ internal static class ColumnMenu
     internal static void Heading(Bx t, ColAt c, float x, float y, string sort, string sorted, float size = 12, bool stays = false)
     {
         bool on = sort != null && sorted == sort; var b = Ground(t, c.C, x - Side, y - 1, c.W + 2 * Side, sort == null ? null : "sort:" + (on ? "" : sort), stays, sort != null, on);
-        b.Add(new Bx { X = Side, Y = 1, W = c.W, H = 18, Text = c.C.Heading, Size = size, Align = c.C.Align, Ink = on ? White : Txt, Bold = on });
+        b.Add(new Bx { X = Side, Y = 1, W = c.W, H = 18, Text = c.C.Heading, Size = size, Align = 0, Ink = on ? White : Txt, Bold = on });
     }
     // The ground alone, where the words are the page's; and the tile knows where it stands
     internal static Bx Ground(Bx t, ListCol c, float x, float y, float w, string act, bool stays, bool sorts, bool on = false)

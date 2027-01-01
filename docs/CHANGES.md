@@ -12,6 +12,23 @@ The owner on 0.56.0: "Can it show recommended traits for the player? All roles s
 - **Cut words.** Foot says Left, Right or Either in every list; OOP Role and Individual Focus are wider, and the longest roles are shortened ("Attacking Mid", "Inverting Outlet W") with the whole name under the mouse.
 - Least sure: whether FM answers for the key attributes. Tests: `TrainingAdviceTests`, `TraitTests`, `TrainingTests`. Pictures: `tools/club-preview`, "training". The code before it: 8693bb6.
 
+## 1 Jan 2027: A column can be added in Training again, and headings stand in the middle (NOT YET SEEN IN GAME)
+
+The owner on 0.56.0: "Adding a column brought back FM's screen, and now I can't add any columns at all - the selection button doesn't work." and "Can you centre the headings." Plugin only, no new hook.
+
+- **Adding a column** in Individual Training, Development, Intensity (and a row's changes in Find Players) put the new heading on the page itself instead of into the list: the tile's box wasn't handed on to what the list was to become, FM refused the place, and the page was given up. Every added column did it. `BxMend.Whole` hands the box on, for the tile and its rows alike.
+- **A fault like it can't take the page away any more**: the list is then made anew as a whole, and the log says so ("could not be changed in place"). FM's drop-downs in the rows also get the new width of their column, which only those still on their way from FM did.
+- **The Columns button**: a page given back to FM left its menu open unseen, so that the next press only closed it. It is closed with the page.
+- **Headings in the middle** in every list with columns of one's own: the three Training lists, Find Players, the data list in Player Database, Contracts, Finances > Wages, Transfer History, the league table, the teams in Competition Analytics. Figures, stars, ratings and buttons stand in the middle under them; names, clubs and other words begin at the left as before, and a figure beside its bar stays beside it.
+- Tests: `BxMendTests` now changes each Training list twelve times in place, as the page does, and compares it with one made anew. The code before it: 8693bb6.
+## 1 Jan 2027: Kept pages come on again (NOT YET SEEN IN GAME)
+
+Found in the log of 0.56.0: "pagekeep: not installed, every page is made anew each time: Ambiguous match in Harmony patch for Outlier.PageKeep:Returns". The part that makes Squad and Tactics ready beforehand brought a second function of that name into the class, and Harmony finds what a hook calls by its name alone. So in 0.56.0 no page was kept and none was made ready; FM's way was taken each time.
+
+- `PageAhead.Returns` is `LeadsBack` now. Nothing else of it changed.
+- `tests/test_hooks.py`: what a hook calls has to stand once in its class, over all its files.
+- What was seen of page changes and of talks in 0.56.0 was seen without kept pages.
+
 ## 1 Jan 2027: Find Players, one screen in place of Scouting and Targets (NOT YET SEEN IN GAME)
 
 The owner on 0.55.0: "I can't understand why scouting and targets are two separate things", "I want a feature/set of screens that actually helps me find good players in the game; data score isn't the ONLY basis for that", and of the first drawing "Where do the players come from?". Drawing of 1 Jan, 16:31: "Build it as drawn". Plugin and navigation, no new hook.

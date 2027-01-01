@@ -51,7 +51,7 @@ internal static partial class FindPlan
         if (own && right - cx > 74) { var b = Button(t, cx + 4, 76, 60, "Reset", "weigh:", h: 28); b.TipTitle = "What counts"; b.Tip = new() { ("", $"Back to what counts for \u201c{FindRule.Wants[(int)q.Want].Name}\u201d") }; }
         // the headings
         var cols = Placed(v, w); t.Alt = "cols:open"; var where = Where(v, w, body); t.AltAt = where;
-        var o = ColumnMenu.Ground(t, Overall, Pad + RowPad - 4, HeadY - 1, RingW + 8, "sort:", true, true, q.Sort == ""); o.Add(new Bx { X = 4, Y = 1, W = RingW, H = 18, Text = "Overall", Size = 13, Ink = q.Sort == "" ? White : Txt, Bold = q.Sort == "" });
+        var o = ColumnMenu.Ground(t, Overall, Pad + RowPad - 4, HeadY - 1, RingW + 8, "sort:", true, true, q.Sort == ""); o.Add(new Bx { X = 4, Y = 1, W = RingW, H = 18, Text = "Overall", Size = 13, Align = 0, Ink = q.Sort == "" ? White : Txt, Bold = q.Sort == "" });
         foreach (var c in cols) ColumnMenu.Heading(t, c, ColsX + c.X, HeadY, c.C.Key, q.Sort, 13, c.C.Key == OfFind.First);
         t.Add(new Bx { X = Pad, Y = RowsY - 1, W = inner, H = 1, Fill = Olr.Edge });
 
@@ -98,12 +98,12 @@ internal static partial class FindPlan
             switch (q.C.Key)
             {
                 case "name": r.Add(new Bx { X = x, Y = 10, W = 46, H = 46, Face = p.P }); Name(r, x + 58, 22, cw - 58, p, 15.5f, f); ClubOf(r, x + 58, 45, cw - 58, p); break;
-                case "ability": if (p.Now.Known) Stars(r, x, m, p.Now, p.Could); else Unknown(r, x, m, cw, -1); break;
-                case "role": if (double.IsNaN(c.Role)) Unknown(r, x - 8, m, cw + 8, 1); else T(r, x, m - 11, cw, c.Role.ToString("0.0", Inv), 15.5f, RoleInk(c.Role), true, 1); break;
-                case "score": Score(r, x, m, cw, p, 1); break;
+                case "ability": if (p.Now.Known) Stars(r, x + Math.Max(0, (cw - 72) / 2), m, p.Now, p.Could); else Unknown(r, x, m, cw, 0); break;
+                case "role": if (double.IsNaN(c.Role)) Unknown(r, x - 4, m, cw + 8, 0); else T(r, x, m - 11, cw, c.Role.ToString("0.0", Inv), 15.5f, RoleInk(c.Role), true, 0); break;
+                case "score": Score(r, x, m, cw, p, 0); break;
                 case "price":
-                    string worth = Worth(p); if (worth == "") Unknown(r, x, m - 10, cw, 1); else { float z = 14.5f; while (z > 12 && Wide(worth, z, true) * 0.9f > cw) z -= 0.5f; T(r, x, m - 21, cw, worth, z, Dear(p, f, v.Find) ? Olr.BadText : White, true, 1); }
-                    if (Pay(p, f) is { Length: > 0 } pay) T(r, x, m + 2, cw, $"{pay} {f.Purse.Per}".Trim(), 13, Soft, false, 1); break;
+                    string worth = Worth(p); if (worth == "") Unknown(r, x, m - 10, cw, 0); else { float z = 14.5f; while (z > 12 && Wide(worth, z, true) * 0.9f > cw) z -= 0.5f; T(r, x, m - 21, cw, worth, z, Dear(p, f, v.Find) ? Olr.BadText : White, true, 0); }
+                    if (Pay(p, f) is { Length: > 0 } pay) T(r, x, m + 2, cw, $"{pay} {f.Purse.Per}".Trim(), 13, Soft, false, 0); break;
                 default: RecruitCols.Cells(r, f, v, s.N, p, new List<ColAt> { new(q.C, x, cw) }, m); break;
             }
         }

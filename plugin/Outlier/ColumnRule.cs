@@ -23,6 +23,8 @@ internal sealed class ListCol
     public string Heading => Head == "" ? Name : Head;
     public bool Stays; public int Goes;                            // Stays: never put away (ColList); Goes: waits before the others where there isn't room for all, the highest first
     public ListCol As_(float want, float least, float grows = 0) { var c = (ListCol)MemberwiseClone(); c.Want = want; c.Least = least; c.Grows = grows; return c; }
+    // Where it stands in its column: figures in the middle, under a heading that is in the middle too (owner 1 Jan 2027, on 0.56.0: "Can you centre the headings."); words, faces and crests from the left on
+    public sbyte Stands => Align > 0 ? (sbyte)0 : Align;
     public ListCol At(sbyte align) { var c = (ListCol)MemberwiseClone(); c.Align = align; return c; }
 }
 
