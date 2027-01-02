@@ -119,4 +119,22 @@ public class PlannerTests
         var f = Planners.Facts(); foreach (bool form in new[] { false, true }) { var v = new PlannerView { Mode = "list", Form = form }; var l = PlannerPlan.Lines(f, v); Assert.Equal(form ? 11 : 23, l.Count); foreach (string c in PlannerPlan.List(v).Standard) { v.Sort = c; Assert.Equal(l.Count, PlannerPlan.Lines(f, v).Count); } }
         var w = new PlannerView { Mode = "list", Sort = "age" }; Assert.Equal(18, PlannerPlan.Lines(f, w)[0].M.Age); w.Form = true; w.Season = 1; Assert.Same(PlannerPlan.OfPlan, PlannerPlan.List(w));
     }
+
+    [Fact]
+    public void An_ask_for_another_place_is_never_taken_for_this_one()
+    {
+        var f = new PlanFacts(); foreach (int m in new[] { 1, 16, 1048592, 2097168, 64, 256 }) f.Lists.Add(new PlanList { Mask = m }); const double no = double.NaN;
+        Assert.True(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 256)); Assert.True(PlannerRule.Meant(f, 0, 2, 5, 0, no, 256));
+        Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 1));                                                                      // 0.58.1: a winger, while an ask for the goalkeeper was open
+        Assert.False(PlannerRule.Meant(f, 0, 2, 5, 1, 2, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 1, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 0)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, no, 2, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 9, 0, 2, 256));
+        Assert.True(PlannerRule.Meant(f, 0, 2, 4, 0, 2, 64 + 1048576)); Assert.False(PlannerRule.Meant(f, 0, 2, 2, 0, 2, 16)); Assert.False(PlannerRule.Meant(f, 0, 2, 2, 0, 2, 4194304 + 16));      // one of three centre-backs: only by its own number
+    }
+
+    [Fact]
+    public void A_list_cut_short_is_not_taken_for_a_shorter_one()
+    {
+        List<string>[][] P(params string[] l) => new[] { new[] { l.ToList(), new List<string> { "x", "y", "z" } } }; var cut = new HashSet<(int, int)> { (0, 0) };
+        Assert.True(PlannerRule.Same(P("a", "b", "c", "d"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), cut))); Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("b", "a", "c", "d"), cut)));
+        Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), new HashSet<(int, int)>()))); Assert.True(PlannerRule.Same(P("a"), PlannerRule.Beyond(P("a"), null, cut)));
+    }
 }

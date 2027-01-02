@@ -37,9 +37,9 @@ internal sealed class RecruitRead
     private readonly List<Man> _open = new(), _own = new(), _found = new(), _slow = new();      // _slow: drawn with what there is, more to come
     private readonly Dictionary<string, Man> _by = new();        // who was named already
     private readonly List<string> _private = new();
-    private bool _over, _ownListed, _awayListed, _planAsked, _planIn, _settled, _dataIn, _scoutsIn;
+    private bool _over, _ownListed, _awayListed, _settled, _dataIn, _scoutsIn;
     private int _ownOpen;
-    private float _ownAt = -1f, _planAt, _settledAt = -1f;
+    private float _ownAt = -1f, _settledAt = -1f;
     private string _status = "";
     private double _windowLeft = double.NaN;
     private (int, int, int) _windowFrom, _windowTo;
@@ -51,12 +51,12 @@ internal sealed class RecruitRead
     internal RecruitRead(float now, FindView view)
     {
         _view = view;
-        From = _planAt = now;
+        From = now;
         _club = ClubOurs.Club; _team = ClubOurs.Team; _human = ClubOurs.Human;
         F.Measures = League.Measures.Select(m => m.Short).ToArray();
         F.ClubRef = _club.Get(); F.TeamRef = _team.Get();
         _a.At = ClubAsk.PlaceOf(_club, _team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)), ("showallpositions", TypedValue.Create(false)));
-        AskMoney(); AskOwn(); AskPlanner(); AskFound(); AskFocuses(); AskScouts(); AskRoom();
+        AskMoney(); AskOwn(); AskFound(); AskFocuses(); AskScouts(); AskRoom();
     }
 
     internal void End()
@@ -93,9 +93,8 @@ internal sealed class RecruitRead
             if (m.Dropped || m.A.AllIn) m.A.End(); else { m.At = now; m.Seen = m.A.Version; _slow.Add(m); }
             if (m.Own) _ownOpen--;
         }
-        if (!_planAsked && now - _planAt > 0.5f && _a.Empty) Plan();
         bool lists = _a.Settled(now, _ownListed && _awayListed, GiveUp);
-        if (!_settled && _ownOpen == 0 && (_ownListed && (_awayListed || now - _ownAt > GiveUp) || lists) && (_planIn || lists)) Settle(now);
+        if (!_settled && _ownOpen == 0 && (_ownListed && (_awayListed || now - _ownAt > GiveUp) || lists)) Settle(now);
         if (_settled && !_dataIn) Data(now, waited);
         if (_settled && _dataIn && lists && _todo.Count == 0 && _open.Count == 0) Finish(now);
     }
@@ -313,42 +312,8 @@ internal sealed class RecruitRead
         _a.Num(_club, "PlayersOutOnLoanCount", n => { if (n == 0) _awayListed = true; });
     }
 
-    // The positions of the tactic, as FM's Squad Planner judges them. It answers only where it finds which tactic, season,
-    // position and judge by name; its own page takes them from here too (RecruitmentSquadPlannerReport)
-    private readonly TypedValue[] _by4 = new TypedValue[4];
-    private void AskPlanner()
-    {
-        void Got(int i, TypedValue v) { _by4[i] = v; if (_by4.All(x => x != null)) Plan(); }
-        _a.List(_team, "SquadPlannerTacticDropdown", rows => { if (rows.Count > 0) _a.Ask(rows[0], "PropertyValue", v => Got(0, v)); });
-        _a.Ask(_team, "Manager.SquadPlanner.SquadPlanType", v => Got(1, v));
-        _a.Ask(_team, "Manager.SquadPlanner.SelectedPositionMask", v => Got(2, v));
-        _a.Ask(_team, "AssistantManagerOrBestCoach", v => { if (v.Get() != null) Got(3, Fm.Rewrap(v)); });
-    }
-
-    private void Plan()
-    {
-        if (_planAsked) return;
-        _planAsked = true;
-        if (_by4[3] == null) { _planIn = true; Note("planner: no judge, so the positions come from the squad"); return; }
-        var at = ClubAsk.PlaceOf(_club, _team, null, true, null, ("tacticindex", _by4[0] ?? TypedValue.Create(0)), ("squadplantype", _by4[1] ?? TypedValue.Create(0)),
-            ("positionindex", _by4[2] ?? TypedValue.Create(1)), ("judge", _by4[3]), ("showallpositions", TypedValue.Create(false)));
-        _a.List(_team, "Manager.SquadPlanner.CurrentPlan.PositionAnalyses", rows =>
-        {
-            if (_settled) return;
-            _spots.Clear();
-            foreach (var r in rows)
-            {
-                var s = new Spot(); _spots.Add(s);
-                _a.Ask(r, "Position", v => { double n = ClubAsk.Number(v); s.Mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n; s.Raw = ClubAsk.Str(v); }, true, at);
-                _a.Num(r, "StarRange.MinValue", n => s.Lo = n, true, at);
-                _a.Num(r, "StarRange.MaxValue", n => s.Hi = n, true, at);
-                _a.Words(r, "AnalysisTitleString", x => s.Title = x, true, at);
-                _a.Words(r, "AnalysisBodyString", x => s.Body = x, true, at);
-            }
-        }, true, at, 14);
-    }
-    private sealed class Spot { public int Mask; public double Lo = double.NaN, Hi = double.NaN; public string Title = "", Body = "", Raw = ""; }
-    private readonly List<Spot> _spots = new();
+    // Not asked any more: FM's Squad Planner for the positions of the tactic (Manager.SquadPlanner.CurrentPlan). FM puts a change of the squad plan where the first ask for CurrentPlan that is open looks,
+    // and this one looked at the goalkeeper (PlannerAim; 0.58.1). The places of the tactic come from the tactic itself (FindRead), else from the squad.
 
     // Our players and the positions: the pages can be drawn
     private void Settle(float now)
@@ -372,12 +337,12 @@ internal sealed class RecruitRead
             }
             RecruitRule.Ours(F, p);
         }
-        bool team = RecruitRule.FromTactic(F, FindRead.Eleven), plan = !team && RecruitRule.FromPlan(F, _spots.Select(s => (s.Mask, s.Lo, s.Hi, s.Title, s.Body)).ToList());
+        bool team = RecruitRule.FromTactic(F, FindRead.Eleven);
         RecruitRule.Settle(F);
         F.OwnIn = F.Own.Count > 0;
         Version++;
         Note($"{F.Own.Count(p => !p.LoanOut)} players and {F.Own.Count(p => p.LoanOut)} out on loan after {(now - From) * 1000:0} ms: {F.Own.Count(p => p.Now.Known)} with stars, {F.Own.Count(p => p.HasData)} with a score, {F.Own.Count(p => p.End.Year > 0)} contracts, {F.Own.Count(p => p.Mask != 0)} positions; "
-            + (team ? "the eleven places of the tactic" : plan ? $"{F.Needs.Count} positions from FM's planner, {F.Needs.Count(n => n.Level.Known)} with stars" : $"positions from the squad (FM's planner gave {_spots.Count}: {string.Join(" ", _spots.Take(11).Select(s => s.Mask != 0 ? s.Mask.ToString() : $"'{s.Raw}'"))})"));
+            + (team ? "the eleven places of the tactic" : "positions from the squad"));
     }
 
     // ---- those found ------------------------------------------------------------------------------------------------------------------------------

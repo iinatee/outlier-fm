@@ -73,7 +73,7 @@ internal static class PlannerPages
                 _openedHere = true; if (ClubOurs.Now(now) || ClubOurs.Team != null && ClubOurs.Club != null)
                 {
                     if (now > _tacticAt) { _tacticAt = now + 0.5f; _tactic = now - _pickedAt > 2f && !PlannerWrite.Busy ? Number("tacticindex") : double.NaN; } PlannerRead.Want(V, now, double.IsNaN(_tactic) ? -1 : (int)_tactic, _change);
-                    long until = Idle.ForPage(_shown ? 3 : 8); PlannerRead.Step(now, until); PlannerWrite.Where ??= () => (Number("squadplantype"), Number("positionindex"), Number("tacticindex")); PlannerWrite.Step(now, until); Columns(now); _mostOpen = Math.Max(_mostOpen, PlannerRead.OpenNow + PlannerWrite.OpenNow);
+                    long until = Idle.ForPage(_shown ? 3 : 8); PlannerRead.Step(now, until); PlannerWrite.Step(now, until); Columns(now); _mostOpen = Math.Max(_mostOpen, PlannerRead.OpenNow + PlannerWrite.OpenNow);
                 }
             }
             else if (_openedHere) Close("the page");

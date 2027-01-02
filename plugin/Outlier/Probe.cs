@@ -589,6 +589,17 @@ internal static class Fm
     private static bool _keepPlaces;
     private static double _placeMs;
     public static void Leave(Bindings.Key place) => Left.Enqueue(place);
+    // The same at once, with what was bound there: for asks whose being open changes what FM does (PlannerAim). Not from within an answer
+    public static void Drop(Bindings.Key place, List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
+    {
+        foreach (var h in handles)
+        {
+            if (h.Cb is null || !Owned.TryGetValue(h.Cb, out var ask)) continue;
+            try { var k = ask.Key; B.Unbind(ref k, ask.On.Fms); } catch { }
+            ask.Sink = null; Owned.Remove(ask.Mine); Waiting.Remove(ask); if (ask.Stands) ask.Owner = null; else Late.Enqueue((ask, Clock + 10));
+        }
+        handles.Clear(); try { if (place.IsValid()) { B.Remove(ref place); _placesGone++; } } catch (Exception e) { Out.Line("bindings: a place can't be taken away: " + Settings.FirstLine(e.Message)); }
+    }
     private static void Clear()
     {
         for (int n = 0; n < 3 && !_keepPlaces && Left.TryDequeue(out var place); n++)

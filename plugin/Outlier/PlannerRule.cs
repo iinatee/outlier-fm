@@ -138,6 +138,22 @@ internal static class PlannerRule
         var l = p[into][to.List]; l.Remove(man); if (l.Count >= Most) return Copy(was); l.Insert(Math.Clamp(Order(to, k), 0, l.Count), man); return p;
     }
 
+    // Is an ask that is open for the plan of a season, a tactic and a position for this list? The position can come without FM's finer marks (which centre-back), where no other list could be meant
+    internal static bool Meant(PlanFacts f, int season, int tactic, int list, double s, double t, double mask)
+    {
+        if (s != season || !double.IsNaN(t) && t != tactic || list < 0 || list >= f.Lists.Count) return false; int mine = f.Lists[list].Mask; if (mask == mine) return true;
+        return !f.Lists.Exists(l => l.Mask == mask) && RecruitRule.Base((int)mask) == RecruitRule.Base(mine) && f.Lists.Count(l => RecruitRule.Base(l.Mask) == RecruitRule.Base(mine)) == 1;
+    }
+    // FM names the first three of each place in a season's plan, and all of them only where it is asked for that place alone. cut: the lists it has named no more than the first of
+    internal const int First = 3;
+    // What was read, with the rest of a list FM cut short as it was last known or wished for: a list isn't another because its end wasn't named
+    internal static List<string>[][] Beyond(List<string>[][] said, List<string>[][] known, ICollection<(int Season, int List)> cut)
+    {
+        var p = Copy(said); if (known == null) return p;
+        foreach (var (s, l) in cut) if (s < p.Length && l < p[s].Length && l < known[s].Length && known[s][l].Count > p[s][l].Count && known[s][l].Take(p[s][l].Count).SequenceEqual(p[s][l])) p[s][l] = known[s][l].ToList();
+        return p;
+    }
+
     internal enum Do { Remove, Add, Move }
     internal readonly record struct Step(Do What, int Season, int List, string Man, int To);
     // What FM has to be told, a list at a time: who goes, who comes (always last), then who stands where. Lists that somebody comes to are first: one who goes from a place to another

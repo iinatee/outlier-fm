@@ -91,3 +91,9 @@ def test_a_bare_number_is_found():
     assert bare('x', 'At(("date", date), ("trainingschedulecategory", (TypedValue)g.Value))')
     assert not bare('x', 'At(("monthindex", (TypedValue)F.MonthRows[k]))')
     assert not bare('x', 'At(("date", date), ("trainingschedulecategory", r))')
+
+
+# FM puts a change of the squad plan where the first ask for CurrentPlan that is open looks, whoever asked (0.58.1: a winger went to the goalkeepers). Only these two may ask, and take it away at once
+@pytest.mark.parametrize('name', sorted(f for f in os.listdir(PLUGIN) if f.endswith('.cs') and f not in ('PlannerAim.cs', 'PlannerRead.cs')))
+def test_nobody_else_asks_for_the_current_plan(name):
+    with open(os.path.join(PLUGIN, name), encoding='utf-8-sig') as f: assert not re.search(r'CurrentPlan[."]', code(f.read()))
