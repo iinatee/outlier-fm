@@ -28,11 +28,12 @@ def patch(bundle, name): return _patch(bundle, 'Messages, ' + name) if ON else (
 @patch(GAMEWORLD, 'the page: text and boxes at one left edge, lines no longer than can be read')
 def page(ctx):
     """FM puts its text 25 from the panel's edge, a grid it centres at 42 and a grid it doesn't at 12 (measured in the owner's pictures; the grid is
-    18 columns = 1461 wide in a room of 1534). With 12 less on the left and 48 less on the right both grids start at the text's edge, and 18
-    columns still fit. At 16:9 the grid's columns haven't been measured: its room stays as it is"""
+    18 columns = 1461 wide in a room of 1534). The room measured in 0.60.1 (census) is
+    1518 - what is taken off here: 12.4 and 48 left 1458, one column fell away and the boxes stood 65 in. 7 and 32 leave 1479, so 18 columns fit
+    and the grids start at 28 and 19, beside the text's 25. At 16:9 the grid's columns haven't been measured: its room stays as it is"""
     t = _open(ctx, 'PortalMessageView'); ink = Inline(ctx, t)
     ink.put(_only(t.named('MessageBodyText'), 'text'), max_width=1100.0)
-    if ctx.aspect == '21:9': ink.put(_only(t.named('MessagesDynamicRemapper'), 'grid'), margin_left=12.4, margin_right=48.0)
+    if ctx.aspect == '21:9': ink.put(_only(t.named('MessagesDynamicRemapper'), 'grid'), margin_left=7.0, margin_right=32.0)
     ink.save(); t.save(); return 'one edge' if ctx.aspect == '21:9' else 'the text only'
 
 
