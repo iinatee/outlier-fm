@@ -214,6 +214,8 @@ internal static class ArchivePage
             if (!s.Saving.IsCompleted) return; _shot = null; var (name, part) = s.Saving.IsFaulted ? ("", 0f) : s.Saving.Result; if (s.Saving.IsFaulted) MessageKeep.Note("its picture could not be kept: " + Hover.FirstLine(s.Saving.Exception?.InnerException?.Message));
             MessageKeep.Archive(s.M.Key, name, s.Wide * part); MessageKeep.Note($"archived by hand{(name == "" ? ", without a picture" : $" with a picture of {s.W} x {s.H} in {s.Got.Count} parts")}, {(now - s.From) * 1000:0} ms, {s.Longest * 1000:0.0} ms at most in one frame"); return;
         }
+        // while MessageFrame still makes the message up FM's page is there and can't be seen, and it may begin anew when FM puts more into it: the picture waits for it, and begins anew with it
+        if (s.Buf == null && !Seen(s)) { if (s.Parts != null) { if (s.Moved) { s.Scroll.scrollOffset = new Vector2(0, s.Was); s.Moved = false; } s.Parts = null; s.Cards = null; s.Got.Clear(); s.At = -1; s.Wait = s.W = s.H = 0; s.Scroll = _view?.Scroll?.TryCast<ScrollView>(); } if (now - s.From < 4f) return; Kept(s, now); return; }
         if (s.Parts == null) { if (!Cards(s)) { Kept(s, now); return; } s.Was = s.Scroll?.scrollOffset.y ?? 0; }
         // each part: scrolled to, drawn by FM for a few frames, then copied
         if (s.At >= 0 && s.Buf == null && --s.Wait > 0) return;
@@ -222,10 +224,27 @@ internal static class ArchivePage
         if (s.Scroll != null) { s.Scroll.scrollOffset = new Vector2(0, s.Parts[s.At].Scroll); s.Moved = true; } s.Wait = 5;
     }
 
+    // The page of Outlier's that stands in place of FM's in this message, once it does
+    private static VisualElement Ours()
+    {
+        var parent = _view?.Scroll?.hierarchy.parent; foreach (string n in new[] { "olr-nxgn", "olr-frame-main" }) if (parent?.Q(n, (string)null) is { } e && ClubStage.Showing(e)) return e; return null;
+    }
+    private static bool Seen(Shot s)
+    {
+        if (!PortalPage.Still(_view) || s.Cards != null && !ClubStage.Showing(s.Cards)) return false; if (Ours() is { } o) return s.Cards == null || s.Cards.Pointer == o.Pointer || o.Contains(s.Cards);
+        return ClubStage.Showing(_view.Scroll) && _view.Scroll.resolvedStyle.opacity > 0.99f && (s.Cards == null || _view.Scroll.Contains(s.Cards));
+    }
+
     private static bool Cards(Shot s)
     {
-        var parent = _view.Scroll.hierarchy.parent; var ours = parent?.Q("olr-nxgn", (string)null) ?? parent?.Q("olr-frame-main", (string)null);
-        if (ours != null && ClubStage.Showing(ours)) { s.Cards = ours; s.Scroll = null; var o = ours.worldBound; if (!Good(o)) return false; s.Parts = new() { (0, 0, o.height) }; s.Wide = o.width; return true; }
+        if (Ours() is { } ours)
+        {
+            var o = ours.worldBound; if (!Good(o)) return false; s.Cards = ours; s.Scroll = null; s.Parts = new() { (0, 0, o.height) }; s.Wide = o.width;
+            // a page of ours that goes on below what is seen of it
+            if (ours.name == "olr-frame-main" && ours.Query<ScrollView>((string)null, (string)null).First() is { } own && own.contentContainer.worldBound is var all && Good(all) && own.contentViewport.worldBound.height is var view && all.height > view + 2)
+            { float most = Math.Max(0, own.verticalScroller?.highValue ?? 0); var l = SliceRule.Of(0, all.height, view, float.IsFinite(most) ? most : 0); if (l.Count > 0) { s.Scroll = own; s.Cards = own.contentContainer; s.Wide = all.width; s.Parts = l; } }
+            return true;
+        }
         if (s.Scroll == null || s.Scroll.contentContainer.Q("MessagesDynamicRemapper", (string)null) is not { } cards || !ClubStage.Showing(cards)) return false; var c = cards.worldBound; if (!Good(c) || c.height < 24) return false;
         s.Cards = cards; s.Wide = c.width; float end = Math.Max(0, s.Scroll.verticalScroller?.highValue ?? 0); s.Parts = SliceRule.Of(c.yMin - s.Scroll.contentContainer.worldBound.yMin, c.height, s.Scroll.contentViewport.worldBound.height, float.IsFinite(end) ? end : 0); return s.Parts.Count > 0;
     }
