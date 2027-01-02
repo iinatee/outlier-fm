@@ -170,18 +170,18 @@ internal static class RecruitDraw
     internal static string Place(RecruitRule.Standing s) => $"{OfferFigures.Nth(s.Place)} of {s.Of}";
 
     // Outlier's own button
-    internal static Bx Button(Bx p, float x, float y, float w, string text, string act, bool main = false, uint? ink = null, float h = 34)
+    internal static Bx Button(Bx p, float x, float y, float w, string text, string act, bool main = false, uint? ink = null, float h = 34, float size = 13)
     {
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? Main : Olr.Bar, Edge = ink ?? (main ? Olr.MainEdge : Olr.ActionEdge), Round = 4, Do = act, Lit = true });
-        b.Add(new Bx { W = w - 2, H = h - 2, Text = text, Size = 13, Ink = ink ?? (main ? White : Txt), Align = 0 });
+        b.Add(new Bx { W = w - 2, H = h - 2, Text = text, Size = size, Ink = ink ?? (main ? White : Txt), Align = 0 });
         return b;
     }
     // One of FM's; nothing where there is no one to do it to
-    // along: what the page does of its own as it is pressed
-    internal static void Fm(Bx p, float x, float y, float w, uint id, object on, string text, bool main = false, float h = 34, string along = "")
+    // along: what the page does of its own once FM has been told
+    internal static void Fm(Bx p, float x, float y, float w, uint id, object on, string text, bool main = false, float h = 34, string along = "", float size = 13)
     {
         if (on == null) return;
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main, Along = along } });
+        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main, Along = along, Size = size } });
     }
     // Which answer a button of FM's gives
     internal static Reply ReplyBy(string cell, Dealing d) => cell switch

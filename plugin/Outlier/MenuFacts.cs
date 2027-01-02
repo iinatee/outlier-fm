@@ -154,6 +154,10 @@ internal static class MenuFacts
     // tab's own edge (13, navigation.uss) has room for one numeral
     internal static float TabGap(string figure) => Math.Max(0f, 6.2f * figure.Length + 6f - 13f);
 
+    // the same for a figure in a pill of its own (Scout Reports): 7 on each side of it, 5 from the end, 7 from the name
+    internal const float PillSide = 7f;
+    internal static float PillGap(string figure) => Math.Max(0f, 6.6f * figure.Length + 2 * PillSide + 5f + 7f - 13f);
+
     // beside a tab: only what there is to see there
     private static string Count(int n) => n <= 0 ? "" : n.ToString(CultureInfo.InvariantCulture);
 

@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+using static Outlier.FindPress;
+
+namespace Outlier.Tests;
+
+// Scout Reports: which reports wait, in what order, and what a decision does there and in Find Players' lists (ReportRule.cs), with what each press
+// does (ReportPress), and what is on the page (ReportPage.cs)
+[Collection("the scale")]      // compares colours of the chosen set, which ScaleTests changes
+public class ReportRuleTests
+{
+    private static readonly string[] None = Array.Empty<string>();
+    private static Recruiting Club(params (string Id, int Mask, string Grade, int Days, double Value)[] found)
+    {
+        var f = new Recruiting { OwnIn = true, FoundIn = true, Done = true, Today = (2034, 3, 10) }; f.Purse.Transfer = 50e6;
+        var l = new List<TeamPlace> { new() { With = Posn.Named("GK").Mask }, new() { With = Posn.Named("DM").Mask | Spots.LeftOf }, new() { With = Posn.Named("DM").Mask | Spots.RightOf }, new() { With = Posn.Named("ST").Mask } };
+        foreach (string s in new[] { "DR", "DL", "AMR", "AML", "AMC" }) l.Add(new() { With = Posn.Named(s).Mask }); l.Add(new() { With = Posn.Named("DC").Mask | Spots.LeftOf }); l.Add(new() { With = Posn.Named("DC").Mask | Spots.RightOf }); for (int i = 0; i < l.Count; i++) l[i].Slot = i;
+        int k = 0; foreach (var (mask, now) in new[] { (1, 6), (128, 7), (128, 5), (16384, 6) }) { string n = new[] { "Kees Keeper", "Lars Left", "Rik Right", "Stan Striker" }[k]; var p = new Prospect { Ours = true, Id = "o" + k, Mask = mask, Words = Posn.Of(mask).Pill, Now = DealRule.Stars.Halves(now, now), Could = DealRule.Stars.Halves(now, now), Age = 25 }; p.P.Name = p.P.Raw = n; f.Own.Add(p); l[k].Id = p.Id; k++; }
+        foreach (var q in found) { var p = new Prospect { Id = q.Id, Mask = q.Mask, Words = Posn.Of(q.Mask).Pill, By = By.Scouts, Grade = q.Grade, Days = q.Days, Lo = q.Value, Hi = q.Value, Age = 22, Now = DealRule.Stars.Halves(6, 6), Could = DealRule.Stars.Halves(8, 8), Tag = q.Id }; p.P.Name = p.P.Raw = "Player " + q.Id.ToUpperInvariant(); p.Club.Name = p.Club.Raw = "FC Somewhere"; f.Found.Add(p); }
+        Assert.True(RecruitRule.FromTactic(f, l)); RecruitRule.Settle(f); RecruitRule.Share(f); IpRule.Put(f, _ => (0, 0)); return f;
+    }
+    private static Recruiting Five() => Club(("a", 128, "B", 3, 9e6), ("b", 128, "A", 20, 2e6), ("c", 16384, "A-", 1, 30e6), ("d", 1, "C", 8, 1e6), ("e", 128, "B+", 12, 5e6));
+    private static Prospect Of(Recruiting f, string id) => f.Found.Find(p => p.Id == id);
+    private static RecruitView View() { var v = new RecruitView(); v.Find.Front = true; return v; }
+    private static string Ids(Recruiting f, RecruitView v) => string.Join(" ", FindPlan.Looked(f, v).Left.Select(i => i.P.Id));
+    private static string Sel(Recruiting f, RecruitView v) => FindPlan.Looked(f, v).Sel?.P.Id ?? "";
+    private static Did Press(Recruiting f, RecruitView v, string what) { int c = what.IndexOf(':'); var d = ReportPress.Do(f, v, c < 0 ? what : what.Substring(0, c), c < 0 ? "" : what.Substring(c + 1)); FindPlan.Looked(f, v); return d; }
+    private static IEnumerable<Bx> Deep(Bx b) { yield return b; foreach (var k in b.Every()) foreach (var q in Deep(k)) yield return q; }
+
+    // ---- which ------------------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_report_waits_until_it_is_decided_on()
+    {
+        var f = Five(); var v = View(); Assert.Equal(5, ReportRule.News(f, v.Find).Count);
+        Of(f, "a").Listed = true; v.Find.Turned.Add("b"); Of(f, "c").Days = ReportRule.NewFor + 1; Of(f, "d").By = By.Data; Assert.Equal(new[] { "e" }, ReportRule.News(f, v.Find).Select(n => n.P.Id));
+        // without a grade or stars there is no report; the day may be missing where there is a grade
+        Of(f, "e").Grade = ""; Of(f, "e").Now = default; Assert.Empty(ReportRule.News(f, v.Find)); Of(f, "e").Grade = "B"; Of(f, "e").Days = -1; Assert.Single(ReportRule.News(f, v.Find));
+    }
+
+    [Fact]
+    public void Kept_watching_it_comes_back_with_the_next_report()
+    {
+        var f = Five(); var v = View(); Press(f, v, "rule:w:a"); Assert.DoesNotContain("a", Ids(f, v)); var p = Of(f, "a"); Assert.True(p.Scouted);
+        // days pass, the scout stays on the player: it doesn't come back; the scout is called off, still the same report: neither
+        f.Today = (2034, 3, 20); p.Days = 13; Assert.DoesNotContain("a", Ids(f, v)); p.Scouted = false; Assert.DoesNotContain("a", Ids(f, v));
+        // a report from after the decision
+        p.Days = 2; Assert.Contains("a", Ids(f, v));
+    }
+
+    [Fact]
+    public void A_player_is_beside_the_weaker_of_two_who_share_a_position()
+    {
+        var f = Five(); var i = FindPlan.Looked(f, View()).All.Find(q => q.P.Id == "a"); Assert.Equal("Rik Right", i.S.Best.P.Name); Assert.Equal("Better than Right", i.C.Verdict);
+        // where nobody is picked there is nobody to be better than, and that place needs someone most
+        f.Needs.Find(n => n.Slot == 1).Open = true; Assert.Equal(1, ReportRule.Against(f, f.Needs.Find(n => n.Slot == 2)).Slot);
+    }
+
+    // ---- in what order ------------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_order_is_the_grade_the_day_or_the_price()
+    {
+        var f = Five(); var v = View(); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "order:1"); Assert.Equal("c a d e b", Ids(f, v)); Press(f, v, "order:2"); Assert.Equal("d b e a c", Ids(f, v)); Assert.Equal(Did.None, Press(f, v, "order:3")); Assert.Equal(Did.None, Press(f, v, "order:x"));
+    }
+
+    [Fact]
+    public void Nothing_moves_under_the_mouse_while_the_page_is_open()
+    {
+        var f = Five(); var v = View(); Assert.Equal("b c e a d", Ids(f, v)); Of(f, "d").Grade = "A+"; Assert.Equal("b c e a d", Ids(f, v));
+        // somebody new comes after those who were there; opened again, they stand in order
+        Of(f, "b").Days = 99; Ids(f, v); Of(f, "b").Days = 1; Assert.Equal("b c e a d", Ids(f, v)); v.Find.Rep.Round++; Assert.Equal("d b c e a", Ids(f, v));
+    }
+
+    [Fact]
+    public void They_can_be_looked_at_by_position_and_by_focus()
+    {
+        var f = Five(); var v = View(); foreach (string id in new[] { "a", "c" }) Of(f, id).Hunts.Add(new Hunt { Name = "Two in midfield" }); var all = FindPlan.Looked(f, v).All;
+        Assert.Equal(5, ReportRule.Positions(all).Sum(p => p.Count)); Assert.Equal(3, ReportRule.Positions(all).Single(p => p.Name == "DM").Count); Assert.Equal(new[] { ("Two in midfield", 2), ("No focus", 3) }, ReportRule.Focuses(all).Select(q => (q.Name, q.Count)));
+        Press(f, v, "pos:DM"); Assert.Equal("b e a", Ids(f, v)); Press(f, v, "focus:Two in midfield"); Assert.Equal("a", Ids(f, v)); Press(f, v, "focus:-"); Assert.Equal("b e", Ids(f, v)); Press(f, v, "all"); Assert.Equal("b c e a d", Ids(f, v));
+        // the last one for a position is decided on: the page says so, and doesn't jump to other positions by itself
+        Press(f, v, "pos:GK"); Press(f, v, "rule:n:d"); Assert.Equal("", Ids(f, v)); var page = FindPlan.Reports(f, v, 2061, 889); Assert.Contains(Deep(page), b => b.Text == "No reports left for GK"); Assert.Contains(Deep(page), b => b.Do == "all:"); Press(f, v, "undo"); Assert.Equal("d", Ids(f, v));
+    }
+
+    // The page, its reading and its columns ask one after the other: for the same facts they are judged once
+    [Fact]
+    public void The_same_facts_are_judged_once()
+    {
+        var f = Five(); var v = View(); v.Find.Rep.Stamp = 7; var one = FindPlan.Looked(f, v).All; Assert.Same(one, FindPlan.Looked(f, v).All); Press(f, v, "rule:n:b"); v.Find.Rep.Stamp = 8; Assert.Equal("c e a d", Ids(f, v)); Assert.NotSame(one, FindPlan.Looked(f, v).All);
+        var g = Five(); Assert.Equal(4, FindPlan.Looked(g, v).All.Count); Assert.All(FindPlan.Looked(g, v).All, i => Assert.Contains(i.P, g.Found));
+    }
+
+    // ---- a decision ---------------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_decision_goes_straight_to_the_next()
+    {
+        var f = Five(); var v = View(); Assert.Equal("b", Sel(f, v)); var did = Press(f, v, "rule:s:b"); Assert.Equal(Did.Changed | Did.Turned | Did.Ruled, did); Assert.Equal("c", Sel(f, v)); Assert.True(Of(f, "b").Listed); Assert.Equal("c e a d", Ids(f, v));
+        // from the middle, the one after it; from the end, the one before
+        Press(f, v, "sel:a"); Press(f, v, "rule:n:a"); Assert.Equal("d", Sel(f, v)); Press(f, v, "rule:w:d"); Assert.Equal("e", Sel(f, v)); Press(f, v, "rule:n:e"); Press(f, v, "rule:n:c"); Assert.Equal("", Sel(f, v)); Assert.Empty(FindPlan.Looked(f, v).All);
+        Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == "No reports left to decide on");
+    }
+
+    [Theory] [InlineData("s")] [InlineData("w")] [InlineData("n")]
+    public void It_can_be_taken_back(string how)
+    {
+        var f = Five(); var v = View(); Ids(f, v); Press(f, v, "sel:e"); Press(f, v, $"rule:{how}:e"); Assert.DoesNotContain("e", Ids(f, v)); Assert.Equal("Player E", v.Find.Rep.Marks.Last.Name);
+        Assert.Equal(Did.Changed | Did.Turned | Did.Undone, Press(f, v, "undo")); Assert.Equal("b c e a d", Ids(f, v)); Assert.Equal("e", Sel(f, v)); var p = Of(f, "e"); Assert.False(p.Listed || p.Scouted || v.Find.No("e")); Assert.Null(v.Find.Rep.Marks.Last); Assert.Equal(Did.None, Press(f, v, "undo"));
+    }
+
+    // Only what the decision changed is changed back
+    [Fact]
+    public void Who_was_watched_before_stays_watched()
+    {
+        var f = Five(); var v = View(); Of(f, "a").Scouted = true; Assert.Contains("a", Ids(f, v)); Press(f, v, "rule:w:a"); Assert.Empty(v.Find.Rep.Marks.Last.New); Assert.Empty(ReportRule.ToDo(f, Fate.Watch, new[] { "a" })); Press(f, v, "undo"); Assert.True(Of(f, "a").Scouted); Assert.Contains("a", Ids(f, v));
+    }
+
+    [Fact]
+    public void Several_at_once_from_the_list()
+    {
+        var f = Five(); var v = View(); Press(f, v, "list:1"); Assert.True(v.Find.Rep.List); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Press(f, v, "tick:e"); Press(f, v, "tick:c"); Assert.Equal(new[] { "a", "e" }, v.Find.Rep.Marks.On);
+        Of(f, "a").Scouted = true; Assert.Equal(new[] { "e" }, ReportRule.ToDo(f, Fate.Watch, v.Find.Rep.Marks.On).Select(p => p.Id)); Press(f, v, "rule:w:*"); Assert.Equal("b c d", Ids(f, v)); Assert.Equal("2 players", v.Find.Rep.Marks.Last.Name); Assert.Empty(v.Find.Rep.Marks.On);
+        Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "tickall"); Assert.Equal(5, v.Find.Rep.Marks.On.Count); Press(f, v, "tickall"); Assert.Empty(v.Find.Rep.Marks.On); Assert.Equal(Did.None, Press(f, v, "untick")); Assert.Equal(Did.None, Press(f, v, "rule:s:*"));
+    }
+
+    // FM has not done it: it is as it was, and the page says so
+    [Fact]
+    public void What_FM_did_not_do_is_taken_back()
+    {
+        var f = Five(); var v = View(); Press(f, v, "list:1"); foreach (string id in new[] { "a", "b", "c" }) Press(f, v, "tick:" + id); Press(f, v, "rule:s:*"); var r = v.Find.Rep.Marks.Last; ReportRule.Refused(f, v.Find, r, new[] { "b", "c" });
+        Assert.True(r.Failed); Assert.Equal("Player A", r.Name); Assert.Equal("b c e d", Ids(f, v)); Assert.True(Of(f, "a").Listed); ReportRule.Refused(f, v.Find, r, new[] { "a" }); Assert.Empty(r.Ids); Assert.Equal("b c e a d", Ids(f, v)); v.Find.Rep.List = false; Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == "FM didn\u2019t take it");
+    }
+
+    [Fact]
+    public void The_steps_and_the_way_from_the_list()
+    {
+        var f = Five(); var v = View(); Sel(f, v); Assert.Equal(Did.None, Press(f, v, "step:-1")); Press(f, v, "step:1"); Assert.Equal("c", Sel(f, v)); Press(f, v, "sel:d"); Assert.Equal(Did.None, Press(f, v, "step:1")); Press(f, v, "step:-1"); Assert.Equal("a", Sel(f, v));
+        Press(f, v, "list:1"); Assert.Equal(Did.Changed | Did.Keep, Press(f, v, "row:e")); Assert.False(v.Find.Rep.List); Assert.Equal("e", Sel(f, v));
+    }
+
+    [Fact]
+    public void A_heading_goes_one_way_the_other_and_back()
+    {
+        var f = Five(); var v = View(); Press(f, v, "list:1"); Press(f, v, "sort:value"); string one = Ids(f, v); Press(f, v, "sort:value"); string two = Ids(f, v); Assert.Equal("c a e b d", one); Assert.Equal("d b e a c", two); Press(f, v, "sort:value"); Assert.Equal("b c e a d", Ids(f, v)); Assert.Equal("", v.Find.Rep.Sort);
+    }
+
+    [Fact]
+    public void What_was_settled_is_kept_with_its_day()
+    {
+        var f = Five(); var v = View(); Press(f, v, "rule:w:a"); Press(f, v, "rule:w:e"); var w = new FindView(); ReportRule.Take(w, ReportRule.Keep(v.Find).Concat(new[] { "", "x", ":4", "y:z" })); Assert.Equal(v.Find.Done.OrderBy(d => d.Key), w.Done.OrderBy(d => d.Key)); Assert.Equal(2, w.Done.Count);
+        for (int i = 0; i < 900; i++) w.Done["n" + i] = i; Assert.Equal(300, ReportRule.Keep(w).Count());
+    }
+
+    [Fact]
+    public void Another_career_begins_without_the_choices_of_the_last()
+    {
+        var f = Five(); var v = View(); Press(f, v, "pos:DM"); Press(f, v, "order:1"); Press(f, v, "rule:n:a"); v.Find.Rep.NewSave(); Assert.Null(v.Find.Rep.Marks.Last); Assert.Equal(("", 0, ""), (v.Find.Rep.Pos, v.Find.Rep.Order, v.Find.Rep.Sel));
+    }
+
+    // ---- the page -----------------------------------------------------------------------------------------------------------------------------
+
+    // FM's own buttons, each with what the page does once FM has sent it; the page's own where there is nothing for FM to do
+    [Fact]
+    public void A_decision_goes_through_FMs_own_button()
+    {
+        var f = Five(); var v = View(); v.Many = l => string.Join("+", l.Select(p => p.Id)); IEnumerable<FmAct> Acts() => Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act); FmAct A(string text) => Acts().Single(a => a.Text == text);
+        Assert.Equal(("rule:s:b", "b"), (A("Shortlist").Along, A("Shortlist").On)); Assert.Equal(RecruitDraw.Do.Shortlist, A("Shortlist").Id); Assert.Equal(("rule:w:b", RecruitDraw.Do.Scout), (A("Keep Watching").Along, A("Keep Watching").Id)); Assert.True(string.IsNullOrEmpty(A("Make Offer").Along));
+        Of(f, "b").Scouted = true; Assert.DoesNotContain(Acts(), a => a.Text == "Keep Watching"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Do == "rule:w:b");
+        Press(f, v, "rule:s:b"); Assert.Equal((RecruitDraw.Do.OffShortlist, "b", "undo:"), (A("Undo").Id, A("Undo").On, A("Undo").Along)); Press(f, v, "undo"); Press(f, v, "rule:n:b"); Assert.DoesNotContain(Acts(), a => a.Text == "Undo"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Do == "undo:");
+        Press(f, v, "list:1"); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Assert.Equal(("rule:s:*", "a+c"), (A("Shortlist").Along, A("Shortlist").On)); Press(f, v, "rule:s:*"); Assert.Equal("a+c", A("Undo").On);
+    }
+
+    // A decision leaves FM's buttons where they are, and the facts that come in don't make them again
+    [Fact]
+    public void Figures_that_come_in_leave_the_buttons_alone()
+    {
+        var f = Five(); var v = View(); string Sign(string key) => BxMend.Sign(FindPlan.Reports(f, v, 2061, 889).Kids.Find(k => k.Key == key)); string deeds = Sign("deeds"), report = Sign("report"), through = Sign("through"); Of(f, "b").More.In = true; Of(f, "b").More.Rep = new PlayerReport { Scout = "Ilse Brandt", Goals = 4 }; Assert.Equal(deeds, Sign("deeds")); Assert.Equal(through, Sign("through")); Assert.NotEqual(report, Sign("report"));
+    }
+
+    [Theory] [InlineData(2061)] [InlineData(1650)] [InlineData(1483)] [InlineData(1440)]
+    public void The_keys_of_the_role_stand_out_and_the_words_fit(float w)
+    {
+        var f = Finds.Full(); var v = Finds.Front(); var page = FindPlan.Reports(f, v, w, 889); Assert.Equal("strip queue waiting report through deeds", string.Join(" ", page.Kids.Select(k => k.Key)));
+        var i = FindPlan.Looked(f, v).Sel; var keys = Deep(page.Kids.Find(k => k.Key == "report")).Where(b => b.Fill == Olr.Picked).ToList(); Assert.Equal(7, keys.Count); foreach (var b in keys) Assert.Contains(b.Kids, k => i.S.Keys.Contains(k.Text));
+        foreach (var b in Deep(page).Where(b => !string.IsNullOrEmpty(b.Text) && !b.Wrap && !b.Narrow)) Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) <= b.W * 1.05f + 3, $"'{b.Text}' {Sheet.Wide(b.Text, b.Size, b.Bold)} in {b.W}");
+    }
+
+    [Fact]
+    public void Every_press_on_it_does_something()
+    {
+        var bad = new List<string>(); int all = 0;
+        foreach (var (name, f, was) in Finds.All().Where(q => q.Item3.Find.Front)) foreach (float w in new[] { 2061f, 1483f })
+            foreach (string what in Deep(FindPlan.Reports(f, was, w, 889)).SelectMany(b => new[] { b.Do, b.Act?.Along }).Where(s => !string.IsNullOrEmpty(s)).Distinct())
+            {
+                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "go") continue; all++; if (verb is "rule" or "undo" or "tick" or "tickall" or "untick") { Assert.Contains(verb, new[] { "rule", "undo", "tick", "tickall", "untick" }); continue; }
+                var v = Finds.Front(); var r = v.Find.Rep; r.Open = r.Sel = "x"; r.List = what == "list:0"; r.Marks.Seen = new() { "y", "x", "z" }; if (ReportPress.Do(f, v, verb, what.Substring(verb.Length + (what.Length > verb.Length ? 1 : 0))) == Did.None) bad.Add($"{name}: {what}");
+            }
+        Assert.True(all > 100); Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
+
+    // Nobody there, FM still reading, or a club without a tactic: the page stands, and says what it is waiting for
+    [Fact]
+    public void With_nothing_to_show_it_says_why()
+    {
+        foreach (bool list in new[] { false, true }) foreach (var (f, says) in new[] { (new Recruiting(), "Reading what your scouts have found\u2026"), (Club(), "No reports left to decide on") }) { var v = View(); v.Find.Rep.List = list; var page = FindPlan.Reports(f, v, 2061, 889); Assert.Contains(Deep(page), b => b.Text?.StartsWith(says.Substring(0, 12)) == true); }
+    }
+
+    // ---- the same decisions in Find Players' lists ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Find_players_decides_on_several_too()
+    {
+        var f = Finds.Full(); var v = Finds.View(); List<string> Seen() => FindPlan.Chosen(f, v).List.Select(c => c.P.Id).ToList(); Did P(string what) { int c = what.IndexOf(':'); var d = FindPress.Do(v, what.Substring(0, c), what.Substring(c + 1), f); Seen(); return d; } var all = Seen();
+        P("tick:" + all[0]); P("tick:" + all[2]); Assert.Equal(Did.Changed | Did.Turned | Did.Ruled, P("rule:n:*")); Assert.Equal(all.Where((_, i) => i is not (0 or 2)), Seen()); Assert.Equal(all[1], FindPlan.Chosen(f, v).Sel.P.Id); P("undo:"); Assert.Equal(all, Seen());
+        // the shortlist takes nobody out of the list
+        P("tick:" + all[1]); P("rule:s:*"); Assert.Equal(all, Seen()); Assert.True(f.Found.Find(p => p.Id == all[1]).Listed); P("undo:"); Assert.False(f.Found.Find(p => p.Id == all[1]).Listed);
+        // up to three into Compare
+        for (int i = 0; i < 4; i++) P("tick:" + all[i]); Assert.Equal(Did.None, P("cmp:")); P("tick:" + all[3]); Assert.Equal(Did.Changed, P("cmp:")); Assert.Equal(all.Take(3), v.Find.With); Assert.Equal("compare", v.Find.Tab);
+    }
+
+    // The details put away, and back; what was chosen of columns stays
+    [Fact]
+    public void The_details_can_be_put_away()
+    {
+        var f = Finds.Full(); var v = Finds.View(); bool Case() => FindPlan.Build(f, v, 2061, 889).Kids.Exists(k => k.Key == "case"); Assert.True(Case()); Assert.True(FindPress.Do(v, "hide", "", f).HasFlag(Did.Cols)); Assert.False(Case()); Assert.True(FindPlan.Pressed(v, "turn:nation", 2061, out var l)); Assert.Equal(FindPlan.OfFind.Id, l.Id);
+        Assert.True(FindPlan.Pressed(v, "reset", 2061, out _)); Assert.False(Case()); Assert.False(v.Cols.Has(FindPlan.OfFind, "nation")); FindPress.Do(v, "hide", "", f); Assert.True(Case()); Assert.False(FindPlan.Pressed(v, "reset", 2061, out _));
+        // each list keeps its own
+        v.Find.Show = 3; Assert.True(FindPlan.Pressed(v, "turn:nation", 2061, out l)); Assert.Equal(FindPlan.OfUnseen.Id, l.Id); v.Find.Front = true; FindPlan.Pressed(v, "turn:nation", 2061, out l); Assert.Equal(FindPlan.OfReports.Id, l.Id);
+    }
+}

@@ -444,6 +444,15 @@ internal static class Rail
         return l;
     }
 
+    // A tab's figure on a blue ground, or as it is otherwise
+    private static void Blue(Label l, bool on)
+    {
+        if (!on && !l.ClassListContains("olr-tab-blue")) return; var s = l.style; l.EnableInClassList("olr-tab-blue", on);
+        if (!on) { s.backgroundColor = StyleKeyword.Null; s.color = Muted; s.height = StyleKeyword.Null; s.marginTop = 0; s.bottom = 0; s.top = 3; s.right = 1; s.paddingLeft = s.paddingRight = 0; s.unityFontStyleAndWeight = StyleKeyword.Null; s.unityTextAlign = TextAnchor.MiddleRight; return; }
+        s.top = new Length(50, LengthUnit.Percent); s.marginTop = -9; s.height = 18; s.bottom = StyleKeyword.Auto; s.right = 5; s.paddingLeft = s.paddingRight = MenuFacts.PillSide; s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 9;
+        s.backgroundColor = new Color(0.247f, 0.4f, 0.565f); s.color = Color.white; s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
+    }
+
     private static void Pill(Label l)
     {
         var s = l.style;
@@ -502,11 +511,11 @@ internal static class Rail
                 TabTags[e.Pointer] = t = (name, tag);
             }
             var f = t.Name.text switch { "Medical Centre" => MenuFacts.Fact.Injured, "Loans" => MenuFacts.Fact.OnLoan, _ => MenuFacts.Fact.None };
-            string s = f == MenuFacts.Fact.None ? "" : Menus.Beside(f);
+            bool waits = t.Name.text == "Scout Reports"; string s = waits ? RecruitPages.Waiting : f == MenuFacts.Fact.None ? "" : Menus.Beside(f);      // how many reports are still to be decided on, in a pill
             if (t.Tag.text == s) return;
-            t.Tag.text = s;
+            t.Tag.text = s; Blue(t.Tag, waits && s != "");
             // 0.19: "Loans55" in 0.18: two numerals filled the tab's edge. The room is made beside the name: the line under both grows with it
-            t.Name.style.marginRight = MenuFacts.TabGap(s) is > 0f and var gap ? new StyleLength(gap) : new StyleLength(StyleKeyword.Null);
+            t.Name.style.marginRight = (waits && s != "" ? MenuFacts.PillGap(s) : MenuFacts.TabGap(s)) is > 0f and var gap ? new StyleLength(gap) : new StyleLength(StyleKeyword.Null);
         }));
     }
 

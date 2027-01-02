@@ -2,6 +2,25 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "Better, still clunky to use. The scout report where you got to look through each report and make a decision, or decide as a list was better and easier to use. This isn't great and should be it's own screen. Can you make these lists such as found in the player database; more columns need to be able to be displayed, and also custom ones as in other outlier screens." Drawn first and approved as drawn. Plugin, and the page list in the game's gameworld bundle (one tab moved). 21:9 and 16:9.
+
+- **Scout Reports is the second tab of Scouting**, with how many reports are still to be decided on beside its name. It takes the place of Find Players' Scouts tab, which is gone, and of FM's page of that name, which stood under More.
+  - **One at a time.** At the left who is still to be decided on, with the grade and how each stands beside your own player. Beside them one report with everything on it: what the scouts say, both players side by side for what the role needs, what is good and what there is to consider, every attribute with the role's own marked, the deal, the season so far and the report itself. Shortlist, Keep Watching, Not Interested and Make Offer always stand at the same place, and a decision goes straight to the next report. Undo takes the last one back.
+  - **Or as a list**, with ticks and the same three decisions for everybody ticked. A press on a row opens that report.
+  - By position, by focus, and best, newest or lowest price first. Nobody moves while the page is open: the order is made anew when it is opened again.
+- **A decision is FM's own.** Shortlist and Keep Watching are FM's buttons (shortlist, scout), and Undo is FM's way back from each. Not Interested is Outlier's own list, as on Find Players. A few seconds later the page asks FM whether the player is on the shortlist or being scouted. If not, it puts the player back and says so.
+- **When a report is settled.** Keep Watching settles it until there is a newer report than the day of the decision. That is kept by career (`config/outlier-reports.txt`). FM's own list of reports isn't told: what was decided here may still stand there.
+- **Every list of Find Players is the same table**, with your own player held at the top in gold: Best, Better than yours, As good, Not scouted yet. Columns are added, moved and taken away as in the Player Database, by the Columns button or a right click. Headings sort one way, the other way, and back. Reset puts both back. New sets: "What the role needs" (the seven attributes of the role that is looked for) and "Scouting". Players already in Compare, the shortlist and a scout can be set for several at once.
+- **One bar instead of two** over the list, with the place of the team as a choice (the small pitch opens from it). The player beside the list can be put away with Hide Details.
+- **The menu of columns, everywhere**: it says how many are shown and for how many more there is room, and ends with Done.
+- **A press that could get lost.** A button of FM's with something of the page's own behind it did that part as the mouse went down. The page was made anew before the mouse was released, and FM's button could be gone by then. The page now waits until FM has sent it (`FmButton.Then`). A press before FM's button is ready is kept for it. The second press of a double click decides nothing.
+- An attribute that may be anything from 1 to 20 shows as not known, in every list.
+- What is read: everything of the report that is open and the one after it, and for the next 40 only what puts them beside yours. Nothing once the page is left.
+- Gone: Who Is Looking Where and Being Watched. Recruitment Focus and Assignments have both. The first tab keeps FM's word, Scouting.
+- Off with `[Views] Recruitment`. Log: "recruit: scout reports: 1 shortlisted, 1 of them new", "recruit: FM has 1 of 1 shortlisted after 1.3 s", "find: reports read whole N, with the scout's name N". Files: `ReportRule`, `ReportPage`, `FindTable`, `RecruitReports` (new), `FindPlan`, `FindList`, `FindCase`, `FindPress`, `FindRead`, `FmButton`, `ColumnMenu`, `ColumnSets`, `Rail`, `builder/navigation.py`. Tests: `ReportRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `ColumnTests`, `test_find_presses.py`, `test_navigation.py`.
+
 ## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
 
 Found while the kept statistics were mended, not reported. Plugin only, no new hook.

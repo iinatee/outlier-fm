@@ -76,8 +76,8 @@ public class FindRuleTests
     public void How_a_player_stands_beside_ours()
     {
         void Is(FindRule.Case c, int level, string verdict) { Assert.Equal((level, verdict), (c.Level, c.Verdict)); Assert.Equal(level, c.Level); }
-        Is(Of(P("A B", 3.5)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 14)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 13)), 1, "As good as Brandt"); Is(Of(P("A B", 2)), 0, "Not as good as Brandt");
-        Is(Of(With(P("A B", 2.5), 14)), 1, "As good as Brandt"); Is(Of(With(P("A B", 2.5), 12)), 0, "Not as good as Brandt"); Is(Of(P("A B", score: 99)), -1, "Not scouted yet");
+        Is(Of(P("A B", 3.5)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 14)), 2, "Better than Brandt"); Is(Of(With(P("A B", 3), 13)), 1, "As good as Brandt"); Is(Of(P("A B", 2)), 0, "Weaker than Brandt");
+        Is(Of(With(P("A B", 2.5), 14)), 1, "As good as Brandt"); Is(Of(With(P("A B", 2.5), 12)), 0, "Weaker than Brandt"); Is(Of(P("A B", score: 99)), -1, "Not scouted yet");
         var c = Of(With(P("A B", 3.5, 3.5, 90, 1e6, 1e3), 14)); Assert.Equal("Better at tackling and passing \u00b7 Top 10% on statistics", FindRule.Brief(c)); Assert.DoesNotContain(c.Why, w => w.Contains("Brandt"));      // the line above says who
         Assert.Equal("Found by your scouts", FindRule.Brief(Of(P("A B", score: 99))));
         // the four lists: everybody scouted is in the first, and in the one that says how
@@ -220,15 +220,6 @@ public class FindRuleTests
         var p = P("A B", 3); p.Injured = true; p.More.Back = 150; p.More.Hurt = "Torn knee ligaments";
         Assert.Equal("Torn knee ligaments, out for 5 months", Of(p).Against[0]);
         Assert.Equal("3 weeks", FindRule.For(21)); Assert.Equal("1 day", FindRule.For(1)); Assert.Equal("2 months", FindRule.For(60));
-    }
-
-    [Fact]
-    public void Reports_wait_until_they_are_decided_on()
-    {
-        var a = P("A", 3); a.Grade = "B"; a.Days = 0; var b = P("B", 3); b.Grade = "B"; b.Days = 45; var c = P("C", 3, by: By.Data); c.Days = 0; var d = P("D", 3); d.Grade = "A"; d.Days = 2; d.Listed = true;
-        var (f, _, v) = Club(a, b, c, d);
-        Assert.Equal(new[] { "A" }, FindRule.News(f, v).Select(q => q.P.P.Name));
-        v.Settled.Add("r:A"); Assert.Empty(FindRule.News(f, v));
     }
 
     [Fact]

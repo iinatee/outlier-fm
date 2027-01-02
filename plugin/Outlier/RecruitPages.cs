@@ -10,9 +10,10 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"). Since
-// the version after 0.55 two pages: Find Players with Compare and Scouts, in the place of Targets and Scouting (owner 1 Jan 2027: "I can't
+// the version after 0.55 two pages: Find Players with Compare, in the place of Targets and Scouting (owner 1 Jan 2027: "I can't
 // understand why scouting and targets are two separate things", 16:31 "Build it as drawn"; the row Scouting of the side list), and
-// Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
+// Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. After 0.58.1 a third one, Scout Reports, in
+// the place of FM's (RecruitReports.cs). Squad Planner is FM's own again since
 // 0.10.23 (owner 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
@@ -25,7 +26,7 @@ namespace Outlier;
 //  * Where a page doesn't fit (RecruitDraw.Fits), for a national team, or on a fault, FM's is shown.
 //
 // Read only, but for what FM's own buttons do. [Views] Recruitment.
-internal static class RecruitPages
+internal static partial class RecruitPages
 {
     private const float Enough = 1.2f, HoldCap = 1.8f, FindCard = 1.5f, OldAfter = 10f;
 
@@ -42,9 +43,9 @@ internal static class RecruitPages
     }
 
     private static readonly RecruitView V = new() { Cols = ColumnStore.Book };
-    // Find Players, in the place of FM's recruitment page (the row Scouting of the side list), and of its scout reports, where it opens on Scouts
+    // Find Players, in the place of FM's recruitment page (the row Scouting of the side list); Scout Reports in the place of FM's scout reports
     private static readonly Slot Finder = New("find players", "RecruitmentScreen", "Back to Scouting", (f, w, h) => Found(f, w, h), true),
-        Reports = New("scouts", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", (f, w, h) => Found(f, w, h)),
+        Reports = New("scout reports", "RecruitmentPlayerRecommendationsCard", "Back to Scout Reports", (f, w, h) => Reported(f, w, h)),
         Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Transfer Activity", (f, w, h) => DealsPlan.Build(f, V, w, h));
     private static readonly Slot[] Slots_ = { Finder, Reports, Deals };
 
@@ -165,7 +166,7 @@ internal static class RecruitPages
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
         V.Pos = V.Sel = V.Offer = V.Show = ""; V.Pick.Open = false; V.Find.NewSave(); Cols.NewSave(); _chosenOf = null; _asked = null; _resort = false;
-        RecruitOffers.NewSave(); RecruitScores.NewSave(); FindRead.NewSave(); When.Clear(); _nobody = new Recruiting();
+        RecruitOffers.NewSave(); RecruitScores.NewSave(); FindRead.NewSave(); NoDecision(); When.Clear(); _nobody = new Recruiting();
     }
     internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; RecruitOffers.Stale(); }
 
@@ -182,9 +183,10 @@ internal static class RecruitPages
             Reads(now);
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
-            var f = _own?.F; bool shown = Shown();
-            Asked(f); Chosen(f, now, shown);
+            var f = _own?.F; bool shown = Shown(); ToTab(now);
+            Asked(f); Chosen(f, now, shown); Decisions(f, now); Counted(f);
             Scores(f, now, shown);
+            V.Find.Rep.Stamp = _change;
             if (FindRead.Step(f, V, now, shown, HashCode.Combine(_change, RecruitStore.Version))) _change++;
             Columns(f, now, shown);
         }
@@ -192,7 +194,7 @@ internal static class RecruitPages
     }
 
     // The least room a page needs: Find Players by itself is drawn for a 16:9 screen too, its other two parts are made smaller there
-    private static (float W, float H) Least(Slot s) => s == Deals ? (RecruitDraw.MinW, RecruitDraw.MinH) : FindPlan.Least(s == Reports ? "scouts" : V.Find.Tab);
+    private static (float W, float H) Least(Slot s) => s == Deals ? (RecruitDraw.MinW, RecruitDraw.MinH) : FindPlan.Least(s == Reports ? "reports" : V.Find.Tab);
     // FM's page is there: is it ours to fill, and does it fit
     private static void Place(Slot s, float now)
     {
@@ -221,10 +223,10 @@ internal static class RecruitPages
             if (seen && !s.Seen)
             {
                 if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; }           // back
-                if (s == Reports && V.Find.Tab != "scouts") { V.Find.Tab = "scouts"; V.Find.Open = ""; _change++; }
+                if (s != Deals) { V.Find.Front = s == Reports; V.Pick.Open = false; V.Find.Open = V.Find.Rep.Open = ""; if (s == Reports) V.Find.Rep.Round++; _change++; }
                 if (_own != null && RecruitWhen.Aged(now, _readAt) && _wantAt < 0) _wantAt = now + 0.6f;
             }
-            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (s != Deals && (V.Pick.Open || V.Find.Open != "")) { V.Pick.Open = false; V.Find.Open = ""; _change++; } }
+            else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (s != Deals && (V.Pick.Open || V.Find.Open != "" || V.Find.Rep.Open != "")) { V.Pick.Open = false; V.Find.Open = V.Find.Rep.Open = ""; _change++; } }
             s.Seen = seen;
             if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
             var (lw, lh) = Least(s);
@@ -396,7 +398,7 @@ internal static class RecruitPages
         if (q.Open == "leagues" || q.Leagues.Count == 0) { q.Leagues = RecruitStore.Broken ? new() : RecruitStore.Choices(); q.MostLeagues = LeaguePick.Most; }
         q.Picked.Clear(); if (!RecruitStore.Broken) foreach (string k in RecruitStore.Picked) q.Picked.Add(k);
         q.Busy = !RecruitStore.Broken && RecruitStore.Waiting;
-        V.Of = Cols.Of; V.Known = Cols.Known;
+        V.Of = Cols.Of; V.Known = Cols.Known; V.Many = Together;
         return FindPlan.Build(f, V, w, h);
     }
 
@@ -409,6 +411,7 @@ internal static class RecruitPages
     {
         if (ReferenceEquals(_listOf, f) && _listAt == _change) return;
         _listOf = f; _listAt = _change;
+        if (V.Find.Front) { V.Find.Rep.Stamp = _change; var (_, left, at) = FindPlan.Looked(f, V); _list = left.Select(i => i.P).ToList(); _beside = at?.P; return; }
         var (_, l, sel) = FindPlan.Chosen(f, V);
         _list = l.Select(c => c.P).ToList(); _beside = sel?.P;
     }
@@ -422,7 +425,8 @@ internal static class RecruitPages
     private static List<(string, string, TypedValue)> _colsRows = new();
     private static void Columns(Recruiting f, float now, bool shown)
     {
-        var cols = f == null || !shown || V.Find.Tab != "find" || f.Needs.Count == 0 ? null : V.Cols.Shown(FindPlan.OfFind).Where(RecruitCols.Asked).ToList();
+        bool listed = V.Find.Front ? V.Find.Rep.List : V.Find.Tab == "find" && V.Pos != "";
+        var cols = f == null || !shown || !listed || f.Needs.Count == 0 ? null : V.Cols.Shown(V.Find.Front ? FindPlan.OfReports : FindPlan.ListOf(V.Find)).Where(RecruitCols.Asked).ToList();
         if (cols == null || cols.Count == 0) { if (Cols.Busy) Cols.End(); return; }
         Listed(f);
         if (!ReferenceEquals(_colsOf, f)) { _colsOf = f; _colsAt = null; _colsList = null; }
@@ -467,7 +471,7 @@ internal static class RecruitPages
     private static void Scores(Recruiting f, float now, bool shown)
     {
         if (shown) _shownAt = now;
-        if (RecruitScores.Step(f, now, shown, V.Sel, V.Pos)) { _change++; _resort = true; }
+        if (RecruitScores.Step(f, now, shown, V.Find.Front ? V.Find.Rep.Sel : V.Sel, V.Find.Front ? "" : V.Pos)) { _change++; _resort = true; }
         if (!_resort || shown || f == null || now - _shownAt < Forgotten) return;
         _resort = false; V.Find.OrderOf = ""; _change++;
     }
@@ -485,7 +489,7 @@ internal static class RecruitPages
             {
                 case "fm": s.Stage.ToFm(s.Back); return;
                 case "go":
-                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
+                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "Reports" => Open("reports"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
                     return;
                 case "act":                                               // FM makes no button for it here: its own page then
                     if (!Rail.PressTab(of == RecruitDraw.Do.Range.ToString(Sheet.Inv) ? "Scouting Range" : "Recruitment Focus", -1)) Note("no way to FM's page for it in the tabs");
@@ -493,16 +497,16 @@ internal static class RecruitPages
                 case "cols":
                     if (s == Deals || f == null) return;
                     int was = V.Cols.Version;
-                    if (!ColumnMenu.Press(of, V.Cols, FindPlan.OfFind, V.Pick, x => FindPlan.ColumnAt(V, s.Stage.W, x))) return;
-                    V.Find.Open = "";
-                    if (V.Cols.Version != was) ColumnStore.Save(FindPlan.OfFind);
+                    if (!FindPlan.Pressed(V, of, s.Stage.W, out var which)) return;
+                    if (V.Cols.Version != was) ColumnStore.Save(which);
                     break;
                 case "offer" when s == Deals: if (V.Offer == of) return; V.Offer = of; break;
                 case "show" when s == Deals: if (V.Show == of) return; V.Show = of; break;      // (Find Players has lists of its own by that word: FindPress)
                 default:
                     if (s == Deals || f == null) return;
-                    var did = FindPress.Do(V, verb, of);
+                    var did = Press(s, f, verb, of);
                     if (did == FindPress.Did.None) return; s.Look = 0f;      // (another part of it may need another size)
+                    if (did.HasFlag(FindPress.Did.Cols)) ColumnStore.Save(FindPlan.OfFind);
                     if (did.HasFlag(FindPress.Did.Keep)) try { Store?.Invoke(V.Find.Keep()); } catch { }
                     if (did.HasFlag(FindPress.Did.Turned)) FindRead.Keep(V.Find);
                     if (did.HasFlag(FindPress.Did.League)) RecruitStore.Pick(of);
@@ -517,6 +521,7 @@ internal static class RecruitPages
     // A way in from another page: this part of it, and nothing left open from the last visit
     internal static bool Open(string tab)
     {
+        if (tab == "reports") return ToReports();
         if (!_broken && V.Find.Tab != tab) { V.Find.Tab = tab; V.Find.Open = ""; V.Pick.Open = false; _change++; }
         return Rail.Press("RecruitmentButton");
     }

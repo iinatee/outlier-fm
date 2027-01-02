@@ -187,7 +187,7 @@ internal static class RailCards
                 Window(c, f);
                 break;
             case "Scouting":
-                Is("Find players for a position, compare them, and what your scouts are doing", "Recruitment Focus", "Assignments", "Scouting Range", "Shortlist");
+                Is("Find players for a position, compare them, and decide on your scouts\u2019 reports", "Scout Reports", "Recruitment Focus", "Assignments", "Scouting Range", "Shortlist");
                 if (f.FoundIn)
                 {
                     c.Figure = f.Found == 0 ? "None found" : Many(f.Found, "player") + " found";

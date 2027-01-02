@@ -49,16 +49,17 @@ def test_the_list_holds_every_page_and_thirteen_bookmarks():
 
 
 def test_the_recruitment_section_opens_on_outliers_pages():
-    """Scouting (Find Players, Compare and Scouts: one row in place of Targets and Scouting since 1 Jan 2027), Player Database, Squad
+    """Scouting (Find Players and Compare, Scout Reports: one row in place of Targets and Scouting since 1 Jan 2027), Player Database, Squad
     Planner, Transfers. Each opens on the page Outlier draws on (RecruitPages.cs), and what Outlier's buttons press by name (the plugin's Rail.Press) is there"""
     pages = {m[0]: m for m in N.RECRUITMENT}
     assert list(pages) == ['Scouting', 'Players', 'Planner', 'Transfers']
     assert [pages[k][2][-1] for k in pages] == ['Overview (Club)', 'Player Database', 'Squad Planner', 'Transfer Activity']
     assert pages['Transfers'][1] == N.RENAME['Transfers', 'Transfer Activity'] == 39978          # "Rename deals to transfers" (owner, 24 Dec 18:46): the row and its first tab
     assert pages['Transfers'][3][-1] == 'Transfer History'                        # the second tab: Rail.PressTab("Transfer History", 1)
+    assert pages['Scouting'][3][-1] == 'Scout Reports'                            # the second tab ("should be it's own screen", 1 Jan 2027 23:49): Rail.PressTab("Scout Reports", 1)
     assert 'Scouting' not in N.KNOWN_BY
     assert N.RENAME['Scouting', 'Overview (Club)'] == pages['Scouting'][1] == 39960       # the row and its first tab say the same
-    cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
+    cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read() + open(os.path.join(ROOT, 'plugin/Outlier/RecruitReports.cs'), encoding='utf-8').read()
     made = {N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN}
     assert set(re.findall(r'Rail\.Press\("(\w+)"\)', cs)) <= made
 

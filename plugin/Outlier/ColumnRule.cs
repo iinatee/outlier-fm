@@ -90,10 +90,12 @@ internal static class ColumnRule
     // ---- sorted by a column of any player
 
     internal const string By = "col:";
-    internal static List<T> Sorted<T>(IEnumerable<T> all, Func<T, ColVal> of, bool low)
+    // turned: the other way round; what isn't known stays at the foot
+    internal static List<T> Sorted<T>(IEnumerable<T> all, Func<T, ColVal> of, bool low, bool turned = false)
     {
+        if (turned) low = !low;
         var l = all.Select(m => (M: m, V: of(m))).ToList(); bool figures = l.Any(q => q.V != null && !double.IsNaN(q.V.Num));
-        if (!figures) return l.OrderBy(q => q.V is { Any: true } ? 0 : 1).ThenBy(q => q.V?.Text ?? "", StringComparer.CurrentCulture).Select(q => q.M).ToList();
+        if (!figures) { var w = l.OrderBy(q => q.V is { Any: true } ? 0 : 1); return (turned ? w.ThenByDescending(q => q.V?.Text ?? "", StringComparer.CurrentCulture) : w.ThenBy(q => q.V?.Text ?? "", StringComparer.CurrentCulture)).Select(q => q.M).ToList(); }
         var o = l.OrderBy(q => q.V == null || double.IsNaN(q.V.Num) ? 1 : 0); return (low ? o.ThenBy(q => q.V?.Num ?? 0) : o.ThenByDescending(q => q.V?.Num ?? 0)).Select(q => q.M).ToList();
     }
 

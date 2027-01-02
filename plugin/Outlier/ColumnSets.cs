@@ -26,6 +26,8 @@ internal static class ColumnSets
         ("Stats: attacking", S("G,xG,npxG,Sh,SoT,npxGxA,Drb")), ("Stats: creating", S("Ast,xA,KP,OKP,CC,Prog,Pas%,CrA")),
         ("Stats: defending", S("Tck,Tck%,Int,Hdr%,Clr,Blk,PossW,Press")), ("Stats: goalkeeping", S("xGP,Sv%,xSv%,CS,Con,Sav,Held%")),
     };
+    // of the lists of players to sign: those of scouting before the others, and what the scouts say in two of them
+    private static readonly (string Name, string Keys)[] OfSigning = new[] { ("Scouting", "position,age,club,side,scouts,ability,known,found,scout,report") }.Concat(OfPlayers.Where(s => s.Name != "Fitness").Select(s => s.Name switch { "Ability and potential" => (s.Name, "ability,role,score,scouts,known,side,personality"), "Contract and value" => (s.Name, "value,wage,ends,joins,release,clubs,playing,fee"), _ => s })).ToArray();
     private static readonly (string Name, string Keys)[] OfTable =
     {
         ("Results", "played,won,drawn,lost,for,against,diff,points,form"), ("Form and matches", "played,diff,points,form,last,next"), ("Expected goals", "played,points,xg,xga,xgd,xgg,xgag,ball"),
@@ -33,11 +35,17 @@ internal static class ColumnSets
     };
 
     private static readonly Dictionary<string, List<(string Name, List<string> Keys)>> Known = new();
+    // A set of a list's own that isn't always the same, before all others (FindTable: what the role needs)
+    internal static readonly Dictionary<string, (string Name, List<string> Keys)> Before = new();
     internal static List<(string Name, List<string> Keys)> Of(ColList l)
     {
+        var all = Kept(l); return Before.TryGetValue(l.Id, out var b) ? all.Prepend((b.Name, b.Keys.Where(k => l.Of(k) != null).ToList())).ToList() : all;
+    }
+    private static List<(string Name, List<string> Keys)> Kept(ColList l)
+    {
         if (Known.TryGetValue(l.Id, out var o)) return o; o = new();
-        var all = l.Id == "league-table" ? OfTable : l.Id.StartsWith("teams-", StringComparison.Ordinal) ? l.All.Where(c => c.Key != l.First).GroupBy(c => c.Group).Select(g => (g.Key, string.Join(",", g.Select(c => c.Key)))).Append(("The whole picture", "gf,ga,xg,xga,share,ppda,sot,cs")).ToArray() : OfPlayers;
-        var before = all == OfPlayers ? Always.Where(k => l.Standard.Contains(k) && l.Of(k) != null).ToList() : new();
+        var all = l.Id == "league-table" ? OfTable : l.Id.StartsWith("teams-", StringComparison.Ordinal) ? l.All.Where(c => c.Key != l.First).GroupBy(c => c.Group).Select(g => (g.Key, string.Join(",", g.Select(c => c.Key)))).Append(("The whole picture", "gf,ga,xg,xga,share,ppda,sot,cs")).ToArray() : l.Of("side") != null ? OfSigning : OfPlayers;
+        var before = all == OfPlayers || all == OfSigning ? Always.Where(k => l.Standard.Contains(k) && l.Of(k) != null).ToList() : new();
         foreach (var (name, keys) in all)
         {
             var k = keys.Split(',').Where(q => l.Of(q) != null && !before.Contains(q)).ToList(); if (k.Count < 2) continue;

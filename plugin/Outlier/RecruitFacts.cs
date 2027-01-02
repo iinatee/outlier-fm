@@ -144,6 +144,7 @@ internal sealed class RecruitView
     public string Pos = "", Sel = "";                              // the position, the player (Id)
     public ColumnBook Cols = new(); public ColPick Pick = new();   // the columns of the list on Find Players, and the menu of them
     public Func<string, string, ColVal> Of; public Func<string, string, bool> Known;           // what stands under a column of any player (ColumnRead)
+    public Func<List<Prospect>, object> Many;                       // several of them as the one thing a button of FM's is for
     public readonly FindView Find = new();
     public string Offer = "", Show = "";                           // Deals: the offer (Id), and which are listed: all, "need", "in", "out"
 }

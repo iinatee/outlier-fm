@@ -29,7 +29,12 @@ internal sealed class Depth
     public bool Asked, In;                                         // In: FM has had its time to answer
     public readonly HashSet<string> For = new();                   // the attributes that were asked for
     public (int Year, int Month, int Day) Day;                     // FM's day it was read on
+    public PlayerReport Rep;                                         // of the one whose report or details are open
 }
+
+
+// What only the page of one player says: who wrote the last report and what, and the season so far
+internal sealed class PlayerReport { public string Nation = "", Scout = "", Says = "", Apps = ""; public double Goals = double.NaN, Assists = double.NaN, Av = double.NaN; }
 
 // A role of the tactic's position, or another that can be played there
 internal sealed class TacticRole { public long Mask; public bool With; public string Name = ""; public string[] Keys = Array.Empty<string>(); public bool Own; }      // Own: the tactic's
@@ -39,12 +44,14 @@ internal sealed class Crowd { public int All; }
 
 internal sealed class FindView
 {
-    public string Tab = "find";                                    // find, compare, scouts
+    public string Tab = "find";                                    // find, compare
+    public bool Front; public readonly ReportView Rep = new();     // Scout Reports: it is the page that is open; and what is chosen on it
     public Want Want; public int[] W = FindRule.Weights(Want.Now);
     public Src From = Src.All; public Cut Cuts = Cut.All;
     public readonly List<string> With = new();                     // in Compare, up to three
     public int Mine;                                               // which of ours is first there
-    public readonly HashSet<string> Turned = new(), Settled = new();      // turned down; reports decided on
+    public readonly HashSet<string> Turned = new();                // turned down
+    public readonly Dictionary<string, int> Done = new();          // those whose report was decided on and who stay with the scouts, and FM's day of that (ReportRule)
     public readonly HashSet<string> Fms = new();                   // on FM's own list of those you aren't interested in
     public readonly HashSet<string> Back = new();                  // taken back from that one, for as long as the save is open
     internal bool No(string id) => Turned.Contains(id) || Fms.Contains(id);
@@ -52,14 +59,14 @@ internal sealed class FindView
     public double Most = double.NaN; public int Age;               // the highest fee (NaN: the whole budget), the highest age (0: any)
     public int Show;                                               // of the list: 0 the best, 1 those better than ours, 2 those as good, 3 those nobody has scouted yet
     public string Last = "";                                       // the place looked at last: another one begins with no limits of its own
-    public string Open = "";                                       // what hangs open: role, out, when, fee, age, more, leagues
-    public string Sort = "";                                       // the column the list goes by; "": best first
+    public string Open = "";                                       // what hangs open: place, role, out, when, fee, age, more, leagues
+    public string Sort = ""; public bool Turn;                     // the column the list goes by, and turned round; "": best first
+    public readonly Ticked Marks = new();                           // what is ticked in it, and what was decided there last
     public List<string> Order = new(); public string OrderOf = "";       // the list as it stands: it isn't put in order again under the mouse
-    public List<string> Seen = new();                              // those of it on the page just now, from the top
     public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int MostLeagues = 20; public bool Busy;      // Busy: a league is being read
 
     // ---- kept between sessions ("want=1;from=15;cut=31"). The limits aren't: they belong to one search
-    internal string Keep() => $"want={(int)Want};from={(int)From};cut={(int)Cuts}";
+    internal string Keep() => $"want={(int)Want};from={(int)From};cut={(int)Cuts}" + (Rep.List ? ";list=1" : "");
     internal void Take(string s)
     {
         foreach (var part in (s ?? "").Split(';'))
@@ -72,10 +79,11 @@ internal sealed class FindView
                 case "want": if (i is >= 0 and <= 2) { Want = (Want)i; W = FindRule.Weights(Want); } break;
                 case "from": From = (Src)i & Src.All; break;
                 case "cut": Cuts = (Cut)i & Cut.All; break;
+                case "list": Rep.List = i == 1; break;
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = ""; Leagues = new(); Fresh(); }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Done.Clear(); Rep.NewSave(); Marks.Clear(); Turn = false; Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = ""; Leagues = new(); Fresh(); }
     internal void Fresh() { Most = double.NaN; Age = 0; Show = 0; Cuts |= Cut.Price; }
 }
 
