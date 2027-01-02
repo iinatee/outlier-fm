@@ -16,13 +16,15 @@ namespace Outlier;
 //  * Nothing is taken away for good: FM's page gets its width back, and is shown again, as soon as another message is open. Where it isn't clear who a message is about, where FM's blocks
 //    have no room beside the column, or where something goes wrong: FM's page as it was, in the same frame.
 //  * FM's page is out of sight until it is known which of them it will be, Wait at the most, so that nothing moves under the eyes.
+//  * Nothing of FM's that can be pressed goes out of reach: a page of ours stands only where all FM has to press in its own is on it (Left behind: FM's page), and beside the column every
+//    box and button of FM's has to be in sight. Otherwise FM's page as it was, and a line in the log that says why.
 //  * The NXGN message is NxgnPage's.
 // [Views] MessageFrame. Log: "frame:".
 internal static partial class MessageFrame
 {
     private const string Part = "messageframe";
     private const uint Messages = 3199626752;           // PortalMessagesTool
-    private const float Wait = 0.7f, Longest = 1.6f;    // for the column, and for a page of ours
+    private const float Wait = 0.7f, Longest = 1.6f, Last = 3f, Nothing = 0.12f;    // for the column, for a page of ours, before FM's page is shown whatever happens, and before no boxes means none
 
     private static bool _broken; private static int _faults, _notes;
     private static void Note(string s) { if (_notes++ < 80) Out.Line("frame: " + s); }
@@ -35,7 +37,7 @@ internal static partial class MessageFrame
     private static Host _side, _main, _foot; private static bool _hid, _narrow;
     private static readonly List<VisualElement> Gone_ = new();       // FM's parts put out of sight beside ours
     private static readonly HashSet<string> Wide_ = new();           // what FM's blocks are in a message that had no room beside the column: not tried again in this session
-    private static float _look;
+    private static float _look; private static int _again;
 
     internal static void NewSave() { try { Leave(); } catch { } _page = null; _scroll = _top = null; _title = null; _raw = ""; }
 
@@ -47,7 +49,7 @@ internal static partial class MessageFrame
             if (!Wanted || League.BeforeCareer || Rail.OpenPage() != Messages) { if (_o != null) Leave(); _raw = ""; return; }
             if (!Find(now)) return;
             string title = PortalPage.TitleOf(_title); int uid = now >= _look ? Uid() : _o?.Uid ?? 0; if (title == "") return;
-            if (title != _raw || _o != null && uid != 0 && _o.Uid != 0 && uid != _o.Uid) { Leave(); _raw = title; if (!NxgnRule.Is(title)) Begin(title, now); }
+            if (title != _raw) _again = 0; if (title != _raw || _o != null && uid != 0 && _o.Uid != 0 && uid != _o.Uid) { Leave(); _raw = title; if (!NxgnRule.Is(title)) Begin(title, now); }
             if (_o == null) return; if (_o.Left) { if (now >= _look) { _look = now + 0.2f; Foot(); } return; }
             Read(now);
             if (_o is { Left: false }) Show(now);
@@ -108,11 +110,44 @@ internal static partial class MessageFrame
     }
     private static string Kinds(List<VisualElement> tiles) => string.Join(",", tiles.Select(t => { for (var e = t; ;) { if (!string.IsNullOrEmpty(e.name) && e.name != "ElementBindingRoot" || e.hierarchy.childCount == 0) return e.name ?? ""; e = e.hierarchy[0]; } }));
 
+    // All there is to press in a part of FM's page, or that shows what none of ours does. Goes into what it finds too: a button can stand in a table
+    private static List<VisualElement> Acting(VisualElement within)
+    {
+        var o = new List<VisualElement>(); void In(VisualElement e, int deep)
+        {
+            if (e == null || deep > 120 || e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) return; if (e.TryCast<Scroller>() != null || e.name == "OlrPast") return;      // OlrPast: ours, to be read from (inbox.py)
+            if (e.TryCast<SIButton>() != null || MessageFrameRule.Acts(KindOf(e))) o.Add(e); for (int i = 0; i < e.hierarchy.childCount; i++) In(e.hierarchy[i], deep + 1);
+        }
+        In(within, 0); return o;
+    }
+    private static string KindOf(VisualElement e) { try { return e.GetIl2CppType().Name; } catch { return ""; } }
+    // What a page of ours would leave behind of FM's: the first of it, or nothing
+    private static string LeftBehind()
+    {
+        var o = _o; foreach (var e in Acting(_scroll))
+        {
+            if (e.name is "ClubButton" or "NationButton") continue;     // a badge that leads to its club: a picture, and the club is a link in ours
+            bool ours = false; if (o.F.Findings != null) for (var a = e; a != null && !ours; a = a.hierarchy.parent) ours = o.Rows.Exists(r => r.Pointer == a.Pointer);
+            if (!ours) return $"{KindOf(e)} {e.name}".Trim();
+        }
+        if (o.F.Findings == null) return ""; for (int i = 0; i < o.Rows.Count; i++) { int n = Buttons(o.Rows[i]).Count; if (n > 1 || n == 1 && !o.F.Findings.Exists(f => f.Row == i || f.Rows.Contains(i) || f.More.Contains(i))) return $"a button of \"{Said(o.Rows[i], "Title")}\""; }
+        return "";
+    }
+    // How many of FM's boxes lie over each other or beyond the sides, and how many of its buttons can't be reached there
+    private static int Amiss()
+    {
+        var seen = _scroll.worldBound; var l = Tiles().ConvertAll(t => t.worldBound).ConvertAll(r => (r.xMin, r.yMin, r.xMax, r.yMax)); int n = MessageFrameRule.Amiss(l, seen.xMin, seen.xMax);
+        foreach (var e in Acting(_scroll)) { var r = e.worldBound; if (r.width > 1 && r.height > 1 && (r.xMax > seen.xMax + 3 || r.xMin < seen.xMin - 3)) n++; }
+        foreach (var t in Tiles()) { var box = t.worldBound; foreach (var e in Acting(t)) { var r = e.worldBound; if (r.width > 1 && r.height > 1 && (r.xMax > box.xMax + 3 || r.xMin < box.xMin - 3)) n++; } }
+        return n;
+    }
+
     private static void Show(float now)
     {
         var o = _o; float age = now - o.At;
         if (!o.Put)
         {
+            if (age > Last) { ToFm($"not ready after {age:0.0} s (decided: {o.Decided}, all in: {o.A?.AllIn}, page: {_main?.Ready}, column: {_side?.Ready}, foot: {_foot?.Ready})"); return; }
             // FM's page waits out of sight until it is known what stands beside it
             if (!o.Decided) { if (age > Longest) ToFm("FM didn't say what is in it"); return; }
             if (o.F.Own || o.Offer.Is) { if (!Whole(now) && age < Longest) return; if (!o.F.Own) { Narrow(now); return; } Page(now); return; }
@@ -132,12 +167,12 @@ internal static partial class MessageFrame
         if (!_narrow)
         {
             var tiles = Tiles(); o.Blocks = Kinds(tiles); if (!MessageFrameRule.Room(w, tiles.Count > 0) || Wide_.Contains(o.Blocks)) { Wide(now, ""); return; }
-            _narrow = true; o.Narrowed = now; o.Frames = 0; _scroll.style.marginRight = MessageFrameRule.SideW; _scroll.AddToClassList("olr-msg-sided"); return;
+            o.Before = Amiss(); _narrow = true; o.Narrowed = now; o.Frames = 0; _scroll.style.marginRight = MessageFrameRule.SideW; _scroll.AddToClassList("olr-msg-sided"); return;
         }
         // FM lays its blocks out again in the next frames; then every one of them has to be in sight
         if (++o.Frames < 4 && now - o.Narrowed < 0.5f) return;
-        var seen = _scroll.worldBound; var over = Tiles().FirstOrDefault(t => t.worldBound.xMax > seen.xMax + 3); if (over != null) { if (now - o.Narrowed < 0.25f) return; Wide_.Add(o.Blocks); Wide(now, $"{o.Blocks} doesn't fit beside the column ({over.worldBound.xMax - seen.xMax:0} too wide)"); return; }
-        if (!Side(now)) return; Advice(now); Reveal(); o.Put = true; Foot(); Note($"{o.F.Kind} beside {(o.Blocks == "" ? "the text" : o.Blocks)}, {(now - o.At) * 1000:0} ms after it was opened");
+        int amiss = Amiss(); if (amiss > o.Before) { if (now - o.Narrowed < 0.35f) return; Wide_.Add(o.Blocks); Wide(now, $"{o.Blocks} has no room beside the column ({amiss} boxes or buttons over each other or beyond the side, {o.Before} without it)"); return; }
+        if (!Side(now)) return; Advice(now); if (_foot is { Ready: false }) { FootPump(now); if (!_foot.Ready && now - o.At < Longest) return; Advice(now); } Reveal(); o.Put = true; Foot(); Note($"{o.F.Kind} beside {(o.Blocks == "" ? "the text" : o.Blocks)}, {(now - o.At) * 1000:0} ms after it was opened");
     }
     private static void Wide(float now, string why)
     {
@@ -160,7 +195,7 @@ internal static partial class MessageFrame
         var o = _o;
         if (_main == null)
         {
-            var l = _scroll.layout; if (!Good(l.width) || !Good(l.height)) { if (now - o.At > Longest) ToFm("no room yet"); return; } if (!MessageFrameRule.Room(l.width, false)) { NotOwn(); return; }
+            var l = _scroll.layout; if (!Good(l.width) || !Good(l.height)) { if (now - o.At > Longest) ToFm("no room yet"); return; } if (!MessageFrameRule.Room(l.width, false)) { NotOwn(""); return; } if (LeftBehind() is { Length: > 0 } left) { NotOwn($"ours would leave {left} behind"); return; }
             _main = Made("olr-frame-main", Clicked); var s = _main.E.style; s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch; s.display = DisplayStyle.None; if (o.F.Kind != MsgKind.None) s.marginRight = MessageFrameRule.SideW; s.backgroundColor = KeyFindings.Hex(Olr.Deep);
             _main.W = l.width - (o.F.Kind != MsgKind.None ? MessageFrameRule.SideW : 0); _main.H = l.height; _top.hierarchy.Insert(_top.hierarchy.IndexOf(_scroll) + 1, _main.E);
         }
@@ -169,18 +204,20 @@ internal static partial class MessageFrame
         if (!_main.Ready) { _main.Ready = true; Above(true); _main.E.style.display = DisplayStyle.Flex; return; }
         if (o.F.Kind != MsgKind.None && !Side(now)) return; o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
     }
-    private static void NotOwn() { var f = _o.F; f.Staff = null; f.Findings = null; f.Voices = null; }
+    // FM's page beside the column after all
+    private static void NotOwn(string why) { if (why != "") Note("FM's page, not ours: " + why); var o = _o; var f = o.F; o.Findings_ = o.News_ = false; o.Offer = new(); o.Past?.End(); o.Past = null; f.Staff = null; f.Findings = null; f.Voices = null; }
 
     // Every so often: another width or height, and what FM has put into its page since
     private static void Again(float now)
     {
         var o = _o;
-        // FM put its blocks in after it had been decided what this message is: once more, with them
-        if (o.Had == 0 && now - o.At < 4f && Tiles().Count > 0) { string was = o.Title; Note($"FM's blocks came {(now - o.At) * 1000:0} ms after it was opened"); Leave(); Begin(was, now); return; }
+        // FM put its blocks in, or the next message's in place of the last one's, after it had been decided what this message is: once more, with them
+        if (now - o.At < 4f && _scroll.resolvedStyle.display != DisplayStyle.None && Sign() is var seen && seen != o.Was) { if (seen != o.Seen) { o.Seen = seen; return; } if (_again++ < 3) { string was = o.Title; Note($"FM's page changed {(now - o.At) * 1000:0} ms after it was opened"); Leave(); Begin(was, now); } else ToFm("its page keeps changing"); return; }
+        if (_main is { Ready: true } && !o.F.Own) { ToFm("there is nothing for a page of ours in it after all"); return; }
         if (_main is { Ready: true } m) { var l = m.E.layout; if (Good(l.width) && Good(l.height) && (Math.Abs(l.width - m.W) > 1 || Math.Abs(l.height - m.H) > 1)) { if (l.width < MessageFrameRule.LeastText) { ToFm($"the message became {l.width:0} wide"); return; } m.W = l.width; m.H = l.height; m.Built = -1; } }
         else if (_narrow && !MessageFrameRule.Room(_scroll.layout.width + MessageFrameRule.SideW, o.Blocks != "")) { Wide(now, $"the message became {_scroll.layout.width:0} wide"); return; }
-        else if (_narrow && !o.Checked && now - o.Narrowed > 1f) { o.Checked = true; var seen = _scroll.worldBound; if (Tiles().Exists(t => t.worldBound.xMax > seen.xMax + 3)) { Wide_.Add(Kinds(Tiles())); Wide(now, "one of FM's blocks came later and has no room beside the column"); return; } }
-        if (_under && now - o.At > 2f && o.Past is null or { Settled: true }) { Above(false); _scroll.style.display = DisplayStyle.None; }
+        else if (_narrow && !o.Checked && now - o.Narrowed > 1f) { o.Checked = true; int amiss = Amiss(); if (amiss > o.Before) { Wide_.Add(Kinds(Tiles())); Wide(now, $"what came later has no room beside the column ({amiss} boxes or buttons, {o.Before} without it)"); return; } }
+        if (_under && now - o.At > 4.2f && o.Past is null or { Settled: true }) { Above(false); _scroll.style.display = DisplayStyle.None; }
         if (o.F.Kind == MsgKind.Advice) Advice(now); Foot();
     }
 
@@ -188,7 +225,12 @@ internal static partial class MessageFrame
     {
         var o = _o; if (_side != null) Side(now);
         if (_main is { Ready: true } m) { if (m.Built != o.Change && !m.V.Busy && now >= o.DrawAt) { m.Built = o.Change; o.DrawAt = now + 0.25f; m.V.Show(MessageFramePlan.Main(o.F, m.W, m.H)); } m.V.Pump(2.5); }
-        if (_foot is { } f) { if (f.Built != o.Change && !f.V.Busy && Good(f.E.layout.width)) { f.Built = o.Change; f.V.Show(MessageFramePlan.Foot(f.E.layout.width, o.Ack, o.CanAck, o.Apply, o.CanApply)); } f.V.Pump(2); }
+        FootPump(now);
+    }
+    private static void FootPump(float now)
+    {
+        var o = _o; if (_foot is not { } f) return; if (f.Built != o.Change && !f.V.Busy && Good(f.E.layout.width)) { f.Built = o.Change; f.V.Show(MessageFramePlan.Foot(f.E.layout.width, o.Ack, o.CanAck, o.Apply, o.CanApply)); }
+        if (f.V.Pump(2) && f.Built == o.Change) f.Ready = true;
     }
 
     // FM marks the button it recommends; where it marks none, the one that does something is lit (MessageFrameRule.Main)
@@ -222,15 +264,25 @@ internal static partial class MessageFrame
         if (!seeing && o.Topics.Count > 1) Put("Actions"); l.Add(new MsgPlace { Title = "Observations", Says = "All", N = sees, Do = "msg:tab:1" }); if (seeing && o.Topics.Count > 1) Put("Observations"); l[seeing ? l.FindIndex(p => p.Title == "Observations") : 0].On = true;
         string sig = string.Join("|", l.Select(p => $"{p.Title}{p.Says}{p.N}{p.On}"));
         // FM's two buttons; the tactics page has a list of its own in place of one of them, which stays where it is
-        var apply = o.Head?.Q("ApplyAllAdviceAllMatchesButton", (string)null)?.TryCast<SIButton>(); var ack = o.Head?.Q("AcknowledgeAllButton", (string)null)?.TryCast<SIButton>(); bool whole = apply != null && ack != null && !Put_(o.Head, "TacticsApplyAllAdviceEnabled");
-        if (whole) { o.FmApply = apply; o.FmAck = ack; (o.Apply, o.CanApply, o.Ack, o.CanAck) = (Said(apply, "ApplyAllActionsLabel"), apply.enabledInHierarchy, Said(ack, "AcknowledgeAllLabel"), ack.enabledInHierarchy); sig += $"|{o.Apply}{o.CanApply}{o.Ack}{o.CanAck}"; }
+        var apply = o.Head?.Q("ApplyAllAdviceAllMatchesButton", (string)null)?.TryCast<SIButton>(); var ack = o.Head?.Q("AcknowledgeAllButton", (string)null)?.TryCast<SIButton>(); bool whole = apply != null && ack != null && !Put_(o.Head, "TacticsApplyAllAdviceEnabled") && Only(o.Head, apply, ack);
+        if (whole) { o.FmApply = apply; o.FmAck = ack; (o.Apply, o.CanApply, o.Ack, o.CanAck) = (Put_(o.Head, "ApplyAllAdviceAllMatchesButton") ? Said(apply, "ApplyAllActionsLabel") : "", apply.enabledInHierarchy, Put_(o.Head, "AcknowledgeAllButton") ? Said(ack, "AcknowledgeAllLabel") : "", ack.enabledInHierarchy); sig += $"|{o.Apply}{o.CanApply}{o.Ack}{o.CanAck}"; }
         if (sig != o.Sig) { o.Sig = sig; o.F.Places.Clear(); o.F.Places.AddRange(l); o.Change++; }
-        Away(o.Tabs); if (!whole) return; Away(o.Head);
-        if (_foot == null && (o.Apply != "" || o.Ack != "")) { _foot = Made("olr-frame-foot", Clicked); var s = _foot.E.style; s.height = MessageFramePlan.FootH; s.flexShrink = 0; s.alignSelf = Align.Stretch; _top.hierarchy.Add(_foot.E); }
+        // FM's own go only once ours stand in their place, with the same words and nothing of FM's left out
+        if (!whole) { if (!o.Said_) { o.Said_ = true; Note($"the advice keeps FM's own buttons over it ({string.Join(", ", Acting(o.Head).ConvertAll(x => x.name))})"); } Back(o.Head); if (_foot != null) { Drop(_foot); _foot = null; } }
+        if (whole && _foot == null && (o.Apply != "" || o.Ack != "")) { _foot = Made("olr-frame-foot", Clicked); var s = _foot.E.style; s.height = MessageFramePlan.FootH; s.flexShrink = 0; s.alignSelf = Align.Stretch; _top.hierarchy.Add(_foot.E); }
+        if (_side is not { Ready: true }) return; if (o.Act != null && o.See != null && Says(o.Act) != "" && Says(o.See) != "" && Only(o.Tabs, o.Act, o.See)) Away(o.Tabs);
+        if (whole && _foot is { Ready: true } && _foot.Built == o.Change && (o.Apply != "" || !Put_(o.Head, "ApplyAllAdviceAllMatchesButton")) && (o.Ack != "" || !Put_(o.Head, "AcknowledgeAllButton"))) Away(o.Head);
     }
     private static string Said(VisualElement b, string label) => b.Q(label, (string)null)?.TryCast<TextElement>() is { } t ? Fm.Text(t.text ?? "")?.Trim() ?? "" : "";
     // Up in its own row, whether or not the row itself is
     private static bool Put_(VisualElement within, string name) { var e = within?.Q(name, (string)null); for (var a = e; a != null && a.Pointer != within.Pointer; a = a.hierarchy.parent) if (a.resolvedStyle.display == DisplayStyle.None) return false; return e != null; }
+    // Nothing else to press in there than these two, whether or not it is up itself
+    private static bool Only(VisualElement within, VisualElement a, VisualElement b)
+    {
+        for (int i = 0; i < (within?.hierarchy.childCount ?? 0); i++) foreach (var e in Acting(within.hierarchy[i])) { bool ok = false; for (var x = e; x != null && x.Pointer != within.Pointer && !ok; x = x.hierarchy.parent) ok = x.Pointer == a.Pointer || x.Pointer == b.Pointer; if (!ok) return false; }
+        return within != null;
+    }
+    private static void Back(VisualElement e) { if (e == null) return; int i = Gone_.FindIndex(x => x.Pointer == e.Pointer); if (i < 0) return; Gone_.RemoveAt(i); e.style.display = StyleKeyword.Null; }
     private static void Away(VisualElement e) { if (e == null || Gone_.Exists(x => x.Pointer == e.Pointer)) return; Gone_.Add(e); e.style.display = DisplayStyle.None; }
     private static List<(string Says, VisualElement E)> Topics(VisualElement list)
     {
@@ -249,7 +301,6 @@ internal static partial class MessageFrame
             case "tab": Press((n == 1 ? o.See : o.Act)?.TryCast<SIButton>(), "the tab"); if (_scroll.TryCast<ScrollView>() is { } top) top.scrollOffset = Vector2.zero; break;
             case "topic": if (n >= 0 && n < o.Topics.Count && o.Topics[n].E.panel != null && _scroll.TryCast<ScrollView>() is { } s) s.scrollOffset = new Vector2(0, Math.Clamp(o.Topics[n].E.worldBound.yMin - s.contentContainer.worldBound.yMin - 12, 0, Math.Max(0, s.verticalScroller?.highValue ?? 0))); break;
             case "graph": if (n >= 0 && n < o.Rows.Count) Press(Buttons(o.Rows[n]).FirstOrDefault(), "the graph"); break;
-            case "more": if (n >= 0 && n < o.More.Count) Press(o.More[n], "more of it"); break;
         }
     }
 }

@@ -40,3 +40,16 @@ def test_fm_is_told_nothing_but_by_a_press():
 
 
 def test_the_nxgn_message_is_left_to_its_own_page(): assert '!NxgnRule.Is(title)' in PAGE
+
+
+def test_nothing_of_fms_that_can_be_pressed_goes_out_of_reach():
+    """A page of ours only where it leaves nothing behind; the buttons over the advice only once ours stand; every way out of it says why in the log"""
+    page = PAGE[PAGE.index('private static void Page('):PAGE.index('private static void NotOwn(')]
+    assert page.index('LeftBehind()') < page.index('_main = Made(') < page.index('Above(true)')
+    assert 'ClubButton' in PAGE and PAGE.count('e.name is "') == 1          # only badges are let go
+    advice = PAGE[PAGE.index('private static void Advice('):PAGE.index('private static string Said(')]
+    for what in ('Away(o.Tabs)', 'Away(o.Head)'): assert advice.index('_side is not { Ready: true }') < advice.index(what), what
+    assert re.search(r'_foot is \{ Ready: true \} && [^\n]+Away\(o\.Head\)', advice) and 'Only(o.Tabs, o.Act, o.See)' in advice and 'Only(o.Head, apply, ack)' in advice
+    assert 'DisplayStyle.None' not in PAGE[PAGE.index('private static void Foot('):PAGE.index('private static List<SIButton> Buttons(')]
+    assert '#PortalMessagesToolActionBar' not in SKIN or 'display: none' not in SKIN[SKIN.index('#PortalMessagesToolActionBar'):].split('}')[0]
+    assert 'age > Last' in PAGE and 'DynamicCardId' not in ASKS

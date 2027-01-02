@@ -73,9 +73,10 @@ internal static class MessageFrameRule
         var o = new List<MsgFinding>();
         foreach (var (title, says, row) in rows)
         {
-            if (says == "") continue; string key = title.Contains("Momentum", StringComparison.OrdinalIgnoreCase) ? "mom" : title.Contains("xG", StringComparison.OrdinalIgnoreCase) && title.Contains("Story", StringComparison.OrdinalIgnoreCase) ? "race" : title.Contains("Pass", StringComparison.OrdinalIgnoreCase) && title.Contains("Map", StringComparison.OrdinalIgnoreCase) ? "net" : "";
+            if (says == "" && row < 0) continue; string key = title.Contains("Momentum", StringComparison.OrdinalIgnoreCase) ? "mom" : title.Contains("xG", StringComparison.OrdinalIgnoreCase) && title.Contains("Story", StringComparison.OrdinalIgnoreCase) ? "race" : title.Contains("Pass", StringComparison.OrdinalIgnoreCase) && title.Contains("Map", StringComparison.OrdinalIgnoreCase) ? "net" : "";
             var f = key == "" ? null : o.Find(x => x.Key == key); if (f == null) o.Add(f = new MsgFinding { Key = key, Title = title, Row = row });
-            if (!f.Says.Contains(says)) f.Says.Add(says);
+            // every row's own graph stays in reach, also where it says the same as another one
+            if (says != "" && !f.Says.Contains(says)) { f.Says.Add(says); f.Rows.Add(row); } else if (row >= 0 && row != f.Row) f.More.Add(row);
         }
         return o;
     }
@@ -83,8 +84,27 @@ internal static class MessageFrameRule
     // Worth a line at the right: FM says "-", "Unknown" or "N/A" of what it doesn't know, and leaves its own marks in a text it couldn't fill
     internal static bool Worth(string s) => !string.IsNullOrWhiteSpace(s) && s != "0" && s.Any(char.IsLetterOrDigit) && !s.Contains('{') && !s.Contains('[') && !s.Equals("Unknown", StringComparison.OrdinalIgnoreCase) && !s.Equals("N/A", StringComparison.OrdinalIgnoreCase) && !s.Equals("None", StringComparison.OrdinalIgnoreCase);
 
+    // What in FM's page does something when it is pressed, or shows what no page of ours does: a page of ours may only stand where none of these is left behind (by the name of its class)
+    private static readonly string[] Does = { "Dropdown", "Radio", "CheckBox", "Toggle", "Slider", "Field", "StreamedTable", "TacticsPanel", "Gauge", "GridSelector", "NavigableLink" };
+    internal static bool Acts(string kind) => kind is "Button" or "SIButton" or "FMActionButton" || Does.Any(d => (kind ?? "").Contains(d, StringComparison.Ordinal));
+
+    // FM's blocks by name, whatever size and order each of them has at this width ("PlayerBlock_8x4,TextBlock" and "TextBlock,PlayerBlock_6x4" are the same message)
+    internal static string Kinds(string names) => string.Join(",", names.Split(',').Select(n => Regex.Replace(n, @"_\d+x\d+.*$", "")).OrderBy(n => n, StringComparer.Ordinal));
+
+    // Of boxes on the page (left, top, right, bottom): how many lie over another one, or beyond one of the sides
+    internal static int Amiss(IReadOnlyList<(float L, float T, float R, float B)> all, float left, float right)
+    {
+        int n = 0; for (int i = 0; i < all.Count; i++)
+        {
+            var a = all[i]; if (a.R - a.L < 1 || a.B - a.T < 1) continue; if (a.R > right + 3 || a.L < left - 3) n++;
+            for (int k = i + 1; k < all.Count; k++) { var b = all[k]; if (Math.Min(a.R, b.R) - Math.Max(a.L, b.L) > 3 && Math.Min(a.B, b.B) - Math.Max(a.T, b.T) > 3) n++; }
+        }
+        return n;
+    }
+
     // Is there room for a column at the right: always where the text stands alone, else only where FM's boxes keep the columns they need
     internal const float SideW = 336, LeastBeside = 1120, LeastText = 560;
     internal static bool Room(float w, bool boxes) => w - SideW >= (boxes ? LeastBeside : LeastText);
 }
-internal sealed class MsgFinding { public string Key = "", Title = ""; public int Row; public readonly List<string> Says = new(); }
+// Row: the one FM has its graph with, -1: none. Rows: that of each thing said. More: those that say nothing of their own
+internal sealed class MsgFinding { public string Key = "", Title = ""; public int Row; public readonly List<string> Says = new(); public readonly List<int> Rows = new(), More = new(); }

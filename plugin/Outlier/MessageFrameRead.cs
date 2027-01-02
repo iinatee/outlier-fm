@@ -16,13 +16,13 @@ internal static partial class MessageFrame
 {
     private sealed class Open
     {
-        public float At, Narrowed, DrawAt; public int Uid, Frames, Change, Had; public bool Left, Put, Decided, Who_, Full, Checked; public string Title = "", Body, TitleRaw = "", Blocks = "", Sig = "", Name = "";
-        public readonly MsgFacts F = new(); public TypedValue Item, Who, Fixture; public ClubAsk A; public double Card = double.NaN;
+        public float At, Narrowed, DrawAt; public int Uid, Frames, Change, Before; public bool Left, Put, Decided, Who_, Full, Checked; public string Title = "", Body, TitleRaw = "", Blocks = "", Sig = "", Name = "", Seen = null, Was = "";
+        public readonly MsgFacts F = new(); public TypedValue Item, Who, Fixture; public ClubAsk A;
         // what is known of the one it is about, by what the line is called, whenever it comes; the order is the page's
         public readonly Dictionary<string, (string Says, Named Link)> Said = new(); public readonly List<(string Part, string Name)> Order = new();
-        public MsgOffer Offer = new(); public List<VisualElement> Rows = new(); public List<SIButton> More = new(); public MatchNow.PastRead Past; public bool Findings_, News_;
+        public MsgOffer Offer = new(); public List<VisualElement> Rows = new(); public MatchNow.PastRead Past; public bool Findings_, News_;
         // staff's advice
-        public VisualElement Tabs, Act, See, Head; public SIButton FmAck, FmApply; public string Ack = "", Apply = ""; public bool CanAck, CanApply; public List<(string Says, VisualElement E)> Topics = new();
+        public VisualElement Tabs, Act, See, Head; public SIButton FmAck, FmApply; public string Ack = "", Apply = ""; public bool CanAck, CanApply, Said_; public List<(string Says, VisualElement E)> Topics = new();
     }
     private static Open _o;
     private static readonly HashSet<string> _news = new();
@@ -39,7 +39,7 @@ internal static partial class MessageFrame
     {
         if (Item() is not { } v || v.Get() == null) return; o.Item = Fm.Rewrap(v) ?? v; o.Uid = MessageKeep.Uid(v.Get());
         var a = o.A = new ClubAsk(Part) { Stays = true, At = At(("stringtype", TypedValue.Create(""))) };
-        a.Ask(o.Item, "NewsTitleString", x => o.TitleRaw = x.AsString() ?? ""); a.Ask(o.Item, "NewsBodyString", x => o.Body = x.AsString() ?? ""); a.Num(o.Item, "DynamicCardId", x => o.Card = x, false);
+        a.Ask(o.Item, "NewsTitleString", x => o.TitleRaw = x.AsString() ?? ""); a.Ask(o.Item, "NewsBodyString", x => o.Body = x.AsString() ?? "");
     }
 
     private static void Read(float now)
@@ -47,8 +47,8 @@ internal static partial class MessageFrame
         var o = _o; if (o.Left) return; if (o.Item == null) { Ask(o); if (o.Item == null) { if (now - o.At > Wait) ToFm("FM doesn't say which message is open"); return; } }
         if (!ClubOurs.Now(now) && !ClubOurs.Who(now) && now - o.At < 0.3f) return;
         o.A.Pump(Idle.ForPage(o.Put ? 2 : 6)); float age = now - o.At;
-        // with what FM has under the text, which comes a few frames after it
-        if (!o.Decided) { if (o.Body == null && age < 0.35f || o.Card is not 0 && Tiles().Count == 0 && age < 0.2f) return; Decide(o, now); }
+        // with what FM has under the text, which comes a few frames after it: once it is the same twice running, and where there is nothing only after a while
+        if (!o.Decided) { string seen = Sign(); bool same = seen == o.Seen; o.Seen = seen; if ((o.Body == null || !same) && age < 0.5f || seen == "" && age < Nothing) return; o.Was = seen; Decide(o, now); }
         if (o.Past is { } p) { p.Tick(now, Idle.ForPage(3), ""); _news.Clear(); p.News(_news); if (_news.Count > 0) o.Change++; }
         if (o.F.Kind == MsgKind.Staff && o.Offer.Is && o.F.Staff == null && o.Who != null && !o.Put) StaffCard.Pump(_ => o.Offer.Job, now);
     }
@@ -59,15 +59,17 @@ internal static partial class MessageFrame
 
     private static void Decide(Open o, float now)
     {
-        o.Decided = true; var f = o.F; var tiles = Tiles(); o.Had = tiles.Count; string body = o.Body ?? ""; var parts = MessageRule.Parts(body); f.Text = parts.ConvertAll(Paragraph);
+        o.Decided = true; var f = o.F; var tiles = Tiles(); string body = o.Body ?? ""; var parts = MessageRule.Parts(body); f.Text = parts.ConvertAll(Paragraph);
         if (Shown("ActionsTabButton") != null) { f.Kind = MsgKind.Advice; o.Who_ = o.Full = true; Advice(now); return; }
         var found = _scroll.Q("DataPointsList", (string)null); var match = found ?? _scroll.Q((string)null, "olr-msg-match");
+        if (found != null && tiles.Count != 1) found = null;
         if (match != null && Fm.Context(match, "fixture", out _, true, _top) is { } fx && fx.Get() != null) { f.Kind = MsgKind.Match; o.Fixture = Fm.Rewrap(fx) ?? fx; o.Findings_ = found != null; Match(o); if (o.Findings_) { f.Findings = new(); o.Past = new MatchNow.PastRead(o.Fixture, found.hierarchy.parent, found.hierarchy.parent, now); } return; }
+        if (match != null) Note("FM doesn't say which match its boxes are about");
         var links = Links(o.TitleRaw); links.AddRange(Links(body)); var one = MessageFrameRule.Subject(o.Title, links); bool story = _scroll.Q("NewsStoryBodyText", (string)null) is { } text && ClubStage.Showing(text) && tiles.Count == 1;
         if (one != null)
         {
             o.Who = (TypedValue)one.Of; o.Name = one.Words; f.Who.Name = one.Words; f.Kind = one.Kind switch { MessageFrameRule.Person => MsgKind.Player, MessageFrameRule.Comp => MsgKind.Competition, _ => MsgKind.Club };
-            if (tiles.Count == 0) o.Offer = MessageFrameRule.Offer(MessageRule.Plain(body).Replace("\n", " "));
+            if (tiles.Count == 0 && Empty()) o.Offer = MessageFrameRule.Offer(MessageRule.Plain(body).Replace("\n", " "));
             if (f.Kind == MsgKind.Player) Person(o); else Else(o, one.Kind);
         }
         if (story) { o.News_ = true; News(o); f.Voices = new(); }
@@ -137,6 +139,8 @@ internal static partial class MessageFrame
         a.Named(v, "HomeTeam", f.Home, 0, true, at, _ => o.Change++); a.Named(v, "AwayTeam", f.Away, 0, true, at, _ => o.Change++); a.Text(v, "HomeTeam.Name", _ => o.Change++, false, at); a.Text(v, "AwayTeam.Name", _ => o.Change++, false, at);
         a.Text(v, "HomeTeam.ShortName", s => { f.Home.Brief = s; o.Change++; }, false, at); a.Text(v, "AwayTeam.ShortName", s => { f.Away.Brief = s; o.Change++; }, false, at);
         a.Num(v, "HomeScore", n => { h = n; Score(); }, true, at); a.Num(v, "AwayScore", n => { w = n; Score(); }, true, at); foreach (string path in new[] { "HasResult", "HasFinalResult" }) a.Ask(v, path, x => { over |= ClubAsk.Yes(x); Score(); }, true, at);
+        // the score leads to the match, as in FM's own header, which the column stands for
+        a.Ask(v, "ResultLinkable", x => { string raw = x.AsString() ?? ""; if (o != _o || raw == "") return; f.Result.Raw = raw; f.Result.Name = ClubRead.Said(Fm.Text(raw)); o.Change++; }, false, at);
         var comp = new Named(); a.Named(v, "Competition", comp, 2, true, at); a.Ask(v, "Competition.Name", _ => { if (o == _o && comp.Is) Say(o, "", "Competition", comp.Name, comp); }, false, at);
         a.Ask(v, "FixtureDate", x => { if (o == _o) Say(o, "", "Date", PastRule.Day(ClubRead.Day(ClubAsk.Str(x)))); }, true, at); a.Text(v, "KickoffTime", s => { if (o == _o) Say(o, "", "Kick-off", s); }, false, at); a.Text(v, "Stadium.Name", s => { if (o == _o) Say(o, "", "Stadium", s); }, false, at);
         foreach (var (path, name) in new[] { ("HomeExpectedGoals", XgHome), ("AwayExpectedGoals", XgAway) }) a.Num(v, path, n => { if (o == _o && n > 0) Say(o, "Expected goals", name, NowRule.Write(n, 'g')); }, false, at);
@@ -175,7 +179,7 @@ internal static partial class MessageFrame
         if (o.Findings_)
         {
             var block = _scroll.Q("DataPointsList", (string)null); var l = new List<(string, string, int)>(); o.Rows = block == null ? new() : Visible(block, "KeyFindingsRowExpect");
-            for (int i = 0; i < o.Rows.Count; i++) l.Add((Said(o.Rows[i], "Title"), Said(o.Rows[i], "Description"), i)); var found = MessageFrameRule.Findings(l);
+            for (int i = 0; i < o.Rows.Count; i++) l.Add((Said(o.Rows[i], "Title"), Said(o.Rows[i], "Description"), Buttons(o.Rows[i]).Count > 0 ? i : -1)); var found = MessageFrameRule.Findings(l);
             if (found.Count == 0) { if (age > Longest * 0.9f) { f.Findings = null; o.Findings_ = false; o.Past?.End(); o.Past = null; } return false; }
             if (found.Count != f.Findings.Count || !found.Select(x => x.Title + string.Join("", x.Says)).SequenceEqual(f.Findings.Select(x => x.Title + string.Join("", x.Says)))) { f.Findings = found; o.Change++; }
             if (_scroll.Q("SummaryStringText", (string)null)?.TryCast<TextElement>() is { } sum && Fm.Text(sum.text ?? "")?.Trim() is { Length: > 3 } all && !f.Text.Exists(t => t.Name.Contains(all))) { f.Text.Add(new Named { Raw = all, Name = all }); o.Change++; }
@@ -184,10 +188,20 @@ internal static partial class MessageFrame
         if (o.News_)
         {
             if (f.Text.Count == 0) { f.Voices = null; return true; } if (!(o.A.AllIn && f.Voices.All(v => v.Who.Is && v.Says != "")) && age < Wait + 0.3f) return false;
-            f.Voices.RemoveAll(v => !v.Who.Is || v.Says == ""); var foot = _top.hierarchy.parent?.Q("PortalMessagesToolActionBar", (string)null); var there = foot != null && ClubStage.Showing(foot) ? Buttons(foot).ConvertAll(Says) : new();
-            o.More = _scroll.Q("NewsStoryBlockLinksBar", (string)null) is { } bar ? Buttons(bar).Where(b => Says(b) is { Length: > 1 } s && !there.Contains(s)).ToList() : new(); f.More = o.More.ConvertAll(Says); return true;
+            f.Voices.RemoveAll(v => !v.Who.Is || v.Says == ""); return true;
         }
         return true;
+    }
+    // Nothing but the text in FM's page: no box, nothing to press, and no word under the text
+    private static bool Empty()
+    {
+        if (Acting(_scroll).Count > 0 || _scroll.Q("MessagesDynamicRemapper", (string)null) is not { } under) return false; return Says(under) == "";
+    }
+    // What FM has in its page just now, as far as what this message is hangs on it. FM puts the next message into the same elements, so what stands there can still be the one before
+    private static string Sign()
+    {
+        string s = MessageFrameRule.Kinds(Kinds(Tiles())); if (s == "") return ""; if (_scroll.Q("DataPointsList", (string)null) is { } block) foreach (var r in Visible(block, "KeyFindingsRowExpect")) s += "|" + Said(r, "Title") + Said(r, "Description");
+        return s;
     }
     private static List<VisualElement> Visible(VisualElement within, string name) { var l = new List<VisualElement>(); var all = within.Query<VisualElement>(name, (string)null).ToList(); for (int i = 0; i < all.Count; i++) if (ClubStage.Showing(all[i]) && Said(all[i], "Title") != "") l.Add(all[i]); return l; }
 }

@@ -16,10 +16,10 @@ internal sealed class MsgFacts
 {
     public MsgKind Kind; public Named Who = new(); public string Job = ""; public readonly MsgPart About = new(); public readonly List<MsgPart> Parts = new();
     // a match
-    public Named Home = new(), Away = new(); public string Score = "", Under = "";
+    public Named Home = new(), Away = new(), Result = new(); public string Score = "", Under = "";
     public readonly List<MsgPlace> Places = new();
     // the page at the left, where it is ours: FM's text (its paragraphs, with the links in them), and one of the three
-    public List<Named> Text = new(); public StaffFacts Staff; public List<MsgFinding> Findings; public PastFacts Match; public List<MsgVoice> Voices; public List<string> More;      // More: what FM has buttons for under a piece of news and not at the foot
+    public List<Named> Text = new(); public StaffFacts Staff; public List<MsgFinding> Findings; public PastFacts Match; public List<MsgVoice> Voices;
     public bool Own => Staff != null || Findings != null || Voices != null;
     internal MsgPart Part(string title) { var p = Parts.Find(x => x.Title == title); if (p == null) Parts.Add(p = new MsgPart { Title = title }); return p; }
 }
@@ -58,7 +58,7 @@ internal static class MessageFramePlan
     {
         const float d = 72; float z = 38; while (z > 22 && Wide(f.Score, z, true) > w - 2 * d - 24) z -= 2; y += 6;
         b.Add(new Bx { X = Pad + 4, Y = y, W = d, H = d, Badge = f.Home }); b.Add(new Bx { X = Pad + w - d - 4, Y = y, W = d, H = d, Badge = f.Away });
-        T(b, Pad + d, y + d / 2 - z * 0.7f, w - 2 * d, f.Score == "" ? "v" : f.Score, f.Score == "" ? 20 : z, f.Score == "" ? Soft : White, f.Score != "", 0); y += d + 12;
+        T(b, Pad + d, y + d / 2 - z * 0.7f, w - 2 * d, f.Score == "" ? "v" : f.Score, f.Score == "" ? 20 : z, f.Score == "" ? Soft : White, f.Score != "", 0, f.Score != "" && f.Result.Is ? f.Result : null); y += d + 12;
         string both = $"{f.Home.Name} v {f.Away.Name}"; if (Wide(both, 15) > w * 1.08f) both = $"{Short(f.Home)} v {Short(f.Away)}"; ReportPlan.Fit(b, Pad, y, w, both, 15, Soft, false, 0); y += 22;
         if (f.Under != "") { ReportPlan.Fit(b, Pad, y, w, f.Under, 14, Soft, false, 0); y += 21; } return y + 16;
     }
@@ -85,7 +85,6 @@ internal static class MessageFramePlan
         foreach (var p in f.Text) { int n = ReportPlan.Lines(p.Name, Body, tw); float ph = n * 28; all.Add(new Bx { X = MainPad, Y = y, W = tw, H = ph, Text = p.Name, Size = Body, Wrap = true, Ink = Txt, Link = p.Raw.IndexOf('\x02') >= 0 ? p : null }); y += ph + 14; }
         if (f.Text.Count > 0) y += 12;
         if (f.Staff != null) y = Attributes(all, f.Staff, y, iw); else if (f.Findings != null) y = Graphs(all, f, y, iw, h); else if (f.Voices is { Count: > 0 }) y = Said(all, f.Voices, y, iw);
-        if (f.More is { Count: > 0 }) { y += 4; float x = MainPad; for (int i = 0; i < f.More.Count; i++) { float bw = Wide(f.More[i], 15) + 40; if (x > MainPad && x + bw > MainPad + iw) { x = MainPad; y += 52; } var q = all.Add(new Bx { X = x, Y = y, W = bw, H = 40, Fill = Olr.Lifted, Edge = Olr.ActionEdge, Round = 4, Do = "msg:more:" + i, Lit = true }); q.Add(new Bx { W = bw - 2, H = 38, Text = f.More[i], Size = 15, Ink = White, Align = 0 }); x += bw + 12; } y += 44; }
         all.Add(new Bx { Y = y, W = 1, H = 24 }); return page;
     }
 
@@ -113,19 +112,23 @@ internal static class MessageFramePlan
         const float gap = 32; var drawn = f.Match == null ? new List<MsgFinding>() : new[] { "mom", "race", "net" }.Select(k => f.Findings.Find(x => x.Key == k)).Where(x => x != null && Has(f.Match, x.Key)).ToList(); float low = top;
         if (drawn.Count > 0)
         {
-            float cw = (float)Math.Floor((w - (drawn.Count - 1) * gap) / drawn.Count), x = MainPad; if (cw > 560) cw = 560; float says = drawn.Max(d => d.Says.Sum(s => ReportPlan.Lines(s, 15, cw) * 23f + 8)), left = f.Findings.Count - drawn.Count, gh = Math.Clamp(h - top - 32 - 14 - 16 - says - 30 - (left > 0 ? 50 + 48 * left : 0), 220, 330);
+            float cw = (float)Math.Floor((w - (drawn.Count - 1) * gap) / drawn.Count), x = MainPad; if (cw > 560) cw = 560; float says = drawn.Max(d => d.Says.Sum(s => ReportPlan.Lines(s, 15, cw) * 23f + 8) + 31 * d.More.Count), left = f.Findings.Where(x => !drawn.Contains(x)).Sum(x => Math.Max(1, x.Says.Count) + x.More.Count), gh = Math.Clamp(h - top - 32 - 14 - 16 - says - 30 - (left > 0 ? 50 + 48 * left : 0), 220, 330);
             foreach (var d in drawn)
             {
                 float y = Head(b, x, top, cw, d.Key == "net" ? "Pass Maps" : d.Title) + 14;
                 if (d.Key == "net") { float ph = (gh - 2 * 22 - 10) / 2; foreach (bool home in new[] { true, false }) { var s = f.Match.Report.Now.Of(home); T(b, x, y, cw, s.Team.Name, 13, Soft); var t = MatchGrid.Finding(f.Match, home ? "hnet" : "anet", cw, ph); t.X = x; t.Y = y + 22; b.Add(t); y += ph + 27; } y -= 5; }
                 else { var t = MatchGrid.Finding(f.Match, d.Key, cw, gh); t.X = x; t.Y = y; b.Add(t); y += gh; }
-                y += 16; foreach (string s in d.Says) { float sh = ReportPlan.Lines(s, 15, cw) * 23f; b.Add(new Bx { X = x, Y = y, W = cw, H = sh, Text = s, Size = 15, Wrap = true, Ink = Txt }); y += sh + 8; }
-                low = Math.Max(low, y); b.Add(new Bx { X = x, Y = top, W = cw, H = y - top, Do = "msg:graph:" + d.Row, Lit = true, HotA = 0.25f, Round = 4, TipTitle = "Open FM's graph", Tip = new() }); x += cw + gap;
+                y += 16; var on = new List<Bx>(); void Opens(float y0, float h0, int row) { if (row >= 0) on.Add(new Bx { X = x, Y = y0, W = cw, H = h0, Do = "msg:graph:" + row, Lit = true, HotA = 0.25f, Round = 4, TipTitle = "Open FM's graph", Tip = new() }); }
+                Opens(top, y - top, d.Row); for (int i = 0; i < d.Says.Count; i++) { float sh = ReportPlan.Lines(d.Says[i], 15, cw) * 23f; b.Add(new Bx { X = x, Y = y, W = cw, H = sh, Text = d.Says[i], Size = 15, Wrap = true, Ink = Txt }); Opens(y - 2, sh + 4, d.Rows[i]); y += sh + 8; }
+                // FM has the same thing twice, with a graph each: the other one too
+                foreach (int row in d.More) { ReportPlan.Fit(b, x, y, cw, "Open FM's other graph", 15, Olr.Accent, true); Opens(y - 2, 27, row); y += 31; }
+                foreach (var o in on) b.Add(o); low = Math.Max(low, y); x += cw + gap;
             }
             low += 18;
         }
         var rest = f.Findings.Where(x => !drawn.Contains(x)).ToList(); if (rest.Count == 0) return low; low = Head(b, MainPad, low, w, drawn.Count > 0 ? "Also seen" : "Key findings"); float lw = Math.Min(w - 260, 900);
-        foreach (var r in rest) { string s = string.Join(" ", r.Says); int n = ReportPlan.Lines(s, 15, lw); float rh = Math.Max(48, n * 23 + 22); var q = b.Add(new Bx { X = MainPad, Y = low, W = w, H = rh, Do = "msg:graph:" + r.Row, Lit = true }); ReportPlan.Fit(q, 0, 11, 228, r.Title, 15, White, true); q.Add(new Bx { X = 244, Y = 11, W = lw, H = n * 23, Text = s, Size = 15, Wrap = true, Ink = Txt }); Hr(q, 0, rh - 1, w); low += rh; }
+        var each = new List<MsgFinding>(); foreach (var r in rest) { if (r.Says.Count == 0) each.Add(r); for (int i = 0; i < r.Says.Count; i++) { var one = new MsgFinding { Key = r.Key, Title = r.Title, Row = i == 0 ? r.Row : r.Rows[i] }; one.Says.Add(r.Says[i]); each.Add(one); } foreach (int row in r.More) each.Add(new MsgFinding { Title = r.Title, Row = row }); }
+        foreach (var r in each) { string s = string.Join(" ", r.Says); int n = ReportPlan.Lines(s, 15, lw); float rh = Math.Max(48, n * 23 + 22); var q = b.Add(new Bx { X = MainPad, Y = low, W = w, H = rh, Do = r.Row < 0 ? null : "msg:graph:" + r.Row, Lit = r.Row >= 0 }); ReportPlan.Fit(q, 0, 11, 228, r.Title, 15, White, true); q.Add(new Bx { X = 244, Y = 11, W = lw, H = n * 23, Text = s, Size = 15, Wrap = true, Ink = Txt }); Hr(q, 0, rh - 1, w); low += rh; }
         return low;
     }
     private static bool Has(PastFacts p, string key) => key switch { "mom" => p.Report.Now.Momentum.Count > 0, "race" => p.Report.Chances.Count > 1, _ => p.Report.Now.Home.Net is { Men.Count: > 0 } || p.Report.Now.Away.Net is { Men.Count: > 0 } };

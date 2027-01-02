@@ -45,7 +45,7 @@ public class MessageFrameTests
     public void Findings_go_by_their_graph()
     {
         var l = MessageFrameRule.Findings(new[] { ("Match Momentum", "a", 0), ("Match Momentum", "b", 1), ("xG Match Story", "c", 2), ("Pass Map", "d", 3), ("Pass Map", "d", 4), ("Shot Map", "e", 5), ("Shot Map", "f", 6), ("Heat Map", "", 7) });
-        Assert.Equal(new[] { "mom", "race", "net", "", "" }, l.Select(f => f.Key)); Assert.Equal(new[] { "a", "b" }, l[0].Says); Assert.Single(l[2].Says); Assert.Equal(5, l[3].Row);
+        Assert.Equal(new[] { "mom", "race", "net", "", "", "" }, l.Select(f => f.Key)); Assert.Equal(new[] { "a", "b" }, l[0].Says); Assert.Single(l[2].Says); Assert.Equal(5, l[3].Row);
         Assert.Equal(("Players To Move Between Squads", 2), MessageFrameRule.Count("Players To Move Between Squads (2)")); Assert.Equal(("Actions", -1), MessageFrameRule.Count(" Actions ")); Assert.Equal(("", -1), MessageFrameRule.Count(null));
     }
 
@@ -75,6 +75,29 @@ public class MessageFrameTests
     }
     private static IEnumerable<Bx> All(Bx b) => b.Every().SelectMany(k => new[] { k }.Concat(All(k)));
 
+    // FM has a button for every finding: each leads somewhere on ours too, also where it says what another one does, or nothing
+    [Fact]
+    public void Every_finding_of_FMs_can_still_be_opened()
+    {
+        var f = new MsgFacts { Kind = MsgKind.Match, Findings = MessageFrameRule.Findings(new[] { ("Match Momentum", "a", 0), ("Match Momentum", "b", 1), ("Pass Map", "d", 2), ("Pass Map", "d", 3), ("Shot Map", "e", 4), ("Heat Map", "", 5), ("Tackles", "no graph", -1) }) };
+        var p = MessageFramePlan.Main(f, 1182, 640); Within(p, "every", 1182); Assert.Equal(Enumerable.Range(0, 6).Select(i => "msg:graph:" + i), All(p).Where(b => b.Do != null).Select(b => b.Do).OrderBy(x => x)); Assert.Contains(All(p), b => b.Text == "no graph");
+    }
+
+    [Fact]
+    public void What_a_page_of_ours_may_not_leave_behind()
+    {
+        foreach (string k in new[] { "SIButton", "FMActionButton", "Button", "SIDropdown", "SIRadioGroup", "SICheckBox", "Toggle", "StreamedTable", "FMTacticsPanel", "NavigableLink", "GridSelector", "SliderInt", "TextField" }) Assert.True(MessageFrameRule.Acts(k), k);
+        foreach (string k in new[] { "VisualElement", "SIText", "SIImage", "SIVisible", "BindableSwitchElement", "BindingExpect", "StreamedObjectList", "SIScrollView", "SIGradient", "SIAspectRatioFitter", "ComponentElement", "ButtonGroup", "", null }) Assert.False(MessageFrameRule.Acts(k), k);
+    }
+
+    [Fact]
+    public void FMs_boxes_over_each_other_or_beyond_the_side_are_seen()
+    {
+        var a = (0f, 0f, 500f, 200f); Assert.Equal(0, MessageFrameRule.Amiss(new[] { a, (516f, 0f, 1000f, 200f), (0f, 216f, 1000f, 400f) }, 0, 1000)); Assert.Equal(1, MessageFrameRule.Amiss(new[] { a, (490f, 0f, 1000f, 200f) }, 0, 1000));
+        Assert.Equal(1, MessageFrameRule.Amiss(new[] { a, (516f, 0f, 1100f, 200f) }, 0, 1000)); Assert.Equal(0, MessageFrameRule.Amiss(new[] { a, (2f, 2f, 2f, 2f) }, 0, 1000));
+        Assert.Equal(MessageFrameRule.Kinds("PlayerBlock_8x4,TextBlock"), MessageFrameRule.Kinds("TextBlock,PlayerBlock_6x4_Wide")); Assert.NotEqual(MessageFrameRule.Kinds("A_8x4"), MessageFrameRule.Kinds("B_8x4"));
+    }
+
     [Fact]
     public void Its_pages_keep_to_their_room_at_both_shapes()
     {
@@ -83,7 +106,7 @@ public class MessageFrameTests
             var f = Person("Ann Poe"); f.Text.Add(new("Some words that say what it is about.")); f.Staff = new StaffFacts(); for (int i = 0; i < 9; i++) f.Staff.Own.Add(new() { Name = "Working With Youngsters", Value = 11 + i }); f.Staff.Mental.Add(new() { Name = "Authority", Value = double.NaN });
             Within(MessageFramePlan.Main(f, w, 640), "offer " + w, w); f.Staff = null; f.Findings = MessageFrameRule.Findings(new[] { ("Match Momentum", "We were on top for most of it, and that is good to see.", 0), ("Shot Map", "Most of our shots came from inside the area.", 1) });
             var p = MessageFramePlan.Main(f, w, 640); Within(p, "findings " + w, w); Assert.Equal(new[] { "msg:graph:0", "msg:graph:1" }, All(p).Where(b => b.Do != null).Select(b => b.Do));         // without graphs FM's rows, each still to be opened
-            f.Findings = null; f.Voices = new() { new() { Who = new("Alessandro Dean"), Fake = true, Initials = "AD", Says = "Well then." } }; f.More = new() { "Premier League News", "Another long name of a page of news", "And a third" }; Within(MessageFramePlan.Main(f, w, 640), "news " + w, w);
+            f.Findings = null; f.Voices = new() { new() { Who = new("Alessandro Dean"), Fake = true, Initials = "AD", Says = "Well then." } }; Within(MessageFramePlan.Main(f, w, 640), "news " + w, w);
             Within(MessageFramePlan.Foot(w, "Acknowledge All Advice", true, "Apply Available Actions", false), "foot " + w, w);
         }
         var foot = All(MessageFramePlan.Foot(1000, "Acknowledge All Advice", true, "Apply Available Actions", false)).ToList(); Assert.Equal(new[] { MessageFramePlan.Ack }, foot.Where(b => b.Do != null).Select(b => b.Do));
