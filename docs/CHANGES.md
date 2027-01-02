@@ -10,15 +10,6 @@ In 0.60.0 it opened as FM's own pitch made large, in both matches the owner play
 - **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
 - PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
 
-## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
-
-The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
-
-- **What was wrong.** The right click is FM's own: it takes the player out of the eleven, or picks one who isn't in it. FM's box still has it, and the log of 0.59.2 has the order reach the game with the click. But the table is sorted by Pkd. FM sorts it again right after, so the player's row goes to the end, mostly out of sight, and the next player's row comes up under the mouse, with a position in its box too. It looks as if nothing had happened, and a second click takes out the next player or puts the first one back. That FM took him out at once is read from its code, not seen; the log line below will tell.
-- **Now** (`PickStays.cs`, `PickStaysRule.cs`) the rows stay where they are while the mouse is on the table, and the box changes in its place; another right click picks the player again. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed (a swap, Undo, Quick Pick), never while a mouse button is held. Sorting by a heading goes through at once. Left clicks, the other columns and matches are as before.
-- **How.** FM's list isn't told of a row's new place until then, and is then asked to sort as it does by itself (`ApplySorting`). In between it is whole, so scrolling, choosing and dragging work on the rows as they stand.
-- Hooks: `GamePlugin.SendEvent`, `StreamedListView.OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Log: "pickstays:", with how long FM took to answer. Tests: `PickStaysTests`.
-
 ## 2 Jan 2027: Tactics: a right click on a player's Pkd box, second try (NOT YET SEEN IN GAME)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
