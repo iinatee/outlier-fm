@@ -12,7 +12,7 @@ namespace Outlier;
 internal static class TrainingGraph
 {
     private static float R(float v) => (float)Math.Round(v);
-    private const float Pop = 0.3f, Step = 0.1f, Head = HeadH;
+    private const float Pop = 0.16f, Step = 0.03f, Head = HeadH;      // all of it stands a third of a second after the press (0.58.1: 1.3 s, "Influence graphs should load quicker")
     internal readonly record struct Node(float X, float Y, float Rad);
 
     // Where they stand in a panel of w by h: the first at the top, the others below, the left one second
@@ -50,7 +50,7 @@ internal static class TrainingGraph
         // the arrows, the least of them first so that the greatest lies on top
         int nth = 0; foreach (var (a, b, k) in on.SelectMany(a => on.Where(b => b != a).Select(b => (a, b, k: MentorRule.Sway(f, g.Ids[a], g.Ids[b])))).OrderBy(q => q.k).ToList())
         {
-            if (k < 0) continue; var way = Bow(at[a], at[b], 62); string word = TrainingRule.Pull(k); var q = page.Add(new Bx { Key = $"{id}{a}>{b}", X = x, Y = y, W = w, H = h, Fade = true, Slow = 0.35f, Late = Pop + on.Count * Step + 0.06f * nth++ }); q.Add(new Bx { W = w, H = h, Sig = $"{k}|{string.Join(",", way.Select(R))}", Draw = p => Arrow(p, way, k) });
+            if (k < 0) continue; var way = Bow(at[a], at[b], 62); string word = TrainingRule.Pull(k); var q = page.Add(new Bx { Key = $"{id}{a}>{b}", X = x, Y = y, W = w, H = h, Fade = true, Slow = 0.14f, Late = 0.06f + 0.02f * nth++ }); q.Add(new Bx { W = w, H = h, Sig = $"{k}|{string.Join(",", way.Select(R))}", Draw = p => Arrow(p, way, k) });
             // the light that runs along it
             for (int i = 0; i < k; i++) { float d = 5 + k; q.Add(new Bx { W = d, H = d, Round = d / 2, Fill = White, Way = way, Takes = 3.6f - 0.6f * k, Ahead = i / (float)k }); }
             float ww = Wide(word, 12.5f, k > 0) + 14; int m = (int)(Parts * 0.44f); var tag = q.Add(new Bx { X = R(way[2 * m] - ww / 2), Y = R(way[2 * m + 1] - 11), W = ww, H = 22, Fill = Tile, Edge = k > 0 ? TrainingRule.PullInk(k) : null, EdgeA = 0.6f, Round = 11 }); float line = k > 0 ? 2 : 0; tag.Add(new Bx { W = ww - line, H = 22 - line, Text = word, Size = 12.5f, Bold = k > 0, Ink = k > 0 ? TrainingRule.PullInk(k) : Mute, Align = 0 });
@@ -59,9 +59,9 @@ internal static class TrainingGraph
         {
             var n = at[k]; bool full = g.Ids[k] != ""; if (!full && k != on.Count) continue; float d = 2 * n.Rad, tw = k == 0 ? 320 : Math.Min(R(w * 0.37f), 290), top = k == 0 ? n.Y - 68 - 74 : n.Y + n.Rad + 9; var c = page.Add(new Bx { Key = id + k, X = x + R(n.X - n.Rad), Y = y + R(n.Y - n.Rad), W = d, H = d, Fade = true, Pop = true, Slow = Pop, Late = k * Step, Round = n.Rad, Do = $"place:{open}:{k}", Lit = true });
             if (!full) { c.Edge = Olr.EdgeStrong; c.Fill = Olr.Well; const string s = "Choose"; c.Add(new Bx { X = d / 2 - 9, Y = d / 2 - 18, W = 16, H = 2, Fill = Olr.Accent }); c.Add(new Bx { X = d / 2 - 2, Y = d / 2 - 25, W = 2, H = 16, Fill = Olr.Accent }); c.Add(new Bx { Y = d / 2, W = d - 2, H = 18, Text = s, Size = 12, Ink = Soft, Align = 0 }); continue; }
-            string man = g.Ids[k]; f.Kin.TryGetValue(man, out var m); var of = f.Men.Find(q => q.Id == man); double age = of?.Age ?? m?.Age ?? double.NaN; string pos = of?.Position is { Length: > 0 } s0 ? s0 : m?.Position ?? "", about = string.Join(", ", new[] { pos, double.IsNaN(age) ? "" : age.ToString("0", Inv), m is { Weight: > 0 } ? m.Standing : "" }.Where(s => s != ""));
-            HomePlan.Ringed(c, 0, 0, d, g.Who[k], club, gives[k] > 0 && k == 0 ? 4 : 2.5f); var say = page.Add(new Bx { Key = id + "name " + k, X = x + R(Math.Clamp(n.X - tw / 2, 8, w - tw - 8)), Y = y + R(top), W = tw, H = 62, Fade = true, Slow = 0.25f, Late = k * Step + 0.12f });
-            void Say(float sy, string s, float size, uint ink, bool bold) => say.Add(new Bx { Y = sy, W = tw, H = size + 7, Text = bold ? Fitted(s, tw - 4, size, true) : TrainingPlan.Fitted(s, tw - 4, size), Size = size, Ink = ink, Bold = bold, Align = 0 }); Say(0, g.Who[k].Name, 15, Txt, true); Say(23, about, 12, Soft, false); Say(40, m?.Nature is { Length: > 0 } s1 ? s1 : "-", 12, Txt, false);
+            string man = g.Ids[k]; f.Kin.TryGetValue(man, out var m); var of = f.Men.Find(q => q.Id == man); double age = of?.Age ?? m?.Age ?? double.NaN; string pos = of?.Position is { Length: > 0 } s0 ? s0 : m?.Position ?? "", about = string.Join(", ", new[] { pos, double.IsNaN(age) ? "" : age.ToString("0", Inv) }.Where(s => s != ""));
+            HomePlan.Ringed(c, 0, 0, d, g.Who[k], club, gives[k] > 0 && k == 0 ? 4 : 2.5f); var say = page.Add(new Bx { Key = id + "name " + k, X = x + R(Math.Clamp(n.X - tw / 2, 8, w - tw - 8)), Y = y + R(top), W = tw, H = 62, Fade = true, Slow = 0.14f, Late = k * Step + 0.03f });
+            void Say(float sy, string s, float size, uint ink, bool bold) => say.Add(new Bx { Y = sy, W = tw, H = size + 7, Text = bold ? Fitted(s, tw - 4, size, true) : TrainingPlan.Fitted(s, tw - 4, size), Size = size, Ink = ink, Bold = bold, Align = 0 }); Say(0, g.Who[k].Name, 15, Txt, true); TrainingGroups.About(say, 0, 23, tw, about, m, true); Say(40, m?.Nature is { Length: > 0 } s1 ? s1 : "-", 12, Txt, false);
         }
     }
 }

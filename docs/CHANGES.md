@@ -14,6 +14,18 @@ The owner, on 0.58.1: "I shouldn't have to travel to this screen for board reque
 - If the reading faults more than three times the old button to FM's page comes back. Narrow headers leave out the latest request first, then the budgets; the buttons always stay.
 - Log: "clubboard: read in .. ms, .. asks: grade ..", "fmbutton: Make Board Request: FM's button can't be pressed by ..: tried by ..". Off: `[Views] ClubOverviewOwn = false` (FM's page for your own club). Files: `ClubBoard`, `ClubBoardRead`, `ClubFacts`, `ClubPlan`, `ClubPage`, `ClubScene`, `FmButton`. Tests: `ClubBoardTests`, `PageScaleTests`. Pictures: `tools/club-preview` "hd-board". The code before it: fdec8e3.
 
+## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
+
+Found while the kept statistics were mended, not reported. Plugin only, no new hook.
+
+- **The cause.** A bookmark of a club, a player or a competition belongs to one career. Which one was told by `game.DateCreated` alone, and that is the day and no more. Two careers made on one day were one to the bookmarks: a page kept in the one stood in the other's list too, and there couldn't be kept a second time. It never opened a wrong page, as a player's or club's own number is checked before it opens. In the log of 0.58.1 two careers have the same day, and no page of either was kept.
+- **Now told as the kept statistics do it**: the day it was made, the day its game began, and the first club its manager had, from their list of jobs (`StaffHistory`), asked once after a load (`CareerName`, in `MarkBook.cs`). A new job leaves it as it is. So does a new name for the club, as its number in the game is kept beside it. Where FM doesn't tell the jobs within five seconds the day has to do, as before.
+- **Every bookmark that was there stays where it showed.** Of one kept before only the day is known, so it goes on showing in each career of that day. The file isn't rewritten for it. Pages that are the same in every career (Squad, Tactics) aren't touched.
+- A page kept in the first moments after a load, before the game has said which career it is, showed in every career for good. It now becomes that career's as soon as the game has said.
+- **Players turned down on Find Players** go by the same name, and two careers of one day shared them as well. Each now begins with what was kept for both, and goes its own way from its first change on.
+- Limit: two careers made on one day, that begin on the same day at the same club, are still one.
+- Log: "marks: this career is 29/10/2026|17-8-2026|Arsenal|24:12, 1 jobs". Files: `MarkBook`, `MarkPages`, `Marks`, `FindFacts`. Tests: `MarkBookTests`, `FindRuleTests`; `tools/pages-bench` and `tools/marks-bench` run again with today's files. The code before it: 3c2d276e.
+
 ## 2 Jan 2027: Find Players has somebody at every place that can be filled (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "Some positions work but not all." With the tactic cleared, the right one of two attacking midfielders was "Nobody yet" and every row said "You have nobody there", though another attacking midfielder is at the club. Plugin only, no new hook, no more questions to FM.
@@ -33,6 +45,46 @@ Found in the log and files of the owner's test of 0.58.1: two careers, at differ
 - **A file that is mixed is divided** when one of its careers is loaded (`BookRule.Whose`): each match says whose it is. This one's matches go into a file of their own, the other's stay where they are until theirs is loaded. Nothing is thrown away: the file as it was is kept beside it once, as `.olr.shared`. The league's reading goes to the one who played last before it; the other's is read again by itself.
 - A friendly of which FM knows only the result made the record wait for no player's figures for the rest of the session; a few players of later matches lacked some. It waits again as soon as FM has said one.
 - Log: "seasonkeep: 1 jobs of yours, 1 with their day", "1 kept of careers made on this one's day", "1 of them this career's; 1 held another career's matches too and is divided". Tests: `SeasonBookTests`. The code before it: da6491e.
+
+## 1 Jan 2027: the in-game editor's panel stays (NOT YET SEEN IN GAME)
+
+In 0.58.1 the panel came on a member of staff and on a club, and took itself away 0.35 s later. An empty strip was left in its place, over FM's own tabs. Plugin only.
+
+- **A false alarm.** The panel looks whether FM's page still shows the section that was chosen, and gave up after seven looks. It went by the object: what FM holds for the page is an object of its own, though it means the same section. Now it goes by what the object refers to (`InteropReference.Equals`), everywhere the page compares sections.
+- **The panel no longer goes because of it.** If FM really holds another section, the chosen one is put back six times, and then the panel lights the one FM shows. If it can't be told, the panel stays as it is and the log says what FM holds.
+- **No empty strip.** Wherever the panel does give way to FM's tabs, its place is hidden, no longer set back to a style that FM had already let go.
+- Log: "FM's page shows ...: ... is put back", "FM keeps showing ..., so the panel does too", "what FM's page shows can't be told". Files: `EditorPage`, `EditorPlan`. Test: `EditorTests`. The code before it: da6491e.
+
+## 2 Jan 2027: Mentoring after 0.58.1: more than five groups, a colour for each tier, a quicker graph (NOT YET SEEN IN GAME)
+
+The owner on 0.58.1: "Can you colour the hierarchy based on their tier. You should be able to add more than 5 groups; FM allows for more. Influence graphs should load quicker." Plugin only, no new hook.
+
+- **As many groups as you like.** Five was Outlier's own limit, taken from a tile of FM's ("/5 Active"). FM's code for a new group stops at five only in its simplified editions; otherwise it always makes one. From five groups on the list scrolls, and after the last there is always an empty row, a piece of which is seen (`MentorRule.InView`).
+- **Hierarchy in colour**: Team Leader violet, Highly Influential pink, Influential turquoise, Others grey; in the groups, the graph and the list of players (`MentorRule.Tier`, `TierInk`). None of them is a colour of the influence marks. "Player" is left out of FM's words, so that they fit.
+- **The graph stands a third of a second after the press.** FM had answered long before (13 to 49 ms in the log): what took 1.3 s was our own coming on, one after the other. It still does, but quicker, and the page is given more of each frame just after a press.
+- Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-six". The code before it: da6491e.
+
+## 2 Jan 2027: Squad Planner: the pitch in formation (NOT YET SEEN IN GAME)
+
+"The formation layout is all wrong". The pitch lay on its side with every position in columns, so a right winger alone on his line stood in the middle. Plugin only.
+
+- **Upright, as on Tactics.** The goalkeeper is at the bottom and the strikers are on top. Left and right stand at their sides. A wide player alone on his line stands at his side, between the rows.
+- **Room.** On 21:9 the players without a place are a column beside the pitch, all at once. On 16:9 they stay a strip under it.
+- **Cards** show ability as a number and one star. With six rows they are a little lower.
+- **Add list.** It shows only how good a player is at that place. The white stars were potential. Only whole rows are shown.
+- Files: `PlannerRule` (Stand), `PlannerPlan`. Tests: `PlannerTests`, with five more formations. The code before it: 506a75c.
+
+## 2 Jan 2027: Squad Planner: a change only goes to the place it was meant for (NOT YET SEEN IN GAME)
+
+Seen in 0.58.1: a player added at M (R) came into the goalkeepers' list. Plugin only, no new hook.
+
+- **Cause, as far as the log and FM's code show.** FM's orders don't say which season and position they are for. FM takes both from the first question about the current plan that is open, whoever asked it. Outlier's recruitment pages asked one themselves, which starts at the goalkeeper, and it had been read moments before. The page only made sure of where FM's own page stood.
+- **That question is gone.** The recruitment pages take the places from the tactic, as they already did first. A test keeps any other file from asking it.
+- **Two proofs before anything is sent.** Every question about a plan that is open with FM has to be for this season, tactic and position, and FM has to name the very players there that the page has there. Else nothing is sent.
+- **One order first.** The first order for a place goes alone. The others follow only once FM shows it there.
+- **Whole lists.** FM names only the first three players of each place in a season's plan, so a fourth was never seen again and the page took it for refused. Places with three are now asked for all of theirs.
+- Log: "FM's plan is at season ..., N open for a plan", "not sure to reach ...; nothing sent", "the first order didn't come to ...".
+- Files: `PlannerAim` (new), `PlannerWrite`, `PlannerRead`, `PlannerRule`, `PlannerPages`, `RecruitRead`, `Probe` (Drop). Tests: `PlannerTests`, `tests/test_contexts.py`. The code before it: da6491e.
 
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 

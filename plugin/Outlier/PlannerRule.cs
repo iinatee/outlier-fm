@@ -8,7 +8,7 @@ namespace Outlier;
 // page knows, and what a press or a drop makes of it. No Unity or FM types (PlannerTests). FM keeps one list of players for each position and role of the tactic, in each of three seasons. Two
 // places that are alike (two centre-backs with one role) may share a list: it is dealt out to them in turn, the first and third to one, the second and fourth to the other.
 internal sealed class PlanList { public int Mask; public double Role = double.NaN; public object MaskOf, RoleOf; }      // one of FM's lists; MaskOf, RoleOf: FM's own values of its position and role
-internal sealed class PlanSeat { public int List, Nth, Of = 1, In = -1; public Posn.Spot At; public float X, Y; public double Role; }      // a place of the tactic: the Nth of the Of that share the list; X, Y: where its card's middle is, in hundredths of the pitch; In: which of Eleven it is, where that is known
+internal sealed class PlanSeat { public int List, Nth, Of = 1, In = -1; public Posn.Spot At; public float X, Y; public double Role; }      // a place of the tactic: the Nth of the Of that share the list; X, Y: where it stands (PlannerRule.Stand); In: which of Eleven it is, where that is known
 internal sealed class PlanMan
 {
     public readonly Named P = new(); public string Id = "", Words = "", WageText = "", Value = "", Playing = ""; public object Src;
@@ -65,17 +65,28 @@ internal static class PlannerRule
         if (at.Count == 0) at.AddRange(Enumerable.Range(0, f.Lists.Count));
         var nth = new Dictionary<int, int>(); for (int q = 0; q < at.Count; q++) { int l = at[q]; nth.TryGetValue(l, out int n); nth[l] = n + 1; f.Seats.Add(new PlanSeat { List = l, Nth = n, In = roles.Count == at.Count ? q : -1, Of = at.Count(o => o == l), At = Posn.Of(RecruitRule.Base(f.Lists[l].Mask)), Role = roles.Count == at.Count ? roles[q] : f.Lists[l].Role }); }
         f.Seats.RemoveAll(s => s.At == null);
-        // the lines there are, from our goal to theirs, and in each from the left side down to the right
-        var lines = f.Seats.GroupBy(s => Line(s.At.Mask)).OrderBy(g => g.Key).ToList(); int i = 0; var all = new List<PlanSeat>();
-        foreach (var g in lines)
-        {
-            float x = lines.Count < 2 ? 50 : 10.1f + 79.8f * i++ / (lines.Count - 1); var row = g.OrderBy(s => s.At.X).ThenBy(s => RecruitRule.SideOf(Stands(f, s).Mask)).ToList();
-            for (int k = 0; k < row.Count; k++) { row[k].X = x; row[k].Y = Down(row.Count)[k]; } all.AddRange(row);
-        }
-        f.Seats.Clear(); f.Seats.AddRange(all);
+        // from our goal to theirs, and in each line from left to right
+        var lines = f.Seats.GroupBy(s => Line(s.At.Mask)).OrderBy(g => g.Key).Select(g => g.OrderBy(s => s.At.X).ThenBy(s => RecruitRule.SideOf(Stands(f, s).Mask)).ToList()).ToList(); Stand(lines, s => RecruitRule.SideOf(Stands(f, s).Mask)); f.Seats.Clear(); f.Seats.AddRange(lines.SelectMany(l => l));
     }
     private static int Line(int mask) => mask switch { 1 => 0, 4 or 8 or 16 => 1, 32 or 64 or 128 => 2, 256 or 512 or 1024 => 3, 2048 or 4096 or 8192 => 4, _ => 5 };
-    internal static float[] Down(int n) => n switch { 1 => new[] { 50f }, 2 => new[] { 30f, 70f }, 3 => new[] { 19.5f, 50f, 80.5f }, 4 => new[] { 13.5f, 38f, 62f, 86.5f }, _ => Enumerable.Range(0, n).Select(i => (i + 0.5f) * 100 / n).ToArray() };
+
+    // Where each place stands, as in the formation on Tactics: our goal at the bottom, left and right at their sides. X: hundredths of the pitch. Y: the row, from 0 at our goal. Those at the sides
+    // whose line has nobody in the middle stand between two rows, where there is room beside the players in them
+    internal const float Side = 10, Room = 19.5f;
+    private static void Stand(List<List<PlanSeat>> lines, Func<PlanSeat, int> leans)
+    {
+        bool Alone(int i) => i > 0 && i < lines.Count - 1 && lines[i].All(s => s.At.X != 0);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var mid = lines[i].Where(s => s.At.X == 0).ToList(); bool sides = lines[i].Count > mid.Count, tight = sides || i > 0 && Alone(i - 1) || i + 1 < lines.Count && Alone(i + 1);
+            foreach (var s in lines[i].Where(s => s.At.X != 0)) s.X = s.At.X < 0 ? Side : 100 - Side;
+            var x = mid.Count switch { 1 => new[] { 50f + 9 * leans(mid[0]) }, 2 => new[] { 37f, 63f }, 3 => tight ? new[] { 30f, 50f, 70f } : new[] { 25f, 50f, 75f }, _ => Enumerable.Range(0, mid.Count).Select(k => Side + 80f * k / Math.Max(1, mid.Count - 1)).ToArray() }; for (int k = 0; k < mid.Count; k++) mid[k].X = x[k];
+        }
+        float row = -1; for (int i = 0; i < lines.Count; i++)
+        {
+            bool free = Alone(i) && !lines[i].Any(s => lines[i - 1].Concat(lines[i + 1]).Any(o => Math.Abs(o.X - s.X) < Room)); if (free) foreach (var s in lines[i]) s.Y = row + 0.5f; else { row++; foreach (var s in lines[i]) s.Y = row; }
+        }
+    }
 
     // Who is down for a place, in order
     internal static List<string> Of(PlanFacts f, int season, PlanSeat s) => f.Plans[season].Length <= s.List ? new() : f.Plans[season][s.List].Where((_, i) => i % s.Of == s.Nth).ToList();
@@ -136,6 +147,22 @@ internal static class PlannerRule
     {
         var p = Copy(was); if (from != null) p[season][from.List].Remove(man); if (to == null) return p;
         var l = p[into][to.List]; l.Remove(man); if (l.Count >= Most) return Copy(was); l.Insert(Math.Clamp(Order(to, k), 0, l.Count), man); return p;
+    }
+
+    // Is an ask that is open for the plan of a season, a tactic and a position for this list? The position can come without FM's finer marks (which centre-back), where no other list could be meant
+    internal static bool Meant(PlanFacts f, int season, int tactic, int list, double s, double t, double mask)
+    {
+        if (s != season || !double.IsNaN(t) && t != tactic || list < 0 || list >= f.Lists.Count) return false; int mine = f.Lists[list].Mask; if (mask == mine) return true;
+        return !f.Lists.Exists(l => l.Mask == mask) && RecruitRule.Base((int)mask) == RecruitRule.Base(mine) && f.Lists.Count(l => RecruitRule.Base(l.Mask) == RecruitRule.Base(mine)) == 1;
+    }
+    // FM names the first three of each place in a season's plan, and all of them only where it is asked for that place alone. cut: the lists it has named no more than the first of
+    internal const int First = 3;
+    // What was read, with the rest of a list FM cut short as it was last known or wished for: a list isn't another because its end wasn't named
+    internal static List<string>[][] Beyond(List<string>[][] said, List<string>[][] known, ICollection<(int Season, int List)> cut)
+    {
+        var p = Copy(said); if (known == null) return p;
+        foreach (var (s, l) in cut) if (s < p.Length && l < p[s].Length && l < known[s].Length && known[s][l].Count > p[s][l].Count && known[s][l].Take(p[s][l].Count).SequenceEqual(p[s][l])) p[s][l] = known[s][l].ToList();
+        return p;
     }
 
     internal enum Do { Remove, Add, Move }

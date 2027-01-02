@@ -20,7 +20,7 @@ internal sealed class PlanSpot { public string Kind = "", Man = "", In = ""; pub
 // Recruitment > Squad Planner, drawn (Fm Skin/screens/squad-planner/v1; "Build it as drawn", 1 Jan 2027). PlannerPages shows it, PlannerRule says what it says
 internal static partial class PlannerPlan
 {
-    internal const float MinW = 1400, MinH = 800, Left = 14, Top = 12, Gap = 12, TopH = 62, TrayH = 62; private const uint In = 0x6FB6FF, OutInk = 0xFF8A8D;
+    internal const float MinW = 1400, MinH = 800, Left = 14, Top = 12, Gap = 12, TopH = 62, TrayH = 62, ColumnW = 246; private const uint In = 0x6FB6FF, OutInk = 0xFF8A8D;
     internal static bool Wide_(float w) => w >= 1900;
     internal static float SideW(float w) => Wide_(w) ? 560 : 432;
     private static float R(float v) => (float)Math.Round(v);
@@ -32,7 +32,7 @@ internal static partial class PlannerPlan
         var page = new Bx { W = w, H = h, Pick = "" }; TopBar(page, f, v, w, big); float y = Top + TopH + Gap, bh = h - y - Top, pw = w - 2 * Left;
         if (v.Mode == "list") List(page, f, v, w, h, y, pw, bh);
         else if (v.Mode == "all") { All(page, f, v, Left, y, pw, bh - TrayH, big); Tray(page, f, v, Left, y + bh - TrayH, pw, big); }
-        else { float sw = SideW(w); pw -= sw + Gap; Pitch(page, f, v, Left, y, pw, bh - TrayH, big); Tray(page, f, v, Left, y + bh - TrayH, pw, big); Side(page, f, v, Left + pw + Gap, y, sw, bh, big); }
+        else { float sw = SideW(w); pw -= sw + Gap; if (big) { Column(page, f, v, Left, y, ColumnW, bh); Pitch(page, f, v, Left + ColumnW + Gap, y, pw - ColumnW - Gap, bh, big); } else { Pitch(page, f, v, Left, y, pw, bh - TrayH, big); Tray(page, f, v, Left, y + bh - TrayH, pw, big); } Side(page, f, v, Left + pw + Gap, y, sw, bh, big); }
         if (v.Drag != "") Aims(page, f, v); Menu(page, f, v, w, h, big); return page;
     }
     // The place looked at first: one that lacks somebody
@@ -110,32 +110,36 @@ internal static partial class PlannerPlan
 
     // ---- the pitch --------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-    private const float HeadR = 29, OneH = 47, LineH = 25, NoneH = 34;
-    internal static float CardW(PlanFacts f, float w, bool big) { int lines = f.Seats.Select(s => s.X).Distinct().Count(); float most = big ? 282 : 198; return lines < 2 ? most : Math.Min(most, (float)Math.Floor(w * 0.798f / (lines - 1)) - 6); }
+    // Upright, as on Tactics: our goal at the bottom. Cards stand a row each; where the formation has six rows they are a little lower
+    internal static float CardW(float w) => Math.Min(236, (float)Math.Floor(w * (PlannerRule.Room - 0.2f) / 100));
+    private static void Ground(IPen d, float w, float h)
+    {
+        const float a = 0.22f, t = 1.3f; const uint c = Olr.White; float m = w / 2; d.Path(new[] { 0.6f, 0.6f, w - 0.6f, 0.6f, w - 0.6f, h - 0.6f, 0.6f, h - 0.6f }, c, a, t, true); d.Line(0, h / 2, w, h / 2, c, a, t); d.Ring(m, h / 2, h * 0.12f, c, a, t);
+        foreach (int s in new[] { 0, 1 })
+        {
+            float Y(float y) => s == 0 ? y : h - y; void Box(float bw, float bh) => d.Path(new[] { m - bw, Y(0.6f), m - bw, Y(bh), m + bw, Y(bh), m + bw, Y(0.6f) }, c, a, t); Box(h * 0.36f, h * 0.15f); Box(h * 0.16f, h * 0.05f);
+            var arc = new float[22]; for (int i = 0; i < 11; i++) { double g = Math.PI * (0.21 + 0.058 * i); arc[2 * i] = m + (float)Math.Cos(g) * h * 0.1f; arc[2 * i + 1] = Y(h * 0.15f + ((float)Math.Sin(g) - 0.613f) * h * 0.1f); } d.Path(arc, c, a, t);
+        }
+    }
     private static void Pitch(Bx page, PlanFacts f, PlannerView v, float x, float y, float w, float h, bool big)
     {
-        var g = page.Add(new Bx { Key = "ground", X = x, Y = y, W = w, H = h, Fill = Olr.Pitch, Edge = Edge, Round = 8, Clip = true }); for (int i = 1; i < 10; i += 2) g.Add(new Bx { X = R(i * w / 10), W = R(w / 10), H = h, Fill = Olr.PitchMown, FillA = 0.55f }); g.Add(new Bx { X = 14, Y = 12, W = w - 30, H = h - 26, Sig = $"{w}x{h}", Draw = d => Sheet.Pitch(d, w - 30, h - 26) });
+        var g = page.Add(new Bx { Key = "ground", X = x, Y = y, W = w, H = h, Fill = Olr.Pitch, Edge = Edge, Round = 8, Clip = true }); for (int i = 1; i < 10; i += 2) g.Add(new Bx { Y = R(i * h / 10), W = w, H = R(h / 10), Fill = Olr.PitchMown, FillA = 0.55f }); g.Add(new Bx { X = 14, Y = 12, W = w - 30, H = h - 26, Sig = $"{w}x{h}", Draw = d => Ground(d, w - 30, h - 26) });
         if (!f.PlansIn || f.Seats.Count == 0) { g.Add(new Bx { X = 0, Y = h / 2 - 12, W = w, H = 24, Text = f.PlansIn ? "FM has no plan for this tactic" : "Reading your plans\u2026", Size = 15, Align = 0, Ink = White }); return; }
-        float cw = CardW(f, w, big);
-        // how high each card is, and where: as the tactic has them, moved apart where one is long
+        float cw = CardW(w), rows = f.Seats.Max(s => s.Y) + 1, step = (h - 8) / rows, most = step - 8; bool low = most < 126; float headR = low ? 24 : 29, oneH = low ? 38 : 47, lineH = low ? 20 : 25, face = low ? 32 : 38;
+        // how high each card is: no higher than its row
         (float H, int Fit, bool Cut, bool None) Size(PlanSeat s)
         {
-            int n = PlannerRule.Of(f, v.Season, s).Count, more = Math.Max(0, n - 1); bool none = PlannerRule.Live(f, v.Season, s).Count <= 1; float most = h / f.Seats.Count(q => q.X == s.X) - 10, ch = HeadR + 9 + (n > 0 ? OneH : 0) + (none ? NoneH : 0); int fit = Math.Max(0, (int)((most - ch) / LineH)); bool cut = more > fit; if (cut) fit = Math.Max(0, fit - 1);
-            return (ch + (cut ? fit + 1 : more) * LineH, fit, cut, none);
-        }
-        var at = new Dictionary<PlanSeat, float>(); foreach (var g1 in f.Seats.GroupBy(s => s.X))
-        {
-            var l1 = g1.OrderBy(s => s.Y).ToList(); float from = y + 5; foreach (var s in l1) { at[s] = Math.Max(from, Math.Min(y + h * s.Y / 100 - Size(s).H / 2, y + h - Size(s).H - 5)); from = at[s] + Size(s).H + 5; }
-            float to = y + h - 5; for (int i = l1.Count - 1; i >= 0; i--) { at[l1[i]] = R(Math.Min(at[l1[i]], to - Size(l1[i]).H)); to = at[l1[i]] - 5; }
+            int n = PlannerRule.Of(f, v.Season, s).Count, more = Math.Max(0, n - 1); bool none = PlannerRule.Live(f, v.Season, s).Count <= 1; float ch = headR + 7 + (n > 0 ? oneH : 0) + (none ? 34 : 0); if (none && ch > most) { none = false; ch -= 34; } int fit = Math.Max(0, (int)((most - ch) / lineH)); bool cut = more > fit; if (cut) fit = Math.Max(0, fit - 1);
+            return (ch + (cut ? fit + 1 : more) * lineH, fit, cut, none);
         }
         for (int i = 0; i < f.Seats.Count; i++)
         {
             var s = f.Seats[i]; var l = PlannerRule.Of(f, v.Season, s); string gap = PlannerRule.Gap(f, v.Season, s); var (ch, fit, cut, none) = Size(s);
-            float cx = R(Math.Clamp(x + w * s.X / 100 - cw / 2, x + 6, x + w - cw - 6)), cy = at[s]; bool on = i == v.Seat; uint edge = on ? gap != "" ? Olr.Gold : Olr.White : gap != "" ? Olr.Gold : Olr.EdgeStrong;
+            float cx = R(Math.Clamp(x + w * s.X / 100 - cw / 2, x + 6, x + w - cw - 6)), cy = R(Math.Clamp(y + h - 4 - step * (s.Y + 0.5f) - ch / 2, y + 5, y + h - ch - 5)); bool on = i == v.Seat; uint edge = on ? gap != "" ? Olr.Gold : Olr.White : gap != "" ? Olr.Gold : Olr.EdgeStrong;
             var c = page.Add(new Bx { Key = "card" + i, X = cx, Y = cy, W = cw, H = ch, Fill = Olr.Well, FillA = 0.96f, Edge = edge, EdgeA = on ? 1 : gap != "" ? 0.7f : 1, Round = 7, Do = $"seat:{i}" }); v.Spots.Add(new PlanSpot { Kind = "card", Season = v.Season, Seat = i, X = cx, Y = cy, W = cw, H = ch });
-            if (on) c.Add(new Bx { X = 0, Y = 0, W = cw - 2, H = ch - 2, Edge = edge, Round = 6 }); float pw = PillW(s.At); RecruitDraw.Pos(c, 5, 15, s.At, pw); string role = PlannerRule.Role(s.Role); if (role == "") role = s.At.Title; RoleAt(c, pw + 13, 5.5f, cw - pw - 20, gap != "" ? gap : role, gap != "" ? Olr.Gold : Olr.Second);
-            c.Add(new Bx { Y = HeadR, W = cw - 2, H = 1, Fill = Olr.Rule }); float ry = HeadR + 4; for (int k = 0; k < l.Count && k <= fit; k++) { bool first = k == 0; float rh = first ? OneH : LineH; Row(c, f, v, l[k], v.Season, s, i, k, "card", 4, ry, cw - 10, rh, first ? big ? 38 : 30 : 20, first ? big ? 15 : 14 : 13.5f, first, first, !big, cx + 1, cy + 1); ry += rh; }
-            if (cut) { T(c, 36, ry + 3, cw - 46, $"{l.Count - 1 - fit} more", 13, Soft); ry += LineH; } if (none) { var b = c.Add(new Bx { X = 6, Y = ry + 2, W = cw - 14, H = 29, Edge = Olr.ActionEdge, Round = 5, Do = $"find:{i}", Lit = true }); T(b, 0, 4.5f, cw - 16, "Find Players", 13, Soft, false, 0); }
+            if (on) c.Add(new Bx { X = 0, Y = 0, W = cw - 2, H = ch - 2, Edge = edge, Round = 6 }); float pw = PillW(s.At), up = low ? 2.5f : 0; RecruitDraw.Pos(c, 5, 15 - up, s.At, pw); string role = PlannerRule.Role(s.Role); if (role == "") role = s.At.Title; RoleAt(c, pw + 13, 5.5f - up, cw - pw - 20, gap != "" ? gap : role, gap != "" ? Olr.Gold : Olr.Second);
+            c.Add(new Bx { Y = headR, W = cw - 2, H = 1, Fill = Olr.Rule }); float ry = headR + 3; for (int k = 0; k < l.Count && k <= fit; k++) { bool first = k == 0; float rh = first ? oneH : lineH; Row(c, f, v, l[k], v.Season, s, i, k, "card", 4, ry, cw - 10, rh, first ? face : low ? 18 : 20, first ? big ? 15 : 14 : 13.5f, first, first, true, cx + 1, cy + 1); ry += rh; }
+            if (cut) { T(c, 36, ry + (lineH - 19) / 2, cw - 46, $"{l.Count - 1 - fit} more", 13, Soft); ry += lineH; } if (none) { var b = c.Add(new Bx { X = 6, Y = ry + 1, W = cw - 14, H = 29, Edge = Olr.ActionEdge, Round = 5, Do = $"find:{i}", Lit = true }); T(b, 0, 4.5f, cw - 16, "Find Players", 13, Soft, false, 0); }
         }
     }
     private static float PillW(Posn.Spot s) => s.Pill.Length > 5 ? 50 : s.Pill.Length > 2 ? 46 : 34;
@@ -169,6 +173,21 @@ internal static partial class PlannerPlan
         if (!pages) return; void Arrow(float ax, string s, bool can, string act) { if (can) RecruitDraw.Button(t, ax, 12, 32, s, act, h: 31); else { var b = t.Add(new Bx { X = ax, Y = 12, W = 32, H = 31, Edge = Olr.Edge, Round = 4 }); T(b, 0, 5, 30, s, 13, Olr.Dim, false, 0); } } Arrow(w - 80, "<", from > 0, "tray:-"); Arrow(w - 44, ">", i < l.Count, $"tray:{i}");
     }
 
+    // The same beside the pitch, where the screen is wide: all of them one under the other
+    private static void Column(Bx page, PlanFacts f, PlannerView v, float x, float y, float w, float h)
+    {
+        const float rh = 46, head = 42; var t = page.Add(new Bx { Key = "tray", X = x, Y = y, W = w, H = h, Fill = Tile, Edge = Edge, Round = 8 }); float iw = w - 2; Band(t, iw, head); v.Spots.Add(new PlanSpot { Kind = "tray", Season = v.Season, X = x, Y = y, W = w, H = h }); RecruitDraw.Head3(t, 14, 12, 150, "Not in the plan");
+        var l = f.PlansIn && f.MenIn ? PlannerRule.Out(f, v.Season) : new(); if (l.Count == 0) { T(t, 14, head + 12, iw - 28, !f.PlansIn || !f.MenIn ? "Reading your players\u2026" : "Everyone has a place", 14, Soft); return; }
+        int fits = (int)((h - 2 - head) / rh); bool pages = l.Count > fits; if (v.Tray >= l.Count) v.Tray = Math.Max(0, l.Count - 1); int from = pages ? Math.Min(v.Tray, l.Count - fits) : 0; T(t, iw - 14 - (pages ? 66 : 0) - 40, 11.5f, 40, l.Count.ToString(Inv), 13, Soft, false, 1);
+        if (pages) { void Arrow(float ax, string s, int to) { bool can = to != from; var b = t.Add(new Bx { X = ax, Y = 9, W = 28, H = 24, Fill = Olr.Bar, Edge = can ? Olr.ActionEdge : Olr.Edge, Round = 4, Do = can ? $"tray:{to}" : null, Lit = can }); T(b, 0, 2, 26, s, 12, can ? Txt : Olr.Dim, false, 0); } Arrow(iw - 72, "<", Math.Max(0, from - fits)); Arrow(iw - 40, ">", Math.Min(l.Count - fits, from + fits)); }
+        for (int i = from; i < l.Count && i < from + fits; i++)
+        {
+            var m = l[i]; float ry = head + (i - from) * rh; bool carried = v.Drag == m.Id && v.DragFrom == "tray-1", on = v.Man == m.Id; var c = t.Add(new Bx { Y = ry, W = iw, H = rh, Fill = on ? Olr.Picked : null, Lit = !on && !carried, Hand = true, Faint = carried ? 0.3f : 1, Do = $"man:{v.Season}:-1:{m.Id}" }); Hair(c, 0, rh - 1, iw, 0.08f);
+            v.Spots.Add(new PlanSpot { Kind = "man", In = "tray", Man = m.Id, Season = v.Season, X = x + 1, Y = y + 1 + ry, W = iw, H = rh }); v.Moves.Add(("p" + m.Id, c, x + 1, y + 1 + ry)); c.Add(new Bx { X = 10, Y = 7, W = 32, H = 32, Face = m.P }); float end = iw - 14 - (m.Now.Known ? 42 : 0), size = 14; uint ink = m.Out && v.Season == 0 ? OutInk : m.In ? In : White; string n = Short(m.P.Name, end - 50, ref size, false); T(c, 50, 4, end - 50, n, size, ink);
+            T(c, 50, 23, end - 50, TrainingPlan.Fitted((m.Out && v.Season == 0 ? "Out on loan, " : "") + m.Words.Split(',')[0], end - 50, 12), 12, Soft); if (m.Now.Known) { T(c, iw - 56, 13.5f, 26, m.Now.Value.ToString("0.#", Inv), 13, White, true, 1); c.Add(new Bx { X = iw - 26, Y = 16, W = 12, H = 12, Draw = StarOne }); }
+        }
+    }
+
     // ---- the chosen place, beside the pitch -----------------------------------------------------------------------------------------------------------------------------------------
 
     private const float RowH = 46;
@@ -194,7 +213,7 @@ internal static partial class PlannerPlan
         }
         // who could come in
         float ay = ly + lh + 10; t.Add(new Bx { Y = ay, W = iw, H = 1, Fill = Olr.Rule }); RecruitDraw.Head3(t, 16, ay + 14, 50, "Add"); Switch(t, 64, ay + 10, 28, 13, new[] { ("squad", "Squad"), ("short", "Shortlist"), ("ask", "Suggest") }, v.From, "from:"); if (v.From != "ask") { Drop(t, iw - 14, ay + 10, "Filter", "filter", v, 28); v.Spots.Add(new PlanSpot { Kind = "filter", X = x + iw - 90, Y = y + ay + 42, W = 0, H = 0 }); }
-        float by = ay + addHead, bh = foot - by; if (v.From == "ask") Asks(t, f, by, iw); else if (v.From == "short" && !f.ShortIn || v.From == "squad" && !f.MenIn) T(t, 16, by + 12, iw - 32, v.From == "short" ? "Reading your shortlist\u2026" : "Reading your players\u2026", 14, Soft);
+        float by = ay + addHead, bh = (float)Math.Floor((foot - by) / RowH) * RowH; if (v.From == "ask") Asks(t, f, by, iw); else if (v.From == "short" && !f.ShortIn || v.From == "squad" && !f.MenIn) T(t, 16, by + 12, iw - 32, v.From == "short" ? "Reading your shortlist\u2026" : "Reading your players\u2026", 14, Soft);
         else
         {
             var all = PlannerRule.Others(f, v.Season, s, v.From == "squad", v.Filter); if (all.Count == 0) T(t, 16, by + 12, iw - 32, v.From == "short" ? "Nobody on your shortlist plays here" : "Nobody else to add", 14, Soft);
@@ -215,7 +234,7 @@ internal static partial class PlannerPlan
         float arrows = add || of < 2 ? 0 : 50, end = sx - 8 - arrows; if (m?.P.Ref != null) { r.Add(new Bx { X = x, Y = 5, W = FaceIcon, H = 22, Icon = m.P }); } float nx = x + FaceIcon + 4; uint ink = m is { Out: true } && v.Season == 0 ? OutInk : m is { In: true } ? In : White; T(r, nx, 4, end - nx, m == null ? "" : Fitted(m.P.Name, end - nx, 14, true), 14, ink, true);
         var (words, tone) = PlannerRule.Word(f, m, v.Season); if (tone == PlannerRule.Tone.Plain && m is { Own: true, Playing: not "" } && !m.Out) words = double.IsNaN(m.Age) ? m.Playing : $"{m.Playing}, age {m.Age + v.Season:0}"; T(r, nx, 23, end - nx, TrainingPlan.Fitted(words, end - nx, 12), 12, Ink(tone));
         if (arrows > 0) { void Ar(float ax, bool up, bool can) { var b = r.Add(new Bx { X = ax, Y = 11, W = 22, H = 24, Fill = Olr.Bar, Edge = can ? Olr.ActionEdge : Olr.Edge, Round = 4, Do = can ? $"order:{(up ? k - 1 : k + 1)}:{id}" : "stay", Lit = can, FillA = can ? 1 : 0.4f, TipTitle = m?.P.Name, Tip = can ? new() { ("", up ? "Move up" : "Move down") } : null }); uint c = can ? Olr.Text : Olr.Dim; b.Add(new Bx { X = 5, Y = 7, W = 10, H = 8, Sig = $"{up}{can}", Draw = d => d.Area(up ? new float[] { 0, 8, 5, 1, 10, 8 } : new float[] { 0, 0, 5, 7, 10, 0 }, c, 1) }); } Ar(sx - 52, true, k > 0); Ar(sx - 27, false, k < of - 1); }
-        var a = f.At(id, v.Season, s.List); if (a.Known) r.Add(new Bx { X = sx, Y = 15, W = 72, H = 16, Stars = RecruitDraw.Both(a, m?.Could ?? default) }); else if (m is { Own: false, Now.Known: false }) T(r, sx - 2, 14, 78, "Not scouted", 12, Mute);
+        var a = f.At(id, v.Season, s.List); if (a.Known) r.Add(new Bx { X = sx, Y = 15, W = 72, H = 16, Stars = RecruitDraw.Both(a, default) }); else if (m is { Own: false, Now.Known: false }) T(r, sx - 2, 14, 78, "Not scouted", 12, Mute);
         if (big && m is { Own: true }) { T(r, ex, 13, 46, m.End.Year > 0 ? m.End.Year.ToString(Inv) : "-", 13, Soft, false, 1); T(r, gx, 13, 62, m.WageText != "" ? MoneyOf(m.WageText) : "-", 13, Soft, false, 1); }
         var p = r.Add(new Bx { X = w - 12 - 26, Y = 10, W = 26, H = 26, Fill = Olr.Bar, Edge = Olr.ActionEdge, Round = 4, Do = $"{(add ? "add" : "drop")}:{id}", Lit = true, TipTitle = m?.P.Name, Tip = new() { ("", add ? "Add to this place" : "Take out of this place") } }); p.Add(new Bx { X = 7, Y = 11, W = 10, H = 2, Fill = Olr.Text }); if (add) p.Add(new Bx { X = 11, Y = 7, W = 2, H = 10, Fill = Olr.Text });
     }
@@ -262,7 +281,7 @@ internal static partial class PlannerPlan
     internal static Landing? Lands(PlannerView v, float x, float y, string man)
     {
         var on = v.Spots.LastOrDefault(s => s.Kind is "card" or "cell" or "tray" or "side" && s.Has(x, y)); if (on == null) return null; if (on.Kind == "tray") return new(on, -1, 0, 0, 0);
-        var men = v.Spots.Where(s => s.Kind == "man" && s.In == on.Kind && s.Season == on.Season && s.Seat == on.Seat && s.Man != man).OrderBy(s => s.K).ToList(); if (men.Count == 0) return new(on, 0, on.X + 8, on.Kind == "card" ? on.Y + HeadR + 4 : on.Kind == "cell" ? on.Y + 4 : on.Y + 2, on.W - 16);
+        var men = v.Spots.Where(s => s.Kind == "man" && s.In == on.Kind && s.Season == on.Season && s.Seat == on.Seat && s.Man != man).OrderBy(s => s.K).ToList(); if (men.Count == 0) return new(on, 0, on.X + 8, on.Kind == "card" ? on.Y + 32 : on.Kind == "cell" ? on.Y + 4 : on.Y + 2, on.W - 16);
         int i = men.FindIndex(s => on.Kind == "cell" ? y < s.Y + s.H && (x < s.X + s.W / 2 || y < s.Y) : y < s.Y + s.H / 2); int past = v.Spots.Count(s => s.Kind == "man" && s.In == on.Kind && s.Season == on.Season && s.Seat == on.Seat && s.Man == man);
         var at = i < 0 ? men[^1] : men[i]; return new(on, i < 0 ? men[^1].K + 1 - (past > 0 && men[^1].K > Own() ? 1 : 0) : at.K - (past > 0 && at.K > Own() ? 1 : 0), at.X, (i < 0 && on.Kind != "cell" ? at.Y + at.H : at.Y) - 1.5f, at.W); int Own() => v.Spots.First(s => s.Kind == "man" && s.In == on.Kind && s.Season == on.Season && s.Seat == on.Seat && s.Man == man).K;
     }

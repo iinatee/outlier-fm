@@ -442,4 +442,58 @@ public class MarkBookTests
         var p = new MarkBook.Page { Uid = uid }; p.Args.Add(new(name, kind, value));
         Assert.Equal(listed, MarkBook.Listed(p));
     }
+
+    // ---- which career a page is of ---------------------------------------------------------------------------------------------
+
+    private static string Career(string day, string start, params (string Club, string No, int From)[] jobs) => CareerName.Of(day, start, jobs.Select(j => new CareerName.Job(j.Club, j.No, j.From)));
+    private const string Made = "29/10/2026", Begun = "England - 17/8/2026";
+
+    // The owner's Arsenal and Liverpool, 0.58.1: FM gives the day a career was made and no more, and both were made on 29/10/2026
+    [Fact]
+    public void TwoCareersOfOneDayHaveTheirOwnPages()
+    {
+        string arsenal = Career(Made, Begun, ("Arsenal", "24:12", 20260817)), liverpool = Career(Made, Begun, ("Liverpool", "24:31", 20260817));
+        Assert.Equal("29/10/2026|17-8-2026|Arsenal|24:12", arsenal); Assert.False(CareerName.Same(arsenal, liverpool));
+        var b = new MarkBook(); var p = Ajax(arsenal); b.Keep(p, -1); b = MarkBook.Read(b.Write(), out int bad); Assert.Equal(0, bad); p = Assert.Single(b.Pages.Values);
+        Assert.Equal(arsenal, p.Career); Assert.True(p.In(arsenal)); Assert.False(p.In(liverpool)); Assert.NotNull(b.Find(Ajax(arsenal))); Assert.Null(b.Find(Ajax(liverpool)));      // so it can be kept there as well
+        Assert.False(p.In(""));                                         // not before the game has said which one it is
+    }
+
+    [Fact]
+    public void ANewJobIsTheSameCareer()
+    {
+        string first = Career(Made, Begun, ("Arsenal", "24:12", 20260817));
+        Assert.Equal(first, Career(Made, Begun, ("Leeds", "24:40", 20280601), ("Arsenal", "24:12", 20260817)));
+        Assert.Equal(first, Career(Made, Begun, ("Arsenal", "24:12", 20260817), ("England", "24:900", 20270101), ("Leeds", "24:40", 20280601)));
+        Assert.True(CareerName.Same(first, Career(Made, Begun, ("The Arsenal", "24:12", 20260817))));      // named anew, by a file of names or another language
+        Assert.True(CareerName.Same(first, Career(Made, "Inglaterra - 17/8/2026", ("arsenal", "", 20260817))));
+        Assert.False(CareerName.Same(first, Career(Made, "Netherlands - 6/7/2026", ("Arsenal", "24:12", 20260706))));
+        Assert.False(CareerName.Same(first, Career("28/11/2026", Begun, ("Arsenal", "24:12", 20260817))));
+    }
+
+    // Whatever was kept before stays where it showed: the day is all that is known of it
+    [Fact]
+    public void APageKeptBeforeShowsInEveryCareerOfItsDay()
+    {
+        string arsenal = Career(Made, Begun, ("Arsenal", "24:12", 20260817)), liverpool = Career(Made, Begun, ("Liverpool", "24:31", 20260817)), roda = Career("28/11/2026", "Netherlands - 6/7/2026", ("Roda JC", "24:7", 20260706));
+        var b = MarkBook.Read("Outlier bookmarks 1\ncategory\tCustom\topen\t0\tp1\npage\tp1\t3146487296\tg\tAjax\t29/10/2026\tclub=r3:648:1234\n".Replace("Outlier bookmarks 1", new MarkBook().Write().Split('\n')[0]), out int bad);
+        Assert.Equal(0, bad); var p = Assert.Single(b.Pages.Values); Assert.True(p.In(arsenal)); Assert.True(p.In(liverpool)); Assert.False(p.In(roda)); Assert.Equal(Made, p.Career);
+        Assert.NotNull(b.Find(Ajax(liverpool)));                        // it is there already
+        Assert.Contains("\t29/10/2026\t", b.Write());                  // and goes on as it is in the file
+    }
+
+    [Theory]
+    [InlineData(0), InlineData(1), InlineData(2)]
+    public void WhereFmDoesntSayWhoWasFirstTheDayHasToDo(int how)
+    {
+        string c = how switch { 0 => Career(Made, Begun), 1 => Career(Made, Begun, ("", "24:12", 20260817)), _ => Career(Made, Begun, ("Arsenal", "24:12", 20260817), ("Leeds", "24:40", 0)) };
+        Assert.Equal(Made, c); Assert.True(Ajax(Career(Made, Begun, ("Arsenal", "24:12", 20260817))).In(c)); Assert.Equal("", Career("", Begun, ("Arsenal", "24:12", 20260817)));
+    }
+
+    [Fact]
+    public void OurOwnPagesShowInEveryCareer()
+    {
+        var p = new MarkBook.Page { Uid = 5, Career = Career(Made, Begun, ("Arsenal", "24:12", 20260817)) }; p.Args.Add(new("club", 'm', "club"));
+        Assert.True(p.In("")); Assert.True(p.In("28/11/2026")); Assert.True(Ajax("").In("28/11/2026"));
+    }
 }

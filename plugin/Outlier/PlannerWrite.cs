@@ -13,22 +13,21 @@ namespace Outlier;
 //
 // FM's orders to Team.Manager.SquadPlanner (27.2.1, read in FM's code): MovePlayer takes a player out of a list and puts them in at an index, AddPlayer puts the player with a number (Value) last,
 // RemovePlayer takes a player out, and two more copy a season's plan and let the assistant suggest. None says which season, tactic and position it is for: FM takes them from the first ask for
-// CurrentPlan that is open, which is its own page's under ours. So the season and the position are set as that page sets them (Fm.Hold, Fm.Live), it is made sure that the page looks there, and
-// only then the order goes. Where the page doesn't follow nothing is sent.
+// CurrentPlan that is open. 0.58.1 only looked at where FM's page stood, and FM used another ask. So the season and the position are set as that page sets them (Fm.Hold, Fm.Live), then it is made
+// sure that every such ask is for that place and that FM names there whom we have there (PlannerAim); else nothing is sent. The first order for a place goes alone, and the others follow only
+// once FM names the players there as they are to be after it.
 // The number is the player's own (DatabaseRecordReference.Index), which is all FM reads of the row that was picked in its drop-down; the drop-down itself is no list of players, but of the shortlist and
 // the club's teams with their players two levels down (0.58.0 looked for the player in the first level, and found nobody). Every change is checked against all three seasons, and put back once if something else came of it.
 internal static class PlannerWrite
 {
-    private const uint Move = 68, Add = 69, Remove = 70, Suggest = 71, CopyPlan = 72, Player = 0x4C205842, Index = 0x6A466259, Value = 0x7074766C; private const float Gap = 0.1f, Each = 0.03f, Follow = 1.2f, Blind = 0.5f;
-    private enum At { Idle, Hold, Follow, Send, Gap, Check }
+    private const uint Move = 68, Add = 69, Remove = 70, Suggest = 71, CopyPlan = 72, Player = 0x4C205842, Index = 0x6A466259, Value = 0x7074766C; private const float Gap = 0.1f, Each = 0.03f, Follow = 2f, Again = 0.15f, Shown = 1.5f;
+    private enum At { Idle, Hold, Follow, Send, Proof, Check }
     private static At _at; private static float _from, _next; private static List<string>[][] _has, _want, _start; private static readonly Stack<List<string>[][]> Was = new();
-    private static List<PlannerRule.Step> _steps = new(); private static int _season, _list, _came, _looks, _sent; private static bool _back;
+    private static List<PlannerRule.Step> _steps = new(); private static int _season, _list, _came, _looks, _sent; private static bool _back, _first; private static float _askAt;
     // an order for a whole season: a copy to another one, or what the assistant suggests
     private sealed class Whole { public int Season, To = -1, List = -1; public object Row; } private static readonly Queue<Whole> Wholes = new(); private static Whole _whole; private static bool _asked;
-    internal static string Said = ""; private static float _saidAt; internal static int Failed, Version; internal static int Undos => Was.Count; internal static bool Busy => _at != At.Idle || _want != null || Wholes.Count > 0; internal static bool Ahead => Busy;
+    internal static string Said = ""; private static float _saidAt; internal static int Failed, Version; internal static int Undos => Was.Count; internal static bool Busy => _at != At.Idle || _want != null || Wholes.Count > 0; internal static bool Ahead => Busy; internal static bool Sending => _at is At.Hold or At.Follow or At.Send or At.Proof;
     private static int _notes; private static void Note(string s) { if (_notes++ < 60) Out.Line("planner page: " + s); }
-    internal static PageLooks Where;                    // FM's page under ours: what it looks at (PlannerPages)
-    internal delegate (double Season, double Mask, double Tactic) PageLooks();
 
     // ---- what the page asks for ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -62,8 +61,8 @@ internal static class PlannerWrite
         if (_held.IsValid()) return; int gen = ++_gen; _seasonIs = _maskIs = double.NaN; _held = Fm.Hold(default, PlannerRead.Planner); if (!_held.IsValid()) throw new InvalidOperationException("no place for the planner");
         _live.Add(Fm.Live(_held, "SquadPlanType", v => { if (gen == _gen) _seasonIs = ClubAsk.Number(v); })); _live.Add(Fm.Live(_held, "SelectedPositionMask", v => { if (gen == _gen) _maskIs = ClubAsk.Number(v); }));
     }
-    private static void Let() { _gen++; if (_held.IsValid()) Fm.Leave(_held); _held = default; Fm.Release(_live); }
-    internal static int OpenNow => _live.Count;
+    private static void Let() { _gen++; PlannerAim.Close(); if (_held.IsValid()) Fm.Leave(_held); _held = default; Fm.Release(_live); }
+    internal static int OpenNow => _live.Count + PlannerAim.OpenNow;
     private static void Look(int season, TypedValue mask) { var k = _live[0].Key; if (!k.IsValid()) throw new InvalidOperationException("no place for the season"); Fm.B.Set(ref k, TypedValue.Create(season), Bindings.SetFlags.Default); if (mask == null) return; k = _live[1].Key; if (!k.IsValid()) throw new InvalidOperationException("no place for the position"); Fm.B.Set(ref k, mask, Bindings.SetFlags.Default); }
 
     // ---- each frame ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -84,22 +83,24 @@ internal static class PlannerWrite
                     if (_want == null) { Go(At.Check, now, 0.15f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break; } var all = PlannerRule.Steps(_has, _want);
                     if (all.Count == 0) { Go(At.Check, now, 0.15f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break; } (_season, _list) = (all[0].Season, all[0].List); _steps = all.TakeWhile(s => s.Season == _season && s.List == _list).ToList(); Go(At.Hold, now); break;
                 case At.Hold:
-                    Hold(); if (double.IsNaN(_seasonIs) && now - _from < 1f) break; Look(_season, _list < 0 ? null : f.Lists[_list].MaskOf as TypedValue); Go(At.Follow, now, 0.02f); break;
+                    if (PlannerRead.Reading("plans")) { _from = now; break; } Hold(); if (double.IsNaN(_seasonIs) && now - _from < 1f) break; if (_list < 0) _list = 0; _first = true; Look(_season, f.Lists[_list].MaskOf as TypedValue); PlannerAim.Open(_season, _list); Go(At.Follow, now, 0.02f); break;
                 case At.Follow:
                 {
-                    var w = Where?.Invoke() ?? (double.NaN, double.NaN, double.NaN); bool seen = !double.IsNaN(w.Season) && (_list < 0 || !double.IsNaN(w.Mask)); bool there = w.Season == _season && (_list < 0 || w.Mask == f.Lists[_list].Mask) && (double.IsNaN(w.Tactic) || w.Tactic == f.Tactic);
-                    // where FM's page doesn't say, or says the position in another way than any list here does, what the planner itself says has to do
-                    bool own = _seasonIs == _season && (_list < 0 || _maskIs == f.Lists[_list].Mask), other = w.Season == _season && (double.IsNaN(w.Tactic) || w.Tactic == f.Tactic) && !f.Lists.Exists(l => l.Mask == w.Mask); if (own && now - _from > Blind && (!seen || other)) there = true;
-                    if (!there) { if (now - _from > Follow) { Note($"FM's page looks at season {w.Season}, position {w.Mask}, tactic {w.Tactic} (the planner at {_seasonIs}, {_maskIs}), not at {_season}, {(_list < 0 ? "any" : f.Lists[_list].Mask)}, {f.Tactic}: nothing sent"); Refused(f, now); } break; }
-                    if (_followed++ < 12) Note($"FM's page is at season {_season}, {(_list < 0 ? "any position" : f.Lists[_list].Mask)} after {(now - _from) * 1000:0} ms{(w.Season == _season && (_list < 0 || w.Mask == f.Lists[_list].Mask) ? "" : $" (it says {w.Season}, {w.Mask})")}"); Go(At.Send, now, 0.05f); break;
+                    bool? clear = PlannerAim.Clear(until); if (clear == null) break; bool same = PlannerAim.Full != null && PlannerAim.Full.SequenceEqual(_has[_season][_list]);
+                    if (clear == true && same) { if (_followed++ < 12) Note($"FM's plan is at season {_season}, {f.Lists[_list].Mask} after {(now - _from) * 1000:0} ms: {PlannerAim.Says}"); Go(At.Send, now); goto case At.Send; }
+                    if (now - _from > Follow) { Note($"not sure to reach season {_season}, {f.Lists[_list].Mask}, tactic {f.Tactic}: {PlannerAim.Says}, {_has[_season][_list].Count} here; nothing sent"); PlannerRead.Again("plans"); Refused(f, now); break; } PlannerAim.Begin(); _next = now + 0.05f; break;
                 }
                 case At.Send:
                     if (_whole != null)
                     {
                         if (_whole.Row != null) Send(Suggest, Of((Value, (TypedValue)_whole.Row)), $"the assistant's suggestion for season {_season}"); else Send(CopyPlan, Of((Value, TypedValue.Create(_whole.To))), $"season {_season} copied to {_whole.To}");
-                        if (Wholes.Count > 0) { Go(At.Idle, now, Gap); break; } _whole = null; Go(At.Check, now, 0.3f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break;
+                        PlannerAim.Close(); if (Wholes.Count > 0) { Go(At.Idle, now, Gap); break; } _whole = null; Go(At.Check, now, 0.3f); _came = PlannerRead.Came; PlannerRead.Again("plans"); break;
                     }
-                    if (_steps.Count == 0) { Go(At.Idle, now, Gap); break; } var s1 = _steps[0]; _steps.RemoveAt(0); Tell(f, s1); PlannerRule.Done(_has, s1); _next = now + Each; break;
+                    if (_steps.Count == 0) { PlannerAim.Close(); Go(At.Idle, now, Gap); break; } var s1 = _steps[0]; _steps.RemoveAt(0); Tell(f, s1); PlannerRule.Done(_has, s1); if (_first) { _first = false; _askAt = now + Again; Go(At.Proof, now, Each); } else _next = now + Each; break;
+                case At.Proof:
+                    // FM may not say anything new to an ask that is open: a new one hears it
+                    if (PlannerAim.Full != null && PlannerAim.Full.SequenceEqual(_has[_season][_list])) { Go(At.Send, now); break; } if (now - _from > Shown) { Note($"the first order didn't come to season {_season}, {f.Lists[_list].Mask} ({PlannerAim.Says}, {_has[_season][_list].Count} expected): no more of them sent"); Refused(f, now); break; }
+                    if (now > _askAt) { _askAt = now + Again; PlannerAim.Open(_season, _list); } break;
                 case At.Check:
                     if (PlannerRead.Came == _came) { if (now - _from < 8f) break; Note("FM's plans were not read again after a change"); Stop(); f.Plans = PlannerRule.Copy(PlannerRead.Said); Version++; break; }
                     Checked(f, now); break;
@@ -121,7 +122,7 @@ internal static class PlannerWrite
 
     private static void Checked(PlanFacts f, float now)
     {
-        var said = PlannerRead.Said; _has = PlannerRule.Copy(said); if (_want == null && _asked) { bool none = _start != null && PlannerRule.Same(said, _start); if (none && _looks++ < 1) { Go(At.Check, now, 0.4f); _came = PlannerRead.Came; PlannerRead.Again("plans"); return; } _looks = 0; if (none && Was.Count > 0) Was.Pop(); Stop(); f.Plans = PlannerRule.Copy(said); Say(none ? "Your assistant changed nothing" : ""); return; }
+        var said = PlannerRead.Said = PlannerRule.Beyond(PlannerRead.Said, _want, PlannerRead.Cut); _has = PlannerRule.Copy(said); if (_want == null && _asked) { bool none = _start != null && PlannerRule.Same(said, _start); if (none && _looks++ < 1) { Go(At.Check, now, 0.4f); _came = PlannerRead.Came; PlannerRead.Again("plans"); return; } _looks = 0; if (none && Was.Count > 0) Was.Pop(); Stop(); f.Plans = PlannerRule.Copy(said); Say(none ? "Your assistant changed nothing" : ""); return; }
         if (_want == null || PlannerRule.Same(said, _want)) { if (_sent > 0) Note($"FM took {_sent} order{(_sent == 1 ? "" : "s")}"); bool back = _back; Stop(); _looks = 0; if (!back) Failed = 0; f.Plans = PlannerRule.Copy(said); Version++; return; }
         // once more in a moment: FM may not have been done. Then what is still missing is sent again
         if (_looks++ < 3) { if (_looks == 2) { Go(At.Idle, now, 0.2f); return; } Go(At.Check, now, 0.35f); _came = PlannerRead.Came; PlannerRead.Again("plans"); return; }

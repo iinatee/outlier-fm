@@ -59,8 +59,8 @@ internal static class EditorPage
         try { _ask?.End(); } catch { } _ask = null; if (_watched) { _watched = false; try { var l = new List<(Bindings.Key, Bindings.ValueChangedCallback)> { _watch }; Fm.Release(l); } catch { } } _watch = default;
         _all = new(); _groups = new(); _version = -1; _chosen = null; _drawn = false; _again = 0; _sections = 0; Wordless.Clear(); WordsAsk?.End(); WordsAsk = null; _part = -1;
     }
-    private static void Lead(bool on) { _led = on; try { foreach (var e in new[] { _page, _tabs }) if (e != null) { if (on) e.AddToClassList(Led); else e.RemoveFromClassList(Led); } } catch { } try { if (_box != null) _box.style.display = on ? DisplayStyle.Flex : StyleKeyword.Null; } catch { } }
-    private static void Drop() { Lead(false); Show(true); EndRead(); try { _view?.Dispose(); } catch { } _view = null; _page = _box = _tabs = _names = null; _timing = false; _w = 0; _lostAt = _findAt = 0; _lostTold = _fewTold = false; }
+    private static void Lead(bool on) { _led = on; try { foreach (var e in new[] { _page, _tabs }) if (e != null) { if (on) e.AddToClassList(Led); else e.RemoveFromClassList(Led); } } catch { } try { if (_box != null) _box.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; } catch { } }
+    private static void Drop() { Lead(false); Show(true); EndRead(); try { _view?.Dispose(); } catch { } _view = null; _page = _box = _tabs = _names = null; _timing = false; _w = 0; _lostAt = _findAt = _keptAt = 0; _oddHeld = false; _lostTold = _fewTold = false; }
     private static void ToFm(string why) { Note(why + ": FM's own tabs stay"); var p = _page; Drop(); _left = p; }
     internal static void NewSave() { try { Drop(); } catch { } Was.Clear(); _left = _root = _menu = _report = null; _broken = false; _faults = 0; }
 
@@ -143,7 +143,14 @@ internal static class EditorPage
          for (int i = 0, n = Math.Min(Fm.N(l), 24); i < n; i++) if (Fm.AsTyped(l[i]) is { } t) o.Add(Section(a, t, 0)); if (o.Count == 0) return; _all = o; if (_sections++ == 0) _readAt = Time.realtimeSinceStartup; _version = -1;
     }
 
-    private static bool Same(Il2CppSystem.Collections.IList l) { for (int i = 0; i < _all.Count; i++) { var was = (_all[i].Ref as TypedValue)?.Get(); var now = Fm.AsTyped(l[i])?.Get(); if (was == null || now == null || was.Pointer != now.Pointer) return false; } return true; }
+    private static bool Same(Il2CppSystem.Collections.IList l) { for (int i = 0; i < _all.Count; i++) if (!One((_all[i].Ref as TypedValue)?.Get(), Fm.AsTyped(l[i])?.Get())) return false; return true; }
+
+    // The same thing of FM's. Never by the object alone: FM keeps the one it has when it is given another that means the same, so in 0.58.1 the section we had just put there never was "ours"
+    private static bool One(Il2CppSystem.Object a, Il2CppSystem.Object b)
+    {
+        if (a == null || b == null) return false; if (a.Pointer == b.Pointer) return true;
+        try { return a.TryCast<SI.Interop.InteropReference>() is { } x && b.TryCast<SI.Interop.InteropReference>() is { } y && x.Equals(y); } catch { return false; }
+    }
 
     private static EdSection Section(ClubAsk a, TypedValue v, int depth)
     {
@@ -165,10 +172,10 @@ internal static class EditorPage
         if (!_ask.Settled(now, false, Enough) && !_led && now - _readAt < Enough) return;
         float w = _tabs.hierarchy.parent == null ? 0 : _box.hierarchy.parent.contentRect.width; if (float.IsNaN(w) || w < 400) { Few(now, $"its place is {w:0} wide"); return; }
         bool wide = Math.Abs(w - _w) > 1; if (_version == _ask.Version && !wide && _view != null) return; _version = _ask.Version; _w = w;
-        var was = _groups; _groups = EditorPlan.Groups(_all, _kits); if (EditorPlan.Choices(_groups) < 2) { if (_led) Lead(false); if (now - _readAt > Enough) { _view?.Dispose(); _view = null; _box.style.display = StyleKeyword.Null; } Few(now, $"{_all.Count} sections and {EditorPlan.Choices(_groups)} choices, which needs none"); return; }
+        var was = _groups; _groups = EditorPlan.Groups(_all, _kits); if (EditorPlan.Choices(_groups) < 2) { if (_led) Lead(false); if (now - _readAt > Enough) { _view?.Dispose(); _view = null; _box.style.display = DisplayStyle.None; } Few(now, $"{_all.Count} sections and {EditorPlan.Choices(_groups)} choices, which needs none"); return; }
         var on = _chosen == null ? null : EditorPlan.Again(was, _groups, _chosen); bool first = _chosen == null;
         if (on == null) { string left = Was.TryGetValue(Page(), out var x) ? x : null; on = _groups.SelectMany(g => g.All.Select(c => (g, c))).Where(q => Said(q.g, q.c) == left).Select(q => q.c).FirstOrDefault() ?? _groups[0].All[0]; }
-        bool other = !first && EditorPlan.Find(was, _chosen) is { } o && Ref(o) != Ref(on); _chosen = on.Key;
+        bool other = !first && EditorPlan.Find(was, _chosen) is { } o && !One(Ref(o), Ref(on)); _chosen = on.Key;
         if (_view == null) { _view = new ClubView("olr-editor-panel", Part, Clicked); ClubStage.Dress(_view.Root); _box.Add(_view.Root); }
         _view.Show(EditorPlan.Build(_groups, _chosen, w)); _drawn = true; _view.Pump(8);
         if (first) { if (!Open(on, true)) return; Lead(true); Note($"{_groups.Count} groups, {EditorPlan.Choices(_groups)} choices, {(now - _readAt) * 1000:0} ms after FM said its sections: {string.Join("; ", _groups.Select(g => $"{g.Name}: {string.Join(", ", g.All.Select(c => c.Count >= 0 ? $"{c.Name} {c.Count}" : c.Name))}"))}"); }
@@ -177,7 +184,7 @@ internal static class EditorPage
     private static bool _fewTold; private static void Few(float now, string why) { if (_fewTold || now - _readAt < GiveUp) return; _fewTold = true; Note($"no panel after {GiveUp} s, FM's own tabs stay: {why}"); }
     private static string Said(EdGroup g, EdChoice c) => g.Name + "/" + c.Name;
     private static string Page() => (_kits ? "kits" : "page") + ":" + string.Join(",", _all.Select(s => s.Name));
-    private static IntPtr Ref(EdChoice c) { try { return c.Shows.Count > 0 && (c.Shows[0].Ref as TypedValue)?.Get() is { } o ? o.Pointer : IntPtr.Zero; } catch { return IntPtr.Zero; } }
+    private static Il2CppSystem.Object Ref(EdChoice c) { try { return c.Shows.Count > 0 ? (c.Shows[0].Ref as TypedValue)?.Get() : null; } catch { return null; } }
 
     // ---- what a press does ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -203,7 +210,7 @@ internal static class EditorPage
     }
 
     private static TypedValue Now(string name) { if (Of(name) is not { } k) return null; try { return Fm.B.Get(ref k); } catch { return null; } }
-    private static bool Same(string name, EdSection s) { var v = Now(name)?.Get(); var to = (s?.Ref as TypedValue)?.Get(); return v == null ? to == null : to != null && v.Pointer == to.Pointer; }
+    private static bool Same(string name, EdSection s) { var v = Now(name)?.Get(); var to = (s?.Ref as TypedValue)?.Get(); return v == null ? to == null : One(v, to); }
     private static bool Put(string name, EdSection s)
     {
         if (Of(name) is not { } k) return false; var to = s == null ? ClubAsk.Nothing() : s.Ref as TypedValue; if (to == null) return false;
@@ -212,11 +219,25 @@ internal static class EditorPage
         Fm.B.Set(ref k, to); return true;
     }
 
-    // FM's page was bound anew, or FM filled the name itself: what was chosen goes back, a few times
+    // FM's page was bound anew, or FM filled the name itself: what was chosen goes back, a few times. Only if FM holds another of the page's sections, or none. The panel stays whatever comes
+    // of it: when FM keeps another one, that is the one lit.
     private static void Kept(float now)
     {
-        if (_chosen == null || EditorPlan.Find(_groups, _chosen) is not { Shows.Count: > 0 } c || Same("field", c.Shows[0])) { if (now - _pressed > 5f) _again = 0; return; }
-        if (++_again > 6) { ToFm("FM keeps showing another section"); return; } if (_again == 1) Note($"FM's page went back to its first section: {c.Name} is put back"); Put("field", c.Shows[0]); _part = c.Part; _partAt = now;
+        if (now < _keptAt || _chosen == null || EditorPlan.Find(_groups, _chosen) is not { Shows.Count: > 0 } c) return; var (held, other) = Holds(c);
+        switch (EditorPlan.Keep(held, _again))
+        {
+            case EdKeep.Fine: if (now - _pressed > 5f) _again = 0; return;
+            case EdKeep.Back: _again++; _keptAt = now + 0.15f; if (_again == 1) Note($"FM's page shows {(other == null ? "no section" : other.Name)}: {c.Name} is put back"); Put("field", c.Shows[0]); _part = c.Part; _partAt = now; return;
+            case EdKeep.Follow: _again = 0; Note($"FM keeps showing {other.Name}, so the panel does too"); _chosen = other.Key; Show(true); _view?.Show(EditorPlan.Build(_groups, _chosen, _w)); Open(other, false); return;
+            default: if (!_oddHeld) { _oddHeld = true; Note($"what FM's page shows can't be told ({(Now("field")?.Get() is { } v ? Fm.Cls(v) + ", none of the page's sections" : "nothing")}), {c.Name} stays lit"); } return;
+        }
+    }
+    private static float _keptAt; private static bool _oddHeld;
+
+    private static (EdHeld, EdChoice) Holds(EdChoice c)
+    {
+        var v = Now("field")?.Get(); if (v == null) return (EdHeld.Nothing, null); if (One(v, Ref(c))) return (EdHeld.It, c);
+        foreach (var g in _groups) foreach (var x in g.All) if (One(v, Ref(x))) return (EdHeld.Another, x); return (EdHeld.Unknown, null);
     }
 
     // ---- a part of a kit: a line of FM's list ---------------------------------------------------------------------------------------------------------------
@@ -232,7 +253,7 @@ internal static class EditorPage
     private static void Parted(float now)
     {
         if (now - _partAt > 1.2f) { Note($"part {_part + 1} of the kit did not come in {1.2f} s"); _part = -1; Show(true); return; }
-        var c = EditorPlan.Find(_groups, _chosen ?? ""); if (c == null || !Same("field", c.Shows[0])) return; var l = Listed(); if (l.Count != 1) return; var b = l[0].m_radioButtons; if (b == null || b.Count != c.Shows[0].Parts.Count || _part >= b.Count) return;
+        var c = EditorPlan.Find(_groups, _chosen ?? ""); if (c == null || Holds(c).Item1 == EdHeld.Another) return; var l = Listed(); if (l.Count != 1) return; var b = l[0].m_radioButtons; if (b == null || b.Count != c.Shows[0].Parts.Count || _part >= b.Count) return;
         if (b[_part].TryCast<SIRadioButton>() is not { } one) { _part = -1; Show(true); return; }
         if (!one.value) { one.value = true; return; } _part = -1; Show(true);      // seen chosen a frame later: then it is the one
     }

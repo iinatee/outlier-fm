@@ -36,9 +36,12 @@ public class PlannerTests
     public void Every_tile_has_a_name_of_its_own() { foreach (var (name, page) in Planners.Pages()) Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Where(k => k != null).Distinct().Count()); }
 
     [Fact]
-    public void Eleven_places_each_by_itself_on_a_pitch_of_five_lines()
+    public void Places_stand_as_in_the_formation()
     {
-        var f = Planners.Facts(); Assert.Equal(11, f.Seats.Count); Assert.Equal(5, f.Seats.Select(s => s.X).Distinct().Count()); Assert.Equal("WBL", f.Seats[4].At.Key); Assert.Equal(13.5f, f.Seats[4].Y); Assert.Equal("WBR", f.Seats[7].At.Key); Assert.Equal(86.5f, f.Seats[7].Y); Assert.All(f.Seats, s => Assert.Equal((0, 1), (s.Nth, s.Of)));
+        (float, float) At(PlanFacts f, string key, int n = 0) { var s = f.Seats.Where(q => q.At.Key == key).ElementAt(n); return (s.X, s.Y); } var f = Planners.Facts(); Assert.Equal(11, f.Seats.Count); Assert.All(f.Seats, s => Assert.Equal((0, 1), (s.Nth, s.Of)));
+        Assert.Equal((50, 0), At(f, "GK")); Assert.Equal((10, 2), At(f, "WBL")); Assert.Equal((90, 2), At(f, "WBR")); Assert.Equal(new[] { 25f, 50f, 75f }, f.Seats.Where(s => s.At.Key == "DC").Select(s => s.X)); Assert.Equal((50, 4), At(f, "ST"));
+        f = Planners.Facts(false, "wing"); Assert.Equal((90, 2.5f), At(f, "MR")); Assert.Equal((10, 2), At(f, "WBL"));           // a winger alone on his line: at his side, between the rows, never in the middle
+        f = Planners.Facts(false, "six"); Assert.Equal(6, f.Seats.Select(s => s.Y).Distinct().Count()); f = Planners.Facts(false, "352"); Assert.Equal((10, 1.5f), At(f, "WBL")); Assert.Equal((90, 1.5f), At(f, "WBR"));
     }
 
     // Two places that are alike share one of FM's lists: it is dealt out to them, and what is put at one of them doesn't change who comes first at the other
@@ -61,7 +64,7 @@ public class PlannerTests
     public void A_place_knows_which_of_the_eleven_it_is()
     {
         var f = Planners.Facts(true); var l = f.Eleven.ToList(); int cb = Posn.Parse("D (C)"); f.Slots.AddRange(Enumerable.Range(0, 11).Select(i => 10 - i)); int a = l.FindIndex(e => e.Mask == cb), b = l.FindIndex(a + 1, e => e.Mask == cb); Assert.Equal(l[a].Role, l[b].Role);
-        f.Eleven[a] = (cb | Spots.RightOf, l[a].Role, l[a].Man); f.Eleven[b] = (cb | Spots.LeftOf, l[b].Role, l[b].Man); PlannerRule.Seat(f); var of = f.Seats.Where(s => s.Of == 2).ToList(); Assert.Equal(2, of.Count); Assert.True(of[0].Y < of[1].Y);
+        f.Eleven[a] = (cb | Spots.RightOf, l[a].Role, l[a].Man); f.Eleven[b] = (cb | Spots.LeftOf, l[b].Role, l[b].Man); PlannerRule.Seat(f); var of = f.Seats.Where(s => s.Of == 2).ToList(); Assert.Equal(2, of.Count); Assert.True(of[0].X < of[1].X);
         Assert.Equal((10 - b, cb | Spots.LeftOf), PlannerRule.Stands(f, of[0])); Assert.Equal((10 - a, cb | Spots.RightOf), PlannerRule.Stands(f, of[1])); Assert.Equal(11, f.Seats.Select(s => PlannerRule.Stands(f, s).Place).Distinct().Count());
         // FM keeps eleven lists, or the plan is for another tactic: by the position, and where that isn't in the team no number
         f = Planners.Facts(); f.Slots.AddRange(Enumerable.Range(0, 11)); Assert.Equal(0, PlannerRule.Stands(f, f.Seats[0]).Place); f.Eleven.Clear(); Assert.Equal((-1, 1), PlannerRule.Stands(f, f.Seats[0]));
@@ -118,5 +121,23 @@ public class PlannerTests
     {
         var f = Planners.Facts(); foreach (bool form in new[] { false, true }) { var v = new PlannerView { Mode = "list", Form = form }; var l = PlannerPlan.Lines(f, v); Assert.Equal(form ? 11 : 23, l.Count); foreach (string c in PlannerPlan.List(v).Standard) { v.Sort = c; Assert.Equal(l.Count, PlannerPlan.Lines(f, v).Count); } }
         var w = new PlannerView { Mode = "list", Sort = "age" }; Assert.Equal(18, PlannerPlan.Lines(f, w)[0].M.Age); w.Form = true; w.Season = 1; Assert.Same(PlannerPlan.OfPlan, PlannerPlan.List(w));
+    }
+
+    [Fact]
+    public void An_ask_for_another_place_is_never_taken_for_this_one()
+    {
+        var f = new PlanFacts(); foreach (int m in new[] { 1, 16, 1048592, 2097168, 64, 256 }) f.Lists.Add(new PlanList { Mask = m }); const double no = double.NaN;
+        Assert.True(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 256)); Assert.True(PlannerRule.Meant(f, 0, 2, 5, 0, no, 256));
+        Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 1));                                                                      // 0.58.1: a winger, while an ask for the goalkeeper was open
+        Assert.False(PlannerRule.Meant(f, 0, 2, 5, 1, 2, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 1, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, 0, 2, 0)); Assert.False(PlannerRule.Meant(f, 0, 2, 5, no, 2, 256)); Assert.False(PlannerRule.Meant(f, 0, 2, 9, 0, 2, 256));
+        Assert.True(PlannerRule.Meant(f, 0, 2, 4, 0, 2, 64 + 1048576)); Assert.False(PlannerRule.Meant(f, 0, 2, 2, 0, 2, 16)); Assert.False(PlannerRule.Meant(f, 0, 2, 2, 0, 2, 4194304 + 16));      // one of three centre-backs: only by its own number
+    }
+
+    [Fact]
+    public void A_list_cut_short_is_not_taken_for_a_shorter_one()
+    {
+        List<string>[][] P(params string[] l) => new[] { new[] { l.ToList(), new List<string> { "x", "y", "z" } } }; var cut = new HashSet<(int, int)> { (0, 0) };
+        Assert.True(PlannerRule.Same(P("a", "b", "c", "d"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), cut))); Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("b", "a", "c", "d"), cut)));
+        Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), new HashSet<(int, int)>()))); Assert.True(PlannerRule.Same(P("a"), PlannerRule.Beyond(P("a"), null, cut)));
     }
 }

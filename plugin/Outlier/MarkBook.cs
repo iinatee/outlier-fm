@@ -49,7 +49,9 @@ internal sealed class MarkBook
         public string Lacks;                                        // not in the file: what it was kept without (Check), null: nothing
         public readonly List<Arg> Args = new();
         public bool OfOne => Args.Any(a => a.Kind == 'r');          // about one club, player...: only in the career it was made in
-        public bool Same(Page o) => Uid == o.Uid && Args.Count == o.Args.Count && Args.All(a => o.Args.Any(a.Same)) && (!OfOne || Career == o.Career);
+        public bool Same(Page o) => Uid == o.Uid && Args.Count == o.Args.Count && Args.All(a => o.Args.Any(a.Same)) && (!OfOne || CareerName.Same(Career, o.Career));
+        // Whether it shows in this career: one of ours does in every one, and so does one kept before the game had said which career it was
+        public bool In(string career) => !OfOne || Career == "" || career != "" && CareerName.Same(Career, career);
     }
 
     // One row of the list: a category (Mark null) or a bookmark in it. Count: the bookmarks of the category that show.
@@ -403,4 +405,33 @@ internal sealed class MarkBook
         if (!b.Pages.ContainsKey(b.Trying)) b.Trying = "";
         return b;
     }
+}
+
+// Which career something kept beside FM's saves belongs to: bookmarks, the players turned down on Find Players. FM gives the DAY a career was made and nothing that is its alone, so two made on
+// one day were one and the same (the owner's Arsenal and Liverpool, both of 29/10/2026). As the kept statistics do it (BookRule.Whose): the day it was made, the day its game began, and the first
+// club its manager had, which a new job doesn't change: "29/10/2026|17-8-2026|Arsenal|24:12". The last part is that club's number in the game: a new name for the club, or another language, leaves it be.
+// To 0.58.1 it was the day alone, and it still is where FM doesn't say who was first. Such a one is every career's of its day: nobody can say whose it was, and none is to go missing.
+internal static class CareerName
+{
+    internal readonly record struct Job(string Club, string No, int From);      // No: the team's number; From: the day it began, 0 if FM doesn't say
+
+    internal static string Of(string day, string start, IEnumerable<Job> jobs)
+    {
+        day = Part(day); if (day == "") return "";
+        var l = jobs.OrderBy(j => j.From).ThenBy(j => j.Club, StringComparer.Ordinal).ToList();
+        if (l.Count == 0 || l.Count > 1 && l.Any(j => j.From <= 0) || Part(l[0].Club) == "") return day;
+        return $"{day}|{string.Join("-", System.Text.RegularExpressions.Regex.Matches(start ?? "", "[0-9]+"))}|{Part(l[0].Club)}|{Part(l[0].No)}";      // "England - 17/8/2026": the nation's name goes by the language
+    }
+
+    internal static bool Same(string a, string b)
+    {
+        if (a == b) return true;
+        var x = (a ?? "").Split('|'); var y = (b ?? "").Split('|');
+        if (x[0] != y[0]) return false;
+        if (x.Length < 4 || y.Length < 4) return true;
+        if (x[1] != "" && y[1] != "" && x[1] != y[1]) return false;
+        return x[3] != "" && x[3] == y[3] || x[2].Equals(y[2], StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Part(string s) => (s ?? "").Replace('|', ' ').Replace('\t', ' ').Replace('\n', ' ').Trim();
 }

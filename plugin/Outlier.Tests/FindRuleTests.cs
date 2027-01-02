@@ -278,6 +278,17 @@ public class FindRuleTests
         Assert.Empty(b.Of("A")); Assert.Equal(20, b.Write().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
     }
 
+    // the owner's Arsenal and Liverpool, 0.58.1: both made on 29/10/2026, and who was turned down in the one was turned down in the other
+    [Fact]
+    public void TwoCareersOfOneDayTurnDownTheirOwn()
+    {
+        const string a = "29/10/2026|17-8-2026|Arsenal|24:12", l = "29/10/2026|17-8-2026|Liverpool|24:31";
+        var b = TurnedBook.Read("29/10/2026\tl:1\tl:2\n");
+        Assert.Equal(new[] { "l:1", "l:2" }, b.Of(a)); Assert.Equal(new[] { "l:1", "l:2" }, b.Of(l)); Assert.Empty(b.Of("28/11/2026|6-7-2026|Roda JC|24:7"));      // from before: both begin with it
+        b.Put(a, new[] { "l:1", "l:2", "l:3" }); b.Put(l, new string[0]); b = TurnedBook.Read(b.Write());
+        Assert.Equal(new[] { "l:1", "l:2", "l:3" }, b.Of(a)); Assert.Empty(b.Of(l));
+    }
+
     [Fact]
     public void FmsOwnListCountsAsTurnedDownUntilTakenBack()
     {
