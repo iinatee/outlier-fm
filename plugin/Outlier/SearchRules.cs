@@ -15,8 +15,9 @@ namespace Outlier;
 // each press, and what is known stays until the new answers are all here.
 internal sealed class SearchRules
 {
-    private sealed class One { public string Name, How = "", Flag = "", Value, To; public bool? On; }
-    private One[] _now, _next;
+    private sealed class One { public string Name, How = "", Flag = "", Value, To; public bool? On; public int Rule; }
+    private One[] _now, _next; private string _is;
+    internal Func<int, string> Chosen = _ => null;               // by FM's number of a rule, how it is compared where FM's word is from before a choice (EditSearchCompare)
     private readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _asks = new();
     private float _askedAt;
     private static bool _told;
@@ -38,6 +39,7 @@ internal sealed class SearchRules
         {
             var o = all[i] = new One();
             if (Fm.AsTyped(rules[i]) is not { } rule) { o.Name = ""; continue; }
+            o.Rule = rule.Get()?.GetHashCode() ?? 0;
             void To(string what, Action<TypedValue> sink) => _asks.Add(Fm.Request(rule, what, v => { if (v != null && ReferenceEquals(all, _next)) sink(v); }));
             To("Name", v => { if (Fm.Text(v.AsString() ?? "") is { Length: > 0 } s) o.Name = s; });
             To("Enabled", v => o.On = ClubAsk.Yes(v));
@@ -55,14 +57,14 @@ internal sealed class SearchRules
         bool all = _next.All(Whole);
         if (!all && now - _askedAt < Late || !all && now - _askedAt < 2 * Late && _next.Any(o => o.Name == null)) return;
         if (_next.Length > 0) { _noHow = _next.All(o => o.How + o.Flag == "" || How(o) == AttributeGroups.Way.Unknown); _noOn = _next.All(o => o.On == null); _noValue = _next.All(o => o.Value == null); }
-        bool same = _now != null && Is(_now) == Is(_next);
+        string says = Is(_next); bool same = _now != null && _is == says; _is = says;
         _now = _next; _next = null; Fm.Release(_asks);
         Reads++; if (!same) Version++;
     }
 
-    private static bool Whole(One o) => o.Name == "" || o.Name != null && (o.On != null || _noOn) && (o.Value != null || _noValue) && How(o) is var how && (how != AttributeGroups.Way.Unknown || _noHow) && (how != AttributeGroups.Way.Between || o.To != null);
-    private static string Is(One[] all) => string.Join("|", all.Select(o => $"{o.Name}:{o.How}:{o.Flag}:{o.Value}:{o.To}:{o.On}"));
-    private static AttributeGroups.Way How(One o) => AttributeGroups.HowOf(o.How) is var how && how != AttributeGroups.Way.Unknown ? how : AttributeGroups.HowOf(o.Flag);
+    private bool Whole(One o) => o.Name == "" || o.Name != null && (o.On != null || _noOn) && (o.Value != null || _noValue) && How(o) is var how && (how != AttributeGroups.Way.Unknown || _noHow) && (how != AttributeGroups.Way.Between || o.To != null);
+    private string Is(One[] all) => string.Join("|", all.Select(o => $"{o.Name}:{o.How}:{o.Flag}:{Chosen(o.Rule)}:{o.Value}:{o.To}:{o.On}"));
+    private AttributeGroups.Way How(One o) => AttributeGroups.HowOf(Chosen(o.Rule)) is var said && said != AttributeGroups.Way.Unknown ? said : AttributeGroups.HowOf(o.How) is var how && how != AttributeGroups.Way.Unknown ? how : AttributeGroups.HowOf(o.Flag);
     private static int? Num(string s) => AttributeGroups.MatchOf(s) is { } n ? n.Need : null;
 
     internal List<AttributeGroups.Says> Says() => _now.Select(o => new AttributeGroups.Says(o.Name ?? "", How(o), Num(o.Value), Num(o.To), o.On)).ToList();

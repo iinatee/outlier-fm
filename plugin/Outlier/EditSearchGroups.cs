@@ -45,7 +45,7 @@ internal static class EditSearchGroups
     private static List<(int Group, int Row)> _order = new();    // what stands in our list
     private static string _given = "";
     private static AttributeGroups _g = new();
-    private static readonly SearchRules Rules = new();
+    private static readonly SearchRules Rules = new() { Chosen = EditSearchCompare.Says }; private static int _chosen;
     private static readonly Dictionary<int, string> NameOf = new();      // by FM's number of a rule
     private static readonly Dictionary<IntPtr, Dressed> Rows = new();
     private static readonly List<object> Kept = new(), MenuKeep = new();
@@ -187,6 +187,7 @@ internal static class EditSearchGroups
         try
         {
             if (!_on) { Decide(now); return; }
+            if (EditSearchCompare.Version != _chosen) { _chosen = EditSearchCompare.Version; _needAsk = true; }
             if (Expand.LastClickAt > _clicked) { _clicked = Expand.LastClickAt; _after = 0; }
             if (_after < After.Length && now - _clicked >= After[_after]) { while (_after < After.Length && now - _clicked >= After[_after]) _after++; _needAsk = true; }
             Round();

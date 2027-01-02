@@ -100,7 +100,7 @@ internal static class EditSearch
         EditSearchPanel.Drop();
         try { _cover?.RemoveFromHierarchy(); } catch { }
         Fm.Release(GroupHandles); Fm.Release(GroupNames); Fm.Release(SetHandles); Forget(); GroupAsks.Clear(); Array.Clear(Said);
-        EditSearchPitch.Drop(); EditSearchStill.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
+        EditSearchPitch.Drop(); EditSearchStill.Drop(); EditSearchCompare.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
         _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
@@ -127,7 +127,7 @@ internal static class EditSearch
             if (Asks.Count > 0 || Lines.Count > 0 || GroupAsks.Count > 0) Asking();
             EditSearchPanel.Tick(now); EditSearchGroups.Tick();
             if (EditSearchStill.Settling) { EditSearchOwn.Tick(); Amounts(); None(now); }
-            EditSearchStill.Tick(now);
+            EditSearchCompare.Tick(now); EditSearchStill.Tick(now);
             if (now < _next && !EditSearchPitch.Changed) return;
             _next = now + (now - _at < 1f ? 0f : Every);
             Look(now);
@@ -220,7 +220,7 @@ internal static class EditSearch
         }
         bool both = _conditions != null && _attributes != null;
         _conditions ??= One("OlrConditions", "conditions-list"); _attributes ??= One("OlrAttributes", "attributes-list");
-        if (!both && _conditions != null && _attributes != null) { EditSearchStill.Begin(_page, _conditions.Of, _attributes.Of); EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchMatch.Begin(_page, _attributes.Of); EditSearchGroups.Begin(_page, _attributes.Of); }
+        if (!both && _conditions != null && _attributes != null) { EditSearchStill.Begin(_page, _conditions.Of, _attributes.Of); EditSearchOwn.Begin(_conditions.Of, _attributes.Of, Title(_page.Q("OlrConditions", (string)null), 0)); EditSearchMatch.Begin(_page, _attributes.Of); EditSearchGroups.Begin(_page, _attributes.Of); EditSearchCompare.Begin(_page, _conditions.Of, _attributes.Of); }
         if (_add?.panel == null) _add = _page.Q("add-condition-variables", (string)null) is { } place ? First(place, 0) : null;
         if (_add != null) EditSearchPanel.Find(_page);
         if (_looked && !(Whole && !_shown)) return;

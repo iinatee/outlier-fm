@@ -195,4 +195,15 @@ public class PageAheadRuleTests
         Assert.Contains("if (_has == false) { _tries = Tries;", first); Assert.Contains("if (!has || ours is not { } team", first); Assert.Contains("catch (Exception x) { _noFirst = true;", first); Assert.DoesNotContain("NotAhead(", first);
         Assert.Contains("!Restful(now) || First(now)) return;", s);
     }
+
+    // Run of 0.58.3, 2 Jan 2027: asked by its path alone, FM never said whether there is a tactic. An ask for a team's tactic is only sent with "boolean" beside it, and one for its formation with
+    // "inpossession" (PlaceOf's fourth). What FM leaves unanswered is asked anew, and nothing of it stays open with FM
+    [Fact]
+    public void The_tactic_is_asked_for_with_what_FM_needs_beside_it()
+    {
+        string s = Source("PageAhead.cs"), ask = s[s.IndexOf("private static void AskTactic(", StringComparison.Ordinal)..]; ask = ask[..ask.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("ClubAsk.PlaceOf(ClubOurs.Club, team, null, true, null, (\"boolean\", TypedValue.Create(true)))", ask); Assert.Contains("a.Ask(team, \"Tactic.HasTactic\",", ask); Assert.Contains("a.Pump(long.MaxValue);", ask);
+        string first = s[s.IndexOf("private static bool First(", StringComparison.Ordinal)..]; Assert.Contains("if (!has && ours is { } us) AskTactic(us.Value);", first);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(s, @"(?<!void )\bNoAsks\(\);").Count);      // before each new ask, both pages known, no tactic, given up, another save
+    }
 }

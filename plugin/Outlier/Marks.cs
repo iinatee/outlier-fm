@@ -577,8 +577,34 @@ internal static class Marks
         _menu = _away = null; Lent.Over(MenuKeep);
     }
 
-    // Escape puts it away, as it does with FM's own (run of 0.58.2). Unity says a press in one frame only: heard between two beats as well (Probe)
-    internal static void Hears() { if (_menu != null && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) Safe(CloseMenu); }
+    // Escape puts it away, as it does with FM's own (run of 0.58.2). Unity says a press in one frame only: heard between two beats as well (Probe).
+    // Escape is FM's Cancel too, which shuts a window of FM's that may be behind the menu. So FM's keys are off while a menu is up, and it gets them
+    // back once Escape is up again. Looked at in every frame: FM has one such hold for everybody, and a box of its own that is left ends ours as well.
+    internal static void Hears() { if (_menu != null || _keys) Safe(Listen); }
+
+    private static void Listen()
+    {
+        var esc = UnityEngine.InputSystem.Keyboard.current?.escapeKey;
+        if (_menu != null && esc?.wasPressedThisFrame == true) CloseMenu();
+        if (_menu != null || _edit != null) Hold(); else if (esc?.isPressed != true) Give();
+    }
+
+    private static bool _keys;      // FM's are off: for a menu, or for the name that is typed
+
+    private static bool Hold()
+    {
+        var keys = ManualSingleton<InputManager>.Instance;
+        if (keys == null) return false;
+        if (!_keys || !keys.IsExclusiveInputActive) keys.OnExclusiveInputBegin();
+        return _keys = true;
+    }
+
+    private static void Give()
+    {
+        if (!_keys) return;
+        _keys = false;
+        try { ManualSingleton<InputManager>.Instance?.OnExclusiveInputEnd(); } catch (Exception x) { Note("FM's keys: " + Settings.FirstLine(x.Message)); }
+    }
 
     private static void AddMenu() { if (_menu != null) { CloseMenu(); return; } var b = _plus.worldBound; AddMenu(new Vector2(b.xMin, b.yMax + 2f)); }
     private static void AddMenu(Vector2 at)
@@ -709,6 +735,7 @@ internal static class Marks
         s.top = Math.Max(4f, Math.Min(p.y, root.layout.height - h - 8f));
         root.Add(_menu);
         Tip.Font(_meas, _menu);
+        Hold();
     }
 
     private static Label Cut(Label l) { l.style.whiteSpace = WhiteSpace.NoWrap; l.style.overflow = Overflow.Hidden; l.style.textOverflow = TextOverflow.Ellipsis; return l; }
@@ -728,10 +755,7 @@ internal static class Marks
         EndEdit(true);
         if (row < 0) return;
         See(row);
-        var keys = ManualSingleton<InputManager>.Instance;
-        if (keys == null) { Note("no text box: FM's keys can't be held off"); return; }
-        keys.OnExclusiveInputBegin();
-        _keys = true;
+        if (!Hold()) { Note("no text box: FM's keys can't be held off"); return; }
         var root = _box.panel.visualTree;
         var e = _edit = new Edit { Say = say, Was = now, Wait = 2, From = Time.realtimeSinceStartup };
         e.Away = new VisualElement();
@@ -773,7 +797,6 @@ internal static class Marks
         }
     }
 
-    private static bool _keys;
 
     private static void Place(int row)
     {
@@ -801,7 +824,7 @@ internal static class Marks
         var e = _edit; _edit = null;
         string s = null;
         if (e != null) try { s = e.Box.text; e.Box.RemoveFromHierarchy(); e.Away.RemoveFromHierarchy(); } catch { }
-        if (_keys) { _keys = false; try { ManualSingleton<InputManager>.Instance?.OnExclusiveInputEnd(); } catch (Exception x) { Note("FM's keys: " + Settings.FirstLine(x.Message)); } }
+        Give();
         if (e == null || !keep || s == null || s == e.Was) return;
         Safe(() => { e.Say(s); Changed(); });
     }

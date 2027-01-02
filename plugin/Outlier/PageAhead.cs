@@ -123,7 +123,21 @@ internal static partial class PageKeep
     private static bool _noFirst;                        // for the session
     private static int _saves, _tries; private static float _firstAt;
     private static bool? _has; private static string _shape = "";      // has the club a tactic, in FM's word, and its formation
-    private const int Tries = 24, Enough = 4;            // quiet moments
+    private const int Tries = 24, Enough = 4, Anew = 8;  // quiet moments
+    private static ClubAsk _tactic; private static int _tacticAt;
+
+    // After 0.58.3 (its run of 2 Jan 2027: "FM didn't say whether there is a tactic", 24 times). It was asked by its path alone, and FM never sends an ask for a team's tactic that has no "boolean"
+    // beside it, nor one for a formation without "inpossession" (reference-contexts.txt). So it is asked of the team, from a place of our own that has both, as the recruitment pages and Training do
+    private static void AskTactic(TypedValue team)
+    {
+        if (_tactic != null && _tries - _tacticAt < Anew) return;
+        NoAsks(); _tacticAt = _tries; int save = _saves;
+        var a = _tactic = new ClubAsk(Part) { At = ClubAsk.PlaceOf(ClubOurs.Club, team, null, true, null, ("boolean", TypedValue.Create(true))) };
+        a.Ask(team, "Tactic.HasTactic", v => { if (save == _saves && !v.IsNull) _has = ClubAsk.Yes(v); }, false);
+        a.Text(team, "Tactic.FormationNameNoWords", s => { if (save == _saves) _shape = s; }, false);
+        a.Pump(long.MaxValue);
+    }
+    private static void NoAsks() { _tactic?.End(); _tactic = null; }
 
     // One step, while somebody reads: true if it was one. Each page once after a load, as if its row had been pressed that day
     private static bool First(float now)
@@ -132,22 +146,18 @@ internal static partial class PageKeep
         _firstAt = now + 1f;
         try
         {
-            var left = PageKeepRule.Pages.Where(p => p.Ahead && !Known.ContainsKey(p.Name)).ToList(); if (left.Count == 0) { _tries = Tries; return false; }
+            var left = PageKeepRule.Pages.Where(p => p.Ahead && !Known.ContainsKey(p.Name)).ToList(); if (left.Count == 0) { _tries = Tries; NoAsks(); return false; }
             // Without a tactic FM's page begins on a new one, and nobody asked for that. The formation is known to be answered, should FM leave the other question open
-            if (_has == false) { _tries = Tries; Note("the club has no tactic yet: no page is made ready before its row was pressed"); return false; }
+            if (_has == false) { _tries = Tries; NoAsks(); Note("the club has no tactic yet: no page is made ready before its row was pressed"); return false; }
             bool has = _has == true || _tries >= Enough && _shape.Any(char.IsDigit); var ours = MarkPages.Ours_("team");
             if (++_tries >= Tries)
             {
-                Note($"#{string.Join(", #", left.Select(p => p.Name))}: not made ready before the row was pressed: " + (Fetched.Count > 0 ? "FM's description of it didn't come" : !has ? "FM didn't say whether there is a tactic" : ours == null ? "FM didn't say which team is yours" : "the page that is open doesn't tell where it goes"));
+                NoAsks();
+                Note($"#{string.Join(", #", left.Select(p => p.Name))}: not made ready before the row was pressed: " + (Fetched.Count > 0 ? "FM's description of it didn't come" : ours == null ? "FM didn't say which team is yours" : !has ? "FM didn't say whether there is a tactic" : "the page that is open doesn't tell where it goes"));
                 return false;
             }
             if (ours == null) MarkPages.Refresh(now);
-            if (!has)
-            {
-                int save = _saves;
-                Fm.Once("game.GameCurrentManager.Team.Tactic.HasTactic", v => { if (save == _saves && v is { IsNull: false }) _has = ClubAsk.Yes(v); });
-                Fm.Once("game.GameCurrentManager.Team.Tactic.FormationNameNoWords", v => { if (save == _saves) _shape = ClubAsk.Str(v) ?? ""; });
-            }
+            if (!has && ours is { } us) AskTactic(us.Value);
             foreach (var page in left)
             {
                 if (!Holding.ContainsKey(page.Name)) { if (Fetch(page, now)) return true; continue; }
@@ -341,7 +351,7 @@ internal static partial class PageKeep
         Drop("another save"); Forget(_plan); _plan = null; _fresh = IntPtr.Zero;
         foreach (var p in Known.Values) if (p.Names.IsValid()) Fm.Leave(p.Names);
         Known.Clear(); _rule = new PageAheadRule();
-        _saves++; _tries = 0; _firstAt = 0f; _has = null; _shape = "";
+        NoAsks(); _saves++; _tries = 0; _firstAt = 0f; _has = null; _shape = "";
     }
 
     // Whatever failed, FM makes its pages as without this, and those that have been seen stay as they did
