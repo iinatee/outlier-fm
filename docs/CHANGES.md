@@ -52,6 +52,16 @@ The owner on 0.58.1: "Can you colour the hierarchy based on their tier. You shou
 - **The graph stands a third of a second after the press.** FM had answered long before (13 to 49 ms in the log): what took 1.3 s was our own coming on, one after the other. It still does, but quicker, and the page is given more of each frame just after a press.
 - Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-six". The code before it: da6491e.
 
+## 2 Jan 2027: Squad Planner: the pitch in formation (NOT YET SEEN IN GAME)
+
+"The formation layout is all wrong". The pitch lay on its side with every position in columns, so a right winger alone on his line stood in the middle. Plugin only.
+
+- **Upright, as on Tactics.** The goalkeeper is at the bottom and the strikers are on top. Left and right stand at their sides. A wide player alone on his line stands at his side, between the rows.
+- **Room.** On 21:9 the players without a place are a column beside the pitch, all at once. On 16:9 they stay a strip under it.
+- **Cards** show ability as a number and one star. With six rows they are a little lower.
+- **Add list.** It shows only how good a player is at that place. The white stars were potential. Only whole rows are shown.
+- Files: `PlannerRule` (Stand), `PlannerPlan`. Tests: `PlannerTests`, with five more formations. The code before it: 506a75c.
+
 ## 2 Jan 2027: Squad Planner: a change only goes to the place it was meant for (NOT YET SEEN IN GAME)
 
 Seen in 0.58.1: a player added at M (R) came into the goalkeepers' list. Plugin only, no new hook.
