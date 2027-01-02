@@ -27,10 +27,11 @@ internal static class MatchGroundPlan
     private const float Eye = 16, Wide = 42;
 
     // The same ground from the mouth of the tunnel: a grown-up's eyes, on the halfway line, behind metres outside the touchline, looking level across the pitch at the stand on the
-    // other side (the owner 2 Jan 2027, of a drawing of the tunnel interview: "It should be the real stadium at the angle of 4"). other: from the side FM's cameras don't stand on
-    internal static Sight? Mouth((float X, float Y, float Z) mid, (float X, float Y, float Z) size, (float X, float Y, float Z) from, float behind, bool other = false)
+    // other side (the owner 2 Jan 2027, of a drawing of the tunnel interview: "It should be the real stadium at the angle of 4"). FM builds every stadium with the tunnel and the dugouts on the
+    // low side (x = -39 of a pitch 77 wide, seen in the run of 2 Jan 2027), whatever its cameras do. other: from the far side, looking back at them
+    internal static Sight? Mouth((float X, float Y, float Z) mid, (float X, float Y, float Z) size, float behind, bool other = false)
     {
-        if (From(mid, size, from) is not { } s) return null; bool along = size.X >= size.Z; float foot = s.Y - Eye, at = Math.Min(size.X, size.Z) / 2 + behind, side = (along ? s.Z > mid.Z : s.X > mid.X) != other ? 1 : -1;
+        if (From(mid, size, mid) is not { } s) return null; bool along = size.X >= size.Z; float foot = s.Y - Eye, at = Math.Min(size.X, size.Z) / 2 + behind, side = other ? 1 : -1;
         return along ? new Sight(mid.X, foot + Man, mid.Z + side * at, mid.X, foot + Man + Up, mid.Z - side * at, Mouths) : new Sight(mid.X + side * at, foot + Man, mid.Z, mid.X - side * at, foot + Man + Up, mid.Z, Mouths);
     }
     private const float Man = 1.7f, Up = 1.5f, Mouths = 27;

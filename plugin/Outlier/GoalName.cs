@@ -13,6 +13,7 @@ internal static class GoalName
 {
     private const int Goal = 2;             // FMMatchUIComponent.LowerThirdEventTypes
     private static FMMatchUIComponent _fm; private static MatchNow.Match _m; private static GoalRule _rule = new(); private static readonly int[] Seen = { -1, -1 };
+    private static bool _open; private static int _opens;      // whether FM has any pop-up in replays isn't known: none came in the run of 2 Jan 2027, where all goals were replays
     private static bool _failed, _on, _done, _home; private static float _from, _hurryAt, _findAt; private static int _notes, _named, _helped; private static ClubAsk _ask;
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("goalname: " + s); }
@@ -31,6 +32,7 @@ internal static class GoalName
             }
             if (_fm == null) { if (now < _findAt) return; _findAt = now + 1; _fm = UnityEngine.Object.FindFirstObjectByType<FMMatchUIComponent>(); if (_fm == null) return; }
             if (_fm.m_matchUIState is not { } s) return;
+            if (s.m_lowerThirdVisible.m_value is var open && open != _open) { _open = open; if (open && _opens++ < 20) Out.Line($"goalname: FM's pop-up of kind {s.m_lowerThirdType.m_value}{(m.Replay ? ", in a replay" : "")}"); }
             bool on = s.m_lowerThirdVisible.m_value && s.m_lowerThirdType.m_value == Goal;
             if (on != _on) { _on = on; if (on) { _from = now; _hurryAt = 0; _done = false; _home = s.m_lowerThirdIsHomeTeam.m_value; Asked(m); } else { _ask?.End(); _ask = null; if (!_done) Note("gone before the figures said who scored"); _rule.Told(_home); } }
             if (!on || _done) return; _ask?.Pump(long.MaxValue);

@@ -10,10 +10,13 @@ namespace Outlier;
 // are made while FM loads the match, before Team News; only FM's match camera is off until the first highlight. A camera that is off is never asked for a picture (MatchGround.cs), so
 // FM's own switch for it is turned on here, FM draws some frames by itself behind a page of ours that covers it, and only then the pictures are taken. Then it is off again.
 //
-//  * Once in a match. Whatever happens the camera is put back as it was: the page goes, something fails, or FM takes longer than three seconds.
+//  * On every page once. Whatever happens the camera is put back as it was: the page goes, something fails, or FM takes longer than three seconds.
+//  * The first run (2 Jan 2027) had the camera on already and the stands right, but plain grey for grass. So on the first page the likely cures are tried one after the other, each
+//    for one picture and put back at once (MatchGroundPitch.cs), and what FM has done with its pitch is written down whenever it changes, from here to the kick-off.
+//  * FM's own view before the kick-off gives pictures too: nothing of ours lies over it, and the runner saw the stadium whole there.
 //  * Where FM takes its view up in that moment itself, the camera is FM's again and is left alone.
 //  * FM may close over a fault in its own parts of the drawing, which no catch of ours reaches. So every step is in a file before it is done: outlier-probe/tunnel/steps.txt.
-//  * In the first highlight the same pictures are taken with the camera FM has on by itself (Take).
+//  * In the first highlight or replay the same pictures are taken with the camera FM has on by itself (Take).
 internal static partial class MatchGround
 {
     private const float Calm = 1.5f, Long = 3; private const int Frames = 8;
@@ -29,22 +32,26 @@ internal static partial class MatchGround
     // Every beat. whole: everything FM shows, while a page of ours before the match covers it, else null
     internal static void Trial(VisualElement whole, string page, float now)
     {
-        if (_step == 0 && !Trying) return;
+        if (_step == 0 && (!Trying || !MatchMode.Live)) return; if (whole != null) _panel = whole;
         try
         {
+            if (_triedAt <= MatchMode.EndedAt || _triedAt < 0) { _triedAt = now; _pages.Clear(); _begun = false; _kicks = 0; _bare = -1; _state = ""; _states = 0; }
+            Watch(now);
             if (_step == 0)
             {
-                if (whole == null || _triedAt > MatchMode.EndedAt && _triedAt > 0) { _shownAt = -1; return; }
-                if (_shownAt < 0) _shownAt = now; if (now - _shownAt < Calm) return; _triedAt = now; Begin(page, now); return;
+                if (whole == null) { _shownAt = -1; Before(now); return; }
+                _bare = -1; if (_pages.Contains(page)) { _shownAt = -1; return; }
+                if (_shownAt < 0) _shownAt = now; if (now - _shownAt < Calm) return; _pages.Add(page); Begin(page, now); return;
             }
             if (whole == null) { Done("the page went"); return; }
             if (_ours == null) { Done("the camera went"); return; }
             if (Beat.Count != _lastFrame) { _lastFrame = Beat.Count; if (_ours.isActiveAndEnabled) _ownFrames++; else _ownFrames = 0; }
             if (_ownFrames >= Frames)
             {
-                Step($"FM has drawn {_ownFrames} frames by itself in {(now - _onAt) * 1000:0} ms; now the pictures"); _cam = _ours;
-                try { Mouths(whole, "before"); } finally { _cam = null; }
-                Done("taken"); return;
+                if (_way == 0) Step($"FM has drawn {_ownFrames} frames by itself in {(now - _onAt) * 1000:0} ms; now the pictures");
+                _cam = _ours;
+                bool more; try { more = Ways(whole, _pages.Count == 1); } finally { _cam = null; }
+                if (!more) Done("taken"); return;
             }
             if (now - _onAt <= Long) return;
             if (!_byHand && !_ours.isActiveAndEnabled) { _byHand = true; _onAt = now; Step("FM's switch left it off; now the camera itself is switched on"); _ours.enabled = true; Step($"it is {State(_ours)}"); return; }
@@ -66,7 +73,7 @@ internal static partial class MatchGround
         foreach (var d in UnityEngine.Object.FindObjectsByType<CameraDirectorComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { if (d.m_mainMatchCamera != null) cam = d.m_mainMatchCamera; if (d.m_currentMatchVisualizationMode != null) mode = d.m_currentMatchVisualizationMode; }
         Step($"behind {page}: stadium {stadium}; camera {State(cam)}; FM's view {(mode == null ? "none" : $"{mode.name}, {(mode.m_isActive ? "active" : "not active")}")}");
         if (!ready || cam == null) { Step("nothing tried: the stadium or its camera isn't there"); return; }
-        _ours = cam; _mode = mode; _onAt = now; _ownFrames = 0; _lastFrame = Beat.Count; _byHand = false; _step = 1;
+        _ours = cam; _mode = mode; _onAt = now; _ownFrames = _way = 0; _lastFrame = Beat.Count; _byHand = false; _step = 1;
         if (cam.isActiveAndEnabled) { _mode = null; Step("the camera is on already"); return; }
         if (mode == null) { _byHand = true; Step("FM has no view yet; now the camera itself is switched on"); cam.enabled = true; }
         else { _wasActive = mode.m_isActive; Step("now FM's own switch"); BlackBox.Made(Part); mode.SetEnabledMainMatchCamera(true); _switched = true; }
@@ -82,16 +89,16 @@ internal static partial class MatchGround
         Step($"{why}; now the camera is put back"); if (by && mode != null) mode.SetEnabledMainMatchCamera(false); if (hand && cam != null) cam.enabled = false; Step($"over: {State(cam)}");
     }
 
-    // From the mouth on the side of FM's cameras, from further into it, and from the other side
+    // From the mouth of the tunnel, from further into it, and from the other side
     private static void Mouths(VisualElement root, string when)
     {
         foreach (var (name, behind, other) in new[] { ("near", 1f, false), ("deep", 5f, false), ("other", 1f, true) })
             foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None))
             {
-                var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position;
-                if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z), behind, other) is not { } s) { Step($"{when}, {name}: no field, {z.x:0} x {z.z:0}"); continue; }
+                var b = g.FieldBounds; Vector3 c = b.center, z = b.size;
+                if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), behind, other) is not { } s) { Step($"{when}, {name}: no field, {z.x:0} x {z.z:0}"); continue; }
                 Step($"{when}, {name}: from {s.X:0.0},{s.Y:0.0},{s.Z:0.0} to {s.ToX:0.0},{s.ToY:0.0},{s.ToZ:0.0}"); var pic = Draw(root, out string how, s);
-                try { Step($"{when}, {name}: {how}, {Light(pic):0.00} bright"); if (when == "before" && name == "near" && Light(pic) > 0.02f) MatchTunnel.Take(pic, ""); Write(pic, $"{DateTime.Now:MMdd-HHmmss}-{when}-{name}.png"); } finally { Free(pic); }
+Kept(pic, when, name, how);
             }
     }
     private static unsafe void Write(RenderTexture pic, string file)

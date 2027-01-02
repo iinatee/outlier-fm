@@ -260,13 +260,13 @@ public class MatchGridTests
         var turned = MatchGroundPlan.From((5, 0, 3), (68, 2, 105), (70, 25, 0)).Value; Assert.Equal((40f, 3f), (turned.X, turned.Z)); Assert.True(turned.ToX < turned.X); Assert.Null(MatchGroundPlan.From((0, 0, 0), (10, 2, 10), (0, 0, 0))); Assert.Null(MatchGroundPlan.From((float.NaN, 0, 0), (105, 2, 68), (0, 0, 0)));
     }
 
-    // From the mouth of the tunnel: eyes at a man's height outside the touchline, looking across, whichever way the pitch lies and whichever side is asked for (owner 2 Jan 2027)
+    // From the mouth of the tunnel: eyes at a man's height outside the touchline, looking across, whichever way the pitch lies, always from the side FM puts the tunnel on (owner 2 Jan 2027)
     [Fact]
     public void TheStadiumIsSeenFromTheMouthOfTheTunnel()
     {
-        var a = MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), (30, 25, -60), 1).Value; Assert.Equal((0f, -35f, 0f), (a.X, a.Z, a.ToX)); Assert.InRange(a.Y + 1, 1.5f, 2f); Assert.Equal(35f, a.ToZ); Assert.InRange(a.ToY - a.Y, 0, 3);
-        Assert.Equal(-39f, MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), (30, 25, -60), 5).Value.Z); var far = MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), (30, 25, -60), 1, true).Value; Assert.Equal((35f, -35f), (far.Z, far.ToZ));
-        var turned = MatchGroundPlan.Mouth((5, 0, 3), (68, 2, 105), (70, 25, 0), 1).Value; Assert.Equal((40f, 3f, -30f), (turned.X, turned.Z, turned.ToX)); Assert.Null(MatchGroundPlan.Mouth((0, 0, 0), (10, 2, 10), (0, 0, 0), 1));
+        var a = MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), 1).Value; Assert.Equal((0f, -35f, 0f), (a.X, a.Z, a.ToX)); Assert.InRange(a.Y + 1, 1.5f, 2f); Assert.Equal(35f, a.ToZ); Assert.InRange(a.ToY - a.Y, 0, 3);
+        Assert.Equal(-39f, MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), 5).Value.Z); var far = MatchGroundPlan.Mouth((0, 0, 0), (105, 2, 68), 1, true).Value; Assert.Equal((35f, -35f), (far.Z, far.ToZ));
+        var turned = MatchGroundPlan.Mouth((5, 0, 3), (68, 2, 105), 1).Value; Assert.Equal((-30f, 3f, 40f), (turned.X, turned.Z, turned.ToX)); Assert.Null(MatchGroundPlan.Mouth((0, 0, 0), (10, 2, 10), 1));
     }
 
     // A substitute with many positions or with nobody to replace: what is under it stays where it is, and whom he is compared with is said whole (owner 25 Dec 2026, 94)

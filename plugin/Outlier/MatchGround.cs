@@ -11,7 +11,8 @@ namespace Outlier;
 // picture, as large as the screen, is taken while a highlight has the screen, and stands behind the page once that comes back (small and soft until 0.35; the owner 25 Dec: "could be
 // sharper and from a fixed position each time"): FM's camera is put over the halfway line for that one picture and is back before FM draws its own.
 //
-//  * Only while FM's camera is on and drawing by itself, a second into a highlight and not in a replay: the state FM draws in every frame. A camera that is off is
+//  * Only while FM's camera is on and drawing by itself, a second into a highlight or a replay (on Key highlights goals come only as replays: until
+//    the run of 2 Jan 2027 those were left out, and a whole match brought no picture): the state FM draws in every frame. A camera that is off is
 //    never asked for a picture: FM's own parts of the drawing run from Unity's side, no catch of ours reaches a fault in there, and FM closes the game over one.
 //  * One good picture for each match, kept over the break. Empty: the next highlight is tried, three in all.
 //  * Until there is one, a ground of our own in the home club's colours stands there from the kick-off (MatchGroundPlan.cs): not every match begins with a highlight
@@ -32,7 +33,7 @@ internal static partial class MatchGround
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
             if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.panel.visualTree.worldBound is { width: > 100 } all) _whole = all; Stands(root); Laid(root, now); if (!_had) Own(home, now);
-            if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); FromTunnel(root, under || replay || !MatchMode.Live, f, now); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
+            if (shown) _begun = true; if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); FromTunnel(root, under || !MatchMode.Live, f, now); if (!_had && _empty < Most) Highlight(root, under || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? Math.Max(0, Beat.Clock - 1) : Beat.Clock; }      // it stood behind the page just before: no coming on
             bool any = _had || _own != null; if (any && _from < 0) _from = Beat.Clock; Seen(any && !under); if (any) Coming();
         }
@@ -181,7 +182,7 @@ internal static partial class MatchGround
     }
     private static MatchGroundPlan.Sight? Mouth()
     {
-        foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None)) { var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position; if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z), 1) is { } s) return s; }
+        foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None)) { var b = g.FieldBounds; Vector3 c = b.center, z = b.size; if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), 1) is { } s) return s; }
         return null;
     }
 

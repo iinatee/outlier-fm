@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: The stadium from the tunnel, second test (PARTLY OFF UNLESS SET, NOT YET SEEN IN GAME)
+
+The first run in FM didn't close it, but before the kick-off there was plain grey where the grass should be, and in the match no picture came at all. Plugin only, no new hook.
+
+- **Replays give the stadium's pictures too**, the one behind the match page and the one from the tunnel. On Key highlights FM shows goals only as replays, and those were left out, so a whole match brought none. Not part of the test: it always holds.
+- **The tunnel is always on the same side** (`MatchGroundPlan.Mouth`): FM builds it and the dugouts on the low side whatever its cameras do. It went by the camera, which stood over the middle before the match and on the other side in a highlight.
+- **The test** (`[Views] TunnelTrial = true`) writes down what FM has done with its pitch whenever that changes, and on the first page before the match tries one cure after the other, each for one picture and put back at once: a second drawing, every layer, FM's own limits to what is drawn, what is switched off of the pitch. Then one picture on each further page, and up to four of FM's own view before the kick-off. A picture with enough green in it goes to the tunnel interview.
+- The name pop-up after a goal: FM's own isn't known to come in a replay. The log says when one comes, its kind, and whether a replay was on.
+- Files: `MatchGround`, `MatchGroundTrial`, `MatchGroundPitch` (new), `MatchGroundPlan`, `GoalName`. Test: `MatchGridTests`. Log: "matchground: trial:", "goalname: FM's pop-up". The code before it: 3a39793b.
+
 ## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "This could be higher quality... looks like a child made it." On the drawings: "Will colours match the team whose stadium you're at? Ie red liverpool, red/blue palace etc", "It would be cool if you could get the actual pitch/stadium in the background", "It should be the real stadium at the angle of 4". Plugin only, no new hook.
