@@ -169,6 +169,9 @@ internal static class MessageRule
         int from = raw.IndexOf('\x01', at), mid = from < 0 ? -1 : raw.IndexOf('\x02', from + 1), end = mid < 0 ? -1 : raw.IndexOf('\x01', mid + 1);
         return end < 0 ? null : (from, mid, end);
     }
+    // One of the links alone: what FM opens for who it names
+    internal static string One(string raw, int link) { int at = 0, n = 0; while (Link(raw ?? "", at) is { } l) { if (n++ == link) return raw.Substring(l.From, l.End - l.From + 1); at = l.End + 1; } return ""; }
+
     // With only those links left that still lead to who they name; the others are plain words
     internal static string Only(string raw, Func<int, bool> keep)
     {
@@ -214,10 +217,10 @@ internal static class MessageRule
 // Which rows FM's own list shows: all but those archived by hand
 internal static class InboxRule
 {
-    // null: FM's list as it is. show: the message that is being opened from the archive stays in it until it is
-    internal static List<int> Left(IReadOnlyList<int> uids, Func<int, bool> away, int show = 0)
+    // null: FM's list as it is
+    internal static List<int> Left(IReadOnlyList<int> uids, Func<int, bool> away)
     {
-        var o = new List<int>(uids.Count); for (int i = 0; i < uids.Count; i++) if (uids[i] == show && show != 0 || !away(uids[i])) o.Add(i);
+        var o = new List<int>(uids.Count); for (int i = 0; i < uids.Count; i++) if (!away(uids[i])) o.Add(i);
         return o.Count == uids.Count ? null : o;
     }
     // FM's place in its own list as a place in the shorter one: the same message, or the next one that is still there

@@ -108,7 +108,7 @@ public class MessageBookTests
     [Fact]
     public void Fms_list_is_left_alone_unless_something_in_it_is_archived()
     {
-        var l = new[] { 5, 6, 7, 8 }; Assert.Null(InboxRule.Left(l, _ => false)); Assert.Equal(new[] { 0, 2 }, InboxRule.Left(l, u => u % 2 == 0)); Assert.Null(InboxRule.Left(l, u => u == 6, 6)); Assert.Empty(InboxRule.Left(l, _ => true));
+        var l = new[] { 5, 6, 7, 8 }; Assert.Null(InboxRule.Left(l, _ => false)); Assert.Equal(new[] { 0, 2 }, InboxRule.Left(l, u => u % 2 == 0)); Assert.Empty(InboxRule.Left(l, _ => true));
         var left = new List<int> { 0, 2, 3 }; Assert.Equal(new[] { -1, 0, 1, 1, 2, 2 }, new[] { -1, 0, 1, 2, 3, 9 }.Select(i => InboxRule.Place(left, i))); Assert.Equal(-1, InboxRule.Place(new List<int>(), 3)); Assert.Equal(3, InboxRule.Place(null, 3));
     }
 
@@ -123,6 +123,20 @@ public class MessageBookTests
 
     [Fact]
     public void Every_kind_has_a_name_and_an_unknown_one_none() { Assert.Equal(32, MessageRule.Kinds.Length); Assert.Equal(("Transfers", "Staff Advice", "", ""), (MessageRule.Kind(15), MessageRule.Kind(27), MessageRule.Kind(-1), MessageRule.Kind(99))); }
+
+    // A file as 0.60.2 wrote it, letter for letter (made-up words): the number FM's name for it gave then, one archived with its picture, one put back, one deleted
+    [Fact]
+    public void A_file_of_0_60_2_still_opens()
+    {
+        string file = "olr-messages 1\t3.7.2026|24\n"
+            + "m\t-1290488713:20270101:a1b2c3d4\t-1290488713\t20270101\t8:05\tNico Armstrong\t\\0001\\0005\\0002Nico Armstrong\\0001\t2\tNXGN 2027\tThe list with \\0001\\0006\\0002Somebody\\0001.\\000a\\000aMore.\n"
+            + "m\t77:20261230:0011aabb\t77\t20261230\t9:00\tThe club\t\t23,27\tWelcome\tHello.\nm\t78:20261231:ffee0011\t78\t20261231\t9:10\tThe club\t\t\tGone\tBye.\n"
+            + "a\t-1290488713:20270101:a1b2c3d4\t-1290488713-20270101-a1b2c3d4.png\t1564\na\t77:20261230:0011aabb\t\t0\ni\t77:20261230:0011aabb\nx\t78:20261231:ffee0011\n";
+        var b = MessageBook.Read(file.Split('\n')); Assert.Equal((2, 1, 0), (b.Count, b.Mine, b.Odd)); var m = b.Of("-1290488713:20270101:a1b2c3d4"); Assert.True(m.Mine); Assert.Equal(1564, m.PicW); Assert.Equal("8:05", m.Time);
+        Assert.Equal("Somebody", Assert.Single(MessageRule.Links(m.Body))); Assert.Equal(2, MessageRule.Parts(m.Body).Count); Assert.True(b.Gone("78:20261231:ffee0011")); Assert.Equal(new[] { 23, 27 }, b.Of("77:20261230:0011aabb").Tags);
+        // FM's own number is read first since: the same message under the new number is found as the one there is, with its picture
+        var again = new KeptMessage { Key = "4711:20270101:a1b2c3d4", Uid = 4711, Day = m.Day, Time = m.Time, Title = m.Title, Body = m.Body }; Assert.Same(m, b.Twin(again, new List<string>()));
+    }
 }
 
 // The page of the archive (ArchivePlan), and the picture of a message's cards (SliceRule)
@@ -138,6 +152,38 @@ public class ArchivePlanTests
     private static IEnumerable<Bx> All(Bx b) { yield return b; foreach (var k in b.Every()) foreach (var q in All(k)) yield return q; }
     private static List<string> Acts(Bx b) => All(b).Where(k => k.Do != null).Select(k => k.Do).Distinct().ToList();
 
+    private static void In(Bx p) { if (p.Kids == null) return; foreach (var k in p.Kids) { Assert.True(k.W > 0 && k.H > 0, $"{k.Text} {k.W}x{k.H}"); Assert.True(k.X >= -0.1f && k.X + k.W <= p.W + 0.6f && (p.Scrolls || k.Y >= -0.1f && k.Y + k.H <= p.H + 0.6f), $"{k.Key} '{k.Text}' {k.X},{k.Y} {k.W}x{k.H} in {p.Key} {p.W}x{p.H}"); In(k); } }
+
+    // While FM has a message its own stands on the right: nothing of ours lies there, and what can be done with it stands under the list
+    [Fact]
+    public void Beside_fms_own_message_only_the_list_is_ours()
+    {
+        var f = Facts(); f.Live = true; f.Card = (0, 0, 474, 863); f.List = (0, 0, 474, 863); f.Sel = f.Show[0]; var page = ArchivePlan.Build(f, 474, 863); In(page);
+        Assert.DoesNotContain(page.Kids, k => k.Key is "card" or "text" or "under"); var a = Acts(page); Assert.Contains("delete", a); Assert.DoesNotContain("open", a); f.Sure = true; Assert.Contains("gone", Acts(ArchivePlan.Build(f, 474, 863)));
+        var rows = page.Kids.Find(k => k.Key == "rows"); var live = page.Kids.Find(k => k.Key == "live"); Assert.True(rows.Y + rows.H <= live.Y);
+        f.Sure = false; f.Opening = true; Assert.DoesNotContain("delete", Acts(ArchivePlan.Build(f, 474, 863))); f.Sel = null; Assert.DoesNotContain(ArchivePlan.Build(f, 474, 863).Kids, k => k.Key == "live");
+    }
+
+    // Who a kept text names stands under it, each to be pressed; FM's card hangs on a player's icon alone
+    [Fact]
+    public void Who_a_kept_text_names_can_be_pressed_under_it()
+    {
+        foreach (float card in new[] { 640f, 1540f })
+        {
+            var f = Facts(card: card); f.Sel = f.Show[0]; for (int i = 0; i < 24; i++) f.People.Add((new Named("Somebody With A Name " + i) { Ref = "x" }, i % 2 == 0));
+            var page = ArchivePlan.Build(f, f.Card.X + card + 14, 891); In(page); var text = page.Kids.Find(k => k.Key == "text").Kids[0]; var chips = text.Kids.Where(k => k.Do?.StartsWith("who:") == true).ToList();
+            Assert.Equal(Enumerable.Range(0, 24).Select(i => "who:" + i), chips.Select(c => c.Do)); Assert.All(chips, c => Assert.True(c.X + c.W <= text.W - 12)); Assert.Equal(12, chips.Count(c => c.Kids.Exists(k => k.Icon != null)));
+            for (int i = 1; i < 24; i++) Assert.True(chips[i].Y > chips[i - 1].Y || chips[i].X >= chips[i - 1].X + chips[i - 1].W);
+        }
+        var g = Facts(); g.Sel = g.Show[0]; g.InFm = false; Assert.Contains("FM no longer has it", ArchivePlan.Can(g)); g.Said = "FM didn't open that name."; Assert.Equal(g.Said, ArchivePlan.Can(g));
+    }
+
+    [Fact]
+    public void One_link_of_a_text_is_taken_out_by_itself()
+    {
+        string raw = "a \u0001\u0005\u0002Rice\u0001 and \u0001\u0006\u0002Ben White\u0001."; Assert.Equal("\u0001\u0005\u0002Rice\u0001", MessageRule.One(raw, 0)); Assert.Equal("\u0001\u0006\u0002Ben White\u0001", MessageRule.One(raw, 1)); Assert.Equal("", MessageRule.One(raw, 2)); Assert.Equal("", MessageRule.One(null, 0));
+    }
+
     [Theory]
     [InlineData(474, 1540)] [InlineData(430, 1010)] [InlineData(300, 380)]
     public void Nothing_stands_outside_what_it_is_in(float list, float card)
@@ -145,7 +191,6 @@ public class ArchivePlanTests
         foreach (string menu in new[] { "", "kind", "season" })
         {
             var f = Facts(menu: menu, list: list, card: card); var page = ArchivePlan.Build(f, f.Card.X + card + 14, 891); Assert.DoesNotContain(page.Kids, k => k.Key == null);
-            void In(Bx p) { if (p.Kids == null) return; foreach (var k in p.Kids) { Assert.True(k.W > 0 && k.H > 0, $"{k.Text} {k.W}x{k.H}"); Assert.True(k.X >= -0.1f && k.X + k.W <= p.W + 0.6f && (p.Scrolls || k.Y >= -0.1f && k.Y + k.H <= p.H + 0.6f), $"{menu} {k.Key} '{k.Text}' {k.X},{k.Y} {k.W}x{k.H} in {p.Key} {p.W}x{p.H}"); In(k); } }
             In(page); var rows = page.Kids.Find(k => k.Key == "rows").Kids[0]; for (int i = 0; i < rows.Rows; i++) { var r = rows.Row(i); Assert.True(r.X + r.W <= rows.W); Assert.Equal(i * ArchivePlan.Unit, r.Y); foreach (var k in r.Kids ?? new()) Assert.True(k.X >= 0 && k.X + k.W <= r.W + 0.6f, k.Text); }
         }
     }

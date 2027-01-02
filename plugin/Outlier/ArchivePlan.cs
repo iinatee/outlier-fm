@@ -13,6 +13,8 @@ internal sealed class ArchiveFacts
     public bool Mine; public int Kind = -1; public string Season = "", Find = "", Menu = "";      // Menu: "kind", "season": that list is open
     public bool Typing;                         // the field lies over the box, and has its own words
     public KeptMessage Sel; public List<Named> Parts = new(); public Named From = new(); public Dots Pic; public bool NoPic;      // Parts: the paragraphs, with the links that lead where they say
+    public bool Live; public string Said = "";      // Live: the message on the right is FM's own, and only the list is ours. Said: what went otherwise than was pressed for
+    public List<(Named Who, bool Player)> People = new();      // those the text names whom FM still knows
     public bool? InFm; public bool Opening, Sure; public int Turn; public float To;      // InFm: FM's inbox still has it; null: not known yet
     public (float X, float Y, float W, float H) List, Card;      // where FM's two cards stand in the page
 }
@@ -23,7 +25,7 @@ internal static class ArchivePlan
 {
     internal const float MinW = 700, MinH = 420, MinList = 300, MinCard = 380;
     internal const float Unit = 26, Row = 3 * Unit, SwitchH = 28, ButtonH = 30;
-    private const float Pad = 14, HeadH_ = 66, Foot = 58, FieldY = 78, FieldH = 31, ListY = FieldY + FieldH + 9, Body = 16;
+    private const float Pad = 14, HeadH_ = 66, Foot = 58, Strip = 44, Chip = 34, FieldY = 78, FieldH = 31, ListY = FieldY + FieldH + 9, Body = 16;
     private const uint Mark_ = Olr.Accent;
 
     // ---- in FM's inbox ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -79,7 +81,8 @@ internal static class ArchivePlan
     }
     // Where the list is to be scrolled to for one of its messages to be in sight
     internal static float At(List<KeptMessage> l, KeptMessage m, float high) { int i = Units(l).FindIndex(u => u.M == m); return i < 0 ? 0 : Math.Max(0, i * Unit - Math.Max(0, (high - Row) / 2)); }
-    internal static float ListHigh(ArchiveFacts f) => f.List.H - 2 - ListY - 8;
+    internal static float ListHigh(ArchiveFacts f) => f.List.H - 2 - ListY - (Below(f) ? Strip + 6 : 8);
+    private static bool Below(ArchiveFacts f) => f.Live && f.Sel != null;      // what can be done with it stands under the list then: the rest is FM's
     // The box the words to look for are written in, in the page's units
     internal static (float X, float Y, float W, float H) Field(ArchiveFacts f) => (f.List.X + 1 + Pad + 28, f.List.Y + 1 + FieldY + 1, f.List.W - 2 - 2 * Pad - 60, FieldH - 2);
 
@@ -98,7 +101,7 @@ internal static class ArchivePlan
         if (!f.Typing) box.Add(new Bx { X = 31, W = lw - 2 * Pad - 64, H = FieldH - 2, Text = f.Find != "" ? f.Find : "Search sender, title or text", Size = 14, Ink = f.Find != "" ? White : Mute });
         if (f.Find != "") { var c = box.Add(new Bx { X = lw - 2 * Pad - 30, Y = 1, W = 27, H = FieldH - 4, Round = 4, Do = "clear", Lit = true }); Cross(c, 9, 9); }
         Rows(page, f, lw);
-        Message(page, f);
+        if (!f.Live) Message(page, f); else if (Below(f)) Live(page, f);
         if (f.Menu != "") Menu(page, f, w, h);
         return page;
     }
@@ -169,6 +172,7 @@ internal static class ArchivePlan
             s.Add(new Bx { X = 22, Y = at, W = bw, H = ph, Text = p.Name, Size = Body, Wrap = true, Link = p.Raw.IndexOf('\x02') >= 0 ? p : null }); at += ph + 15;
         }
         if (f.Parts.Count == 0) { T(s, 22, at, bw, "This message had no words of its own.", Body, Mute); at += 40; }
+        if (f.People.Count > 0) at = People(s, f, at, iw - 44);
         if (f.Pic is { } d && d.W > 0)
         {
             float pw = Math.Min(m.PicW > 50 ? m.PicW : d.W / 1.5f, iw - 2 * 10 - 12), ph = pw * d.H / d.W; at += 6; Hair(s, 10, at, iw - 32, 0.25f); at += 12;
@@ -179,10 +183,31 @@ internal static class ArchivePlan
         Under(page, f, m, x, y + h - Foot - 1, iw);
     }
 
+    // Who is named in it: each opens by itself, and a player has FM's card under the icon, as beside any name of Outlier's
+    private static float People(Bx s, ArchiveFacts f, float at, float room)
+    {
+        T(s, 22, at, room, "In this message", 13, Before, true); at += 24; float x = 22;
+        for (int i = 0; i < f.People.Count; i++)
+        {
+            var (n, player) = f.People[i]; float tw = Wide(n.Name, 14) * 1.05f + 8, lead = player ? 62 : 38, w = Math.Min(room, lead + tw + 12); if (x > 22 && x + w > 22 + room) { x = 22; at += Chip + 8; }
+            var c = s.Add(new Bx { X = x, Y = at, W = w, H = Chip, Fill = Olr.Lifted, Edge = Olr.ActionEdge, Round = 4, Do = "who:" + i.ToString(Inv), Lit = true, Hot = Olr.Rule });
+            c.Add(new Bx { X = 5, Y = 3, W = 26, H = 26, Face = n }); if (player) c.Add(new Bx { X = 37, Y = 5, W = 20, H = 22, Icon = n }); c.Add(new Bx { X = lead, W = w - lead - 8, H = Chip - 2, Text = n.Name, Size = 14, Ink = White }); x += w + 8;
+        }
+        return at + Chip + 16;
+    }
+
+    // Under the list, while FM's own message stands beside it
+    private static void Live(Bx page, ArchiveFacts f)
+    {
+        float w = f.List.W - 2, y = f.List.Y + f.List.H - Strip - 1; var t = page.Add(new Bx { Key = "live", X = f.List.X + 1, Y = y, W = w, H = Strip }); Hair(t, 0, 0, w, 0.25f);
+        float bw = Wide("Delete for good?", 13) + 24; if (!f.Opening) { var b = t.Add(new Bx { X = w - Pad - bw, Y = 8, W = bw, H = 28, Fill = f.Sure ? Olr.Harm : Olr.Lifted, Edge = Olr.ActionEdge, Round = 4, Do = f.Sure ? "gone" : "delete", Lit = true, Hot = f.Sure ? Olr.Bad : Olr.Rule, TipTitle = f.Sure ? "Press again and its text and picture are gone" : "Takes it out of the archive. FM keeps its own", Tip = new() }); b.Add(new Bx { W = bw - 2, H = 26, Text = f.Sure ? "Delete for good?" : "Delete", Size = 13, Ink = White, Align = 0 }); }
+        float tx = Pad; if (f.Sel.Mine) { Box_(t, Pad, 14, Mark_, 16); tx += 24; } T(t, tx, 13, w - Pad - bw - 10 - tx, f.Opening ? "Opening FM's message..." : "FM still has this one", 13, Soft);
+    }
+
     // What the message still can do, in words, and the two buttons
     internal static string Can(ArchiveFacts f)
     {
-        string s = f.Sel.Mine ? "Archived by you." : "Kept as text by itself."; if (f.Pic != null) s += " The cards are a picture from that day.";
+        if (f.Said != "") return f.Said; string s = f.Sel.Mine ? "Archived by you." : "Kept as text by itself."; if (f.InFm == false) s += " FM no longer has it."; if (f.Pic != null) s += " The cards are a picture from that day.";
         return s + (f.Parts.Exists(p => p.Raw.IndexOf('\x02') >= 0) ? " Names in the text still open." : "");
     }
     private static void Under(Bx page, ArchiveFacts f, KeptMessage m, float x, float y, float iw)
@@ -197,7 +222,7 @@ internal static class ArchivePlan
             b.Add(new Bx { W = w - 2, H = 30, Text = s, Size = 14, Ink = can ? White : Mute, Align = 0 }); right -= 10;
         }
         One(f.Sure ? "Delete for good?" : "Delete from archive", f.Sure ? "gone" : "delete", f.Sure ? "Press again and its text and picture are gone" : null, f.Sure);
-        One(f.Opening ? "Opening..." : "Open in inbox", f.InFm == true && !f.Opening ? "open" : null, f.InFm == false ? "FM no longer has this message. What you see here is what was kept of it" : f.Opening ? null : "Opens FM's own message, with its buttons");
+        One(f.Opening ? "Opening..." : "Open in FM", f.InFm == true && !f.Opening ? "open" : null, f.InFm == false ? "FM no longer has this message. What you see here is what was kept of it" : f.Opening ? null : "Opens FM's own message, with its buttons");
         float tx = 22; if (m.Mine) { Box_(t, 22, 20, Mark_, 18); tx = 50; }
         FeedbackPlan.Para(t, tx, 8, right - tx - 8, Foot - 14, Can(f), 14, Before, mid: true);
     }

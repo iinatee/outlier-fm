@@ -2,6 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: the Inbox and Archive switch stands in the list's title row (NOT YET SEEN IN GAME)
+
+The owner's picture of 0.60.2: the switch lay over a message in the middle of the list. Plugin only.
+
+- **Cause.** Home stays standing under Messages and has the same tile with the same list. Home's was found first, so the switch stood where Home's title is. The archive's page and "Open in inbox" went by that list too.
+- **Now** only the list that is in one page with the open message is taken (`ArchivePage.Find`). Its title row doesn't scroll, and the switch is put by it in every frame. A new page gets a switch and a button of its own.
+- Seen in that session's log: archiving works, with its picture, and the message leaves FM's list (74 of 75).
+
+- While FM still has a message, the archive shows FM's own beside its list, with everything in it live. Only what is pressed is opened so. Where another of FM's tabs is up, its All is pressed first.
+- What FM no longer has is shown as it was kept. Under its text stands who it names: each opens, and a player has FM's card under the icon. If FM opens nothing for a name, the page says so.
+- FM's list kept the heights of its rows by their number, so an empty piece showed once a message had gone. It is now made anew with FM's own mark for that (`DirtyFlags.Rebuild`), and the message that stood uppermost does so again.
+- The picture of a message's cards is copied within the graphics card and read a strip a frame: read in one go it took 262 ms.
+- Back from a name pressed in the archive within two minutes, the archive stands as it was.
+
 ## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
 
 The owner, on 0.60.1: "Still nothing; no messages seem different." Found with that session's log, FM's code and FM's own page files. Plugin only.
