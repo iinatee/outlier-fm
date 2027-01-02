@@ -105,6 +105,7 @@ internal static class Probe
             Run("profilefill", PProfileFill, t);
             Run("charttint", PChartTint, t);
             Run("rail", PRail, t);   // 0.10.17: the page list down the left
+            EscapeKey.Hears();
             Run("marks", PMarks, t);   // 0.12: its bookmarks in categories
             Run("menus", PMenus, t);   // the details on open drop-down and right-click menus
             Run("tip", PTip, t);
@@ -241,6 +242,7 @@ internal static class Probe
         if (Loader.Moving) Run("loader", PLoader, t);
         if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
         if (StaffDuties.Listens) Run("staffduties", BDuties, t);
+        EscapeKey.Hears();
         Marks.Hears(); EditSearchKeys.Hears();
         if (MatchMode.Live) MatchMode.Frame(Time.unscaledDeltaTime, _lastPluginMs, _frameMs, TopNow);
         _lastPluginMs = _frameMs;

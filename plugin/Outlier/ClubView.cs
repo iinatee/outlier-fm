@@ -217,7 +217,7 @@ internal sealed partial class ClubView
             if (t.Turned && t.Scroll != null) { t.AtLooks = 0; _scrolling.Add(t); }
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex; if (_dim.TryGetValue(key, out float dim)) t.El.style.opacity = dim;
-            _shown[key] = t; if (t.Fades) Fade(t, old);
+            _shown[key] = t; if (t.Fades) Fade(t, old); if (key == "menu") { Menued.RemoveAll(v => v == this || !v._shown.ContainsKey("menu")); Menued.Add(this); }
             // a tile made again comes last among the others: back to its place, or a ground that others lie on covers them (Training's calendar was empty after every change)
             if (key != "menu" && Bx.Above(_order, key, k => k != "menu" && _shown.ContainsKey(k)) is { } above) t.El.PlaceBehind(_shown[above].El);
             if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
@@ -257,8 +257,22 @@ internal sealed partial class ClubView
         if (l.Rest.Look(Time.realtimeSinceStartup, Time.unscaledDeltaTime, l.In.scrollOffset.y, l.List.RowH, end, held) is { } to) l.In.scrollOffset = new Vector2(0, to);
     }
 
+    // Escape (EscapeKey): the menu that came last is put away as a press beside it does. False: there is none
+    private static readonly List<ClubView> Menued = new();
+    internal static bool Away()
+    {
+        for (int i = Menued.Count - 1; i >= 0; i--)
+        {
+            var v = Menued[i]; if (!v._shown.TryGetValue("menu", out var t) || t.Gone || t.El?.panel == null) { Menued.RemoveAt(i); continue; }
+            if (t.Src?.Do is not { } away || v.Root.resolvedStyle.display == DisplayStyle.None) continue;
+            v._do(away); return true;
+        }
+        return false;
+    }
+
     public void Dispose()
     {
+        Menued.Remove(this);
         foreach (var (_, old, _) in _fading.ToList()) if (old != null) Drop(old);
         _fading.Clear();
         foreach (var t in _shown.Values) Drop(t);

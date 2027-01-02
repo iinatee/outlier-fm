@@ -472,6 +472,8 @@ internal static partial class RecruitData
     private static VisualElement _menuFor;
     private static Rect _menuPlace;                // its button's, on the page
 
+    // Escape: a menu of this page is put away. False: none was open
+    internal static bool Away() { if (_menu?.panel == null) return false; CloseMenu(); return true; }
     private static void CloseMenu()
     {
         foreach (var e in new[] { _menu, _catcher }) try { e?.RemoveFromHierarchy(); } catch { }

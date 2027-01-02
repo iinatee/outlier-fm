@@ -182,6 +182,8 @@ namespace Outlier
     internal static class Settings { public static bool Yes = true; public static readonly HashSet<string> Off = new(); public static bool On(string k) => Yes && !Off.Contains(k); public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
     internal sealed class ColPick { }
+    internal sealed class Ticked { public void Clear() { } }      // Scout Reports (ReportRule): only named by the facts
+    internal sealed class ReportView { public bool List; public void NewSave() { } }
     internal static class ContinueCard { public static bool On; }
     internal static class Lent { public static void Over(List<object> keep) => keep.Clear(); }
     internal static class DayRule { public static string Score(Game g) => g.Score ?? ""; }

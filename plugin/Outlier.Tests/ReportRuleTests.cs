@@ -105,6 +105,21 @@ public class ReportRuleTests
         f = Five(); f.Done = false; v = View(); FindPlan.Looked(f, v); Of(f, other).Grade = "A+"; f.Done = true; v.Find.Rep.Round++; Assert.Equal(other, Ids(f, v).Split(' ')[0]); Assert.Equal(one, Sel(f, v));
     }
 
+    // A menu says itself what puts it away: a press beside it, and Escape (EscapeKey)
+    [Fact]
+    public void Every_menu_of_both_pages_says_what_puts_it_away()
+    {
+        var f = Finds.Full(); int menus = 0;
+        foreach (bool front in new[] { false, true }) foreach (string open in front ? new[] { "pos", "focus", "order", "cols" } : new[] { "place", "role", "out", "when", "fee", "age", "more", "leagues", "cols" })
+        {
+            var v = Finds.View(); v.Find.Front = front; v.Find.Rep.List = open == "cols"; Bx Page() => front ? FindPlan.Reports(f, v, 2061, 889) : FindPlan.Build(f, v, 2061, 889);
+            void Do(string what) { if (what.StartsWith("cols:")) FindPlan.Pressed(v, what.Substring(5), 2061, out _); else if (front) Press(f, v, what); else FindPress.Do(v, what.Substring(0, what.IndexOf(':')), what.Substring(what.IndexOf(':') + 1)); }
+            Assert.DoesNotContain(Page().Kids, k => k.Key == "menu"); Do(open == "cols" ? "cols:button:300:100" : "open:" + open); var menu = Page().Kids.Find(k => k.Key == "menu"); if (menu == null) { Assert.Equal("focus", open); continue; }
+            menus++; Assert.False(string.IsNullOrEmpty(menu.Do), open); Do(menu.Do); Assert.DoesNotContain(Page().Kids, k => k.Key == "menu");
+        }
+        Assert.InRange(menus, 12, 13);
+    }
+
     // Somebody who decides quickly has gone on by the time FM is known to have said no: that one comes back to its place, is named, and what was decided since stays as it is
     [Fact]
     public void What_FM_did_not_take_comes_back_though_more_was_decided_since()

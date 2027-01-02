@@ -52,3 +52,15 @@ def test_a_second_press_of_a_double_click_is_no_second_decision():
     button = (PLUGIN / "FmButton.cs").read_text(encoding="utf-8")
     then = button[button.index("private void Then()"):]
     assert "TooSoon(now)" in then[:then.index("_held = now")]
+
+
+def test_escape_is_heard_in_every_frame_and_every_menu_can_be_put_away():
+    """Unity says a key in one frame only, and the beat isn't every frame (run of 0.58.2). A menu is a tile of its own that says what closes it"""
+    probe = (PLUGIN / "Probe.cs").read_text(encoding="utf-8")
+    between = probe[probe.index("public static void Between()"):]
+    between = between[:between.index("\n    }\n")]
+    assert between.count("EscapeKey.Hears();") == 1 and probe.count("EscapeKey.Hears();") == 2
+    for f in PLUGIN.glob("*.cs"):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if re.search(r'new Bx \{ Key = "menu"|new\(\) \{ Key = "menu"', line):
+                assert re.search(r'Key = "menu", W = [\w.]+, H = [\w.]+, Do = "', line), f"{f.name}: {line.strip()[:120]}"
