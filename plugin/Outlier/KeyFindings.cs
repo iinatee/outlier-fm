@@ -405,7 +405,7 @@ internal static class KeyFindings
         _grid = _root = _content = _switch = _host = _head = _sv = _next2 = null;
         _headOf = null; _headIn = IntPtr.Zero;
         _rulerName = _rulerStat = null;
-        _pin = _pinNext = null; AreaGone();
+        _pin = _pinNext = null; StatGraph.End(); AreaGone();
         _steps = null;
         _sig = null;
     }
@@ -1454,7 +1454,7 @@ internal static class KeyFindings
                         mark.style.backgroundColor = Family(p.Template);
                         Radius(mark, 1.5f);
                         c0.Add(mark);
-                        Clip(Lbl(c0, string.IsNullOrEmpty(p.Pos) ? p.Template?.Short ?? "-" : p.Pos, 12.5f, Soft, true));
+                        Clip(Lbl(c0, string.IsNullOrEmpty(p.Pos) ? p.Template?.Short ?? "-" : p.Pos, 12.5f, p.Mask != p.Own ? Hex(Olr.Accent) : Soft, true));      // another than FM's (PlayAs)
                         break;
                     }
                     case "player":

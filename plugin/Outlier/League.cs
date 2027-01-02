@@ -245,7 +245,7 @@ internal static class League
     // league's colours took 30 s on 21 Dec, 24 of them waiting: 19 before the read began and 5 after its last answer.
     private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
-    public static readonly string[] Fields = Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
+    public static readonly string[] Fields = Measures.Select(m => m.Field).Concat(new[] { PlayAs.Path_, MinutesField }).ToArray();
 
     // 0.13: figures that FM gave no number of for anybody in our league: not asked for again by the screens, so that none of
     // them waits for an answer that doesn't come. The next read of the league asks for them all the same.
