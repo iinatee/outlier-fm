@@ -56,6 +56,7 @@ internal sealed class FindView
     public string Sort = "";                                       // the column the list goes by; "": best first
     public List<string> Order = new(); public string OrderOf = "";       // the list as it stands: it isn't put in order again under the mouse
     public List<string> Seen = new();                              // those of it on the page just now, from the top
+    public string Auto = "", AutoOf = "";                          // who is beside the list only for being its first, and in which order: nobody has pressed anyone yet
     public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int MostLeagues = 20; public bool Busy;      // Busy: a league is being read
 
     // ---- kept between sessions ("want=1;from=15;cut=31"). The limits aren't: they belong to one search
@@ -75,7 +76,7 @@ internal sealed class FindView
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = ""; Leagues = new(); Fresh(); }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Settled.Clear(); Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = Auto = AutoOf = ""; Leagues = new(); Fresh(); }
     internal void Fresh() { Most = double.NaN; Age = 0; Show = 0; Cuts |= Cut.Price; }
 }
 
