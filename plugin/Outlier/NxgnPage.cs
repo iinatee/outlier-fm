@@ -75,10 +75,14 @@ internal static class NxgnPage
         _odd++; string s = _title.text ?? ""; Note($"a list of the best players is open under another title: {NxgnRule.Form(s)} ({s.Length} letters{(s.Contains("NXGN", StringComparison.OrdinalIgnoreCase) ? ", NXGN in it" : "")})");
     }
 
-    // The message on the screen (PortalPage)
+    // FM's page is out of sight for ours: MessageFrame, which puts back what it changed on the same one, leaves that alone
+    internal static bool Hides(VisualElement scroll) => _f != null && _hid && _scroll != null && scroll != null && _scroll.Pointer == scroll.Pointer;
+
+    // The message on the screen (PortalPage). By the page FM's scroll view stands in, not by the view itself: another page of ours (MessageFrame) can stand in its place, and it would be searched for
+    // anew in every frame
     private static bool Find(float now)
     {
-        if (PortalPage.Still(_page) && (_hid && _shown ? _host?.panel != null && ClubStage.Showing(_host) : ClubStage.Showing(_scroll))) { _lost = now; return true; }
+        if (PortalPage.Still(_page) && (_hid && _shown ? _host?.panel != null && ClubStage.Showing(_host) : ClubStage.Showing(_scroll.hierarchy.parent))) { _lost = now; return true; }
         if (_f != null) { Leave(); _raw = ""; }
         _page = null; _scroll = null; _title = null;
         if (now < _find) return false;

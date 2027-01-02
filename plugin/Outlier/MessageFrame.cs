@@ -62,9 +62,10 @@ internal static partial class MessageFrame
         }
     }
 
+    // By the page (_top), not by FM's scroll view in it: the NXGN page or one of ours can stand in its place, and it would be searched for anew in every frame
     private static bool Find(float now)
     {
-        if (PortalPage.Still(_page) && (_main is { Ready: true } ? _main.E.panel != null && ClubStage.Showing(_main.E) : ClubStage.Showing(_scroll))) { _lost = now; return true; }
+        if (PortalPage.Still(_page) && (_main is { Ready: true } ? _main.E.panel != null && ClubStage.Showing(_main.E) : ClubStage.Showing(_top))) { _lost = now; return true; }
         if (_o != null) Leave(); _raw = ""; _page = null; _scroll = _top = null; _title = null; if (now < _find) return false; _find = now - _lost < 1f ? now : now + 0.2f;
         if (Rail.Holder?.panel?.visualTree is not { } root || PortalPage.Find(root) is not { } page) return false;
         _page = page; _scroll = page.Scroll; _top = _scroll.hierarchy.parent; _title = page.Title; _lost = now; return true;
@@ -79,7 +80,8 @@ internal static partial class MessageFrame
     {
         End(); foreach (var h in new[] { _side, _main, _foot }) Drop(h); _side = _main = _foot = null;
         Back();
-        if (_scroll != null) try { if (_hid) _scroll.style.opacity = StyleKeyword.Null; _scroll.style.display = StyleKeyword.Null; if (_under) Above(false); if (_narrow) _scroll.style.marginRight = StyleKeyword.Null; _scroll.RemoveFromClassList("olr-msg-sided"); } catch { }
+        bool nxgn = NxgnPage.Hides(_scroll);        // it ticks first: what it has hidden of the same view stays so
+        if (_scroll != null) try { if (_hid) _scroll.style.opacity = StyleKeyword.Null; if (!nxgn) _scroll.style.display = StyleKeyword.Null; if (_under) Above(false); if (nxgn) _scroll.style.opacity = 0f; if (_narrow) _scroll.style.marginRight = StyleKeyword.Null; _scroll.RemoveFromClassList("olr-msg-sided"); } catch { }
         _hid = _narrow = false;
     }
     // FM's page in its place, out of sight under ours: what it has to read goes on coming only while it stands
