@@ -12,6 +12,8 @@ The owner, on 0.60.1: "Still nothing; no messages seem different.", then on a fi
 - FM's page stays out of sight until it is known which of them it will be: 0.7 s at the most, 1.6 s for a page of ours.
 - NOT PROVEN, least sure first: that FM lays its blocks out again when its page becomes narrower; that the graphs fill within a message; how soon FM's blocks are there; how FM words a job offer for other jobs (then FM's own page, in the frame).
 - [Views] `MessageFrame`. Log: "frame:". Tests: `MessageFrameTests`, `test_message_frame.py`. Preview: `tools/club-preview` "msg".
+- Nothing of FM's that can be pressed goes out of reach: a page of Outlier's stands only where all of it is on it too, and beside the column every box and button has to be in sight; otherwise FM's
+  own message, and a line in the log that says why. Each thing found in a match keeps its own graph to open, also where two are about the same one.
 
 ## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
 

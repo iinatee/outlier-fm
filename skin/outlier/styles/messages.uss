@@ -53,7 +53,7 @@
 /* the rows of advice: on the page itself, with a line under each */
 .olr-msg-rows .streamed-table__header-scrollView.streamed-table__header-scrollView { display: none; }
 .olr-msg-rows .streamed-table__row.streamed-table__row.streamed-table__row,
-.olr-msg-rows .streamed-table__row.virtualised-list__item--odd.streamed-table__row.virtualised-list__item--odd,
+.olr-msg-rows .streamed-table__row.virtualised-list__item--odd.streamed-table__row.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd,
 .olr-msg-rows .streamed-table__row.streamed-table__row.streamed-table__row:hover {
     background-color: rgba(0, 0, 0, 0);
     border-bottom-width: 1px;

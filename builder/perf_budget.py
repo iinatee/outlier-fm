@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 345_600,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 350_200,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -48,8 +48,9 @@ BUDGET = {
                                       # after 0.50: the mark of the open page as an element that moves, 0.8 KB: how it looks, and FM's lit row and tab without theirs
                                       # after 0.56.0: the in-game editor's lists say how their rows stand, 1.3 KB: FM's own class has them beside each other
                                       # after 0.57.0: the in-game editor with its panel and without, 0.8 KB and 5 selectors
+                                      # after 0.60.2: messages in one frame, 4.5 KB and 36 selectors, all but the head's under FM's message grid or in classes of ours
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_753,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_789,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -82,7 +83,7 @@ BUDGET = {
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
-    'hover_selectors': 71,            # selectors with :hover (13 Dec: 35; 0.11.0: 64; six for bookmark headings and boxed choices; one for the arrows beside a name)
+    'hover_selectors': 74,            # selectors with :hover (13 Dec: 35; 0.11.0: 64; six for bookmark headings and boxed choices; one for the arrows beside a name; three for a message's rows and buttons)
     'image_bytes_each': 256_000,      # any one image file in the skin
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image

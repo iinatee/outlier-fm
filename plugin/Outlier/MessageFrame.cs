@@ -97,7 +97,7 @@ internal static partial class MessageFrame
 
     private static Host Made(string name, Action<string> does)
     {
-        BlackBox.Made(Part); var h = new Host { E = new VisualElement { name = name } }; ClubStage.Dress(h.E); ThemeUi.Page(h.E); h.V = new ClubView(name + "-view", Part, does); h.E.Add(h.V.Root); return h;
+        BlackBox.Made("messageframe"); var h = new Host { E = new VisualElement { name = name } }; ClubStage.Dress(h.E); ThemeUi.Page(h.E); h.V = new ClubView(name + "-view", Part, does); h.E.Add(h.V.Root); return h;
     }
     private static bool Good(float v) => !float.IsNaN(v) && v > 1;
 
@@ -242,7 +242,7 @@ internal static partial class MessageFrame
     }
     private static List<SIButton> Buttons(VisualElement e)
     {
-        var o = new List<SIButton>(); void In(VisualElement x, int deep) { if (x == null || deep > 24 || x.resolvedStyle.display == DisplayStyle.None) return; if (x.TryCast<SIButton>() is { } b) { o.Add(b); return; } for (int i = 0; i < x.hierarchy.childCount; i++) In(x.hierarchy[i], deep + 1); } In(e, 0); return o;
+        var o = new List<SIButton>(); void In(VisualElement x, int deep) { if (x == null || deep > 24 || x.resolvedStyle.display == DisplayStyle.None || x.resolvedStyle.visibility == Visibility.Hidden) return; if (x.TryCast<SIButton>() is { } b) { o.Add(b); return; } for (int i = 0; i < x.hierarchy.childCount; i++) In(x.hierarchy[i], deep + 1); } In(e, 0); return o;
     }
     private static string Says(VisualElement e)
     {
