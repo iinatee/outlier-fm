@@ -62,9 +62,11 @@ internal sealed class FindView
     public string Last = "";                                       // the place looked at last: another one begins with no limits of its own
     public string Open = "";                                       // what hangs open: place, role, out, when, fee, age, more, leagues
     public string Sort = ""; public bool Turn;                     // the column the list goes by, and turned round; "": best first
-    public readonly Ticked Marks = new();                           // what is ticked in it, and what was decided there last
+    public readonly Ticked Marks = new();                           // who is selected in it, and what was decided there last
     public List<string> Order = new(); public string OrderOf = "";       // the list as it stands: it isn't put in order again under the mouse
     public string Auto = "", AutoOf = "";                          // who is beside the list only for being its first, and in which order: nobody has pressed anyone yet
+    public List<Listing> Lists;                                    // your shortlists in FM; null until it has said which there are
+    public readonly Dictionary<string, (string To, bool Had)> Put = new();      // who was put on a shortlist that was chosen, and on which: that is the one to take them off again. Had: they were on one before
     public List<LeaguePick.Entry> Leagues = new(); public HashSet<string> Picked = new(StringComparer.OrdinalIgnoreCase); public int MostLeagues = 20; public bool Busy;      // Busy: a league is being read
 
     // ---- kept between sessions ("want=1;from=15;cut=31"). The limits aren't: they belong to one search
@@ -85,7 +87,7 @@ internal sealed class FindView
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Again.Clear(); Done.Clear(); Rep.NewSave(); Marks.Clear(); Turn = false; Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = Auto = AutoOf = ""; Leagues = new(); Fresh(); }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Again.Clear(); Done.Clear(); Lists = null; Put.Clear(); Rep.NewSave(); Marks.Clear(); Turn = false; Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = Auto = AutoOf = ""; Leagues = new(); Fresh(); }
     internal void Fresh() { Most = double.NaN; Age = 0; Show = 0; Cuts |= Cut.Price; }
 }
 

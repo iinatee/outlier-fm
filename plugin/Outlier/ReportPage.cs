@@ -40,7 +40,8 @@ internal static partial class FindPlan
         {
             float qw = Roomy(w) ? 372 : 292; Queue(page, f, v, left, Left, y, qw, body); One(page, f, v, sel, left, Left + qw + Gap, y, w - Left * 2 - qw - Gap, body);
         }
-        if (r.Open != "" && at.TryGetValue(r.Open, out var o))
+        if (r.Open.StartsWith("to:", StringComparison.Ordinal)) Onto(page, f, v, r.Marks, r.Open, w, h);
+        else if (r.Open != "" && at.TryGetValue(r.Open, out var o))
         {
             var rows = new List<(string, string, string, bool)>();
             switch (r.Open)
@@ -98,8 +99,8 @@ internal static partial class FindPlan
     private static void Listed(Bx page, Recruiting f, RecruitView v, List<ReportRule.Item> all, List<ReportRule.Item> left, float w, float y, float h, bool reading)
     {
         var r = v.Find.Rep; float lw = w - Left * 2; var t = Panel(page, "list", Left, y, lw, h, null);
-        var g = new Grid { Of = OfReports, Rows = left.Select(i => new Line(i.S, i.C)).ToList(), Marks = r.Marks, Name = "scout reports", Press = "row:", Sort = r.Sort, Turn = r.Turn, Nobody = (ny, nh) => { if (left.Count == 0) Say(t, Nobody(f, v, all, reading), ny, nh); } };
-        Table(page, t, f, v, g, w, Left, y, 0, h - 2 - FootH); Ground(t, FootH); Foot(page, f, v, r.Marks, Left, y, lw, h, ("Shortlist", Many.Short), ("Keep Watching", Many.Watch), ("Not Interested", Many.No));
+        var g = new Grid { Of = OfReports, Rows = left.Select(i => new Line(i.S, i.C)).ToList(), Marks = r.Marks, Name = "scout reports", Sort = r.Sort, Turn = r.Turn, Nobody = (ny, nh) => { if (left.Count == 0) Say(t, Nobody(f, v, all, reading), ny, nh); } };
+        Table(page, t, f, v, g, w, Left, y, 0, h - 2 - FootH); Ground(t, FootH); Foot(page, f, v, r.Marks, Left, y, lw, h, ("Shortlist", Many.Short), ("Keep Watching", Many.Watch), ("Not Interested", Many.No), ("Open Report", Many.Open));
     }
 
     // ---- who is still to be decided on ------------------------------------------------------------------------------------------------------
@@ -128,7 +129,7 @@ internal static partial class FindPlan
         // one before the last that FM didn't take: who, under it
         if (m.Missed.Count > 0) { float ny = h - 30; if (m.Last != null) t.Add(new Bx { X = 14, Y = ny, W = w - 30, H = 1, Fill = Olr.Rule }); string no = ReportRule.Missed(f, m); float nz = 13.5f; while (nz > 12 && Wide(no, nz) > w - 30) nz -= 0.5f; T(t, 14, ny + 15 - nz * 0.7f, w - 30, no, nz, Olr.Amber); }
         if (m.Last is not { } r) return; bool none = r.Ids.Count == 0; float bw = none ? 0 : 68, nw = w - 2 - 28 - bw - (none ? 0 : 10);
-        float z = 15; while (z > 13 && Wide(r.Name, z, true) * 0.96f > nw) z -= 0.5f; T(t, 14, 10, nw, r.Name, z, White, true); string how = ReportRule.Fared(r); float hz = 13.5f; if (Wide(how, 13) > nw && r.Here.Count > 0) how = r.Here.Count < r.Ids.Count ? "Some only in Outlier" : "Only in Outlier"; while (hz > 12 && Wide(how, hz) > nw) hz -= 0.5f; T(t, 14, 32, nw, how, hz, r.Failed ? Olr.Amber : Soft); if (!none) Button(t, w - 2 - 14 - bw, 13, bw, "Undo", "undo:", h: 36, size: 14);
+        float z = 15; while (z > 13 && Wide(r.Name, z, true) * 0.96f > nw) z -= 0.5f; T(t, 14, 10, nw, r.Name, z, White, true); string how = ReportRule.Fared(r); float hz = 13.5f; if (Wide(how, 13) > nw && r.Here.Count > 0) how = r.Here.Count < r.Ids.Count ? "Some only in Outlier" : "Only in Outlier"; while (hz > 12 && Wide(how, hz) > nw) hz -= 0.5f; string fits = TrainingPlan.Fitted(how, nw, hz); var said = T(t, 14, 32, nw, fits, hz, r.Failed ? Olr.Amber : Soft); if (fits != how) { said.TipTitle = r.Name; said.Tip = new() { ("", how) }; } if (!none) Button(t, w - 2 - 14 - bw, 13, bw, "Undo", "undo:", h: 36, size: 14);
     }
 
     // ---- one report -----------------------------------------------------------------------------------------------------------------------------
@@ -153,10 +154,10 @@ internal static partial class FindPlan
         }
         Middle(t, s, c, p, x2 + px, top + 9, x3 - x2 - 2 * px, end - 8, wide);
         {
-            float at = top + 9, cw = c3 - 2 * px + 4; const float gap = 10; var d = p.More; float rh = (float)Math.Clamp(Math.Floor((end - 4 - at - 3 * 26 - 2 * gap) / 13), 23, 30), z = wide ? 15 : 14; string none = d.In ? "Not known" : "Reading\u2026"; void Row(string what, string value, uint ink = White) { Fact(t, x3 + px, at, cw, rh, what, value == "" ? none : value, value == "" ? Mute : ink, z); at += rh; }
-            string Figure(double n) => double.IsNaN(n) ? "-" : n.ToString("0", Inv); string sofar = rep == null ? "" : "-";
+            float at = top + 9, cw = c3 - 2 * px + 4; const float gap = 10; var d = p.More; float rh = (float)Math.Clamp(Math.Floor((end - 4 - at - 3 * 26 - 2 * gap) / 14), 22, 30), z = wide ? 15 : 14; string none = d.In ? "Not known" : "Reading\u2026"; void Row(string what, string value, uint ink = White) { Fact(t, x3 + px, at, cw, rh, what, value == "" ? none : value, value == "" ? Mute : ink, z); at += rh; }
+            string Figure(double n) => double.IsNaN(n) ? "-" : n.ToString("0", Inv);
             Head2(t, x3 + px, at, "The Deal"); at += 26; Row("Value", Worth(p), Dear(p, f) ? Olr.BadText : White); Row("Wage", Pay(p, f, true)); Row("Contract to", p.Free ? "No club" : p.End.Year > 0 ? RecruitRule.MonthYear(p.End) : ""); Row("Would join", FindRule.Joining(d.Joins), JoinInk(d.Joins) is var j && j == Txt ? White : j); Row("Work permit", d.Permit == "" ? "" : d.Allowed < 0 ? "Unlikely" : d.Permit, d.Allowed < 0 ? Olr.BadText : White); at += gap;
-            Head2(t, x3 + px, at, "This Season"); at += 26; Row("Appearances", rep == null ? "" : rep.Apps == "" ? "-" : rep.Apps); Row("Goals, assists", rep == null ? "" : $"{Figure(rep.Goals)}, {Figure(rep.Assists)}"); Row("Average rating", rep == null ? "" : rep.Av > 0 ? rep.Av.ToString("0.00", Inv) : "-"); Row("Data score", p.HasData ? p.Score.ToString(Inv) : RecruitRule.ScoreCell(p).Text, p.HasData ? Scale.Band(p.Score) : Mute); at += gap;
+            Head2(t, x3 + px, at, "This Season"); at += 26; Row("Appearances", rep == null ? "" : rep.Apps == "" ? "-" : rep.Apps); Row("Goals", rep == null ? "" : Figure(rep.Goals)); Row("Assists", rep == null ? "" : Figure(rep.Assists)); Row("Average rating", rep == null ? "" : rep.Av > 0 ? rep.Av.ToString("0.00", Inv) : "-"); Row("Data score", p.HasData ? p.Score.ToString(Inv) : RecruitRule.ScoreCell(p).Text, p.HasData ? Scale.Band(p.Score) : Mute); at += gap;
             Head2(t, x3 + px, at, "The Report"); at += 26; Row("Scout", rep == null ? "" : rep.Scout == "" ? "-" : rep.Scout); Row("Found by", FoundIn(p)); Row("Last report", RecruitRule.Ago(p.Days)); Row("Known", double.IsNaN(c.Known) ? "" : $"{c.Known:0}%");
         }
 
@@ -167,8 +168,8 @@ internal static partial class FindPlan
         float later = W_(wide ? "Decide Later" : "Later", wide ? 22 : 12), before = W_("Previous", wide ? 22 : 12); string of = $" of {left.Count}", now = (n + 1).ToString(Inv); float ow = wide ? Wide(now, 15, true) + Wide(of, 15) + 12 : 0, sw = later + 10 + before + 10 + ow + 20; var go = page.Add(new Bx { Key = "through", X = x + 1 + iw - sw, Y = y + 1 + end + 1, W = sw - 1, H = foot - 2 }); float gz = 0;
         if (wide) { float a = Wide(now, 15, true) + 3; T(go, 0, foot / 2 - 11, a, now, 15, White, true); T(go, a + 2, foot / 2 - 11, ow - a - 2, of.Trim(), 15, Soft); gz = ow + 10; }
         void Step(string q, float bw, string act, bool can) { if (can) Button(go, gz, by - 1, bw, q, act, h: bh, size: bz); else Off(go, gz, by - 1, bw, bh, q, bz); gz += bw + 10; } Step("Previous", before, "step:-1", n > 0); Step(wide ? "Decide Later" : "Later", later, "step:1", n < left.Count - 1);
-        var b = page.Add(new Bx { Key = "deeds", X = x + 1, Y = y + 1 + end + 1, W = iw - sw, H = foot - 2 }); void Put(string q, Action<float, float> put, float k) { float bw = W_(q, k); put(bx, bw); bx += bw + 10; } var me = new[] { p.Id };
-        Put("Shortlist", (a, bw) => Ruled(b, a, by - 1, bw, bh, "Shortlist", Fate.Short, v, ReportRule.ToDo(f, Fate.Short, me), p.Id, true, bz), pad); Put("Keep Watching", (a, bw) => Ruled(b, a, by - 1, bw, bh, "Keep Watching", Fate.Watch, v, ReportRule.ToDo(f, Fate.Watch, me), p.Id, false, bz), pad); Put("Not Interested", (a, bw) => Button(b, a, by - 1, bw, "Not Interested", "rule:n:" + p.Id, h: bh, size: bz), pad);
+        var b = page.Add(new Bx { Key = "deeds", X = x + 1, Y = y + 1 + end + 1, W = iw - sw, H = foot - 2 }); void Put(string q, Action<float, float> put, float k, float more = 0) { float bw = W_(q, k) + more; put(bx, bw); bx += bw + 10; } var me = new[] { p.Id };
+        Put("Shortlist", (a, bw) => Short(b, a, by - 1, bw, bh, v, v.Find.Rep.Open, p.Id, true, bz), wide ? 26 : 14, ArrowW); Put("Keep Watching", (a, bw) => Ruled(b, a, by - 1, bw, bh, "Keep Watching", v, ReportRule.ToDo(f, Fate.Watch, me), p.Id, false, bz), pad); Put("Not Interested", (a, bw) => Button(b, a, by - 1, bw, "Not Interested", "rule:n:" + p.Id, h: bh, size: bz), pad);
         if (p.Tag == null) return; b.Add(new Bx { X = bx + (wide ? 8 : 2), Y = foot / 2 - 18, W = 1, H = 34, Fill = Olr.Edge }); bx += wide ? 27 : 15; Put("Make Offer", (a, bw) => RecruitDraw.Fm(b, a, by - 1, bw, Do.Offer, p.Tag, "Make Offer", false, bh, size: bz), wide ? 30 : 14);
     }
 

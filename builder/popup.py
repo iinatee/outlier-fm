@@ -320,6 +320,30 @@ one, which the pop-up holds, always opens the page, and that has no way out over
     t.save(); return "the wide tile's press"
 
 
+SEASON_UP, SEASON_ROW = 8.0, 18.4      # the headings that much nearer the title; a row (20 before), at 21:9 and FM's usual size 28 dots. Of the 114 units: 20 headings, 74 four rows
+# and no sliver of a fifth, 20 the total
+
+
+@patch(GAMEWORLD, 'Player pop-up: Season Stats has room for four competitions')
+def season(ctx):
+    """FM's tile had 106 units for headings (24), rows and total (22), which is three rows of 20: a fourth competition stood behind the total, and the
+rows didn't add up to it (owner's picture, 2 Jan 2027: 19 starts in three rows, 22 in the total). The tables are in a template of their
+own that the profile's larger tiles hold too, so the small tile gets its own copy of it, a little closer set; the larger ones stay."""
+    from pitch import Inline
+    t, src = _open(ctx, 'PlayerSeasonStatsTile_4x2'), _open(ctx, 'PlayerSeasonStatsTileTables')
+    top = _only((r for r in src.refs if _kind(src, r) == 'BindingExpect'), 'tables'); held = _instances(t, 'PlayerSeasonStatsTileTables')
+    if len(held) != 2: raise Unexpected(f'the tables are held {len(held)} times')
+    if any(src.refs[r]['data'].get('m_RuleIndex', -1) >= 0 for r in _under(src, top)): raise Unexpected('values written into the tables')      # a copy leaves those out
+    ink = Inline(ctx, t)
+    for n, inst in enumerate(held):
+        parent = _parent(t, inst); at = t.children(parent).index(inst); new = _copy(t, src, top, parent, 1760002101 + 10 * n, at=at)
+        _cut(t, inst); ink.put(new, margin_top=-SEASON_UP)
+        tables = [r for r in _under(t, new) if _kind(t, r) == 'StreamedTable']
+        if sorted(_data(t, r)['name'] for r in tables) != ['Goalkeeper', 'Outfield'] or any(_data(t, r)['FixedElementSize'] != 20.0 for r in tables): raise Unexpected('other tables')
+        for r in tables: _set(t, r, FixedElementSize=SEASON_ROW); t.add_class(r, 'table-header-height-20px')      # FM's own class
+    ink.save(); t.save(); return f'rows of {SEASON_ROW}, headings {SEASON_UP:.0f} up'
+
+
 @patch(GAMEWORLD, 'Player pop-up: Happiness in the small tiles\' pattern')
 def happiness(ctx):
     """The mood beside its face, then the numbers of positives and negatives, white at the right. (This one is a block, whose

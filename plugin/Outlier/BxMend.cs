@@ -81,7 +81,7 @@ internal static class BxMend
         if (b.Do != null) s.Append('d').Append(b.Do); if (b.Alt != null) s.Append('R').Append(b.Alt);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
         if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Own).Append(a.Key).Append(a.Along).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
-        if (b.Pick != null) s.Append('P').Append(b.Pick);
+        if (b.Pick != null) s.Append(b.PickLine ? 'p' : 'P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
         if (b.Of != null) s.Append('y').Append(b.Of);
         if (b.Pie is { } pie) { s.Append('Y'); for (int i = 0; i < pie.N; i++) { s.Append(pie.Keys[i]).Append(pie.Reach[i]); if (pie.Says?.Invoke(i) is { } says) foreach (var (q, v) in says.Rows) s.Append(q).Append('=').Append(v).Append(';'); } }

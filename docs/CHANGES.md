@@ -8,6 +8,18 @@ The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the 
 
 - **FM's match engine notes every shot** with its spot, minute, side and end, whether it is in a highlight or not. The shot map FM hands to its screens has 13 areas only.
 - **`ShotSpots.cs` reads those notes** every two seconds in a match and writes them to the log ("shotspots:", no names) beside FM's own counts by area, so that one match shows whether they can be trusted. It only reads. It is off on any other version of FM's file, after a fault, and with `[Views] ShotSpots = false`.
+## 2 Jan 2027: Player pop-up: DATA is never above the card, and Season Stats adds up (NOT YET SEEN IN GAME)
+
+Owner on 0.59.1, with a picture from a match: "Data should never be above". No new hook target, no style rule.
+
+- **Cause.** FM has one frame for everything that comes up at the mouse, and moves a tooltip's content into it. It takes the last one out again only if the frame is still up when the next one is shown. A frame that went down by itself keeps its content, and it goes down by itself whenever what was pointed at leaves the screen, as the rows of a match do with every change. The next card then came as a second box under the first, and DATA went into the first, which had emptied by then. Every screen could do this; a match does it all the time.
+- **One card in the frame.** What an earlier tooltip left in there goes before the next one is shown, and DATA only looks for the card of the tooltip that is shown. This also brings back hovers that brought nothing: a card left in the frame can't be shown itself.
+- **DATA under the card, all of it on the screen.** FM moves a pop-up up and to the side until it fits. Where the screen has less room than the card and DATA take together (a larger Interface Scaling), the whole of it is drawn that much smaller, in the same order, where FM would have cut DATA off at the foot. At FM's usual size nothing changes, in 21:9 or 16:9.
+- **The same card shown twice on one hover** (FM's own listener after Outlier's) stays as it is and doesn't fade in a second time.
+- **Season Stats, the total's appearances** have room for "66 (20)". "22 (10)" was cut to "22 (1...". The column of the other small Season Stats tables is 6 wider with it, outfield and goalkeeper.
+- **Season Stats, four competitions.** The tile had room for three rows; a fourth stood behind the total, so the rows didn't add up to it. The headings are 8 nearer the title, the rows 18.4 high (20 before) and the headings' line 20 (24 before). Only in the pop-up's tile, the profile's larger ones are as they were. Left over: with five competitions the fifth is still hidden.
+- Log: "tipframe: n in FM's pop-up frame before the next one, n now" (what was left in there), "tipframe: DATA under the card: card a to b, DATA c to d; all of it ... on ..." (the first four cards, and every one where that isn't so: "DATA NOT UNDER THE CARD", "NOT ALL ON THE SCREEN"), "tipframe: a player card of ... drawn at k" (only where the screen has less room).
+- Files: `TipFrameRule.cs`, `TipFrame.cs`, `Hover.cs`; `builder/popup.py` (season), `builder/rework.py` (the appearances' column). Tests: `TipFrameRuleTests`. The code before it: 27cf62c7.
 
 ## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
 
@@ -19,19 +31,20 @@ The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Manager
 - **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
 - The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
 
-## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.59.1: rows selected as in FM, goals and assists by themselves, and any shortlist (NOT YET SEEN IN GAME)
 
-From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
+The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows. G/A should be listed clearer - I don't like the comma at all." And: "You should be able to add the selected player(s) to any given shortlist, not just FM's own." Scout Reports as a list, and the lists of Find Players. Plugin only.
 
-- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
-- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
-- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
-- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
-- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
-- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
+- **A click selects the row**, and only that one. Shift and a click select everybody from the last click to this one, Ctrl and a click add one or take one away, both together add a stretch. The row is lit over its whole width. The box at the left still adds one or takes one away, and the one in the headings selects everybody or nobody. It shows a dash while some are selected.
+- **The buttons under the list go for everybody lit.** A double click on a row of Scout Reports, or Open Report with one selected, opens the report. In Find Players the player clicked last is beside the list, with a line at the left edge of the row.
+- **What was decided last stands under how many are selected**, with Undo at a place of its own. It was hidden as soon as somebody was selected.
+- **Goals and Assists are two lines** in a report, without the comma.
+- **Any shortlist.** The arrow on Shortlist opens a small menu with every shortlist you have in FM, how many are on each and which one is open, and "Manage Shortlists in FM". Shortlist itself still means the one that is open. It is there for several players and for one, on all three pages.
+  - Where FM names the chosen list for that player, it is sent for that list. Where FM only offers the open one, the chosen list is opened in FM first, the players are added, and the list that was open before is opened again. Nothing is sent for a list that isn't the chosen one. The pages read nothing of the shortlist while another one is open.
+  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list. Undo also counts in the second in which FM has the players already and the list from before is being opened again.
+- Code: `ReportRule.cs` (which rows), `OrderRule.cs` (which entry, by how many it grew), `FmShortlists.cs` (new: the lists in FM, and opening one), `FmOrder.cs`, `FindTable.cs`, `ReportPage.cs`. Log: `recruit: FM offers ... has N`, `is opened first`, `is open in FM after`, `is opened again`, `had N and has M more`. Tests: `ReportRuleTests`, `OrderRuleTests`, `FindPlanTests`, `test_find_presses.py`.
 
-
-## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (IN 0.59.1, SHORTLIST AND NOT INTERESTED SEEN REACHING FM, THE REST NOT YET)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
 
@@ -44,7 +57,21 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
-## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
+
+In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
+
+- **The cause.** An amount's box grows where its words need more than it has. How much it has was measured once, at the first amount, and before the box had been laid out: FM's own box is as wide as its words until then. So the answer was the width of that first amount. In 0.59.0 it was "£100M": every box came out too wide and nothing was cut. In 0.59.1 it was "£20,000 p/w" itself: it seemed to fit, and its end was cut by 10.
+- **Now the room follows from the template**, and a test holds the two together. Afterwards Outlier looks whether the words have what they need, and gives them the rest if not.
+- **Larger wages fit too, in both screen shapes.** The box takes what the row has left at its end, as far as needed: "£1,000,000 p/w" is whole with about 230 to spare at 21:9. With "Is Between" and two such amounts the small arrows in the boxes go first. Where the page is narrowest at 16:9 the name's column gives way, as "Wage" needs a quarter of it. Only if all of that isn't enough do the letters get smaller.
+- At 16:9 the boxes of conditions didn't grow at all before.
+- **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
+- Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
+- Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
+
+## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (SEEN IN 0.59.1)
+
+Seen in the owner's test of 0.59.1: "Wage" says "Is At Most" from the start and after the page was opened again, and Escape works. FM's number ("Operator") had no text in the log, so it stays unused.
 
 Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box changed to "Is At Least" as soon as its list was opened. Plugin only, no new hook, no style rule.
 
@@ -58,6 +85,27 @@ Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box cha
 - Left over, without that number: a search loaded with "Save or load" can have "Is At Least" for a "Wage" that is "Is At Most". And on a gamepad a comparison changed without opening its list can go unnoticed, as before.
 - Log: "editsearch: compare: "Wage" is "Is At Most", and FM has of it: Operator ...; FilterValue ...; MinValue ...", once for each condition and after each choice; ""Wage": its box says "Is At Least" with its list open: "Is At Most" stays"; ""Wage": FM says "Is At Least" now, and nobody has chosen that"; "editsearch: Escape: FM's list is shut". Off: `[Views] SteadyComparisons` (all but Escape).
 - Files: `ComparePicks`, `EditSearchCompare`, `EditSearchKeys`, `SearchRules`, `EditSearch`. Tests: `ComparePicksTests`. The code before it: 4d3b631f.
+
+## 2 Jan 2027: Match day after 0.59.1: small formations, hover icons in a highlight, the edge of the live match (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1. Plugin only, no new hook.
+
+- **Small formation** ("This small formation is just incorrect."): each line was shared out evenly over the width, and a wing-back stood in one line with the defensive midfielders, so a formation that isn't the same on both sides came out wrong. Everyone now stands where the large formation has him (`MatchWide.Places`, used by both). Lines only move apart along the pitch, in their order, where names would touch. Opposition Instructions' pitch had the same fault and is mended too (`MatchStageTools.Standing`). Tests: `SmallFormationTests`.
+- **Hover icons on the squad bar** ("Player hover icons break mid highlight until you click on the player"): with a highlight running, `Probe` served icons and tips only while a player's card was open, so a hover began and nothing made its card. They are served now while the squad's bar or a panel beside the play is there; what lies under the mouse is looked for only while the mouse is on one of them (`MatchNow.Bars`, `MouseOnBars`).
+- **"Uninterested" in green**: FM's number for body language doesn't run from bad to good, and 14 is "Uninterested". It is orange now, on the squad bar, on Tactics and on the player's card (`MatchGrid.Felt`).
+- **The live match's edge**: the ball and a goalkeeper on his line were cut off. The pitch is a little smaller than its place, with grass round the lines, and nothing of FM's between that place and the ball cuts anything off (`MatchGrid.Edge`, `MatchNow.Whole`). Log: "the live pitch: ball and men may stand over its edge".
+- **Kit numbers in the team talk** ("Kit numbers are misaligned"): a number's box was narrower than its shirt, so it stood left of the middle. The same width now. Each shirt hangs on a whole hanger in place of a hook bent to the left, and the dark dot beside each shirt is gone: the square for choosing a player, not in use, had an edge but no size. Tests: `A_kit_number_stands_in_the_middle_of_its_shirt`.
+
+## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
+
+From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
+
+- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
+- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
+- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
+- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
+- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
+- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
 
 ## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (SEEN IN GAME, 0.59.0, WITHOUT A SHORTLIST REACHING FM: SEE THE TOP)
 

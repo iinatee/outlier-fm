@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine
 import patches
 import playerpage as P
+import popup
 import rework
 
 
@@ -30,6 +31,15 @@ def test_the_names_keep_the_room_in_season_and_career_stats():
     for cols in (rework.SEASON_STATS_COLS, rework.SEASON_KEEPER_COLS): assert 806 - 24 - sum(cols.values()) >= 260         # "CONMEBOL World Cup Qualifiers"
     for kind in ('goals', 'clean-sheets'):
         assert 395 - 24 - sum(w for c, w in rework.CAREER_COLS.items() if c not in {'goals', 'clean-sheets'} - {kind}) >= 170     # crest, "Roda JC Kerkrade", cut at 146 in the game
+
+
+def test_the_pop_ups_season_stats_holds_four_competitions_and_every_column():
+    """the small tile, 312 by 148, as measured in the game (dump of 14 Dec): the contents start 34.1 down with 8 under them and 289 across"""
+    shown = ('total-apps', 'gls', 'asts', 'player-of-match', 'average-rating')
+    assert 65 + sum(rework.SEASON_STATS_COLS[c] for c in shown) <= 288.8      # FM gives the competition 65 at least, or leaves the last column out
+    row = round(popup.SEASON_ROW * 1.5234375) / 1.5234375                # FM puts a row on whole dots
+    left = 148.3 - 34.1 - 7.9 + popup.SEASON_UP - 20.3 - (row + 1.4)      # the headings, the total and its line
+    assert 4 * row <= left < 4 * row + 2                                 # four whole rows, and nothing to be seen of a fifth
 
 
 def test_the_attributes_panels_columns_fit_and_the_last_shows_at_21_9_only():

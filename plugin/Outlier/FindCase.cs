@@ -47,14 +47,14 @@ internal static partial class FindPlan
     private static void Deeds(Bx page, Recruiting f, RecruitView v, FindRule.Case c, float x, float y, float w, float h)
     {
         var p = c.P; var t = page.Add(new Bx { Key = "deeds", X = x, Y = y, W = w, H = h }); const float px = 18, gap = 8, big = 42, small = 36; float inner = w - 2 * px, third = (float)Math.Floor((inner - 2 * gap) / 3), y1 = 12, y2 = y1 + big + gap; bool no = v.Find.No(p.Id), with = v.Find.With.Contains(p.Id), full = v.Find.With.Count >= FindRule.MostWith;
-        void Listing(float bx) { if (p.Listed) Button(t, bx, y2, third, "Off Shortlist", "off:s:" + p.Id, h: small, size: 14); else Ruled(t, bx, y2, third, small, "Shortlist", Fate.Short, v, ReportRule.ToDo(f, Fate.Short, new[] { p.Id }), p.Id, false, 14); }
+        void Listed_(float bx) => Short(t, bx, y2, third, small, v, v.Find.Open, p.Id, false, 14, p.Listed);
         void Refuse(float bx) => Button(t, bx, y2, third, no ? "Look Again" : "Not Interested", no ? "no:" + p.Id : "rule:n:" + p.Id, h: small, size: 14);
         if (c.Level < 0)
         {
-            if (p.Scouted) Button(t, px, y1, inner, "Stop Scouting", "off:w:" + p.Id, h: big, size: 15); else Ruled(t, px, y1, inner, big, "Send a Scout", Fate.Watch, v, ReportRule.ToDo(f, Fate.Watch, new[] { p.Id }), p.Id, true, 15);
-            Listing(px); RecruitDraw.Fm(t, px + third + gap, y2, third, Do.Offer, p.Tag, "Make Offer", false, small, size: 14); Refuse(px + 2 * (third + gap)); return;
+            if (p.Scouted) Button(t, px, y1, inner, "Stop Scouting", "off:w:" + p.Id, h: big, size: 15); else Ruled(t, px, y1, inner, big, "Send a Scout", v, ReportRule.ToDo(f, Fate.Watch, new[] { p.Id }), p.Id, true, 15);
+            Listed_(px); RecruitDraw.Fm(t, px + third + gap, y2, third, Do.Offer, p.Tag, "Make Offer", false, small, size: 14); Refuse(px + 2 * (third + gap)); return;
         }
-        RecruitDraw.Fm(t, px, y1, inner, Do.Offer, p.Tag, "Make Offer", true, big, size: 15); Listing(px); Refuse(px + 2 * (third + gap));
+        RecruitDraw.Fm(t, px, y1, inner, Do.Offer, p.Tag, "Make Offer", true, big, size: 15); Listed_(px); Refuse(px + 2 * (third + gap));
         if (with || !full) Button(t, px + third + gap, y2, third, with ? "Stop Comparing" : "Compare", "with:" + p.Id, h: small, size: 14); else Button(t, px + third + gap, y2, third, "Compare Is Full", "tab:compare", h: small, size: 14);
     }
 

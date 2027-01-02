@@ -228,15 +228,29 @@ internal static class EditSearchRule
         (" After League Games", ", League Games"), ("Relegation Avoided", "Not Relegated"), ("Continental Clubs", "Continental"), ("Domestic Clubs", "Domestic"), ("Foreign Clubs", "Foreign"), ("Higher Division", "Higher Div."),
         ("League Games", "Games"), ("Not Relegated", "Stays Up"), ("best tactical role", "best role"),
     };
-    internal const float AmountArrow = 20f;                      // at the end of an amount's box, its room in editsearch.uss
+    // An amount's box and a name's column as the template has them (editsearch.py, columns), and what is left of the box for the words: less its outline,
+    // FM's two buttons, the room before and after the words and the arrow (editsearch.uss), and one for the edges, which come to whole pixels.
+    // At 16:9 there is no arrow. tests/test_editsearch.py holds them together
+    internal const float AmountWide = 176f, AmountWideSlim = 128f, AmountRoom = 89f, AmountRoomSlim = 75f, AmountArrow = 20f, NameWide = 224f, NameWideSlim = 151f;
 
-    // How much wider the box of an amount is for its words, and whether its arrow stays. A row has about 250 to spare, with two amounts ("Is Between")
-    // about 40. What still doesn't fit, FM cuts as before
-    internal static (float Extra, bool Arrow) Amount(float need, float room, bool two)
+    // How much wider the boxes of a row's amounts get so that both are said whole ("£20,000 p/w"). a, b: how wide their words are (b 0: there is one);
+    // free: what the row has left at its end, slack: what the name's column has beside the name. First what is free; then the arrows go, which only say
+    // that a press opens a list; then the name's column gives way; what still doesn't fit gets smaller letters. had: how much wider the boxes of this
+    // condition are already. They don't get narrower again while that fits, or the + would walk from under the mouse as it is pressed
+    internal static (float A, float B, bool Arrow, float Name, float Size) Amounts(float a, float b, bool slim, float free, float slack, float hadA = 0f, float hadB = 0f)
     {
-        float lack = (float)Math.Ceiling(need + 2f - room), most = two ? 18f : 80f;
-        if (lack <= 0f) return (0f, true);
-        return lack <= most ? (lack, true) : lack <= most + AmountArrow ? (Math.Max(0f, lack - AmountArrow), false) : (most, false);
+        float room = slim ? AmountRoomSlim : AmountRoom;
+        float Lack(float need) => need > 0f ? Math.Max(0f, (float)Math.Ceiling(need + 2f - room)) : 0f;
+        free = (float)Math.Floor(Math.Max(0f, free)); slack = (float)Math.Floor(Math.Max(0f, slack));
+        float x = Lack(a), y = Lack(b); bool arrow = true;
+        if (x + y > free && !slim) { arrow = false; room += AmountArrow; x = Lack(a); y = Lack(b); }
+        float keepA = Math.Max(x, hadA), keepB = b > 0f ? Math.Max(y, hadB) : 0f;
+        if (keepA + keepB <= free) return (keepA, keepB, arrow, 0f, 1f);
+        if (x + y <= free + slack) return (x, y, arrow, Math.Max(0f, x + y - free), 1f);
+        float size = 1f, have = free + slack;
+        for (int i = 1; i <= 12 && x + y > have; i++) { size = 1f - 0.025f * i; x = Lack(a * size); y = Lack(b * size); }
+        if (x + y > have) { float part = have / (x + y); x = (float)Math.Floor(x * part); y = (float)Math.Floor(y * part); }
+        return (x, y, arrow, Math.Max(0f, x + y - free), size);
     }
 
     internal const float NameSize = 14f, NameSlim = 12f;         // of a name in one line, as the template has it (editsearch.py)

@@ -99,6 +99,25 @@ def test_the_first_letter_stands_in_one_place_in_every_box():
         assert re.search(rf'\.olr-es-row [^{{}}]*{re.escape(field)}[^{{}}]*\{{[^}}]*padding: 0 4px 0 8px', USS), field
 
 
+def test_the_plugin_knows_how_much_room_an_amount_has():
+    """"£20,000 p/w" had its end cut in 0.59.1: the room for the words was measured before the box had been laid out. It follows from the
+    template and the sheet now (EditSearchRule): the box less its outline, FM's two buttons, the room round the words and the arrow"""
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearchRule.cs'), encoding='utf-8').read()
+    has = {k: float(v) for k, v in re.findall(r'\b((?:Amount|Name)(?:Wide|Room|Arrow)(?:Slim)?) = ([\d.]+)f', rule)}
+    def px(slim, part, key):
+        found = re.findall(rf'\.olr-es-{"slim" if slim else "row"} (?:\.si-combobox__{part}){{3,4}}(?:,[^{{}}]*)?\s*\{{[^}}]*?\b{key}: ([^;]+);', USS)
+        assert len(found) == 1, (part, key, found)
+        v = [float(x.replace('px', '')) for x in found[0].split()]
+        return v[0] if key == 'width' else (v[1] + v[3] if len(v) == 4 else 2 * v[0])
+    for shape, slim in (('21:9', False), ('16:9', True)):
+        (_, name, _, value, _), _ = E.columns(type('Ctx', (), dict(aspect=shape))); end = 'Slim' if slim else ''
+        assert (has['AmountWide' + end], has['NameWide' + end]) == (value, name)
+        room = value - 2 - 2 * px(slim, 'button', 'width') - px(slim, 'selection-field', 'padding') - px(slim, 'preview-element', 'padding')
+        assert has['AmountRoom' + end] == room - 1, shape
+    assert has['AmountArrow'] == px(False, 'preview-element', 'padding')
+    assert re.search(r'\.olr-es-slim (\.si-combobox__preview-element-chevron){3} \{\s*display: none', USS)
+
+
 def test_the_plugins_switch_is_listed():
     s = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Settings.cs'), encoding='utf-8').read()
     assert 'new("EditSearch"' in s and 'Settings.On("EditSearch")' in CS
