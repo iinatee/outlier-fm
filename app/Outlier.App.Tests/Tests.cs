@@ -90,6 +90,7 @@ static class Tests
             Put(G("backup/BepInEx/plugins/Outlier/Outlier.dll"), B("fm.outlier older")); Put(G("backup/BepInEx/config/outlier.cfg"), B("mine"));
             Put(G("backup/BepInEx/config/BepInEx.cfg"), B("theirs")); Put(G("backup/BepInEx/outlier-probe/tacticstars.txt"), B("stars"));
             Put(G("backup/BepInEx/outlier-probe/datahub-graphs.txt"), B("graphs")); Put(G("backup/BepInEx/outlier-probe/probe.log"), B("log")); Put(G("backup/BepInEx/config/outlier-seasons/ab12-1.olr"), B("seasons"));
+            Put(G("backup/BepInEx/config/outlier-messages/cd34.txt"), B("messages")); Put(G("backup/BepInEx/config/outlier-messages/cd34/7.png"), B("cards"));
         }
     }
 
@@ -143,6 +144,7 @@ static class Tests
         Is(File.Exists(Path.Combine(w.Skins, "outlier-backup", "bepinex-before", "doorstop_config.ini")), "kept"); Is(w.Look() == State.NotInstalled, "gone");
         w.Install(); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine" && File.ReadAllText(w.G("BepInEx/config/BepInEx.cfg")) == Loader.Quiet, "settings taken along");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/tacticstars.txt")) == "stars", "abilities taken along"); Is(File.ReadAllText(w.G("BepInEx/config/outlier-seasons/ab12-1.olr")) == "seasons", "the kept seasons taken along");
+        Is(File.ReadAllText(w.G("BepInEx/config/outlier-messages/cd34.txt")) == "messages" && File.ReadAllText(w.G("BepInEx/config/outlier-messages/cd34/7.png")) == "cards", "the kept messages taken along, with their pictures");
         Is(File.ReadAllText(w.G("BepInEx/outlier-probe/datahub-graphs.txt")) == "graphs", "the Data Hub's graphs taken along"); Is(!File.Exists(w.G("BepInEx/outlier-probe/probe.log")), "no old log");
         Is(File.Exists(w.G("backup/BepInEx/config/outlier.cfg")), "old folder stays");
     }

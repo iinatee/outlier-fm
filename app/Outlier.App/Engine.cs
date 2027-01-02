@@ -195,7 +195,8 @@ namespace Outlier.App
                 string before = Text(_st, "loader_before");                                 // what a plugin put in by hand kept for its user
                 if (before != null)
                     foreach (string f in new[] { "config", "outlier-probe", Path.Combine("config", "outlier-seasons") }.Select(d => Path.Combine(At(_game, before), d)).Where(Directory.Exists)
-                             .SelectMany(Directory.GetFiles).Where(f => Loader.Kept.Contains(Path.GetFileName(f)) || Path.GetFileName(f).StartsWith("outlier") || f.EndsWith(".olr")))      // .olr: each career's statistics
+                             .SelectMany(Directory.GetFiles).Where(f => Loader.Kept.Contains(Path.GetFileName(f)) || Path.GetFileName(f).StartsWith("outlier") || f.EndsWith(".olr"))      // .olr: each career's statistics
+                             .Concat(new[] { Path.Combine(At(_game, before), "config", "outlier-messages") }.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories))))      // the messages kept, with their pictures
                     {
                         string to = Path.Combine(root, f.Substring(At(_game, before).TrimEnd(Path.DirectorySeparatorChar).Length + 1));
                         if (!File.Exists(to)) todo.Write(to, File.ReadAllBytes(f));
