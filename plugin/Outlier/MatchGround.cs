@@ -17,7 +17,7 @@ namespace Outlier;
 //  * Until there is one, a ground of our own in the home club's colours stands there from the kick-off (MatchGroundPlan.cs): not every match begins with a highlight
 //    (owner 24 Dec 20:09). It is worked out off the game's thread and asks nothing of FM.
 //  * Where FM draws its camera into a picture of its own, that is copied and nothing is drawn at all.
-internal static class MatchGround
+internal static partial class MatchGround
 {
     private const string Part = "matchground"; private const int Most = 3; private const float Into = 1f;
     private static VisualElement _at; private static RenderTexture _pic; private static Camera _cam; private static bool _was, _off, _had, _tried; private static Texture2D _own; private static uint _ownOf; private static System.Threading.Tasks.Task<Dots> _making; private static float _since = -1, _born; private static int _empty; private static float _on = -1, _find = -1000; private static double _from = -1;
@@ -179,6 +179,7 @@ internal static class MatchGround
         var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.02f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
         if (!some) { Free(pic); _empty++; return; }
         if (_pic != null) Free(_pic); _pic = pic; _empty = 0; _had = true; Shows();
+        if (Trying) try { Mouths(root, "highlight"); } catch (Exception e) { _trialOff = true; Step($"highlight: {Hover.FirstLine(e.Message)}"); }
     }
     // How bright it is in the middle, from a few dots of it
     private static float Light(RenderTexture of)

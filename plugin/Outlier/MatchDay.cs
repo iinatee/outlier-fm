@@ -215,6 +215,7 @@ internal static partial class MatchDay
     public static void Tick(float now)
     {
         MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now); Away(now);
+        MatchGround.Trial(_p is { Shown: true, After: false, Room: false, Meet: null, Host: not null, FadeFrom: < 0, Which: News or Talk or Interview } o && _r is { Over: false } ? o.Panel.panel?.visualTree : null, _p == null ? "" : Name(_p), now);
         if (_p == null && _r == null) return;
         try
         {

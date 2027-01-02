@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: A test for the tunnel interview: the stadium from the mouth of the tunnel (OFF UNLESS SET, NOT YET SEEN IN GAME)
+
+The owner, on a drawing of the tunnel interview: "It should be the real stadium at the angle of 4", which is at eye level from the tunnel's mouth. Plugin only, no new hook.
+
+- `[Views] TunnelTrial = true` switches it on; without it nothing is other than before. It isn't meant to stay.
+- **Before the match**, behind Team News, Team Talk or the tunnel interview: FM's own switch turns its match camera on, FM draws eight frames by itself, three pictures are taken and the camera is switched off again. Once in a match, three seconds at most. FM may close over it: each step is in `outlier-probe/tunnel/steps.txt` before it is done.
+- **In the first highlight** the same three pictures, with the camera FM has on by itself, as the picture behind the match page has been taken since 0.24.
+- Files: `MatchGroundTrial`, `MatchGround`, `MatchGroundPlan.Mouth`, `MatchDay`. Test: `MatchGridTests`.
+
 ## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
 
 Found while the kept statistics were mended, not reported. Plugin only, no new hook.
