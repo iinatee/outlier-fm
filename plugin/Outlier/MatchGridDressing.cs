@@ -65,7 +65,7 @@ internal static partial class MatchGrid
             float x = left + i * (cw + gap); var c = page.Add(new Bx { Key = "m" + i, X = x, Y = top, W = cw, H = high, Fill = Olr.Tile, Round = 7 }); if (i >= eleven.Count) { c.Add(new Bx { W = cw, H = high, Edge = Rim, Round = 7 }); continue; }
             var m = eleven[i]; bool on = Heard(m), keeper = Spots.Line(Pos(m)).Row == 0, pick = f.Alone && !m.Off && m.Row >= 0, took = Told(m); uint back = keeper ? 0x3E8F5A : one, fore = keeper ? 0x0D1A12 : two; var inside = c.Add(new Bx { X = 1, Y = 1, W = cw - 2, H = cab, Clip = true }); float iw = cw - 2, sz = R(Math.Min(114, Math.Min(cab * 0.78f, iw * 0.66f))), fz = R(Math.Min(112, Math.Min(cab * 0.76f, iw * 0.66f)));
             inside.Add(new Bx { W = iw, H = cab, Sig = "cab" + back, Draw = p => Locker(p, iw, cab, sz, back) });
-            inside.Add(new Bx { X = -12, Y = 20, W = sz, H = sz, Shirt = new Kit { Back = back, Fore = fore } }); if (m.No > 0) { float nz = R(sz * 0.27f); T(inside, -12, 20 + sz * 0.5f - nz * 0.72f, sz * 0.86f, m.No.ToString(Inv), nz, fore, true, 0); }
+            inside.Add(new Bx { X = -12, Y = 20, W = sz, H = sz, Shirt = new Kit { Back = back, Fore = fore } }); if (m.No > 0) { float nz = R(sz * 0.27f); T(inside, -12, 20 + sz * 0.5f - nz * 0.72f, sz, m.No.ToString(Inv), nz, fore, true, 0); }
             inside.Add(new Bx { X = iw - fz, Y = cab - fz, W = fz, H = fz, Face = m.P, Cut = true }); if (m.Captain) { var cap = inside.Add(new Bx { X = iw - 26, Y = 22, W = 20, H = 20, Fill = Olr.Gold, Round = 3 }); T(cap, 0, 0.8f, 20, "C", 13, Olr.OnFill, true, 0); }
             string says = m.Shirt != "" ? m.Shirt : OfferFigures.Surname(m.P.Name); float y = cab + 13, mark = m.Rating > 0 ? 50 : 0;
             void Name(float at) { float wide = cw - at - 27, z = Sized(says, wide, 19); Icon(c, at, y + 11, m.P); HomePlan.Big(c, at + 20, y + 11 - z * 0.7f, wide, says, z); }
@@ -157,9 +157,10 @@ internal static partial class MatchGrid
         return page;
     }
     // One by one: the whole card takes the press, and a tick says who is chosen
+    // not in use it has no fill either: an edge has a width of its own, which left a dark dot
     private static void Chosen(Bx c, DayFacts f, DayMan m, bool pick, float x, float y, float w, float h)
     {
-        bool on = f.Alone && m.Picked; c.Add(new Bx { X = x, Y = y, W = f.Alone ? 18 : 0, H = f.Alone ? 18 : 0, Fill = on ? Olr.Action : Olr.Well, Edge = on ? Olr.Accent : Olr.EdgeStrong, EdgeA = f.Alone ? 1 : 0, Round = 4, Live = "k", Sig = on ? "on" : "", Draw = on ? p => p.Path(new[] { 4f, 8.2f, 7f, 11.2f, 12f, 5f }, White, 1, 1.8f) : _ => { } });
+        bool on = f.Alone && m.Picked; c.Add(new Bx { X = x, Y = y, W = f.Alone ? 18 : 0, H = f.Alone ? 18 : 0, Fill = on ? Olr.Action : Olr.Well, FillA = f.Alone ? 1 : 0, Edge = on ? Olr.Accent : Olr.EdgeStrong, EdgeA = f.Alone ? 1 : 0, Round = 4, Live = "k", Sig = on ? "on" : "", Draw = on ? p => p.Path(new[] { 4f, 8.2f, 7f, 11.2f, 12f, 5f }, White, 1, 1.8f) : _ => { } });
         c.Add(new Bx { W = pick ? w : 0, H = pick ? h : 0, Round = 7, Live = "p", Do = "pick:" + m.Row, Lit = true, Hot = White, HotA = 0.05f });
     }
     // as large as all of it has room for

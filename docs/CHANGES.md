@@ -10,6 +10,7 @@ The owner on 0.59.1. Plugin only, no new hook.
 - **Hover icons on the squad bar** ("Player hover icons break mid highlight until you click on the player"): with a highlight running, `Probe` served icons and tips only while a player's card was open, so a hover began and nothing made its card. They are served now while the squad's bar or a panel beside the play is there; what lies under the mouse is looked for only while the mouse is on one of them (`MatchNow.Bars`, `MouseOnBars`).
 - **"Uninterested" in green**: FM's number for body language doesn't run from bad to good, and 14 is "Uninterested". It is orange now, on the squad bar, on Tactics and on the player's card (`MatchGrid.Felt`).
 - **The live match's edge**: the ball and a goalkeeper on his line were cut off. The pitch is a little smaller than its place, with grass round the lines, and nothing of FM's between that place and the ball cuts anything off (`MatchGrid.Edge`, `MatchNow.Whole`). Log: "the live pitch: ball and men may stand over its edge".
+- **Kit numbers in the team talk** ("Kit numbers are misaligned"): a number's box was narrower than its shirt, so it stood left of the middle. The same width now. Each shirt hangs on a whole hanger in place of a hook bent to the left, and the dark dot beside each shirt is gone: the square for choosing a player, not in use, had an edge but no size. Tests: `A_kit_number_stands_in_the_middle_of_its_shirt`.
 
 ## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
 

@@ -202,6 +202,18 @@ public class MatchDayPlanTests
         f.Open = MatchGrid.FactsOpen; foreach (string k in new[] { "table", "people", "others", "shade", "shut" }) Assert.Contains(k, Keys()); f.Open = MatchGrid.SaidOpen; Assert.Contains("told", Keys()); page = MatchGrid.Speak(f, false, 2258, 883); Assert.Equal("menu:", page.Kids.Single(k => k.Key == "shade").Do);
         var words = string.Join(" ", All(page.Kids.Single(k => k.Key == "told")).Select(k => k.Text)); foreach (var (q, a) in f.Past) { Assert.Contains(q, words); Assert.Contains(a, words); }
     }
+    // the owner 2 Jan 2027 on 0.59.1: "Kit numbers are misaligned". And no square for choosing where nobody is chosen: its edge left a dark dot
+    [Theory, InlineData(2258, 883), InlineData(1690, 883)]
+    public void A_kit_number_stands_in_the_middle_of_its_shirt(float w, float h)
+    {
+        int seen = 0;
+        foreach (var (name, page) in MatchDays.Talks(w, h))
+        {
+            foreach (var b in All(page)) foreach (var shirt in (b.Kids ?? new()).Where(k => k.Shirt != null).ToList()) { var no = b.Kids[b.Kids.IndexOf(shirt) + 1]; if (!int.TryParse(no.Text, out _)) continue; seen++; Assert.True(Math.Abs(shirt.X + shirt.W / 2 - no.X - no.W / 2) < 0.6f && no.Align == 0, $"{name}: {no.Text}"); }
+            foreach (var b in All(page).Where(b => b.Live == "k" && b.W == 0)) Assert.Equal(0, b.FillA);
+        }
+        Assert.True(seen >= 22, $"{seen} shirts");
+    }
     private static Bx Facts(DayFacts f, float h = 883) { f.Open = "facts"; var p = MatchGrid.Speak(f, true, 2258, h); f.Open = ""; return p; }
 
     // "Won all 5" stood over four matches: the fifth had given its place to who is missing
