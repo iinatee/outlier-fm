@@ -53,3 +53,11 @@ def test_the_switch_stands_in_messages_not_in_home():
     page = read('ArchivePage.cs'); find = page[page.index('bool Find('):page.index('ListIn(VisualElement e')]
     assert 'a.name is not ("ElementBindingRoot" or "PortalMessagesTool")' in find and 'if (named == null) { others++;' in find and '_base = named;' in find
     assert find.index('_base = named;') < find.index('Gone(ref _switch)')
+
+
+def test_the_picture_waits_for_the_message_to_be_seen():
+    """MessageFrame and NxgnPage keep FM's page unseen while they make a message up, and may begin anew: a picture taken then would be empty."""
+    page = read('ArchivePage.cs'); shoot = page[page.index('private static void Shooting('):page.index('private static VisualElement Ours()')]
+    assert shoot.index('!Seen(s)') < shoot.index('if (!Cards(s))') < shoot.index('Grab(s)')
+    for name, of in (('olr-nxgn', 'NxgnPage.cs'), ('olr-frame-main', 'MessageFrame.cs')):
+        assert f'"{name}"' in page and f'"{name}"' in read(of), name

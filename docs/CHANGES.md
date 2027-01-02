@@ -45,6 +45,7 @@ The owner's picture of 0.60.2: the switch lay over a message in the middle of th
 - What FM no longer has is shown as it was kept. Under its text stands who it names: each opens, and a player has FM's card under the icon. If FM opens nothing for a name, the page says so.
 - FM's list kept the heights of its rows by their number, so an empty piece showed once a message had gone. It is now made anew with FM's own mark for that (`DirtyFlags.Rebuild`), and the message that stood uppermost does so again.
 - The picture of a message's cards is copied within the graphics card and read a strip a frame: read in one go it took 262 ms.
+- The picture waits until a message can be seen, and begins anew where its page is made up again. A page of Outlier's that goes on below is taken whole.
 - Back from a name pressed in the archive within two minutes, the archive stands as it was.
 
 ## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
