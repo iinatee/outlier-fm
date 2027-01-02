@@ -10,7 +10,7 @@ Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, 
 - **The page stays.** Edit Search is a window of FM's, and FM closes its windows on Escape, with everything that was set and not applied. So FM's keys are off while one of these is open, as they were already while somebody types in the search box beside Add Condition, and FM gets them back once the key is up again. With nothing of Outlier's open Escape is FM's, as before.
 - One place holds the keys off now, for the menus and the search box (`EditSearchKeys`), and gives them back in the next frame in which nothing is open, whatever closed it.
 - NOT PROVEN: that FM leaves its window alone then. The search box has worked that way since 0.17. In the stand-in for FM the window stayed each time, and the keys were back after every way of closing.
-- Files: `EditSearchKeys`, `EditSearchPanel`, `EditSearchGroups`, `EditSearch`, `Probe`. Test: `tests/test_editsearch.py`. The code before it: ad6248fb.
+- Files: `EditSearchKeys`, `EditSearchPanel`, `EditSearchGroups`, `EditSearch`, `Probe`. Test: `tests/test_editsearch.py`. The code before it: e4e56fcd.
 
 ## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
 
@@ -20,6 +20,16 @@ Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
 - **Ability against the league** keeps 18 a row: with many places open, fewer of them are seen at once and the others by scrolling. The strip over it counts the jobs there is no room for ("and 2 more").
 - **Staff pop-up.** The column Info is wider (182, was 152), so "Continental Pro Licence" fits; anything longer is written smaller.
 - Files: `CrewPlan`, `StaffCardPlan`. Tests: `CrewTests`.
+
+## 2 Jan 2027: After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu (NOT YET SEEN IN GAME)
+
+Both found in the run of 0.58.2. Plugin only, no new hook.
+
+- **Squad and Tactics weren't ready after the first Continue that followed a load.** Cause: a page was only made ready once its row had been pressed since the save was loaded, as what the row asks FM for it with, and FM's description of the page, were learnt from that. In the run nobody had opened either yet. Now neither waits for a press (`PageAhead.First`): what the rows ask with is the same in every log from 0.52.0 to 0.58.2 but for the team, and the description is loaded in a quiet moment, as FM does it. So both can also be there at once on the very first visit after a load. Should a row ask for something else after all, FM makes the page, as before.
+- Not where the club has no tactic yet: FM's Tactics page would begin on a new one that nobody asked for. Ten days on the game without a visit end it, as before. Only with `[Views] PagesAhead` on.
+- If this part fails, only this part is off for the session: pages are still made ready once their row was pressed.
+- **Escape puts the menu of a bookmark, a category or the + away**, and does nothing else. It is heard in every frame: on a fast screen Outlier works in every second or third one only, and Unity says a press in just one.
+- Log: "pagekeep: #TeamSquadReport can be made ready before its row was pressed (1381513472 team=24:480)", then "is ready beforehand" as before. Not good: "not made ready before the row was pressed: ..." and "no page is made ready before its row was pressed, in this session". Files: `PageAhead`, `PageAheadRule`, `MarkPages`, `Marks`, `Probe`. Tests: `PageAheadRuleTests`, `tools/marks-bench`. The code before it: 19264b86.
 
 ## 2 Jan 2027: Squad Planner: the tactic stays (NOT YET SEEN IN GAME)
 

@@ -46,6 +46,7 @@ internal static class MarkPages
         return _table.TryGetValue(uid, out var row) ? row : null;
     }
     internal static PageTable.Need[] Needs(uint uid) => Where(uid)?.Needs;
+    internal static string Guid(uint uid) => Where(uid)?.Guid;      // FM's name of its file
 
     // ---- what a page is about (PagePicture, after 0.40) ----------------------------------------------------------------------------
 
@@ -190,6 +191,9 @@ internal static class MarkPages
         _askedAt = now;
         foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); _own = null; if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
     }
+
+    // One of ours, as FM handed it over, and in the words of a kept page (Said). Null: FM hasn't said
+    internal static (TypedValue Value, string Words)? Ours_(string name) => Mine.TryGetValue(name, out var v) && Said(v) is { Length: > 0 } s ? (v, s) : null;
 
     private static int Kind(TypedValue v) => ClubAsk.RecordKind(v);
     private static int Index(TypedValue v) { try { return v?.Get()?.TryCast<DatabaseRecordReference>()?.Index ?? -1; } catch { return -1; } }
