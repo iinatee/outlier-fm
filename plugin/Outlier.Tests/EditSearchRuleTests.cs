@@ -381,4 +381,17 @@ public class EditSearchRuleTests
         Assert.Equal(1, Takes("abc def", 7f, Wide)); Assert.Equal(2, Takes("abc def", 6f, Wide)); Assert.Equal(3, Takes("abc def ghi", 3f, Wide));
         Assert.Equal(99, Takes("abc defghijk", 6f, Wide));
     }
+
+    // room 89 at 21:9: "£100M" stays as it is, "£20,000 p/w" had its end cut
+    [Theory]
+    [InlineData(52, false, 0, true)]
+    [InlineData(87, false, 0, true)]
+    [InlineData(105, false, 18, true)]
+    [InlineData(150, false, 63, true)]
+    [InlineData(180, false, 73, false)]
+    [InlineData(400, false, 80, false)]
+    [InlineData(105, true, 18, true)]
+    [InlineData(112, true, 5, false)]
+    [InlineData(150, true, 18, false)]
+    public void An_amounts_box_grows_only_as_its_words_need_it(float need, bool two, float extra, bool arrow) => Assert.Equal((extra, arrow), EditSearchRule.Amount(need, 89f, two));
 }

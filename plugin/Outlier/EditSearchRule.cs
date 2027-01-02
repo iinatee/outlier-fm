@@ -228,6 +228,17 @@ internal static class EditSearchRule
         (" After League Games", ", League Games"), ("Relegation Avoided", "Not Relegated"), ("Continental Clubs", "Continental"), ("Domestic Clubs", "Domestic"), ("Foreign Clubs", "Foreign"), ("Higher Division", "Higher Div."),
         ("League Games", "Games"), ("Not Relegated", "Stays Up"), ("best tactical role", "best role"),
     };
+    internal const float AmountArrow = 20f;                      // at the end of an amount's box, its room in editsearch.uss
+
+    // How much wider the box of an amount is for its words, and whether its arrow stays. A row has about 250 to spare, with two amounts ("Is Between")
+    // about 40. What still doesn't fit, FM cuts as before
+    internal static (float Extra, bool Arrow) Amount(float need, float room, bool two)
+    {
+        float lack = (float)Math.Ceiling(need + 2f - room), most = two ? 18f : 80f;
+        if (lack <= 0f) return (0f, true);
+        return lack <= most ? (lack, true) : lack <= most + AmountArrow ? (Math.Max(0f, lack - AmountArrow), false) : (most, false);
+    }
+
     internal const float NameSize = 14f, NameSlim = 12f;         // of a name in one line, as the template has it (editsearch.py)
 
     // room: the column's width; wide: how wide words are in letters of the template's size. Size 0: that one

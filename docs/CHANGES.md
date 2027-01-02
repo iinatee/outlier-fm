@@ -2,16 +2,6 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (NOT YET SEEN IN GAME)
-
-Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, no style rule.
-
-- **The numbers of a group** ("any 2") and **Add Condition** close on Escape, heard as the bookmarks' menus hear it, in every frame.
-- **The page stays.** Edit Search is a window of FM's, and FM closes its windows on Escape, with everything that was set and not applied. So FM's keys are off while one of these is open, as they were already while somebody types in the search box beside Add Condition, and FM gets them back once the key is up again. With nothing of Outlier's open Escape is FM's, as before.
-- One place holds the keys off now, for the menus and the search box (`EditSearchKeys`), and gives them back in the next frame in which nothing is open, whatever closed it.
-- NOT PROVEN: that FM leaves its window alone then. The search box has worked that way since 0.17. In the stand-in for FM the window stayed each time, and the keys were back after every way of closing.
-- Files: `EditSearchKeys`, `EditSearchPanel`, `EditSearchGroups`, `EditSearch`, `Probe`. Test: `tests/test_editsearch.py`. The code before it: e4e56fcd.
-
 ## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "Better, still clunky to use. The scout report where you got to look through each report and make a decision, or decide as a list was better and easier to use. This isn't great and should be it's own screen. Can you make these lists such as found in the player database; more columns need to be able to be displayed, and also custom ones as in other outlier screens." Drawn first and approved as drawn. Plugin, and the page list in the game's gameworld bundle (one tab moved). 21:9 and 16:9.
@@ -79,6 +69,29 @@ Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its 
 - Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
 - Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
 
+## 2 Jan 2027: Edit Search: a new condition says what it is, and an amount is whole (NOT YET SEEN IN GAME)
+
+Both found in the run of 0.58.4. Plugin only, no new hook.
+
+- **"Wage" said "Is At Most"** when it was added after "Transfer Value", until Edit Search was opened again; then it said "Is At Least". The word was that of the condition that had been in its row before. The entry below was meant to put that right, but left out every box whose list FM hasn't filled, and FM most likely fills one only as it is opened. Now such a box gets FM's word for its condition too.
+- **Choosing the line that FM's box has already** ("Is At Least" on Pace, which had said "Is Between"): FM does take it, so Outlier no longer sends it a second time. The box said the old word for a second then; now it follows at once.
+- A list that is opened and put away again changes no word.
+- **"£20,000 ..." on Wage is "£20,000 p/w".** At 21:9 the box of an amount grows as far as its words need it, up to 80, with "Is Between" up to 18 for each of the two, and beyond that it gives up its arrow. At 16:9 a row has no room left: as before.
+- Log: "editsearch: compare: "Wage": FM says "Is At Least", its box "Is At Most", its list isn't filled yet: put right", "editsearch: amount: ...". Not good: "FM's own words stay", "the boxes keep their width". Off: `[Views] SteadyComparisons` (the words only).
+- Files: `EditSearchCompare`, `EditSearchAmount`, `EditSearchRule`, `EditSearch`. Tests: `EditSearchRuleTests`. The code before it: 8f0710ff.
+
+## 2 Jan 2027: Edit Search: "Is Between" stays (SEEN IN GAME, 0.58.4)
+
+Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.
+
+- Cause, as far as the log and the pictures show: FM works out the word for a comparison when somebody asks for it, and hands the same one on for as long as anybody has it. A choice in a drop-down goes to the game, and whoever has the word isn't told. FM alone leaves the row that was chosen in as it is. In my lists (the conditions without the attributes, the attributes under their groups) the rows change places with every change, so that row was told the old word again.
+- What is chosen is kept by Outlier, by FM's number of the condition, and written into its box again in the same frame, while the rows still stand still. The line under the attributes and the groups go by it too ("Pace 17 to 20").
+- It counts until the condition is taken away, another search is loaded, everything is cleared, FM names a comparison it hadn't named before, or the row's values say otherwise ("Is Between" has two, every other has one).
+- FM's box itself isn't set to anything: FM writes down what a box is set to. In FM's open list the line from before can therefore be the lit one.
+- Not solved: changed by a gamepad within 0.6 seconds of another change, a box can say "Is At Least" for "Is At Most" until Edit Search is opened again. The search is right then too.
+- Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
+- Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
+
 ## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
 
 Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
@@ -99,6 +112,16 @@ Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics rea
 ## 2 Jan 2027: Mentoring: the assistant isn't credited with your own group (NOT YET SEEN IN GAME)
 
 After "Ask Assistant" had made no groups, the next group made by hand was taken for the assistant's: a wrong line in the log, and one Undo too many. What is pressed on the page now ends the wait for the assistant. Why FM's assistant makes no groups in the showcase save is still open: the press reaches FM, the assistant is there, and the one step that could tell (a player's training unit) can't be read. Preferences > Outlier, "Outlier screens", Team, Training off shows FM's own page, whose button settles it. The code before it: e4e56fc.
+
+## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (NOT YET SEEN IN GAME)
+
+Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, no style rule.
+
+- **The numbers of a group** ("any 2") and **Add Condition** close on Escape, heard as the bookmarks' menus hear it, in every frame.
+- **The page stays.** Edit Search is a window of FM's, and FM closes its windows on Escape, with everything that was set and not applied. So FM's keys are off while one of these is open, as they were already while somebody types in the search box beside Add Condition, and FM gets them back once the key is up again. With nothing of Outlier's open Escape is FM's, as before.
+- One place holds the keys off now, for the menus and the search box (`EditSearchKeys`), and gives them back in the next frame in which nothing is open, whatever closed it.
+- NOT PROVEN: that FM leaves its window alone then. The search box has worked that way since 0.17. In the stand-in for FM the window stayed each time, and the keys were back after every way of closing.
+- Files: `EditSearchKeys`, `EditSearchPanel`, `EditSearchGroups`, `EditSearch`, `Probe`. Test: `tests/test_editsearch.py`. The code before it: e4e56fcd.
 
 ## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
 
