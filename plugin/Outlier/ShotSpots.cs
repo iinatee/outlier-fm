@@ -15,7 +15,7 @@ internal static class ShotSpots
     // Windows reads for us: an address with nothing at it is an answer, not a crash
     private static bool Look(long at, byte[] into) => ReadProcessMemory(new IntPtr(-1), new IntPtr(at), into, new IntPtr(into.Length), out var n) && n.ToInt64() == into.Length;
 
-    private static readonly ShotFit Fit = new(); private static string _fit = ""; private static MatchNow.Match _m; private static ShotMemory _mem; private static bool _off, _asked; private static float _next; private static int _notes, _told, _ended, _sum = -1; private static string _why = ""; private static long _which; private static double _most;
+    private static readonly ShotFit Fit = new(); private static string _fit = ""; private static MatchNow.Match _m; private static ShotMemory _mem; private static bool _off, _asked; private static float _next; private static int _notes, _told, _ended, _sum = -1; private static string _why = ""; private static long _which; private static string _found = ""; private static int _foundNotes; private static double _most;
     private static void Note(string s) { if (_notes++ < 160) Out.Line("shotspots: " + s); }
     private static string N(float v) => float.IsNaN(v) ? "-" : v.ToString("0.0", InvariantCulture);
 
@@ -34,7 +34,8 @@ internal static class ShotSpots
             if (_m != m) { _m = m; _sum = -1; }
             long began = System.Diagnostics.Stopwatch.GetTimestamp(); bool ok = _mem.Look(); double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             if (ms > _most + 0.2) { _most = ms; Note($"a look took {ms.ToString("0.00", InvariantCulture)} ms, {_mem.Count} notes, {_mem.Left} left for the next"); }
-            if (_mem.Which != _which) { _which = _mem.Which; _told = _ended = 0; _sum = -1; Note($"a match in place {_mem.Slot}, pitch {N(2 * _mem.Wide)} by {N(2 * _mem.Long)}, {_mem.Count} notes, engine at {_mem.Slice}, page at {m.F.Minute}'"); }
+            if (_mem.Which != _which) { _which = _mem.Which; _told = _ended = 0; _sum = -1; Note($"a match in place {_mem.Slot} ({_mem.How}; {_mem.Found}), pitch {N(2 * _mem.Wide)} by {N(2 * _mem.Long)}, {_mem.Count} notes, engine at {_mem.Slice}, page at {m.F.Minute}'"); }
+            if (_mem.Found != _found && _foundNotes++ < 20) { _found = _mem.Found; Note($"{_found}, {(_mem.How == "" ? "none of them ours" : _mem.How)}, {_mem.Count} notes, engine at {_mem.Slice}, page at {m.F.Minute}'"); }
             if (_mem.Why != _why) { _why = _mem.Why; if (_why != "") Note(_why); } if (!ok) return;
             if (_mem.Shots.Count < _told) _told = _ended = 0;
             for (; _told < _mem.Shots.Count; _told++) { var s = _mem.Shots[_told]; Note($"shot {s.Key} at {s.Minute}:{s.Second:00} (slice {s.Slice}, engine {_mem.Slice}, page {m.F.Minute}'), kind {s.Kind}/{s.Under}, side {s.Side}, man {s.Man}, spot {N(s.X)} {N(s.Y)}, to {N(s.ToX)} {N(s.ToY)}, way {N(s.Far)}, flags {s.Flags:x}, xg {string.Join(" ", s.Xg.Select(v => v.ToString("0.###", InvariantCulture)))}"); }

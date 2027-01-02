@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.
+
+- **Scales** (`GraphScale.cs`): one rule for the large statistic graphs and FM's enlarged scatters. A share ends at 100% and never starts below 0, a count has whole steps, nothing that can't be negative starts below 0, a rating stays within 0 to 10. Cause of the 120%: FM gives some shares as 0 to 100, which were treated as plain numbers. `GraphScaleTests` runs it over every statistic. The other graphs with a scale of their own (funnels, a match's xG, money) were read and were right.
+- **Squad by area**: a dash was an area that isn't part of the position's data score. The figure now stands there too, faded, against the same part of the team (`SquadAreaPlan.Rest`, `PeerPool.In`). A dash is left only where FM has no figure. The data score itself is unchanged; its heading says it is by position, and pointing at it says whom it is against.
+- **The key** is in the page's top line and changes with what is in view: clubs at the graphs, players at their list. Until now it said "Team score" over the players.
+- **Shots on their exact spot**: 0.60.0 found none. It read the match FM keeps for the page, which never gets the engine's notes. Now `ShotMemory` goes to the match that is played, through FM's list of fixtures to play, and takes the one with the page's fixture. Still only read, and a spot is still only drawn where it agrees with FM's counts by area. NOT PROVEN: that both sides hold the same fixture. Log: "shotspots: a match in place ..." says how it was found.
+
 ## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
 
 In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.

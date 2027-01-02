@@ -55,6 +55,7 @@ internal static class Expand
     private sealed class Sc
     {
         public readonly List<Pt> Pts = new();
+        public (float, float, float)? AxisX, AxisY;
         public float XLo, XHi, YLo, YHi, XM, YM;      // XM, YM: FM's own means, only for telling two reads apart
         private Guards.Mids? _ax, _ay;                // the points' median, mean and quarters: what is drawn and said
         public Guards.Mids AllX => _ax ??= Guards.Middle(Pts.Select(p => p.V.x)) ?? new(XM, XM, XM, XM);
@@ -1894,7 +1895,7 @@ internal static class Expand
 
         // 0.7.84 (second review): from the dots with numbers (Min gives NaN when any is NaN: a score of 50, a range of
         // nothing under "League" labels)
-        (sc.XLo, sc.XHi) = Span(sc.Pts.Select(p => p.V.x));
+        sc.AxisX = sc.AxisY = null; (sc.XLo, sc.XHi) = Span(sc.Pts.Select(p => p.V.x));
         (sc.YLo, sc.YHi) = Span(sc.Pts.Select(p => p.V.y));
         Places(sc);
         // 0.7.83 (review): names not known yet are asked for in later frames, a few a frame (AskStep): ours first, then the
@@ -2780,25 +2781,15 @@ internal static class Expand
     private const float PL = 70, PR = 28, PT = 30, PB = 48;
 
     // 0.9.6: room above and below the dots for FM's quadrant notes, which stand in the corners (they lay over dots there)
-    private static (float lo, float hi, float step) AxisY(Sc sc) => Axis(sc.YLo, sc.YHi, sc.Quads.Count == 4 ? 0.2f : 0.08f);
-
-    private static (float lo, float hi, float step) Axis(float lo, float hi, float room = 0.08f)
-    {
-        if (hi - lo < 1e-6f) { lo -= 1; hi += 1; }
-        float pad = (hi - lo) * room;
-        lo -= pad; hi += pad;
-        float raw = (hi - lo) / 6f;
-        float mag = Mathf.Pow(10, Mathf.Floor(Mathf.Log10(raw)));
-        float norm = raw / mag;
-        float step = (norm < 1.5f ? 1 : norm < 2.25f ? 2 : norm < 3.5f ? 2.5f : norm < 7.5f ? 5 : 10) * mag;
-        return (Mathf.Floor(lo / step) * step, Mathf.Ceil(hi / step) * step, step);
-    }
+    // One rule for the ends of every graph of ours (GraphScale). Asked for again with every move of the mouse: worked out once for a set of dots
+    private static (float lo, float hi, float step) AxisY(Sc sc) => sc.AxisY ??= GraphScale.Range(sc.Pts.Select(p => p.V.y), GraphScale.Of(sc.YLabel, sc.YLo, sc.YHi), sc.Quads.Count == 4 ? 0.2f : 0.08f);
+    private static (float lo, float hi, float step) AxisX(Sc sc) => sc.AxisX ??= GraphScale.Range(sc.Pts.Select(p => p.V.x), GraphScale.Of(sc.XLabel, sc.XLo, sc.XHi), 0.08f);
 
     private static Rect Plot(Rect r) => new(r.x + PL, r.y + PT, Mathf.Max(10, r.width - PL - PR), Mathf.Max(10, r.height - PT - PB));
 
     private static void DrawScatter(VisualElement canvas, Sc sc)
     {
-        var (xlo, xhi, xs) = Axis(sc.XLo, sc.XHi);
+        var (xlo, xhi, xs) = AxisX(sc);
         var (ylo, yhi, ys) = AxisY(sc);
         var best = sc.Quads.Count == 4 ? sc.Quads.OrderByDescending(q => q.Score).First().Zone : -1;
         var worst = sc.Quads.Count == 4 ? sc.Quads.OrderBy(q => q.Score).First().Zone : -1;
@@ -2908,7 +2899,7 @@ internal static class Expand
 
     private static void PlaceScatter(VisualElement canvas, Rect r, Sc sc)
     {
-        var (xlo, xhi, xs) = Axis(sc.XLo, sc.XHi);
+        var (xlo, xhi, xs) = AxisX(sc);
         var (ylo, yhi, ys) = AxisY(sc);
         var pr = Plot(r);
         Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
@@ -2971,7 +2962,7 @@ internal static class Expand
     {
         foreach (var old in DotNames) old.RemoveFromHierarchy();
         DotNames.Clear(); DotIcons.Clear();
-        var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
+        var (xlo, xhi, _) = AxisX(sc);
         var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
         Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
@@ -3055,7 +3046,7 @@ internal static class Expand
 
     private static Tip.Info ScatterTip(Sc sc, Vector2 lp, Rect r)
     {
-        var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
+        var (xlo, xhi, _) = AxisX(sc);
         var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
         // over a name's hover icon FM's card shows, not the dot's figures
@@ -3084,9 +3075,7 @@ internal static class Expand
 
     private static string Tick(float v, float step)
     {
-        int dec = step >= 1 ? 0 : step >= 0.1f ? 1 : 2;
-        if (Mathf.Abs(step - Mathf.Round(step * 2) / 2) < 1e-4f && step < 1) dec = 1;
-        return v.ToString("F" + dec, CultureInfo.InvariantCulture);
+        return v.ToString("F" + GraphScale.Places(step), CultureInfo.InvariantCulture);
     }
 
     // ---- pizza view -----------------------------------------------------------------------------

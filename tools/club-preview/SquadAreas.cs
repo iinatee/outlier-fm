@@ -15,7 +15,7 @@ internal static class SquadAreas
             var c = s.Split('|'); int mins = ++k == 14 ? 120 : 400 + dice.Next(900); var m = new AreaMan { P = new Named { Name = c[0], Ref = "p" }, Id = k.ToString(), Place = c[1], Set = c[2], Part = GroupRule.Of(c[2]), Mins = mins, Row = MatchMen.Row(dice, mins, (dice.NextDouble() - 0.4) * 1.2) };
             m.Mask = Posn.Parse(c[1]) is var bits ? bits & -bits : 0; int can = c[2] == "ST" ? 16384 | 8192 : c[2] == "FB" ? m.Mask | 16 : 0; m.As = PlayAsRule.Of(m.Mask, can); m.Place = Posn.Of(m.Mask)?.Key ?? m.Place;
             if (c[2] == "ST" && !f.Men.Exists(q => q.Chosen)) { m.Own = "ST"; m.Mask = 8192; m.Place = "AMC"; m.Set = "AM"; m.Part = "MID"; }
-            if (mins >= 300) { m.Ranks = f.Pool.ForScore(m.Part, m.Row); m.Areas = f.Pool.Areas(m.Part, m.Ranks, mins, m.Set); m.Score = f.Pool.Score(m.Part, m.Row, m.Set)?.Score; } f.Men.Add(m);
+            if (mins >= 300) { m.Ranks = f.Pool.ForScore(m.Part, m.Row); m.Areas = f.Pool.Areas(m.Part, m.Ranks, mins, m.Set); SquadAreaPlan.Rest(f.Pool, m); m.Score = f.Pool.Score(m.Part, m.Row, m.Set)?.Score; } f.Men.Add(m);
         }
         return f;
     }

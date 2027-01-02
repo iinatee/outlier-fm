@@ -42,6 +42,31 @@ public class ShotMemoryTests
         m.Add(0x36, 5, 42, 3); r.Look(); Assert.Equal(0, s.End); m.Add(1, 0, 52.5f); m.Add(ShotMemory.Shot, 0, 40); m.Add(4, 0, 52); Assert.True(r.Look()); Assert.Same(s, r.Shots[0]); Assert.Equal(new[] { 1, 4 }, r.Shots.Select(q => q.End)); Assert.Equal("- - 2:54 -", s.Tied);
     }
 
+    // As in a match of FM's own: the page's copy without a note, and the one that is played among the fixtures to play
+    private static (Mem, long Real) Played(long fixtureOfIt, long fixtureOfPage)
+    {
+        var m = new Mem(); m.Add(ShotMemory.Shot, 5, 41.5f); const long real = 0x350000, all = 0x900000, vec = 0x908000, entry = 0x910000, basic = 0x918000;
+        foreach (var (k, v) in m.B.Where(q => q.Key >= Mem.M && q.Key < Mem.M + 0x20000).ToList()) m.B[real + k - Mem.M] = v; m.L(real, Mem.File + ShotMemory.GameMatch); m.L(Mem.M + ShotMemory.Notes, 0); m.L(Mem.M + ShotMemory.Notes + 8, 0);
+        m.L(Mem.File + ShotMemory.Playing, all); m.L(all, Mem.File + ShotMemory.Manager); foreach (int l in ShotMemory.Lists) { m.L(all + l, 0); m.L(all + l + 8, 0); } m.L(all + 0x20, vec); m.L(all + 0x28, vec + 16); m.L(vec, basic); m.L(vec + 8, entry); m.L(basic, Mem.File + 0x4e67e68);
+        m.L(entry, Mem.File + ShotMemory.InFull); m.L(entry + ShotMemory.Fixture, fixtureOfIt); m.L(entry + ShotMemory.Played, real); m.L(Mem.Client + ShotMemory.Shown, fixtureOfPage);
+        foreach (long f in new[] { 0xA00000L, 0xA10000L, 0xA20000L }) { m.L(f + 8, f + 0x100); m.I(f + 0x108, f == 0xA20000L ? 9 : 5); m.I(f + ShotMemory.Other, 77); } return (m, real);
+    }
+
+    [Theory] [InlineData(0xA00000L, "the same fixture")] [InlineData(0xA10000L, "the fixture's numbers")] [InlineData(0xA20000L, "the only one")]
+    public void The_match_that_is_played_not_the_pages_copy(long page, string how)
+    {
+        var (m, real) = Played(0xA00000, page); var r = m.Of(); Assert.True(r.Look()); Assert.Equal((real, how), (r.Which, r.How)); Assert.Single(r.Shots); Assert.Equal("0/2/0 fixtures to play, 1 in full, 1 with a match", r.Found);
+        // put away when it is over: what was seen stays
+        m.L(0x900000 + 0x28, 0x908000 + 8); Assert.False(r.Look()); Assert.Single(r.Shots); Assert.Equal(real, r.Which);
+    }
+
+    [Fact]
+    public void Of_several_matches_only_the_pages_own()
+    {
+        var (m, real) = Played(0xA00000, 0xA20000); const long second = 0x920000, other = 0x380000; m.L(0x900000 + 0x28, 0x908000 + 24); m.L(0x908000 + 16, second); m.L(second, Mem.File + ShotMemory.InFull); m.L(second + ShotMemory.Fixture, 0xA10000); m.L(second + ShotMemory.Played, other); m.L(other, Mem.File + ShotMemory.GameMatch);
+        var r = m.Of(); r.Look(); Assert.Equal((Mem.M, "the page's copy"), (r.Which, r.How)); Assert.Empty(r.Shots); m.L(Mem.Client + ShotMemory.Shown, 0xA00000); r.Look(); Assert.Equal(real, r.Which); Assert.Single(r.Shots);
+    }
+
     [Fact]
     public void Nothing_there_is_an_answer()
     {
