@@ -155,7 +155,7 @@ internal static partial class FindPlan
             void Blank(string s = "-") => T(r, x, m - 9.5f, w, s, 13, Mute, false, q.C.Stands);
             switch (q.C.Key)
             {
-                case "name": r.Add(new Bx { X = x, Y = m - 17, W = 34, H = 34, Face = p.P }); Name(r, x + 44, m, w - 44, p, 16, f); break;
+                case "name": r.Add(new Bx { X = x, Y = m - 17, W = 34, H = 34, Face = p.P }); Title(r, x + 44, m, w - 44, p, f, of == OfReports && !p.Ours); break;
                 case "position": Pos(r, x + (w - 56) / 2, m, At(l, of)); break;
                 case "age": if (double.IsNaN(p.Age)) Blank(); else Say(N(p.Age), Txt); break;
                 case "club": if (!p.Ours) ClubOf(r, x, m, w, p); else if (!cols.Exists(k => k.C.Key == "side")) Say(l.N.Open ? "Your best here" : "Your player", Olr.Gold, true); break;
@@ -175,6 +175,12 @@ internal static partial class FindPlan
             }
         }
     }
+    // The name with its icon. On Scout Reports a press on the row opens the report and leaves the list; one on the name opens the player's page, so there the name is a place of its own, no
+    // wider than it is: back from that page the list is still a list (run of 0.59.0: it had become One at a Time)
+    private static void Title(Bx r, float x, float m, float w, Prospect p, Recruiting f, bool own)
+    {
+        if (!own) { Name(r, x, m, w, p, 16, f); return; } var b = r.Add(new Bx { X = x, Y = 0, W = Math.Min(w, FaceIcon + 5 + Full(p.P.Name, 16, true) + 8), H = RowH - 1, Do = "sel:" + p.Id }); Name(b, 0, m, b.W, p, 16, f);
+    }
     private static uint JoinInk(int? joins) => joins is 0 ? Olr.Gold : joins < 0 ? Olr.BadText : Txt;
     // The scouts' grade in its ring
     private static void Graded(Bx b, float x, float y, float d, string g, float size)
@@ -191,10 +197,10 @@ internal static partial class FindPlan
     private static void Foot(Bx page, Recruiting f, RecruitView v, Ticked m, float px, float py, float w, float h, params (string Text, Many Does)[] buttons)
     {
         var t = page.Add(new Bx { Key = "foot", X = px + 1, Y = py + h - 1 - FootH, W = w - 2, H = FootH }); const float bh = 36, by = (FootH - bh) / 2f; int k = m.On.Count; string n = $"{k} ticked"; float x = 14, size = 14, pad = w < 1000 ? 12 : 16;
-        string no = ReportRule.Missed(f, m), said = k > 0 || m.Last == null && no == "" ? n : no != "" ? $"FM didn\u2019t take {no}" : m.Last.Ids.Count == 0 ? "FM didn\u2019t take it" : $"{m.Last.Name}: {ReportRule.Said(m.Last.Fate).ToLowerInvariant()}"; float nw = Math.Max(96, Wide(said, 15, k > 0) + 6);
-        float all = buttons.Sum(b => Wide(b.Text, size) + 2 * pad + 10), right = w - 2 - 14; bool undo = k == 0 && m.Last is { Ids.Count: > 0 }; string end = k > 0 ? "Clear Ticks" : undo ? "Undo" : ""; float ew = end == "" ? 0 : Wide(end, size) + 2 * pad;
-        float most = right - ew - 14 - all - x; if (nw > most) { said = k > 0 || m.Last == null && no == "" ? n : no != "" || m.Last.Ids.Count == 0 ? "FM didn\u2019t take it" : ReportRule.Said(m.Last.Fate); nw = Math.Max(0, Math.Min(most, Math.Max(96, Wide(said, 15, k > 0) + 6))); }
-        T(t, x, FootH / 2 - 11, nw, said, 15, k == 0 && no != "" ? Olr.Amber : k > 0 || m.Last != null ? White : Soft, k > 0); x += nw + 10;
+        // the words at the left have a room of their own, whatever they say: the buttons never move under the mouse (run of 0.59.0: with a tick they went 84 to the left, and a press meant for one got another)
+        float all = buttons.Sum(b => Wide(b.Text, size) + 2 * pad + 10), right = w - 2 - 14; bool undo = k == 0 && m.Last is { Ids.Count: > 0 }; string end = k > 0 ? "Clear Ticks" : undo ? "Undo" : ""; float ew = end == "" ? 0 : Wide(end, size) + 2 * pad, nw = Math.Clamp(right - Wide("Clear Ticks", size) - 2 * pad - 14 - all - x, 0, 264);
+        bool no = k == 0 && (m.Missed.Count > 0 || m.Last is { Ids.Count: 0 }); var says = new List<string>(); if (k > 0 || m.Last == null && m.Missed.Count == 0) { says.Add(n); says.Add(k.ToString(Inv)); } else if (m.Missed.Count > 0) { says.Add(ReportRule.Missed(f, m)); says.Add(ReportRule.Missed(f, m, true)); says.Add(m.Still ? "FM has it still" : "FM didn\u2019t take it"); } else { string how = ReportRule.Fared(m.Last); if (!no) says.Add($"{m.Last.Name}: {char.ToLowerInvariant(how[0]) + how.Substring(1)}"); says.Add(how); if (m.Last.Here.Count > 0) says.Add("Only in Outlier"); else if (!no) says.Add(ReportRule.Said(m.Last.Fate)); }
+        string said = says.Find(q => Wide(q, 15, k > 0) <= nw) ?? ""; if (said != "") { var b = T(t, x, FootH / 2 - 11, nw, said, 15, no || m.Still && k == 0 ? Olr.Amber : k > 0 || m.Last != null ? White : Soft, k > 0); if (said != says[0]) { b.TipTitle = said; b.Tip = new() { ("", says[0]) }; } } x += nw + 10;
         foreach (var (text, does) in buttons)
         {
             float bw = Wide(text, size) + 2 * pad; bool first = text == buttons[0].Text; var who = does is Many.Short or Many.Watch ? ReportRule.ToDo(f, does == Many.Short ? Fate.Short : Fate.Watch, m.On) : null;
@@ -202,23 +208,19 @@ internal static partial class FindPlan
             else if (does == Many.Compare) Button(t, x, by, bw, text, "cmp:", h: bh, size: size); else if (does == Many.No) Button(t, x, by, bw, text, "rule:n:*", h: bh, size: size);
             else Ruled(t, x, by, bw, bh, text, does == Many.Short ? Fate.Short : Fate.Watch, v, who, "*", first, size); x += bw + 10;
         }
-        if (k > 0) Button(t, right - ew, by, ew, end, "untick", h: bh, size: size); else if (undo) Undo(t, right - ew, by, ew, bh, f, v, m.Last, size);
+        if (k > 0) Button(t, right - ew, by, ew, end, "untick", h: bh, size: size); else if (undo) Button(t, right - ew, by, ew, end, "undo:", h: bh, size: size);
     }
     private static Bx Off(Bx t, float x, float y, float w, float h, string text, float size) { var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Edge = Olr.Edge, Round = 4 }); b.Add(new Bx { W = w - 2, H = h - 2, Text = text, Size = size, Ink = Mute, Align = 0 }); return b; }
 
-    // ---- FM's own buttons for a decision ---------------------------------------------------------------------------------------------------
+    // ---- the buttons of a decision -----------------------------------------------------------------------------------------------------------
 
     // FM's own of one player, or of several as one thing FM's button takes
     private static object On(RecruitView v, List<Prospect> who) => who.Count == 1 ? who[0].Tag : who.Count == 0 ? null : v.Many?.Invoke(who) ?? who[0].Tag;
-    // A decision FM has to do something for: its button, and the page's part once FM has it. Where there is nothing for FM to do, the page's own
+    // A scout is FM's own button, which may have something to ask first (who goes, for how long), and the page's part comes once FM has it. The shortlist is the page's own: FM's button for it
+    // only opens a list of how long, so RecruitReports sends the first in that list (FmOrder). So is a scout where there is nothing left for FM to do
     private static void Ruled(Bx t, float x, float y, float w, float h, string text, Fate fate, RecruitView v, List<Prospect> who, string ids, bool main, float size)
     {
-        string act = $"rule:{(fate == Fate.Short ? 's' : 'w')}:{ids}"; if (who.Count == 0) { Button(t, x, y, w, text, act, main, h: h, size: size); return; }
-        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = fate == Fate.Short ? Do.Shortlist : Do.Scout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = text, Main = main, Along = act, Sent = true, Size = size } });
-    }
-    private static void Undo(Bx t, float x, float y, float w, float h, Recruiting f, RecruitView v, Ruling r, float size)
-    {
-        var who = r.Fate == Fate.No ? new() : r.New.Select(id => f.Found.Find(p => p.Id == id)).Where(p => p?.Tag != null).ToList(); if (who.Count == 0) { Button(t, x, y, w, "Undo", "undo:", h: h, size: size); return; }
-        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = r.Fate == Fate.Short ? Do.OffShortlist : Do.StopScout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = "Undo", Along = "undo:", Sent = true, Size = size } });
+        string act = $"rule:{(fate == Fate.Short ? 's' : 'w')}:{ids}"; if (fate == Fate.Short || who.Count == 0) { Button(t, x, y, w, text, act, main, h: h, size: size); return; }
+        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = Do.Scout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = text, Main = main, Along = act, Sent = true, Size = size } });
     }
 }

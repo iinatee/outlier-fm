@@ -353,10 +353,20 @@ internal static class FindRule
     {
         var v = s.V; var l = s.Left;
         string of = $"{s.N.Key}|{string.Join(",", v.W)}|{(int)v.From}|{(int)v.Cuts}|{v.Most}|{v.Age}|{string.Join(",", s.Keys)}|{s.N.Read}";
-        if (v.OrderOf != of) { v.OrderOf = of; v.Order = l.OrderByDescending(c => c.Total).ThenByDescending(c => c.Known).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).Select(c => c.P.Id).ToList(); }
-        else { var on = new HashSet<string>(v.Order); v.Order.AddRange(l.Where(c => !on.Contains(c.P.Id)).OrderByDescending(c => c.Total).Select(c => c.P.Id)); }
+        List<string> Now() => l.OrderByDescending(c => c.Total).ThenByDescending(c => c.Known).ThenBy(c => c.P.P.Name, StringComparer.Ordinal).Select(c => c.P.Id).ToList();
+        if (v.OrderOf != of) { v.OrderOf = of; v.Order = Now(); v.Again.Clear(); }
+        else { var on = new HashSet<string>(v.Order); if (v.Again.Count > 0 || !l.TrueForAll(c => on.Contains(c.P.Id))) Join(v.Order, Now(), v.Again); }
         var at = new Dictionary<string, int>(); for (int i = 0; i < v.Order.Count; i++) at.TryAdd(v.Order[i], i);
         return l.OrderBy(c => at[c.P.Id]).ToList();
+    }
+
+    // Somebody new in a list that stands comes at its end. But who is back, because a decision was taken back, goes where the order has them: before the next of it who is there.
+    // Without that they were last once the list had been made without them (run of 0.59.0: 22 of 22)
+    internal static void Join(List<string> stood, List<string> now, HashSet<string> again)
+    {
+        var on = new HashSet<string>(stood);
+        for (int i = now.Count - 1; again.Count > 0 && i >= 0; i--) { if (!again.Remove(now[i]) || on.Contains(now[i])) continue; int next = now.FindIndex(i + 1, on.Contains); stood.Insert(next < 0 ? stood.Count : stood.IndexOf(now[next]), now[i]); on.Add(now[i]); }
+        stood.AddRange(now.Where(id => !on.Contains(id)));
     }
 
     internal static int Free(Recruiting f) => f.Scouts.Count(s => RecruitRule.Work(f, s).State == 0);

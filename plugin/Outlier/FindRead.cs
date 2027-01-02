@@ -71,7 +71,7 @@ internal static class FindRead
         Open.Clear(); Todo.Clear(); Topped.Clear(); _plan = -1; _whole = false; _ahead = true; Unasked();
         if (open > 0) Note($"the page is left: {left} questions let go");
     }
-    internal static void NewSave() { End(); Kept.Clear(); More.Clear(); Crowd.Clear(); Roles.Clear(); _seats.Clear(); _told = Told.None; _roleAt = -100f; _career = ""; _shown = _ahead = false; }
+    internal static void NewSave() { End(); Kept.Clear(); More.Clear(); Crowd.Clear(); Roles.Clear(); _seats.Clear(); _told = Told.None; _taken.Clear(); _roleAt = -100f; _career = ""; _shown = _ahead = false; }
 
     // ---- the picked leagues -----------------------------------------------------------------------------------------------------------------
 
@@ -344,14 +344,19 @@ internal static class FindRead
 
     private static ClubAsk.Place Names(params (string, TypedValue)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, more.Append(("teamrequestingreport", ClubOurs.Team)).ToArray());
 
+    private static (string Id, string Name) Named(TypedValue x) { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)); if (s != "") _private.Add(s); return (Faces.Id(raw, s) ?? "", s); }
+    // FM's own list of those you aren't interested in, which its player menu and our Not Interested put them on. some: as the names come; all: once there is an answer for each
+    internal static void TurnedDown(ClubAsk a, Action<HashSet<string>> some, Action<HashSet<string>> all) => a.List(ClubOurs.Human, "NotInterestedList", rows =>
+    {
+        var l = new HashSet<string>(); int left = rows.Count; if (left == 0) { all(l); return; }
+        foreach (var r in rows) { bool first = true; a.Ask(r, "Name", x => { if (Named(x).Id is { Length: > 0 } id) l.Add(id); if (first) left--; first = false; if (left == 0) all(l); else some(l); }, false); }
+    }, false, null, 300);
+
     private static void AskRoles(FindView q, float now)
     {
         _roleAt = _roleStage = now; _stage = 1; _next = new(); _tactic = null; var a = _r = new ClubAsk("find roles");
         a.At = Names(("inpossession", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
-        static (string Id, string Name) Man(TypedValue x) { string raw = x.AsString() ?? "", s = ClubRead.Said(Fm.Text(raw)); if (s != "") _private.Add(s); return (Faces.Id(raw, s) ?? "", s); }
-        // FM's own list of those you aren't interested in, which its player menu puts them on
-        _refused = null; _refusedOf = q;
-        a.List(ClubOurs.Human, "NotInterestedList", rows => { var l = _refused = new HashSet<string>(); foreach (var r in rows) a.Ask(r, "Name", x => { if (Man(x).Id is { Length: > 0 } id) l.Add(id); }, false); }, false, null, 120);
+        _refused = null; _everyone = false; _refusedOf = q; TurnedDown(a, l => _refused = l, l => { _refused = l; _everyone = true; });
         a.Ask(ClubOurs.Team, "Tactic", v =>
         {
             if (_tactic != null || v.Get() == null) return;
@@ -364,7 +369,7 @@ internal static class FindRead
                     var s = new Seat(); _next.Add(s);
                     a.Num(row, "TeamSelectionIndex", n => s.P.Slot = (int)n, true, at);
                     // (a place nobody is picked for has something there too, which FM never answers a name for)
-                    a.Ask(row, "Player", x => { s.Who = RecruitRule.Somebody(ClubAsk.Record(x)) ? Fm.Rewrap(x) : null; s.P.Open = s.Who == null && x.Get() != null; if (s.Who == null) s.P.Id = s.P.Name = ""; else a.Ask(s.Who, "Name", y => (s.P.Id, s.P.Name) = Man(y), true, at); }, false, at);
+                    a.Ask(row, "Player", x => { s.Who = RecruitRule.Somebody(ClubAsk.Record(x)) ? Fm.Rewrap(x) : null; s.P.Open = s.Who == null && x.Get() != null; if (s.Who == null) s.P.Id = s.P.Name = ""; else a.Ask(s.Who, "Name", y => (s.P.Id, s.P.Name) = Named(y), true, at); }, false, at);
                     for (int i = 0; i < 2; i++)
                     {
                         int side = i; string of = side == 0 ? "IP" : "OOP";
@@ -398,13 +403,16 @@ internal static class FindRead
         Hand(f); _news = true; Say(f);
     }
     // FM's list as it is now: who was taken off it there is looked at again here
-    private static HashSet<string> _refused; private static FindView _refusedOf;
+    private static HashSet<string> _refused; private static FindView _refusedOf; private static bool _everyone; private static readonly Dictionary<string, float> _taken = new();
     private static void Refused()
     {
-        if (_refused == null || _refusedOf == null) return;
-        var q = _refusedOf; q.Back.IntersectWith(_refused); _refused.ExceptWith(q.Back);
-        if (!q.Fms.SetEquals(_refused)) { q.Fms.Clear(); q.Fms.UnionWith(_refused); _news = true; }
-        _refused = null;
+        if (_refused == null || _refusedOf == null) return; var l = _refused; _refused = null;
+        if (ReportRule.OfFms(_refusedOf, l, _everyone, _taken.Where(t => t.Value >= _roleAt).Select(t => t.Key).ToList())) { _news = true; Keep(_refusedOf); }
+    }
+    // FM has put them on its list: they are turned down for as long as they are there
+    internal static bool Taken(FindView q, IEnumerable<string> ids)
+    {
+        bool any = false; foreach (string id in ids) { _taken[id] = UnityEngine.Time.realtimeSinceStartup; if (!q.Turned.Remove(id)) continue; q.Fms.Add(id); any = true; } if (any) Keep(q); return any;
     }
 
     private static string _said = "";

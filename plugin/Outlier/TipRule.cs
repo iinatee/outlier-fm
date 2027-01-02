@@ -57,9 +57,13 @@ internal static class TipRule
     internal static float High(string title, System.Collections.Generic.IReadOnlyList<(string Label, string Value)> rows, string note)
     {
         float h = 21 + 18 * Lines(title, 27) + 6 + (string.IsNullOrEmpty(note) ? 0 : 6 + 15 * Lines(note, 38));
-        foreach (var (label, value) in rows) h += 2 + 16 * Math.Max(Lines(value, (value?.Length ?? 0) <= 24 ? 99 : 18), Lines(label, 30 - Math.Min(18, value?.Length ?? 0)));
+        foreach (var (label, value) in rows) h += Alone(label) ? 2 + 17 * Lines(value, 34) : 2 + 16 * Math.Max(Lines(value, (value?.Length ?? 0) <= 24 ? 99 : 18), Lines(label, 30 - Math.Min(18, value?.Length ?? 0)));
         return h;
     }
+
+    // A line that says something of its own, with no name beside it: it has the tip's whole width, from the left. As the value of an empty name it got 60% of it, at the right, and was
+    // laid out as if it were lower than it is (run of 0.59.0: the last line stood outside the box)
+    internal static bool Alone(string label) => string.IsNullOrEmpty(label);
 
     // Lines a text breaks into at its spaces with so many letters to a line
     private static int Lines(string s, int wide)

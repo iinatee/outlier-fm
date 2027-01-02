@@ -611,6 +611,11 @@ internal static class Tip
         for (int ri = 0; ri < info.Rows.Count; ri++)
         {
             var (label, value) = info.Rows[ri];
+            if (TipRule.Alone(label))
+            {
+                var say = KeyFindings.Lbl(_rows, value, 12.5f, info.Colours.TryGetValue(ri, out var own) ? own : KeyFindings.Text);
+                say.style.marginTop = 2; say.style.whiteSpace = WhiteSpace.Normal; continue;
+            }
             var r = KeyFindings.Row(_rows);
             r.pickingMode = PickingMode.Ignore;
             r.style.justifyContent = Justify.SpaceBetween;

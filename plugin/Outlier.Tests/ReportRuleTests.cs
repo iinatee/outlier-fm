@@ -132,12 +132,12 @@ public class ReportRuleTests
         Press(f, v, "undo:"); Assert.False(Of(f, two).Listed); Press(f, v, "list:0"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == says); Press(f, v, "rule:n:" + one); Assert.Empty(m.Missed); Assert.DoesNotContain(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == says);
     }
 
-    // A decision waits for FM: where its button can't be pressed the page does nothing either
+    // Keep Watching waits for FM's button: where it can't be pressed the page does nothing either. The others are the page's own press, and go to FM as its menu sends them (FmOrder)
     [Fact]
-    public void A_decision_only_counts_once_FM_has_it()
+    public void Keep_Watching_only_counts_once_FM_has_it()
     {
-        var f = Five(); var v = View(); foreach (var p in f.Found) p.Tag ??= p.Id; var acts = Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act is { Along: not "" }).Select(b => b.Act).ToList(); Assert.Equal(2, acts.Count); Press(f, v, "rule:s:" + Sel(f, v));
-        acts.AddRange(Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act is { Along: not "" }).Select(b => b.Act)); Assert.Contains(acts, a => a.Along == "undo:"); Assert.All(acts, a => Assert.True(a.Sent));
+        var f = Five(); var v = View(); foreach (var p in f.Found) p.Tag ??= p.Id; IEnumerable<FmAct> Acts() => Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act is { Along: not "" }).Select(b => b.Act); var a = Assert.Single(Acts()); Assert.Equal(("rule:w:b", RecruitDraw.Do.Scout), (a.Along, a.Id)); Assert.True(a.Sent);
+        foreach (string how in new[] { "s", "n", "w" }) { Press(f, v, $"rule:{how}:{Sel(f, v)}"); Assert.Single(Acts()); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Do == "undo:"); }
     }
 
     // The page, its reading and its columns ask one after the other: for the same facts they are judged once
@@ -181,6 +181,57 @@ public class ReportRuleTests
         Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "tickall"); Assert.Equal(5, v.Find.Rep.Marks.On.Count); Press(f, v, "tickall"); Assert.Empty(v.Find.Rep.Marks.On); Assert.Equal(Did.None, Press(f, v, "untick")); Assert.Equal(Did.None, Press(f, v, "rule:s:*"));
     }
 
+    // The page is left and opened again between the decision and Undo: the order is made anew without that player, who still goes back to the old place and not to the end (run of 0.59.0: 22 of 22)
+    [Theory] [InlineData("s")] [InlineData("w")] [InlineData("n")]
+    public void Taken_back_after_a_look_elsewhere_it_stands_where_it_stood(string how)
+    {
+        var f = Five(); var v = View(); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "sel:c"); Press(f, v, $"rule:{how}:c"); v.Find.Rep.Round++; Assert.Equal("b e a d", Ids(f, v)); Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v)); Assert.Equal("c", Sel(f, v));
+        // several, the first and the last among them; and those FM didn't take
+        Press(f, v, "list:1"); foreach (string id in new[] { "b", "a", "d" }) Press(f, v, "tick:" + id); Press(f, v, $"rule:{how}:*"); var r = v.Find.Rep.Marks.Last; v.Find.Rep.Round++; Assert.Equal("c e", Ids(f, v)); Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v));
+        if (how == "n") return; Press(f, v, "tick:b"); Press(f, v, $"rule:{how}:*"); r = v.Find.Rep.Marks.Last; v.Find.Rep.Round++; Ids(f, v); ReportRule.Refused(f, v.Find, v.Find.Rep.Marks, r, new[] { "b" }); Assert.Equal("b c e a d", Ids(f, v));
+        // somebody new while the page is open still comes at the end
+        Of(f, "e").Listed = true; v.Find.Rep.Round++; Ids(f, v); Of(f, "e").Listed = false; Assert.Equal("b c a d e", Ids(f, v));
+    }
+
+    // FM keeps a list of its own of those you aren't interested in. Where it doesn't take somebody, the page keeps the decision all the same and says that it is only here
+    [Fact]
+    public void Not_Interested_stays_here_where_FM_does_not_take_it()
+    {
+        var f = Five(); var v = View(); var m = v.Find.Rep.Marks; Press(f, v, "rule:n:b"); ReportRule.Refused(f, v.Find, m, m.Last, new[] { "b" }); Assert.True(v.Find.No("b")); Assert.DoesNotContain("b", Ids(f, v)); Assert.Empty(m.Missed); Assert.Equal("Player B", m.Last.Name);
+        foreach (string list in new[] { "0", "1" }) { Press(f, v, "list:" + list); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text?.EndsWith("ot interested, only in Outlier") == true); } Press(f, v, "list:0"); Assert.Contains(Deep(FindPlan.Reports(f, v, 1483, 889)), b => b.Text == "Only in Outlier"); Press(f, v, "undo"); Assert.False(v.Find.No("b"));
+        // who is on FM's list already needs nothing of FM; taken back, the page looks again though FM's list was read before
+        v.Find.Fms.Add("b"); Press(f, v, "rule:n:b"); Assert.Empty(m.Last.New); m.Last.New.Add("b"); Press(f, v, "undo"); Assert.False(v.Find.No("b")); Assert.Contains("b", v.Find.Back); Press(f, v, "rule:n:b"); Assert.DoesNotContain("b", v.Find.Back); Assert.True(v.Find.No("b"));
+    }
+
+    // FM's own list is the one that counts for those who are on it; ours has the rest
+    [Fact]
+    public void FMs_list_of_those_turned_down_counts()
+    {
+        var v = new FindView(); v.Turned.UnionWith(new[] { "a", "b" }); Assert.True(ReportRule.OfFms(v, new() { "a", "c" }, true, new string[0])); Assert.Equal(new[] { "b" }, v.Turned); Assert.True(v.No("a") && v.No("b") && v.No("c")); Assert.False(ReportRule.OfFms(v, new() { "a", "c" }, true, new string[0]));
+        // taken off it in FM: looked at again. Only some of the names have come, or it was put there since FM was asked: it stays
+        Assert.False(ReportRule.OfFms(v, new() { "c" }, false, new string[0])); Assert.True(v.No("a")); Assert.False(ReportRule.OfFms(v, new() { "c" }, true, new[] { "a", "x" })); Assert.True(ReportRule.OfFms(v, new() { "c" }, true, new string[0])); Assert.False(v.No("a") || v.No("x"));
+        // taken back here and FM has it still; once FM hasn't, nothing is remembered of it
+        v.Fms.Remove("c"); v.Back.Add("c"); ReportRule.OfFms(v, new() { "c" }, true, new string[0]); Assert.False(v.No("c")); Assert.Contains("c", v.Back); ReportRule.OfFms(v, new(), true, new string[0]); Assert.Empty(v.Back); Assert.True(v.No("b"));
+    }
+
+    // FM keeps somebody who was to be let go: it is as FM has it, and the page says so
+    [Fact]
+    public void What_FM_does_not_undo_is_as_FM_has_it()
+    {
+        var f = Five(); var v = View(); var m = v.Find.Rep.Marks; Press(f, v, "rule:s:b"); Press(f, v, "undo"); Assert.Contains("b", Ids(f, v)); ReportRule.Stays(f, v.Find, m, Fate.Short, new[] { "b" }); Assert.True(Of(f, "b").Listed); Assert.DoesNotContain("b", Ids(f, v));
+        foreach (string list in new[] { "0", "1" }) { Press(f, v, "list:" + list); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == "FM still has Player B"); }
+        // another that isn't taken is named alone
+        Press(f, v, "rule:s:c"); var first = m.Last; Press(f, v, "rule:n:a"); ReportRule.Refused(f, v.Find, m, first, new[] { "c" }); Assert.Equal("FM didn\u2019t take Player C", ReportRule.Missed(f, m));
+    }
+
+    // Find Players: off the shortlist, and the scout called off, by the player's own button. The last decision goes with it where it was about the same player
+    [Fact]
+    public void Off_the_shortlist_is_a_press_of_its_own()
+    {
+        var f = Five(); var v = View(); var m = v.Find.Marks; Did P(string what) { int c = what.IndexOf(':'); return FindPress.Do(v, what.Substring(0, c), what.Substring(c + 1), f); }
+        P("rule:s:a"); Assert.Equal(Did.Changed | Did.Turned | Did.Off, P("off:s:a")); Assert.False(Of(f, "a").Listed); Assert.Null(m.Last); P("rule:w:b"); P("off:s:a"); Assert.Equal(Did.None, P("off:s:a")); Assert.Equal("Player B", m.Last.Name); Assert.Equal(Did.Changed | Did.Turned | Did.Off, P("off:w:b")); Assert.False(Of(f, "b").Scouted); Assert.Null(m.Last); Assert.Equal(Did.None, P("off:x")); Assert.Equal(Did.None, P("off:s:nobody"));
+    }
+
     // FM has not done it: it is as it was, and the page says so
     [Fact]
     public void What_FM_did_not_do_is_taken_back()
@@ -194,6 +245,37 @@ public class ReportRuleTests
     {
         var f = Five(); var v = View(); Sel(f, v); Assert.Equal(Did.None, Press(f, v, "step:-1")); Press(f, v, "step:1"); Assert.Equal("c", Sel(f, v)); Press(f, v, "sel:d"); Assert.Equal(Did.None, Press(f, v, "step:1")); Press(f, v, "step:-1"); Assert.Equal("a", Sel(f, v));
         Press(f, v, "list:1"); Assert.Equal(Did.Changed | Did.Keep, Press(f, v, "row:e")); Assert.False(v.Find.Rep.List); Assert.Equal("e", Sel(f, v));
+    }
+
+    // A press on the name opens the player's page (run of 0.59.0: back from there the list had become One at a Time). It is the row's press no more: the list stays, and the row is the one that was pressed
+    [Theory] [InlineData(2061f)] [InlineData(1483f)]
+    public void The_name_in_the_list_leaves_the_list_a_list(float w)
+    {
+        var f = Five(); var v = View(); Press(f, v, "list:1"); var row = Deep(FindPlan.Reports(f, v, w, 889)).First(b => b.Do == "row:a"); var name = Deep(row).Single(b => b.Text == "Player A"); var over = Deep(row).Single(b => b.Do == "sel:a"); Assert.Contains(name, Deep(over)); Assert.Contains(Deep(over), b => b.Icon != null); Assert.True(over.W < 260);
+        Press(f, v, "sel:a"); Assert.True(v.Find.Rep.List); Assert.Equal("a", Sel(f, v)); v.Find.Rep.Round++; Assert.Equal("a", Sel(f, v)); Assert.True(v.Find.Rep.List);
+    }
+
+    // Put on the shortlist on the player's own page: back from there the next report is looked at, not the first
+    [Fact]
+    public void Who_was_dealt_with_elsewhere_gives_way_to_the_next()
+    {
+        var f = Five(); var v = View(); Ids(f, v); Press(f, v, "sel:e"); Of(f, "e").Listed = true; v.Find.Rep.Round++; Assert.Equal("a", Sel(f, v)); Press(f, v, "sel:d"); Of(f, "d").Listed = true; v.Find.Rep.Round++; Assert.Equal("a", Sel(f, v));
+        // with other reports altogether, the first
+        Press(f, v, "pos:"); Assert.Equal("b", Sel(f, v));
+    }
+
+    // The buttons at the foot stay where they are, whatever the words beside them say (run of 0.59.0: a press meant for Shortlist got Keep Watching)
+    [Theory] [InlineData(2061f, true)] [InlineData(1483f, true)] [InlineData(1180f, true)] [InlineData(2061f, false)] [InlineData(1483f, false)]
+    public void The_buttons_at_the_foot_stay_in_their_place(float w, bool front)
+    {
+        var f = front ? Five() : Finds.Full(); var v = front ? View() : Finds.View(); v.Find.Rep.List = true; var m = front ? v.Find.Rep.Marks : v.Find.Marks; Bx Page() => front ? FindPlan.Reports(f, v, w, 889) : FindPlan.Build(f, v, w, 889); Page(); string who = m.Seen[1]; Of(f, who).P.Name = Of(f, who).P.Raw = "Maximilian van der Wolkenstein-Trostburg";
+        string Places()
+        {
+            var foot = Page().Kids.Find(k => k.Key == "foot"); foreach (var b in foot.Kids.Where(b => b.Text != null)) Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) <= b.W + 1, $"{b.Text} in {b.W}");
+            return string.Join(" | ", new[] { "Shortlist", "Keep Watching", "Send a Scout", "Not Interested", "Compare" }.Select(s => s + string.Concat(foot.Kids.Where(b => b.Act?.Text == s || b.Kids?.Exists(k => k.Text == s) == true).Select(b => $" {b.X:0.0} {b.W:0.0}"))));
+        }
+        string none = Places(); Assert.Matches(@"Shortlist \d", none); void Same() => Assert.Equal(none, Places()); foreach (string id in m.Seen.Take(3).ToList()) { ReportPress.Common(f, v.Find, m, "tick", id, out _); Same(); } m.On.Clear();
+        foreach (string what in new[] { "s:", "w:", "n:" }) { ReportPress.Common(f, v.Find, m, "rule", what + who, out _); Same(); ReportRule.Refused(f, v.Find, m, m.Last, new[] { who }); Same(); m.Last = null; m.Missed.Add(who); Same(); m.Still = true; Same(); m.Missed.Clear(); m.Still = false; v.Find.Turned.Clear(); }
     }
 
     [Fact]
@@ -217,15 +299,14 @@ public class ReportRuleTests
 
     // ---- the page -----------------------------------------------------------------------------------------------------------------------------
 
-    // FM's own buttons, each with what the page does once FM has sent it; the page's own where there is nothing for FM to do
+    // Keep Watching and Make Offer are FM's own buttons; what FM asks for how long is the page's own, for one and for several
     [Fact]
-    public void A_decision_goes_through_FMs_own_button()
+    public void What_is_pressed_is_FMs_or_the_pages()
     {
-        var f = Five(); var v = View(); v.Many = l => string.Join("+", l.Select(p => p.Id)); IEnumerable<FmAct> Acts() => Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act); FmAct A(string text) => Acts().Single(a => a.Text == text);
-        Assert.Equal(("rule:s:b", "b"), (A("Shortlist").Along, A("Shortlist").On)); Assert.Equal(RecruitDraw.Do.Shortlist, A("Shortlist").Id); Assert.Equal(("rule:w:b", RecruitDraw.Do.Scout), (A("Keep Watching").Along, A("Keep Watching").Id)); Assert.True(string.IsNullOrEmpty(A("Make Offer").Along));
-        Of(f, "b").Scouted = true; Assert.DoesNotContain(Acts(), a => a.Text == "Keep Watching"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Do == "rule:w:b");
-        Press(f, v, "rule:s:b"); Assert.Equal((RecruitDraw.Do.OffShortlist, "b", "undo:"), (A("Undo").Id, A("Undo").On, A("Undo").Along)); Press(f, v, "undo"); Press(f, v, "rule:n:b"); Assert.DoesNotContain(Acts(), a => a.Text == "Undo"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Do == "undo:");
-        Press(f, v, "list:1"); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Assert.Equal(("rule:s:*", "a+c"), (A("Shortlist").Along, A("Shortlist").On)); Press(f, v, "rule:s:*"); Assert.Equal("a+c", A("Undo").On);
+        var f = Five(); var v = View(); v.Many = l => string.Join("+", l.Select(p => p.Id)); IEnumerable<Bx> All() => Deep(FindPlan.Reports(f, v, 2061, 889)); FmAct A(string text) => All().Where(b => b.Act != null).Select(b => b.Act).Single(a => a.Text == text); bool Own(string what) => All().Any(b => b.Do == what);
+        Assert.True(Own("rule:s:b")); Assert.True(Own("rule:n:b")); Assert.Equal(("rule:w:b", RecruitDraw.Do.Scout), (A("Keep Watching").Along, A("Keep Watching").Id)); Assert.True(string.IsNullOrEmpty(A("Make Offer").Along));
+        Of(f, "b").Scouted = true; Assert.DoesNotContain(All(), b => b.Act?.Text == "Keep Watching"); Assert.True(Own("rule:w:b"));
+        Press(f, v, "rule:s:b"); Assert.True(Own("undo:")); Press(f, v, "undo"); Press(f, v, "list:1"); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Assert.True(Own("rule:s:*")); Assert.Equal(("rule:w:*", "a+c"), (A("Keep Watching").Along, A("Keep Watching").On));
     }
 
     // A decision leaves FM's buttons where they are, and the facts that come in don't make them again

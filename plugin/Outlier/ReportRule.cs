@@ -6,17 +6,17 @@ namespace Outlier;
 
 // Scout Reports (the owner 1 Jan 2027, on 0.58.1: "The scout report where you got to look through each report and make a decision, or decide as a
 // list was better and easier to use ... should be it's own screen", 2 Jan 00:12 "Build it as drawn"): which reports wait for a decision, in what
-// order, and what a decision does, here and on Find Players' lists. What FM has to do is done by FM's own buttons; here is what the pages say at once.
+// order, and what a decision does, here and on Find Players' lists. What FM has to do goes to FM as its own menus send it (RecruitReports); here is what the pages say at once.
 // ReportPage.cs draws it, FindTable.cs the lists. No Unity or FM types (tests: ReportRuleTests).
 
 // On the shortlist; a scout stays on the player; not interested
 internal enum Fate : byte { Short, Watch, No }
 
-// What was decided last, for as long as it can be taken back. New: those for whom FM did something, and has to undo it
-internal sealed class Ruling { public Fate Fate; public readonly List<string> Ids = new(), New = new(); public string Name = ""; public bool Failed; }
+// What was decided last, for as long as it can be taken back. New: those for whom FM did something, and has to undo it. Here: those turned down whom FM didn't put on its own list
+internal sealed class Ruling { public Fate Fate; public readonly List<string> Ids = new(), New = new(), Here = new(); public string Name = ""; public bool Failed; }
 
 // What is ticked in a list, who is in it just now from the top, and the last decision
-internal sealed class Ticked { public readonly List<string> On = new(); public List<string> Seen = new(); public Ruling Last; public readonly List<string> Missed = new(); public void Clear() { On.Clear(); Seen = new(); Last = null; Missed.Clear(); } }      // Missed: who FM didn't take, of a decision before the last
+internal sealed class Ticked { public readonly List<string> On = new(); public List<string> Seen = new(); public Ruling Last; public readonly List<string> Missed = new(); public bool Still; public void Clear() { On.Clear(); Seen = new(); Last = null; Missed.Clear(); Still = false; } }      // Missed: who FM didn't take, of a decision before the last; Still: whom it has still, though that was taken back
 
 internal sealed class ReportView
 {
@@ -26,8 +26,9 @@ internal sealed class ReportView
     public string Sort = ""; public bool Turn;                     // the list's column, and turned round
     public readonly Ticked Marks = new();
     public List<string> Stood = new(); public string StoodOf = ""; public int Round;      // as they stand: nothing moves under the mouse. Round: another one each time the page is opened
+    public readonly HashSet<string> Again = new();                 // as FindView has it, for the order here
     public int Stamp = -1; internal object Of_; internal int At_; internal List<ReportRule.Item> All_;      // all of them as they were judged last, and for which facts: the page, its reading and its columns ask one after the other (-1: judged each time)
-    internal void NewSave() { Pos = Focus = Open = Sel = Auto = Sort = StoodOf = ""; Order = 0; Turn = false; Marks.Clear(); Stood = new(); Of_ = null; All_ = null; }
+    internal void NewSave() { Pos = Focus = Open = Sel = Auto = Sort = StoodOf = ""; Order = 0; Turn = false; Marks.Clear(); Stood = new(); Again.Clear(); Of_ = null; All_ = null; }
 }
 
 internal static class ReportRule
@@ -69,13 +70,13 @@ internal static class ReportRule
     }
     private static List<Item> Ordered(List<Item> l, ReportView r, bool done)
     {
-        string of = $"{r.Order}|{r.Round}|{done}"; if (r.StoodOf != of)
+        string of = $"{r.Order}|{r.Round}|{done}"; List<string> Now() => By_(l, r.Order).Select(i => i.P.Id).ToList(); if (r.StoodOf != of)
         {
             // everything has been read while the page is open: the report that is looked at isn't changed for another under the mouse, it stays the first
-            bool open = r.StoodOf.StartsWith($"{r.Order}|{r.Round}|", StringComparison.Ordinal); r.StoodOf = of; r.Stood = By_(l, r.Order).Select(i => i.P.Id).ToList();
+            bool open = r.StoodOf.StartsWith($"{r.Order}|{r.Round}|", StringComparison.Ordinal); r.StoodOf = of; r.Stood = Now(); r.Again.Clear();
             if (open && r.Auto != "" && r.Auto == r.Sel && r.Stood.Remove(r.Sel)) r.Stood.Insert(0, r.Sel);
         }
-        else { var on = new HashSet<string>(r.Stood); r.Stood.AddRange(By_(l.Where(i => !on.Contains(i.P.Id)), r.Order).Select(i => i.P.Id)); }
+        else { var on = new HashSet<string>(r.Stood); if (r.Again.Count > 0 || !l.TrueForAll(i => on.Contains(i.P.Id))) FindRule.Join(r.Stood, Now(), r.Again); }
         var at = new Dictionary<string, int>(); for (int i = 0; i < r.Stood.Count; i++) at.TryAdd(r.Stood[i], i); return l.OrderBy(i => at[i.P.Id]).ToList();
     }
 
@@ -107,33 +108,61 @@ internal static class ReportRule
         var r = new Ruling { Fate = fate };
         foreach (string id in ids.Distinct().ToList())
         {
-            if (Who(f, id) is not { } p) continue; if (r.Ids.Count == 0) r.Name = p.P.Name; r.Ids.Add(id); m.Missed.Remove(id);
+            if (Who(f, id) is not { } p) continue; if (r.Ids.Count == 0) r.Name = p.P.Name; r.Ids.Add(id); if (m.Still) { m.Missed.Clear(); m.Still = false; } m.Missed.Remove(id);
             switch (fate)
             {
                 case Fate.Short: if (!p.Listed) { p.Listed = true; r.New.Add(id); } break;
                 case Fate.Watch: if (!p.Scouted) { p.Scouted = true; r.New.Add(id); } v.Done[id] = Today(f); break;
-                default: if (v.Turned.Add(id)) r.New.Add(id); v.With.Remove(id); break;
+                default: if (!v.No(id)) { v.Turned.Add(id); v.Back.Remove(id); r.New.Add(id); } v.With.Remove(id); break;
             }
         }
         if (r.Ids.Count == 0) return null; if (r.Ids.Count > 1) r.Name = $"{r.Ids.Count} players"; m.On.Clear(); return m.Last = r;
     }
-    // Those FM said no to are as they were, and the page says so. Nobody left of them: the decision is gone. Of one before the last they are named beside it until they are decided on again
+    // Those FM said no to are as they were, and the page says so. Nobody left of them: the decision is gone. Of one before the last they are named beside it until they are decided on again.
+    // Who was turned down stays turned down: that counts here without FM too, and the page says that it is only here
     internal static void Refused(Recruiting f, FindView v, Ticked m, Ruling r, IReadOnlyCollection<string> ids)
     {
-        if (!ReferenceEquals(m.Last, r)) m.Missed.AddRange(ids.Where(id => !m.Missed.Contains(id)));
+        if (r.Fate == Fate.No) { r.Here.AddRange(ids.Where(id => !r.Here.Contains(id))); return; }
+        if (!ReferenceEquals(m.Last, r)) { if (m.Still) m.Missed.Clear(); m.Still = false; m.Missed.AddRange(ids.Where(id => !m.Missed.Contains(id))); }
         foreach (string id in ids) { Back(f, v, r.Fate, id); r.Failed |= r.New.Remove(id) | r.Ids.Remove(id); }
-        if (r.Ids.Count > 1) r.Name = $"{r.Ids.Count} players"; else if (r.Ids.Count == 1 && Who(f, r.Ids[0]) is { } p) r.Name = p.P.Name;
+        Names(f, r);
     }
-    // "Karel Dekker", "3 players"; "": FM took all of them
-    internal static string Missed(Recruiting f, Ticked m) => m.Missed.Count == 0 ? "" : m.Missed.Count == 1 && Who(f, m.Missed[0]) is { } p ? p.P.Name : m.Missed.Count == 1 ? "one player" : $"{m.Missed.Count} players";
+    // FM didn't take back what it was told to: they are as FM has them, and named. (Who is on FM's own list of those turned down is looked at again here all the same)
+    internal static void Stays(Recruiting f, FindView v, Ticked m, Fate fate, IReadOnlyCollection<string> ids)
+    {
+        foreach (string id in ids) if (Who(f, id) is { } p) { if (fate == Fate.Short) p.Listed = true; else if (fate == Fate.Watch) p.Scouted = true; }
+        m.Missed.Clear(); m.Missed.AddRange(ids); m.Still = true;
+    }
+    // "FM didn't take Karel Dekker", "FM still has 3 players"; "": there is nothing to say. brief: by the last name, where there is no room
+    internal static string Missed(Recruiting f, Ticked m, bool brief = false)
+    {
+        if (m.Missed.Count == 0) return ""; string who = m.Missed.Count > 1 ? $"{m.Missed.Count} players" : Who(f, m.Missed[0]) is { } p ? brief ? p.Last : p.P.Name : "one player"; return (m.Still ? "FM still has " : "FM didn\u2019t take ") + who;
+    }
+    // The same of the last decision: "shortlisted", "not interested, only in Outlier"
+    internal static string Fared(Ruling r) => r.Ids.Count == 0 ? "FM didn\u2019t take it" : Said(r.Fate) + (r.Here.Count == 0 ? r.Failed ? ", not all of them" : "" : r.Here.Count < r.Ids.Count ? ", some only in Outlier" : ", only in Outlier");
     private static void Back(Recruiting f, FindView v, Fate fate, string id)
     {
-        var p = Who(f, id); switch (fate) { case Fate.Short: if (p != null) p.Listed = false; break; case Fate.Watch: if (p != null) p.Scouted = false; v.Done.Remove(id); break; default: v.Turned.Remove(id); break; }
+        v.Again.Add(id); v.Rep.Again.Add(id);
+        var p = Who(f, id); switch (fate) { case Fate.Short: if (p != null) p.Listed = false; break; case Fate.Watch: if (p != null) p.Scouted = false; v.Done.Remove(id); break; default: v.Turned.Remove(id); v.Fms.Remove(id); v.Back.Add(id); break; }
     }
+    // FM's own list of those you aren't interested in has been read. whole: every name of it came; late: who was put on it since it was asked for. Who is on it is turned down for as long as FM has
+    // them there, no longer by us; who was taken back here while FM still has them stays taken back. True: something is another now
+    internal static bool OfFms(FindView v, HashSet<string> fms, bool whole, ICollection<string> late)
+    {
+        if (whole) v.Back.IntersectWith(fms); var now = new HashSet<string>(fms); now.ExceptWith(v.Back); now.UnionWith(whole ? v.Fms.Where(late.Contains) : v.Fms);
+        int was = v.Turned.Count; v.Turned.ExceptWith(now); if (v.Fms.SetEquals(now)) return v.Turned.Count != was; v.Fms.Clear(); v.Fms.UnionWith(now); return true;
+    }
+    // Off the shortlist, or the scout called off, by the player's own button. The last decision, where it was the one that put them there, is without them
+    internal static bool Off(Recruiting f, Ticked m, Fate fate, string id)
+    {
+        if (Who(f, id) is not { } p || !(fate == Fate.Short ? p.Listed : fate == Fate.Watch && p.Scouted)) return false; if (fate == Fate.Short) p.Listed = false; else p.Scouted = false;
+        m.Missed.Remove(id); if (m.Last is not { } r || r.Fate != fate || !r.Ids.Remove(id)) return true; r.New.Remove(id); if (r.Ids.Count == 0) m.Last = null; else Names(f, r); return true;
+    }
+    private static void Names(Recruiting f, Ruling r) { if (r.Ids.Count > 1) r.Name = $"{r.Ids.Count} players"; else if (r.Ids.Count == 1 && Who(f, r.Ids[0]) is { } p) r.Name = p.P.Name; }
     // The last decision taken back: each as it was before it. The first of them
     internal static string Undo(Recruiting f, FindView v, Ticked m)
     {
-        if (m.Last is not { } r) return ""; foreach (string id in r.New) Back(f, v, r.Fate, id); if (r.Fate == Fate.Watch) foreach (string id in r.Ids) v.Done.Remove(id); m.Last = null; return r.Ids.FirstOrDefault() ?? "";
+        if (m.Last is not { } r) return ""; foreach (string id in r.New) Back(f, v, r.Fate, id); if (r.Fate == Fate.Watch) foreach (string id in r.Ids) { v.Done.Remove(id); v.Again.Add(id); v.Rep.Again.Add(id); } m.Last = null; return r.Ids.FirstOrDefault() ?? "";
     }
     // Who of these FM has something to do for: on the shortlist, or with a scout, already, needs nothing
     internal static List<Prospect> ToDo(Recruiting f, Fate fate, IEnumerable<string> ids) => ids.Select(id => Who(f, id)).Where(p => p?.Tag != null && !(fate == Fate.Short ? p.Listed : fate == Fate.Watch && p.Scouted)).ToList();
@@ -184,6 +213,8 @@ internal static class ReportPress
                 if (f == null || of.Length < 3 || of[1] != ':') return FindPress.Did.None; var ids = of.Substring(2) == "*" ? m.On.ToList() : new List<string> { of.Substring(2) };
                 return ReportRule.Decide(f, v, m, of[0] switch { 's' => Fate.Short, 'w' => Fate.Watch, _ => Fate.No }, ids) == null ? FindPress.Did.None : FindPress.Did.Changed | FindPress.Did.Turned | FindPress.Did.Ruled;
             }
+            // "s:id" off the shortlist, "w:id" no scout any more
+            case "off": return f == null || of.Length < 3 || of[1] != ':' || of[0] is not ('s' or 'w') || !ReportRule.Off(f, m, of[0] == 's' ? Fate.Short : Fate.Watch, of.Substring(2)) ? FindPress.Did.None : FindPress.Did.Changed | FindPress.Did.Turned | FindPress.Did.Off;
             case "undo": if (f == null || m.Last == null) return FindPress.Did.None; back = ReportRule.Undo(f, v, m); return FindPress.Did.Changed | FindPress.Did.Turned | FindPress.Did.Undone;
         }
         return FindPress.Did.None;

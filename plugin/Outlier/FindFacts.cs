@@ -54,6 +54,7 @@ internal sealed class FindView
     public readonly Dictionary<string, int> Done = new();          // those whose report was decided on and who stay with the scouts, and FM's day of that (ReportRule)
     public readonly HashSet<string> Fms = new();                   // on FM's own list of those you aren't interested in
     public readonly HashSet<string> Back = new();                  // taken back from that one, for as long as the save is open
+    public readonly HashSet<string> Again = new();                 // those a decision was taken back for, until the list has them in their old place again (FindRule.Join)
     internal bool No(string id) => Turned.Contains(id) || Fms.Contains(id);
     public readonly Dictionary<string, (long In, long Out)> Roles = new();       // by place, where it isn't the tactic's
     public double Most = double.NaN; public int Age;               // the highest fee (NaN: the whole budget), the highest age (0: any)
@@ -84,7 +85,7 @@ internal sealed class FindView
             }
         }
     }
-    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Done.Clear(); Rep.NewSave(); Marks.Clear(); Turn = false; Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = Auto = AutoOf = ""; Leagues = new(); Fresh(); }
+    internal void NewSave() { Tab = "find"; With.Clear(); Turned.Clear(); Fms.Clear(); Back.Clear(); Again.Clear(); Done.Clear(); Rep.NewSave(); Marks.Clear(); Turn = false; Roles.Clear(); Open = Sort = Last = ""; Mine = Show = 0; Order = new(); OrderOf = Auto = AutoOf = ""; Leagues = new(); Fresh(); }
     internal void Fresh() { Most = double.NaN; Age = 0; Show = 0; Cuts |= Cut.Price; }
 }
 
