@@ -42,7 +42,8 @@ def page(ctx):
     kids = t.refs[words]['data']['m_Children']; kids.remove({'rid': sender}); kids.insert(kids.index({'rid': title}) + 1, {'rid': sender})
     row = _parent(t, words); ink.put(row, padding_bottom=0.0, align_items='center'); ink.put(words, **ROOM); ink.put(title, margin_bottom=2.0)
     t.add_class(title, 'olr-msg-title'); t.add_class(sender, 'olr-msg-from')
-    time = _only(t.with_class('messages-header-time-stamp'), 'time'); ink.put(time, flex_shrink=0, margin_left=16.0, background_color=(0.0, 0.0, 0.0, 0.0)); t.add_class(time, 'olr-msg-from')
+    # the plugin's Archive button stands at the left of the time (ArchivePage.cs): a long subject ends before it
+    time = _only(t.with_class('messages-header-time-stamp'), 'time'); ink.put(time, flex_shrink=0, margin_left=208.0, background_color=(0.0, 0.0, 0.0, 0.0)); t.add_class(time, 'olr-msg-from')
     text = _only(t.named('MessageBodyText'), 'text'); ink.put(text, max_width=860.0, margin_left=16.0, margin_top=20.0, margin_bottom=24.0); t.add_class(text, 'olr-msg-text')
     if ctx.aspect == '21:9': ink.put(_only(t.named('MessagesDynamicRemapper'), 'grid'), margin_left=16.0, margin_right=32.0)
     for r in t.with_class('opacity-075'): t.refs[r]['data']['m_Classes'].remove('opacity-075')
@@ -86,6 +87,33 @@ def _boxes(ctx, names):
 def boxes(ctx): return _boxes(ctx, BOXES)
 @patch(GLOBAL, 'no boxes: shared blocks with an edge of their own')
 def boxes_shared(ctx): return _boxes(ctx, BOXES_SHARED)
+
+
+# what the plugin's column at the right says too: gone while the column is there (messages.uss), and how the plugin knows a message about a match
+MATCH_HEADER, PLAYER_HEADER = ('CustomPortalPostMatchFindingsBlock_MatchResultHeader', 'olr-msg-match'), ('PortalPlayerHeader', 'olr-msg-who')
+MATCHES = ('CustomPortalPostMatchFindingsBlock', 'CustomPortalPreMatchAnalysisBlock', 'CustomPortalUpcomingMatchExpectationsBlock')
+PLAYERS = ('CustomPortalPlayerTransferOfferInfoBlock', 'CustomPortalPlayerTransferContractOfferInfoBlock', 'CustomPortalPlayerInterestExpectationsInfoBlock', 'CustomPortalPlayerInterestTransferExpectationsInfoBlock')
+
+
+def _told(ctx, blocks, header):
+    of, name = header
+    for n in blocks: t = _open(ctx, n); t.add_class(_only(_instances(t, of), n), name); t.save()
+    return f'{len(blocks)} blocks'
+
+
+@patch(GAMEWORLD, 'who it is about: the header the column at the right takes over, of a match')
+def about_match(ctx): return _told(ctx, MATCHES, MATCH_HEADER)
+@patch(GLOBAL, 'who it is about: the header the column at the right takes over, of a player')
+def about_player(ctx): return _told(ctx, PLAYERS, PLAYER_HEADER)
+
+
+@patch(GAMEWORLD, "key findings: what the plugin's graphs are read from, out of sight")
+def findings_read(ctx):
+    """MatchNowPast.cs reads a finished match off FM's own elements, as in its report (matchdata.past): FM calls the match `fixture` here too"""
+    from matchdata import Page, _gap, _read; t = 'CustomPortalPostMatchFindingsBlock'; p = Page(ctx, t, start=1795100000); s = 'xGStoryTile_4x4'
+    at = _parent(p.t, _only(p.t.named('DataPointsList'), 'list')); read = _read(p, p.box(at, 'OlrPast', position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden'), 'fixture', False)
+    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='fixture.AnalysisData.XgStoryVisual', team='fixture.HomeTeam', TeamRequestingReport='fixture.HomeTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1); p.save(); return 'four elements to be read'
 
 
 @patch(GAMEWORLD, '"Related Information": a heading close to its cards, no line')

@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-internal sealed class MsgRow { public string Name = "", Says = ""; public Named Link, Badge; }
+internal sealed class MsgRow { public string Name = "", Says = ""; public Named Link; }
 internal sealed class MsgPart { public string Title = ""; public readonly List<MsgRow> Rows = new(); internal void Put(string name, string says, Named link = null) { if (string.IsNullOrWhiteSpace(says)) return; Rows.RemoveAll(r => r.Name == name); Rows.Add(new MsgRow { Name = name, Says = says, Link = link }); } }
 // A line of the list beside a page of advice: pressed, it goes there. N: how many, -1: not said
 internal sealed class MsgPlace { public string Title = "", Says = "", Do = ""; public int N = -1; public bool On; }
@@ -19,7 +19,7 @@ internal sealed class MsgFacts
     public Named Home = new(), Away = new(); public string Score = "", Under = "";
     public readonly List<MsgPlace> Places = new();
     // the page at the left, where it is ours: FM's text (its paragraphs, with the links in them), and one of the three
-    public List<Named> Text = new(); public StaffFacts Staff; public List<MsgFinding> Findings; public PastFacts Match; public List<MsgVoice> Voices;
+    public List<Named> Text = new(); public StaffFacts Staff; public List<MsgFinding> Findings; public PastFacts Match; public List<MsgVoice> Voices; public List<string> More;      // More: what FM has buttons for under a piece of news and not at the foot
     public bool Own => Staff != null || Findings != null || Voices != null;
     internal MsgPart Part(string title) { var p = Parts.Find(x => x.Title == title); if (p == null) Parts.Add(p = new MsgPart { Title = title }); return p; }
 }
@@ -85,6 +85,7 @@ internal static class MessageFramePlan
         foreach (var p in f.Text) { int n = ReportPlan.Lines(p.Name, Body, tw); float ph = n * 28; all.Add(new Bx { X = MainPad, Y = y, W = tw, H = ph, Text = p.Name, Size = Body, Wrap = true, Ink = Txt, Link = p.Raw.IndexOf('\x02') >= 0 ? p : null }); y += ph + 14; }
         if (f.Text.Count > 0) y += 12;
         if (f.Staff != null) y = Attributes(all, f.Staff, y, iw); else if (f.Findings != null) y = Graphs(all, f, y, iw, h); else if (f.Voices is { Count: > 0 }) y = Said(all, f.Voices, y, iw);
+        if (f.More is { Count: > 0 }) { y += 4; float x = MainPad; for (int i = 0; i < f.More.Count; i++) { float bw = Wide(f.More[i], 15) + 40; if (x > MainPad && x + bw > MainPad + iw) { x = MainPad; y += 52; } var q = all.Add(new Bx { X = x, Y = y, W = bw, H = 40, Fill = Olr.Lifted, Edge = Olr.ActionEdge, Round = 4, Do = "msg:more:" + i, Lit = true }); q.Add(new Bx { W = bw - 2, H = 38, Text = f.More[i], Size = 15, Ink = White, Align = 0 }); x += bw + 12; } y += 44; }
         all.Add(new Bx { Y = y, W = 1, H = 24 }); return page;
     }
 

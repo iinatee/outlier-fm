@@ -8,8 +8,8 @@ namespace Outlier;
 // What a message is about, read from its own words and links (MessageFrame.cs). No Unity or FM types here (MessageFrameTests.cs)
 internal enum MsgKind { None, Player, Staff, Match, Club, Competition, Advice }
 
-// A link of a message: what it says and the kind of FM's record behind it (FM.UI.DatabaseTableType: 1 a person, 3 a club, 24 a team, 25 a competition). Ours: our own club or team
-internal sealed class MsgLink { public string Words = ""; public int Kind = -1; public bool Ours; public object Ref; }
+// A link of a message: what it says and the kind of FM's record behind it (FM.UI.DatabaseTableType: 1 a person, 3 a club, 24 a team, 25 a competition). Ours: our own club or team; Ref: which record it is, Of: FM's own value of it
+internal sealed class MsgLink { public string Words = ""; public int Kind = -1; public bool Ours; public object Ref, Of; }
 
 internal sealed class MsgOffer { public string From = "", Job = "", Money = ""; public bool Is => Job != ""; }
 
@@ -79,6 +79,9 @@ internal static class MessageFrameRule
         }
         return o;
     }
+
+    // Worth a line at the right: FM says "-", "Unknown" or "N/A" of what it doesn't know, and leaves its own marks in a text it couldn't fill
+    internal static bool Worth(string s) => !string.IsNullOrWhiteSpace(s) && s != "0" && s.Any(char.IsLetterOrDigit) && !s.Contains('{') && !s.Contains('[') && !s.Equals("Unknown", StringComparison.OrdinalIgnoreCase) && !s.Equals("N/A", StringComparison.OrdinalIgnoreCase) && !s.Equals("None", StringComparison.OrdinalIgnoreCase);
 
     // Is there room for a column at the right: always where the text stands alone, else only where FM's boxes keep the columns they need
     internal const float SideW = 336, LeastBeside = 1120, LeastText = 560;

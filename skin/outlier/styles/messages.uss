@@ -7,7 +7,7 @@
 .olr-msg-head.olr-msg-head.olr-msg-head,
 .olr-msg-foot.olr-msg-foot.olr-msg-foot { background-color: var(--olr-raised); }
 .olr-msg-foot.olr-msg-foot.olr-msg-foot { border-color: var(--olr-line); }
-.olr-msg-title.olr-msg-title.olr-msg-title { color: #FFFFFF; font-size: 23px; }
+.olr-msg-title.olr-msg-title.olr-msg-title { color: #FFFFFF; font-size: 23px; -unity-font-style: bold; }
 .olr-msg-from.olr-msg-from.olr-msg-from { color: var(--olr-soft); font-size: 14px; }
 .olr-msg-text.olr-msg-text.olr-msg-text { font-size: 18px; color: var(--olr-text); }
 
@@ -69,3 +69,7 @@
 /* the one button a message is for, where FM marks none (MessageFrame.cs) */
 .olr-msg-main.olr-msg-main.olr-msg-main { background-color: var(--olr-action); border-color: var(--olr-hover-edge); }
 .olr-msg-main.olr-msg-main.olr-msg-main:hover { background-color: var(--olr-action-hover); }
+
+/* what the column at the right says (MessageFrame.cs puts olr-msg-sided on FM's page while it is there) */
+.olr-msg-sided .olr-msg-match.olr-msg-match.olr-msg-match,
+.olr-msg-sided .olr-msg-who.olr-msg-who.olr-msg-who { display: none; }
