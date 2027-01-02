@@ -46,11 +46,12 @@ internal static partial class MatchStage
         float d = Math.Clamp(MathF.Floor(room), 26, 50), tall = d - 4 + roleH + nameH, lo = 14, hi = h - 14 - tall - extra;
         for (int l = 0; l < lines.Count; l++)
         {
-            var row = lines[l].OrderBy(i => at[i].X).ToList(); int c = row.Count; float lw = R(Math.Min(116, (w - 12) / c - 3)), gap = Math.Min(c > 1 ? (w - 12 - lw) / (c - 1) : 0, c == 2 ? lw + 26 : lw + 16), line = lines.Count == 1 ? lo : lo + (hi - lo) * l / (lines.Count - 1);
-            bool wide = c >= 4 || row.Any(i => Spots.Line(men[i].Pos).Row == 2);
+            var row = lines[l].OrderBy(i => at[i].X).ToList(); int c = row.Count; float lw = R(Math.Min(116, (w - 12) / c - 3)), line = lines.Count == 1 ? lo : lo + (hi - lo) * l / (lines.Count - 1);
+            // where he stands on the pitch, one alone on a side too (owner 2 Jan 2027, of a small formation with him in the middle); beside each other as far as they need
+            var across = row.Select(i => Math.Clamp(at[i].X * w, 6 + lw / 2, w - 6 - lw / 2)).ToArray(); for (int j = 1; j < c; j++) across[j] = Math.Max(across[j], across[j - 1] + lw + 3); for (int j = c - 1; j >= 0; j--) across[j] = Math.Min(across[j], j == c - 1 ? w - 6 - lw / 2 : across[j + 1] - lw - 3);
             for (int j = 0; j < c; j++)
             {
-                var m = men[row[j]]; float x = c == 1 ? w / 2 : wide ? 6 + lw / 2 + (w - 12 - lw) * j / (c - 1) : w / 2 + (j - (c - 1) / 2f) * gap, y = R(down ? line : hi + lo - line); if (down) x = w - x;
+                var m = men[row[j]]; float x = across[j], y = R(down ? line : hi + lo - line); if (down) x = w - x;
                 HomePlan.Ringed(b, R(x - d / 2), y, d, m.P, rim(m), 2); if (m.Rating > 0) Rated(b, R(Math.Min(x + d / 2 + 2, w - Wide(m.Rating.ToString("0.0", Inv), 16, true) - 10)), y + d * 0.28f, m, 16);
                 float px = R(x - d / 2 - 4); foreach (var k in MatchNowPlan.Marks(m)) { px -= k.W; if (px < 0) break; k.X = px; k.Y = y + d / 2 - 1 - k.H / 2; b.Add(k); px -= 4; }
                 float ly = y + d - 4, lx = R(x - lw / 2); var (ra, rb) = roles(m); uint pos = Spots.Colour(m.Pos); var p = b.Add(new Bx { X = lx, Y = ly, W = lw, H = roleH + nameH, Fill = Dark, Round = 6 });

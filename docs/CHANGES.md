@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Match day after 0.59.1: small formations, hover icons in a highlight, the edge of the live match (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1. Plugin only, no new hook.
+
+- **Small formation** ("This small formation is just incorrect."): each line was shared out evenly over the width, and a wing-back stood in one line with the defensive midfielders, so a formation that isn't the same on both sides came out wrong. Everyone now stands where the large formation has him (`MatchWide.Places`, used by both). Lines only move apart along the pitch, in their order, where names would touch. Opposition Instructions' pitch had the same fault and is mended too (`MatchStageTools.Standing`). Tests: `SmallFormationTests`.
+- **Hover icons on the squad bar** ("Player hover icons break mid highlight until you click on the player"): with a highlight running, `Probe` served icons and tips only while a player's card was open, so a hover began and nothing made its card. They are served now while the squad's bar or a panel beside the play is there; what lies under the mouse is looked for only while the mouse is on one of them (`MatchNow.Bars`, `MouseOnBars`).
+- **"Uninterested" in green**: FM's number for body language doesn't run from bad to good, and 14 is "Uninterested". It is orange now, on the squad bar, on Tactics and on the player's card (`MatchGrid.Felt`).
+- **The live match's edge**: the ball and a goalkeeper on his line were cut off. The pitch is a little smaller than its place, with grass round the lines, and nothing of FM's between that place and the ball cuts anything off (`MatchGrid.Edge`, `MatchNow.Whole`). Log: "the live pitch: ball and men may stand over its edge".
+
 ## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
 
 From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
