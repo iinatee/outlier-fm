@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Squad Planner: the tactic stays (NOT YET SEEN IN GAME)
+
+Seen in 0.58.2. Plugin only, no new hook.
+
+- **Coming back showed another tactic.** FM's page starts with the tactic in use each time, and mine followed it, so the plan looked lost. Now the tactic looked at stays until another is chosen, and FM's page under mine is put to it. It is known by its name, as its number changes when tactics are added or deleted.
+- **The first look after loading.** Where the plan of the tactic FM's page is at is empty, the first tactic with somebody in its plan is shown.
+- **Choosing another tactic brought up FM's page.** The page gives FM six seconds to name a plan, and they were counted from when the page was opened, not from the choice.
+- On coming back the tactics and the plans are read again.
+- Log: "tactic N chosen", "the tactic FM's page is at has an empty plan: N has one".
+- Files: `PlannerPages`, `PlannerRead`, `PlannerRule`. Tests: `PlannerTests`. The code before it: 19264b86.
+
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.

@@ -42,7 +42,7 @@ internal static class PlannerRead
     // Nothing of it stays open: how many were. What is half read is read again the next time
     internal static int End() { int n = Open.Sum(p => p.A.Count); foreach (var p in Open) { Old.Add(p.Key); p.A.End(); p.Over?.Invoke(); } Open.Clear(); _wants.Clear(); _seen = -1; _asked.ExceptWith(_asking); _asking.Clear(); return n; }
     internal static void Stale() { foreach (string k in In.Keys) Old.Add(k); _asked.Clear(); _places.Clear(); }
-    internal static void NewSave() { End(); In.Clear(); Old.Clear(); F = new(); Said = PlannerRule.None(0); Planner = Judge = null; Numbers.Clear(); _asked.Clear(); _places.Clear(); PlannerRule.Said.Clear(); _plan = null; _told = 0; _seen = -1; Version++; }
+    internal static void NewSave() { End(); In.Clear(); Old.Clear(); F = new(); Said = PlannerRule.None(0); Planner = Judge = null; Numbers.Clear(); _asked.Clear(); _places.Clear(); PlannerRule.Said.Clear(); _plan = null; Kept = Searching = false; _bare.Clear(); Came = 0; _told = 0; _seen = -1; Version++; }
 
     // ---- what the page wants ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -51,9 +51,17 @@ internal static class PlannerRead
 
     // page: the tactic FM's own page looks at (-1: not known)
     private static int _seen = -1;
+    // Kept: the tactic is the one looked at here, chosen or seen, and not FM's page's to change. Searching: for the first one with somebody in its plan
+    internal static bool Kept, Searching; private static readonly List<int> _bare = new(); private static string Named => F.Tactics.Find(t => t.No == F.Tactic).Name ?? "";
+    internal static void Keep(int tactic) { F.Tactic = tactic; Kept = true; Searching = false; _asked.Clear(); _bare.Clear(); Old.Add("plans"); }
+    private static bool Elsewhere(List<string>[][] plans, int tactic)
+    {
+        if (Kept || Came > 0 && !Searching || F.Tactics.Count < 2) return false; bool any = plans.Any(s => s.Any(l => l.Count > 0)); if (any) { if (Searching) { Kept = true; Note($"the tactic FM's page is at has an empty plan: {tactic} has one"); } Searching = false; return false; }
+        if (!_bare.Contains(tactic)) _bare.Add(tactic); int next = PlannerRule.Next(F.Tactics.Select(t => t.No), _bare); Searching = next >= 0; if (next < 0) { Came = Math.Max(Came, 1); if (tactic == _bare[0]) return false; next = _bare[0]; } F.Tactic = next; _asked.Clear(); Old.Add("plans"); return true;
+    }
     internal static void Want(PlannerView v, float now, int page, int stamp)
     {
-        if (Due("base")) Base(); if (Planner == null || Judge == null || F.Tactics.Count == 0) return; if (page >= 0 && F.Tactics.Exists(t => t.No == page) && page != F.Tactic || F.Tactic < 0) { F.Tactic = page >= 0 ? page : F.Tactics[0].No; Old.Add("plans"); _asked.Clear(); }
+        if (Due("base")) Base(); if (Planner == null || Judge == null || F.Tactics.Count == 0) return; if (page >= 0 && !Searching && F.Tactics.Exists(t => t.No == page) && page != F.Tactic || F.Tactic < 0) { F.Tactic = page >= 0 ? page : F.Tactics[0].No; Old.Add("plans"); _asked.Clear(); }
         if (Due("plans") && !PlannerWrite.Sending) Plans(); if (Due("men")) Men(); if (Due("eleven")) Eleven(); if (v.From == "short" && v.Mode == "pitch" && Due("short")) Short(); if (v.From == "ask" && v.Mode == "pitch" && Due("asks")) Suggests(v.Season); if (v.Mode == "list" && PlannerPlan.Formed(v) && Has("eleven") && Due("form")) Form();
         if (!Has("plans") || F.Lists.Count == 0) return; stamp = HashCode.Combine(stamp, Version, PlannerWrite.Version); if (stamp == _seen) { Stars(now); return; } _seen = stamp;      // looked through only when something is another
         // the stars: those in the plan, the one who is carried in every place, and those who could be added where one is looked at
@@ -66,7 +74,7 @@ internal static class PlannerRead
     {
         var tactics = new List<(string Name, int No, object Row)>(); TypedValue planner = null, judge = null; (int, int, int) day = default; var a = Part_("base", 3f, ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true), () =>
         {
-            tactics.RemoveAll(t => t.Name == "" || t.No < 0); if (planner != null) Planner = planner; if (judge != null) Judge = judge; if (tactics.Count > 0) { F.Tactics.Clear(); F.Tactics.AddRange(tactics); if (!tactics.Exists(t => t.No == F.Tactic)) F.Tactic = -1; } if (day.Item1 > 0) F.Today = day; F.Team = ClubOurs.Team; Old.Remove("base");
+            tactics.RemoveAll(t => t.Name == "" || t.No < 0); if (planner != null) Planner = planner; if (judge != null) Judge = judge; if (tactics.Count > 0) { int was = F.Tactic, still = was < 0 ? -1 : PlannerRule.Still(Named, was, tactics); F.Tactics.Clear(); F.Tactics.AddRange(tactics); if (still != was) { F.Tactic = still; if (still < 0) Kept = false; Old.Add("plans"); _asked.Clear(); PlannerWrite.Others(); } } if (day.Item1 > 0) F.Today = day; F.Team = ClubOurs.Team; Old.Remove("base");
             if (Planner == null || F.Tactics.Count == 0) Note($"FM gave no planner to read ({Planner != null}, {F.Tactics.Count} tactics, a judge {Judge != null})");
         });
         a.List(ClubOurs.Team, "SquadPlannerTacticDropdown", rows => { tactics.Clear(); for (int i = 0; i < rows.Count; i++) { int at = i; tactics.Add(("", -1, rows[i])); a.Ask(rows[i], "PropertyValue", x => { double n = ClubAsk.Number(x); if (!double.IsNaN(n) && at < tactics.Count) { tactics[at] = tactics[at] with { No = (int)n }; Numbers[(int)n] = TypedValue.CreateCopyFrom(x); } }); a.Text(rows[i], "DisplayValue", x => { if (at < tactics.Count) tactics[at] = tactics[at] with { Name = x }; }); } }, most: 12);
@@ -106,7 +114,7 @@ internal static class PlannerRead
     private static void Take(List<Row>[] got, int tactic)
     {
         if (!ReferenceEquals(got, _plan) || tactic != F.Tactic) { Old.Add("plans"); return; } foreach (var l in got) l?.RemoveAll(r => r.Mask == 0 || Posn.Of(RecruitRule.Base(r.Mask)) == null);
-        var first = got.FirstOrDefault(l => l is { Count: > 0 }); if (first == null) { Note("FM gave no plan for this tactic"); if (F.Lists.Count == 0) F.PlansIn = Came > 0; Came++; return; }
+        var first = got.FirstOrDefault(l => l is { Count: > 0 }); if (first == null) { if (Elsewhere(PlannerRule.None(0), tactic)) return; Note("FM gave no plan for this tactic"); if (F.Lists.Count == 0) F.PlansIn = Came > 0; Came++; return; }
         // a place whose players FM hasn't named isn't one without players: what was known of it stays, and it is read again
         int dumb = got.Sum(l => l?.Count(r => !r.In) ?? 1); if (dumb > 0 && _dumb++ < 3) { Old.Add("plans"); Note($"{dumb} positions without an answer: read again"); if (F.PlansIn) return; } if (dumb == 0) _dumb = 0;
         int asked = got.Sum(l => l?.Count(r => r.Asked) ?? 0), cut = got.Sum(l => l?.Count(r => r.Cut) ?? 0); if (asked > 0) _mute = cut == asked ? _mute + 1 : 0; if (cut > 0 && _cuts++ < 4) Note($"{cut} of {asked} places of three or more named no more than their first three"); var cuts = new HashSet<(int, int)>();
@@ -118,6 +126,7 @@ internal static class PlannerRead
         }
         // Two rows of one position hold the same players where FM keeps one list for both: then it is one list
         for (int i = lists.Count - 1; i > 0; i--) { int j = lists.FindIndex(0, i, l => l.Mask == lists[i].Mask); if (j < 0 || !plans.All(p => p[i].SequenceEqual(p[j]))) continue; if (_twice++ == 0) Note($"FM lists {Posn.Of(RecruitRule.Base(lists[i].Mask))?.Pill} twice with the same players: one list for both"); lists.RemoveAt(i); plans = plans.Select(p => p.Where((_, q) => q != i).ToArray()).ToArray(); cuts = cuts.Where(c => c.Item2 != i).Select(c => (c.Item1, c.Item2 > i ? c.Item2 - 1 : c.Item2)).ToHashSet(); }
+        if (Elsewhere(plans, tactic)) return;
         bool other = F.Lists.Count != lists.Count || F.Lists.Zip(lists).Any(q => q.First.Mask != q.Second.Mask || !q.First.Role.Equals(q.Second.Role)); if (other) { F.Stars.Clear(); _asked.Clear(); _places.Clear(); PlannerWrite.Others(); }
         F.Lists.Clear(); F.Lists.AddRange(lists); Cut.Clear(); Cut.UnionWith(cuts); Said = plans; Came++; if (!PlannerWrite.Ahead || other) F.Plans = PlannerRule.Copy(plans); PlannerRule.Seat(F); F.PlansIn = true;
         if (Came < 4) Note($"{first.Count} positions of FM's, {lists.Count} lists, {F.Seats.Count} places; players {string.Join(", ", plans.Select(p => p.Sum(l => l.Count)))}; positions {string.Join(" ", lists.Select(l => $"{l.Mask}/{l.Role:0}"))}");
