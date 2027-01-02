@@ -17,6 +17,7 @@ internal static class Squad
         internal (float Apps, float Rating) All = (float.NaN, float.NaN), Lge = (float.NaN, float.NaN);
         public float[] Values;
         public League.Template Template;
+        public int Own, Mask, Can;        // FM's best position; the one the player is compared in (PlayAs); every position FM has for them
         public Il2CppSystem.Object Obj;   // FM's player object (for FM's hover icon)
         public int? Score;
         public List<(string Label, int Pct)> Top = new(), Low = new();
@@ -45,6 +46,7 @@ internal static class Squad
         Fm.Release(Handles);
         Reading.Clear();
         Sources.Clear();
+        PlayAs.NewSave();
         if (Players.Count > 0) { Players.Clear(); Version++; }
         _leagueSeen = -1;
         _next = 0;
@@ -97,6 +99,8 @@ internal static class Squad
         Sources.Clear();
         _issued++;
         int gen = ++_gen;
+        // which career it is: the positions chosen for it (PlayAs)
+        foreach (bool made in new[] { true, false }) { _issued++; bool first = made; Fm.Once(first ? "game.DateCreated" : "game.GameStartDate", v => { if (gen != _gen) return; _answered++; PlayAs.Career_(first, v?.AsString() ?? ""); }); }
         Fm.Once(Club + ".Players", v =>
         {
             if (gen != _gen) return;
@@ -133,12 +137,13 @@ internal static class Squad
             try { p.Obj = src.Get(); } catch { }
             for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
             Reading.Add(p);
-            League.Asks(p.Values, (fi, what) => Ask(src, what, tv =>
+            League.Asks(p.Values, (fi, what) => Ask(src, what == PlayAs.Path_ ? League.PositionField : what, tv =>
             {
                 float x = (float)(Fm.Num(tv) ?? double.NaN);
                 p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
             }));
             Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
+            Ask(src, "PositionCombinedString", tv => p.Can = Posn.Parse(Fm.Text(tv?.AsString() ?? "")));
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
             // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33); they live on the player's season stats: a row of
             // all competitions, and the league's. Both are kept and one is chosen when all are in (Finish): the first to answer won until 0.35, so the
@@ -188,9 +193,9 @@ internal static class Squad
             p.Values = League.Trusted(p.Values);   // 0.10.14: no figure where FM left a success rate at 0
             (p.Apps, p.Rating) = ScoreRule.InAll(p.All.Apps, p.All.Rating, p.Lge.Apps, p.Lge.Rating);
             float pos = p.Values[nm];
-            p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
-            p.Pos = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
+            p.Own = float.IsNaN(pos) || float.IsInfinity(pos) ? 0 : (int)pos;
         }
+        PlayAs.Take(Reading);      // the template and the position's name
         Players.Clear();
         Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name)));
         if (!Out.Names) Out.AddPrivate(Players.Select(p => p.Name));   // 0.8.1: out of the logs (WTS idea 25)
@@ -213,6 +218,7 @@ internal static class Squad
         Rescore();
     }
 
+    internal static void Again() => Rescore();      // somebody is compared in another position (PlayAs)
     private static void Rescore()
     {
         _lensSeen = League.LensVersion;

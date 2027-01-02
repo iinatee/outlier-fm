@@ -23,4 +23,18 @@ internal static class OrderRule
         return l.Select(Of).FirstOrDefault(x => x != null);
         NxgnItem Of(NxgnItem i) => i.Off ? null : i.Under.Count > 0 ? Pick(i.Under, open) : i.Goes ? i : null;
     }
+
+    // The entry of one shortlist, by its name, at whatever depth FM has it. Nothing where FM names it in none: another list's is never taken for it
+    internal static NxgnItem Named(List<NxgnItem> l, string name)
+    {
+        if (name.Trim() == "") return null;
+        foreach (var i in l) { if (i.Off) continue; if (NxgnRule.Same(i.Text, name)) { var its = i.Under.Count > 0 ? Pick(i.Under) : i.Goes ? i : null; if (its != null) return its; } if (Named(i.Under, name) is { } below) return below; }
+        return null;
+    }
+    // The entry to send for a shortlist that was chosen. open: it is the one that is open in FM, so that an action that names no shortlist is for it. Where FM offers several things and none has
+    // the name, nothing: another shortlist is never filled, or emptied, by guess
+    internal static NxgnItem Chosen(List<NxgnItem> l, string name, bool open) => Named(l, name) ?? (open && !Asks(l) ? Pick(l) : null);
+
+    // How many have gone onto a shortlist, or off it, by how many it had and has. -1: FM hasn't said
+    internal static int Moved(int had, int has, bool off) => had < 0 || has < 0 ? -1 : Math.Max(0, off ? had - has : has - had);
 }

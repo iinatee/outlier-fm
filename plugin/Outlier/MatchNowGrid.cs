@@ -38,10 +38,10 @@ internal static partial class MatchNow
     private sealed class GridHost
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided, Growing;      // Again: something was chosen: the whole page looks at itself again; Growing: the live match is on its way between small and large
-        public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public readonly Spread[] Wide = { new(), new() }; public MatchSet Set; public float Alone = -1; public int Away; public readonly List<VisualElement> Lit = new();      // Alone: since when a highlight has the screen; Away: FM's bar is out of sight, 1 under ours, 2 all but what is in Lit
+        public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public readonly Spread[] Wide = { new(), new() }; public readonly LiveHost Live = new(); public MatchSet Set; public float Alone = -1; public int Away; public readonly List<VisualElement> Lit = new();      // Alone: since when a highlight has the screen; Away: FM's bar is out of sight, 1 under ours, 2 all but what is in Lit
         public VisualElement Bar, Tweaks, Tactic, Button, Drop; public float NextLook, NextStats, NextSaid; public VisualElement Said; public Vector2 SaidBy; public bool SaidTold; public readonly List<object> Kept = new();
-        public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = Wide[0].New = Wide[1].New = true; }
-        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Away != 0 && Bar?.panel != null) { Bar.style.opacity = StyleKeyword.Null; Bar.style.visibility = StyleKeyword.Null; } Away = 0; foreach (var e in Lit) if (e.panel != null) e.style.visibility = StyleKeyword.Null; Lit.Clear(); Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
+        public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = Wide[0].New = Wide[1].New = true; Live.New |= raw is "band" or "best" or "ground" or "squad"; }
+        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1], Live }) l.End(); if (Away != 0 && Bar?.panel != null) { Bar.style.opacity = StyleKeyword.Null; Bar.style.visibility = StyleKeyword.Null; } Away = 0; foreach (var e in Lit) if (e.panel != null) e.style.visibility = StyleKeyword.Null; Lit.Clear(); Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
     private static readonly string[] Everyone = { "hteam", "ateam", "best", "full" };
@@ -110,7 +110,7 @@ internal static partial class MatchNow
     }
     private static readonly string[] _lives = { "ground", "live" }, _stats = { "full" }, _both = { "ground", "live", "full" };
     // How much can be seen of what lies under the one that grows; the match stats come on as they begin to
-    private static void Dims(Page p, GridState s) { foreach (string k in MatchGrid.Under) p.View.Dim(k, MatchGrid.UnderAt(s.On)); p.View.Dim("full", Math.Min(1, s.Full * 4)); }
+    private static void Dims(Page p, GridState s) { foreach (string k in MatchGrid.Under) p.View.Dim(k, MatchGrid.UnderAt(s.On)); p.View.Dim("full", Math.Min(1, s.Full * 4)); if (p.Grid?.Live is { Dims: true } l) Under(p, l.On); }
     internal static bool Growing => _p?.Grid is { } g && (g.Growing || g.Wide[0].Ready && g.Wide[0].On is > 0 and < 1 || g.Wide[1].Ready && g.Wide[1].On is > 0 and < 1);
     private static void Wider(GridHost g, int i) { g.Wide[i].New = true; g.Wide[i].At = 0; }
 
@@ -151,7 +151,7 @@ internal static partial class MatchNow
 
     private static void Strip(Page p, Match m, Foot f, float now)
     {
-        if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); if (was.Button != null || was.Drop != null) Figures(was, null, now); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages, was.Wide[0], was.Wide[1] }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
+        if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); if (was.Button != null || was.Drop != null) Figures(was, null, now); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages, was.Wide[0], was.Wide[1], was.Live }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
         float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
         if (!there) { Aside(g, Covered); l.Show(false); return; }
@@ -167,6 +167,8 @@ internal static partial class MatchNow
         if (l.Host.hierarchy.parent?.Pointer != p.Root.Pointer) l.Host.PlaceBehindIn(p.Root, null);
         foreach (var over in new[] { p.Card?.Host, p.Foot?.Host }) if (over?.hierarchy.parent?.Pointer == p.Root.Pointer && p.Root.hierarchy.IndexOf(over) < p.Root.hierarchy.IndexOf(l.Host)) { p.Root.hierarchy.Remove(l.Host); l.Host.PlaceBehindIn(p.Root, over); }
         bool moved = l.Place(0, at.y - all.y, all.width, at.height, k);
+        // a reaction that is new is said in words for a while
+        foreach (var q in us.Men) { if (q.Stirs != 0) { q.Stirs = 0; q.StirTill = now + 6; l.New = true; } else if (q.Stirred && now > q.StirTill) { q.StirTill = 0; l.New = true; } }
         if (l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.Page = MatchGrid.Strip(m.Stage.F, w, h).Zoom(k); l.View.Show(l.Page); }
         bool done = l.View.Pump(3); if (!done) return;
         if (!g.Told) { g.Told = true; Note($"your squad and bench over FM's bar: {w:0} x {h:0} at {at.y - all.y:0} ({us.Men.Count} and {us.Rest.Count}, {m.F.Subs} of {m.F.SubsOf} changes and {m.F.Stops} of {m.F.StopsOf} stoppages left; sharpness on the bench {string.Join(" ", us.Rest.ConvertAll(q => q.Sharp.ToString("0")))})"); }
@@ -315,8 +317,8 @@ internal static partial class MatchNow
             case "menu": if (q.Length > 1 && q[1] == "stay") return true; s.Menu = q.Length < 2 || q[1] == "" || q[1] == s.Menu ? "" : q[1]; return true;
             case "ins": s.Menu = s.Menu == what ? "" : what; return true;
             case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
-            case "live": s.Large = q[^1] == "large"; if (s.Large) s.Stats = false; return true;
-            case "stats": s.Stats = q[^1] == "large"; if (s.Stats) s.Large = false; return true;
+            case "live": bool large = q[^1] == "large"; s.Scene = large && s.Drawn; s.Large = large && !s.Scene; if (large) s.Stats = false; return true;
+            case "stats": s.Stats = q[^1] == "large"; if (s.Stats) s.Large = s.Scene = false; return true;
             case "map": s.Map = q[^1]; return true;
             // five columns: which pitch stands under a side's formation
             case "second" when q.Length == 3 && MatchGrid.Seconds.Contains(q[2]): s.Menu = ""; s.Second[q[1] == "h" ? 0 : 1] = q[2]; return true;

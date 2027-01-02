@@ -2,7 +2,7 @@
 04:22, with a picture of it: "Can I have better staff hovers throughout."; 04:26 he chose "Build it as drawn" for the drawing (one card for
 all staff, every attribute at once, no choice of a job to make on a card that goes away with the mouse). 1 Jan 2027, on 0.55, he asked for the
 choice after all: "You should be able to change the staff role the attributes are highlighted for". FM's card stays while the mouse is on it, so
-its list of jobs can be pressed.
+its list of jobs can be pressed. 2 Jan, on 0.59.1, of the heading over that list and its four boxed tabs: "Can these headers also be cleaner."
 
 One template of FM's, NonPlayerReportPreviewTooltip, is behind the icon in every list, page and message, so all of them change with it. Its
 grid with one tile (attributes of one kind at a time, by the job chosen at its left, whose names were cut) gives way to a card of ours,
@@ -10,7 +10,7 @@ made of FM's own elements with FM's own data:
  * the banner: face, name with its badges, job, nation and age | club | wage and contract, on the club's colour as FM has it;
  * all attributes: coaching | mental, analysis and medical | knowledge, tendencies | the facts. The ones that count for the job the person
    has are lit, by FM's own rule, or for the job pressed in the list;
- * the jobs of a kind, in full, best first, with a button for each of the four kinds, and the career;
+ * the jobs of a kind, in full, best first, with a tab for each of the four kinds, and the career;
  * directors have no attributes (FM gives every one as 0): facts and career only.
 Nothing is left blank: what FM doesn't know has a stand-in or isn't there.
 
@@ -21,11 +21,11 @@ stays. Imported after overview.py and before hands.py."""
 import copy
 import struct
 
-from engine import GAMEWORLD, GP_T, INT_T, TABLE_VIEWS, Tree, patch, vs
+from engine import GAMEWORLD, GP_T, INT_T, TABLE_VIEWS, Tree, int_class_args, patch, vs
 
 import overview
 import staffflags
-from negotiation import _copy, _kind, _parent
+from negotiation import _box, _copy, _kind, _parent
 from overview import CREST, SOFT, _fn, _path, _swap_arg
 from pitch import Inline
 from popup import WHOLE, Unexpected, _cut, _data, _dress, _heading, _instances, _only, _open, _set
@@ -44,9 +44,10 @@ PICKED, ROLE = 'selectedstaff', 1970170164
 HIS = 'person.ContextJob.JobType'
 
 # the card's measures, in FM's units
-PAD, GAP, LEFT, SIDE, BANNER = 14.0, 12.0, 906.0, 252.0, 118.0
+PAD, GAP, LEFT, SIDE, BANNER = 14.0, 12.0, 906.0, 284.0, 118.0
 ROW, HEAD, SPELL_ROW = 28.0, 26.0, 44.0
-KINDS = 26.0                                # the buttons for the kinds of jobs, with what is under them
+TITLE, TAB, UNDER = HEAD - 6.0, 26.0, 6.0   # the heading over the jobs, the tabs for their kinds with the line under them, and what is kept under that
+WORD, BESIDE = 11.0, 6.0                    # a tab's letters; how far it goes on beside its word, to be pressed there too
 COLUMNS = (250.0, 220.0, 244.0, 190.0)      # they fill the panel but for its edges; the longest names ("Working With Youngsters") are whole on the owner's PC,
                                             # where FM's letters are 1.16 times as wide as in its font (tools/fm-textwidth)
 MAIN = 10.0 + HEAD + 11 * ROW + 10.0        # eleven coaching attributes
@@ -74,14 +75,15 @@ class Staff(overview.Build):
     def card(self, parent, name, **values):
         return self.put(self.box(parent, 'olr-ov-card', name=name), margin_right=0.0, flex_shrink=0, **values)
 
-    def heading(self, parent, words, then=None):
+    def heading(self, parent, words, then=None, line=True):
         """a title with a line under it. then: FM's text at a path, after the words"""
         r = top = self.words(parent, words); _heading(self.t, r)
         if then:
-            top = self.box(parent, 'row-direction-normal'); _move(self.t, r, top); self.put(r, margin_right=5.0, flex_shrink=0)
+            top = self.box(parent, 'row-direction-normal'); _move(self.t, r, top); self.put(r, margin_right=3.0, flex_shrink=0)
             _heading(self.t, name := self.text(top, then)); self.put(name, white_space='nowrap', flex_shrink=1)
         self.put(top, height=HEAD - 6.0, flex_shrink=0)
-        self.put(self.box(parent, 'olr-ov-last'), height=1.0, margin_bottom=5.0, flex_shrink=0); return top
+        if line: self.put(self.box(parent, 'olr-ov-last'), height=1.0, margin_bottom=5.0, flex_shrink=0)
+        return top
 
     def list_of(self, parent, path, template, param, rows, size):
         """FM's list at path, its height fixed: a list has none of its own"""
@@ -207,9 +209,10 @@ def card(ctx):
     _banner(b, left, tint, face, setter)
     some, none = _no_attributes(b, left); b.put(_parent(t, some), margin_top=GAP); _attributes(b, some); _facts(b, none)
     some, _ = _no_attributes(b, side)
-    c = b.card(some, 'OlrStaffJobs', height=8.0 + HEAD + KINDS + JOB_ROWS * ROW + 6.0, margin_bottom=GAP, padding_top=8.0)
+    c = b.card(some, 'OlrStaffJobs', height=8.0 + TITLE + TAB + UNDER + JOB_ROWS * ROW + 6.0, margin_bottom=GAP, padding_top=8.0)
     own, picked = b.when(c, PICKED, 'flex-no-shrink-class', inner=())
-    b.put(b.heading(own, 'Preferred jobs'), margin_left=12.0); b.put(b.heading(picked, 'Role:', PICKED + '.JobString'), margin_left=12.0)
+    # heading and tabs are one: the line is under the tabs
+    b.put(b.heading(own, 'Preferred jobs', line=False), margin_left=12.0); b.put(b.heading(picked, 'Role:', PICKED + '.JobString', line=False), margin_left=12.0)
     b.place(b.names(c, person='person'), JOBS)
     c = b.card(side, 'OlrStaffCareer', padding_top=8.0); b.put(c, flex_grow=1, flex_shrink=1, flex_basis=0.0, padding_left=12.0, padding_right=12.0)
     b.heading(c, 'Career'); some = b.there(c, 'Person.StaffHistory'); src = b.past
@@ -221,21 +224,50 @@ def card(ctx):
     _cut(t, old); _cut(t, grid); b.save(); return 'banner, attributes, jobs and career'
 
 
+# ---------------------------------------------------------------- the four kinds of jobs as tabs
+KINDS = 'managerial', 'coaching', 'scouting', 'medical'
+OPEN, SHUT, SAYS = 'navigation-secondary-text-portal-default-active-true', 'navigation-secondary-text-portal-default-active-false', 'secondary-navigation-tab-text'
+BY_NUMBER = '140747f179a528b4b9e2447e9eb7122f'      # FM's function for one of two classes by a number
+NO_BOX = dict(background_color=(0.0, 0.0, 0.0, 0.0), margin_left=0.0, margin_right=0.0, margin_top=0.0, margin_bottom=0.0, padding_top=0.0, padding_bottom=2.0,
+              **{f'border_{e}_width': 0.0 for e in ('top', 'right', 'bottom', 'left')})
+
+
+def _tab(t, ink, one, k, uid, high, beside, size=None):
+    """one of FM's four boxed buttons for a kind of job (the k-th, from 1) as a plain word, like the tabs of a page: FM's own classes for those say how
+    bright the word is, open, shut and under the mouse, and the open one has a line under it, in an element FM's button shows while it is the
+    open one. What a press does is FM's. FM lit a button by a comparison that says no until the first press (the page of 28 Dec: jobs of a coach, none of
+    the four lit); here the number is compared as its tables of jobs compare it. Nothing is added to the sheets"""
+    f = _data(t, one)['BindFunction']; f['m_target']['m_guid'] = BY_NUMBER; _fn(f)['m_argumentBytes'] = list(int_class_args('selectedtab', 2, k, OPEN, SHUT)); ink.put(one, flex_grow=0, flex_shrink=0)
+    press, = t.children(one); kids = t.children(press)
+    if _kind(t, press) != 'SIButton' or [_kind(t, r) for r in kids] != ['SIVisible', 'SIText']: raise Unexpected('another button')
+    lit, words = kids; _dress(t, press, [])
+    ink.put(press, height=high, padding_left=beside, padding_right=beside, flex_direction='row', align_items='center', justify_content='center', **NO_BOX)
+    t.refs[lit]['data']['m_RuleIndex'] = -1; ink.put(lit, position='absolute', left=beside, right=beside, bottom=0.0, height=2.0)
+    ink.put(_box(t, lit, ['border-bottom-color-violet'], '', uid), height=2.0, border_bottom_width=2.0)      # the accent colour (sweep.uss)
+    t.add_class(words, SAYS); ink.put(words, white_space='nowrap', flex_shrink=0, **({'font_size': size} if size else {}))
+
+
+@patch(GAMEWORLD, "Staff page: the kinds of jobs are plain tabs, as on the pop-up")
+def page(ctx):
+    """FM's page of a member of staff has the same four over the attributes, in boxes of which the open one wasn't to be told from the others"""
+    t = _open(ctx, 'NonPlayerAttributesBlock'); ink = Inline(ctx, t); row = _only(t.named('buttons-segmented-button-row-regular-default'), 'tabs')
+    if [_data(t, r)['name'] for r in t.children(row)] != ['button-' + k for k in KINDS]: raise Unexpected('other tabs')
+    _dress(t, row, ['row-direction-normal']); ink.put(row, height=32.0, margin_bottom=4.0)
+    for k, one in enumerate(t.children(row), 1): _tab(t, ink, one, k, UID + 400 + k, 32.0, 8.0)
+    ink.save(); t.save(); return 'four words'
+
+
 @patch(GAMEWORLD, 'Staff pop-up: the jobs of each kind, to be pressed')
 def jobs(ctx):
     """FM's four tables of jobs, of which it first shows the kind that suits the person best, with the four buttons FM's page of the person has
-    for the kinds. A job is pressed on its whole row, as in FM's other lists, in place of a column with a mark to press. What was pressed is
+    for the kinds, as tabs. A job is pressed on its whole row, as in FM's other lists, in place of a column with a mark to press. What was pressed is
     the card's to know (holds), so this template no longer has a name of its own for it"""
     t = _open(ctx, JOBS[0]); ink = Inline(ctx, t); main, tables = _only(t.named('main-block'), 'block'), _only(t.named('staff-role'), 'jobs')
     root = _parent(t, main); src = Tree(ctx.other(GAMEWORLD)['NonPlayerAttributesBlock']); uid = UID + 300
-    row, _ = t.add_ve(root, ['row-direction-normal'], 'OlrStaffKinds', uid); t.refs[root]['data']['m_Children'].append({'rid': row}); ink.put(row, height=KINDS - 4.0, margin_left=8.0, margin_right=8.0, margin_bottom=4.0)
-    for k, kind in enumerate(('managerial', 'coaching', 'scouting', 'medical')):
-        one = _copy(t, src, _only(src.named('button-' + kind), kind), row, uid + 20 * (k + 1)); ink.put(one, flex_grow=1, flex_shrink=0)
-        press = _only((r for r in t.children(one) if _kind(t, r) == 'SIButton'), 'button'); words = _only((r for r in t.children(press) if _kind(t, r) == 'SIText'), 'words')
-        for r in t.children(press):
-            if r != words: _cut(t, r)
-        ink.put(press, height=KINDS - 4.0, margin_left=0.0, margin_right=0.0 if k == 3 else 1.0, margin_top=0.0, margin_bottom=0.0, padding_left=0.0, padding_right=0.0, justify_content='center')
-        ink.put(words, font_size=11.0, white_space='nowrap', flex_shrink=0)
+    row, _ = t.add_ve(root, ['row-direction-normal'], 'OlrStaffKinds', uid); t.refs[root]['data']['m_Children'].append({'rid': row})
+    ink.put(row, height=TAB, margin_left=12.0 - BESIDE, margin_right=12.0 - BESIDE, margin_bottom=UNDER, justify_content='space-between')
+    ink.put(_box(t, row, ['olr-ov-last'], '', uid + 10), position='absolute', left=BESIDE, right=BESIDE, bottom=0.0, height=1.0)
+    for k, kind in enumerate(KINDS, 1): _tab(t, ink, _copy(t, src, _only(src.named('button-' + kind), kind), row, uid + 20 * k), k, uid + 20 * k + 15, TAB, BESIDE, WORD)
     _move(t, tables, root); _cut(t, main); _dress(t, tables, [])
     parts = {r['type']['class'].split('/')[0]: r['data'] for r in t.R if r['type']['class'].startswith(('BindingSetterComponent/', 'BindingRemapperComponent/'))}
     sets, maps = parts['BindingSetterComponent'], parts['BindingRemapperComponent']

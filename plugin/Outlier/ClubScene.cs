@@ -54,6 +54,7 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public bool Solid;                         // a press on it doesn't reach what lies under it: a card over the page that can be pressed
     public List<(string, string)> Tip; public string TipTitle;
+    public bool Left;                          // with Tip: the tip stands left of the page, clear of the rows under the mouse
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
     public bool Scrolls, FromEnd;              // FromEnd: it opens at its last line, and goes there again when one is added
@@ -70,6 +71,7 @@ internal sealed class Bx
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
     public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
+    public bool PickLine;                      // with Pick: only the line at its left says so, and its ground stays its own (a row that can be selected too)
     public Dots Pic;                           // a picture made of numbers, as large as the box
     // For what changes while it is looked at (the match page): the words, their colour, the box's place and size and its fill are put on the
     // element that is there, and are no reason to make the tile again. A name of its own within the tile; not for a linked name (Link).
@@ -78,6 +80,7 @@ internal sealed class Bx
     public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
     public bool Pop;                           // with Fade: it grows to its size as it comes, a little past it and back
     public bool Counts; public float[] Steps;  // with Fade: a tile whose number (the text with Steps) goes up by one at each of these times (seconds) until it is what the text says
+    public bool Moves;                                 // somebody else puts it where it is, frame by frame (MatchNowLive): Unity is told before it is on a panel, and refuses it after
     public float[] Way; public float Takes, Ahead;      // it goes along these points (x and y by turns, in the box it stands in) in Takes seconds, again and again, Ahead of it by so much of the way (WayRule)
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public float? Flush;                       // a layer within a tile (0: of a page of its own): what is in it lands on the very dot it would land on as the tile's own, outline and rounding included (Zoom)

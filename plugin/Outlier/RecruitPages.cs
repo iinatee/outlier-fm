@@ -184,7 +184,7 @@ internal static partial class RecruitPages
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
             var f = _own?.F; bool shown = Shown(); ToTab(now);
-            Asked(f); Chosen(f, now, shown); Decisions(f, now); Counted(f);
+            Asked(f); Chosen(f, now, shown); Decisions(f, now); Shortlists(now, shown); Counted(f);
             Scores(f, now, shown);
             V.Find.Rep.Stamp = _change;
             if (FindRead.Step(f, V, now, shown, HashCode.Combine(_change, RecruitStore.Version))) _change++;
@@ -223,7 +223,7 @@ internal static partial class RecruitPages
             if (seen && !s.Seen)
             {
                 if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; }           // back
-                if (s != Deals) { V.Find.Front = s == Reports; V.Pick.Open = false; V.Find.Open = V.Find.Rep.Open = ""; if (s == Reports) V.Find.Rep.Round++; _change++; }
+                if (s != Deals) { V.Find.Front = s == Reports; V.Pick.Open = false; V.Find.Open = V.Find.Rep.Open = ""; if (s == Reports) V.Find.Rep.Round++; _listsAt = -1f; _change++; }
                 if (_own != null && RecruitWhen.Aged(now, _readAt) && _wantAt < 0) _wantAt = now + 0.6f;
             }
             else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); if (s != Deals && (V.Pick.Open || V.Find.Open != "" || V.Find.Rep.Open != "")) { V.Pick.Open = false; V.Find.Open = V.Find.Rep.Open = ""; _change++; } }
@@ -292,6 +292,7 @@ internal static partial class RecruitPages
         if (_offers != RecruitOffers.Version) { _offers = RecruitOffers.Version; Offers(); }
         _own?.After(now);
         if (!RecruitStore.Broken) When.See(now, RecruitStore.Version, RecruitStore.Waiting);
+        if (FmOrder.Abroad) return;             // (another shortlist is open in FM for a moment)
         // a page of the list's players that is open, and waited for
         bool waited = open && (_own == null || FindUp && Better);
         if (_next == null)
@@ -489,7 +490,7 @@ internal static partial class RecruitPages
             {
                 case "fm": s.Stage.ToFm(s.Back); return;
                 case "go":
-                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "Reports" => Open("reports"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
+                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Find" => Open("find"), "Reports" => Open("reports"), "History" => Rail.PressTab("Transfer History", 1), "Lists" => Rail.PressTab("Shortlist", 5), _ => false })) Note($"no way to {of} in the page list");
                     return;
                 case "act":                                               // FM makes no button for it here: its own page then
                     if (!Rail.PressTab(of == RecruitDraw.Do.Range.ToString(Sheet.Inv) ? "Scouting Range" : "Recruitment Focus", -1)) Note("no way to FM's page for it in the tabs");

@@ -18,7 +18,8 @@ internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
     // Another match: what was opened is shut, and a table left on the season is on the match again (owner 28 Dec 2026); the other choices stay
-    internal void Begins() { Large = Stats = false; On = Full = 0; HideLeft = HideRight = true; Menu = Open = ""; Array.Clear(Pick); Array.Clear(Phase); for (int i = 0; i < Set.Length; i++) if (MatchGrid.Sets[Set[i]].Name == MatchGrid.OfSeason) Set[i] = 0; }
+    internal void Begins() { Large = Stats = Scene = false; On = Full = 0; HideLeft = HideRight = true; Menu = Open = ""; Array.Clear(Pick); Array.Clear(Phase); for (int i = 0; i < Set.Length; i++) if (MatchGrid.Sets[Set[i]].Name == MatchGrid.OfSeason) Set[i] = 0; }
+    public bool Scene, Drawn;       // the live match from the side of the stand (MatchGridLive.cs) is open; Drawn: what it needs of FM can be read, else Large stands in for it
     public bool Large, Stats; public float On, Full; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft = true, HideRight = true, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 }; public readonly string[] Second = { "net", "net" };      // Large: the live match over the three beside and under it; On: how far it has grown there, 0 to 1; Stats, Full: the same of the match stats, over those and the live match; HideLeft, HideRight: the panels beside a highlight are shut until he opens one (owner 26 Dec 2026, of 0.36: "These tables shouldn't appear by default"); Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
@@ -164,6 +165,8 @@ internal static partial class MatchGrid
     }
     // FM's own small pitch with the men moving on it: in the middle of its panel, in the shape FM draws it
     internal static (float X, float Y, float W, float H) Hole(float w, float h, float on = 0) { var (x, y, a, b) = LiveAt(w, h, on); return Hole(x, y, a, b); }
+    // The grass round the lines, within that place: room for who stands on a line, and for the ball in a corner or in the goal
+    internal static (float X, float Y) Edge(float w, float h) => (Math.Max(5, R(w * 0.035f)), Math.Max(4, R(h * 0.035f)));
     // The live match in its own place, or over the events, the dugout and the notable players as well (owner 24 Dec 22:22: "Can live match be able to expand to fill the panels")
     internal static readonly string[] Under = { "events", "advice", "best" }, Beneath = { "stats", "live", "events", "advice", "best" };
     // The match stats in their own place, or down over the four under them as well
@@ -399,40 +402,46 @@ internal static partial class MatchGrid
 
     internal static void Shape(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Formation")
     {
-        var s = f.Now.Of(home); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh, 0.22f); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); Portraits(b, f, men, Spots.Place(men.Select(m => m.Pos).ToList()), gw, gh);
+        var s = f.Now.Of(home); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh, 0.22f); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); Portraits(b, f, men, gw, gh);
     }
-    // The eleven with faces, the name under each (owner 1 Jan 2027, of 0.55.0: "Small formations need to be cleaner when positions are tight.", and of names merely moved apart:
-    // "The clearer small formations don't look any better?"). Every line of the team stands straight and is shared out evenly over the width of the pitch, so the men of one line stand in the
-    // gaps of the next; the names have no plates. Wing-backs and defensive midfielders are one line. A name with no room gets smaller, then a surname stands for two: never cut off
-    private static void Portraits(Bx b, StageFacts f, List<NowMan> men, (float X, float Y, float W)[] at, float gw, float gh)
+    // The eleven with faces, the name under each (owner 1 Jan 2027, of 0.55.0: "Small formations need to be cleaner when positions are tight."). Everyone stands where the large formation has
+    // him (MatchWide.Places; owner 2 Jan 2027, of 0.59.1: "This small formation is just incorrect.": since 0.56 the men of a line were shared out evenly over the width, so one alone on the
+    // right stood in the middle, and wing-backs were level with the defensive midfielders). Only where names would touch do lines move apart along the pitch, each as a whole, in their order.
+    // A name with no room gets smaller, then a surname stands for two: never cut off. The names have no plates
+    // Where they stand is worked out once for an eleven and its names: with long names that takes some milliseconds, and the page is drawn anew with every new figure
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (float[] X, float[] Y, string[] Said, float D, float Clear, float Size)> Placings = new();
+    private static void Portraits(Bx b, StageFacts f, List<NowMan> men, float gw, float gh)
     {
-        int count = men.Count; if (count == 0) return; var n = f.Now; int Line(int i) { int r = Spots.Line(men[i].Pos).Row; return r == 3 ? 2 : r; }
-        var lines = Enumerable.Range(0, count).GroupBy(Line).OrderBy(g => g.Key).Select(g => g.OrderBy(i => at[i].X).ThenBy(i => i).ToList()).ToList(); int most = lines.Max(l => l.Count);
-        float room = gh / Math.Max(4, most), d = Math.Min(26, MathF.Floor(room - 14)); var px = new float[count]; var py = new float[count]; var said = men.Select(m => m.Says).ToArray();
-        float In(List<int> l) => Math.Clamp(l.Max(i => HomePlan.Slim(said[i], 10) * 1.03f + 2) / 2 + 2, gw * 0.095f, gw * 0.17f); float from = In(lines[0]), to = In(lines[^1]);
-        for (int k = 0; k < lines.Count; k++)
+        int count = men.Count; if (count == 0) return; var n = f.Now; var at = MatchWide.Places(men); var line = men.Select((m, i) => at[i].Along).ToArray(); var px = new float[count]; var py = new float[count]; var said = men.Select(m => m.Says).ToArray();
+        float near = gh; for (int i = 0; i < count; i++) for (int j = 0; j < i; j++) if (Math.Abs(line[i] - line[j]) * gw < 20) near = Math.Min(near, Math.Abs(at[i].Across - at[j].Across) * gh);
+        float d = Math.Clamp(MathF.Floor(near - 14), 17, 26), clear = 0; void Stand() { clear = d + 13; for (int i = 0; i < count; i++) py[i] = Math.Clamp(at[i].Across * gh, (d + 14) / 2 + 1, gh - (d + 14) / 2 - 1); } Stand();
+        var known = new Dictionary<(string, float), float>(); float Wide(int i, float z) => known.TryGetValue((said[i], z), out float q) ? q : known[(said[i], z)] = HomePlan.Slim(said[i], z) * 1.03f + 2;
+        float Room(int i, int j, float z) { float dy = Math.Abs(py[i] - py[j]); return dy < 12.5f ? (Wide(i, z) + Wide(j, z)) / 2 + 3 : dy < clear ? ((clear > d ? Wide(py[i] < py[j] ? i : j, z) : Math.Max(Wide(i, z), Wide(j, z))) + d) / 2 + 2 : 0; }
+        // false: there are names that touch however the lines stand
+        bool Lie(float z)
         {
-            var l = lines[k]; int m = l.Count; float x = lines.Count < 2 ? gw / 2 : from + k * (gw - from - to) / (lines.Count - 1);
-            // two on the flanks with nobody between them stand out there
-            bool flanks = m == 2 && l.All(i => Spots.Line(men[i].Pos).Side != 0 && Spots.Line(men[i].Pos).Row != 6);
-            for (int i = 0; i < m; i++) { px[l[i]] = x; py[l[i]] = (flanks ? i == 0 ? 0.125f : 0.875f : (i + 0.5f) / m) * gh; }
+            for (int i = 0; i < count; i++) px[i] = line[i] * gw; bool fits = false;
+            for (int go = 0; go < 300 && !fits; go++)
+            {
+                fits = true; void Shift(float of, float by) { for (int q = 0; q < count; q++) if (line[q] == of) px[q] += by; }
+                for (int i = 0; i < count; i++) for (int j = 0; j < count; j++) if (line[i] < line[j] && Room(i, j, z) - (px[j] - px[i]) is > 0.25f and var less) { fits = false; Shift(line[i], -less / 2); Shift(line[j], less / 2); }
+                for (int i = 0; i < count; i++) { float half = Math.Max(d, Wide(i, z)) / 2 + 1, by = Math.Clamp(px[i], half, gw - half) - px[i]; if (Math.Abs(by) > 0.25f) { fits = false; Shift(line[i], by); } }
+            }
+            return fits;
         }
         // as large as all of them have room for: to the next one at about the same height, and to the edge
-        float Wide(int i, float z) => HomePlan.Slim(said[i], z) * 1.03f + 2; float Free(int i, float z) { float free = 2 * Math.Min(px[i], gw - px[i]) - 2; for (int j = 0; j < count; j++) if (j != i && Math.Abs(px[i] - px[j]) > 4 && Math.Abs(py[i] - py[j]) < d / 2 + 14) free = Math.Min(free, 2 * Math.Abs(px[i] - px[j]) - (Math.Abs(py[i] - py[j]) < 12.5f ? Math.Min(Wide(j, z), 1.1f * Math.Abs(px[i] - px[j])) : d) - 6); return free; }
-        for (int i = 0; i < count; i++) if (Wide(i, 12) > Free(i, 12) && MatchStage.Brief(said[i]) is var brief && brief != "") said[i] = brief;
-        // long names side by side: a line of three or fewer moves up or down as a whole, as few lines as it takes
-        float Fits(float z) { float least = 9; for (int i = 0; i < count; i++) least = Math.Min(least, Free(i, z) / Wide(i, z)); return least; }
-        if (Fits(11) < 1)
+        float Free(int i, float z) { float free = 2 * Math.Min(px[i], gw - px[i]) - 2; for (int j = 0; j < count; j++) if (j != i && Math.Abs(px[i] - px[j]) > 4 && Math.Abs(py[i] - py[j]) < clear) free = Math.Min(free, 2 * Math.Abs(px[i] - px[j]) - (Math.Abs(py[i] - py[j]) < 12.5f ? Math.Min(Wide(j, z), 1.1f * Math.Abs(px[i] - px[j])) : d) - 5); return free; }
+        // no name on a face either: smaller faces where that helps; with very long names the lower half of a face may be touched
+        float size = 12.5f; string key = $"{gw} {gh} {string.Join("|", men.Select(m => $"{m.Pos} {m.No} {m.Says}"))}"; if (Placings.TryGetValue(key, out var laid)) { (px, py, said, d, clear, size) = laid; known.Clear(); } else Settle();
+        void Settle()
         {
-            var was = (float[])py.Clone(); float best = Fits(11); int pick = 0, few = 0, all = 1; foreach (var _ in lines) all *= 3; float Step(int c) => c == 1 ? 13 : c == 2 ? -13 : 0;
-            bool Move(int c) { bool ok = true; foreach (var l in lines) { float step = Step(c % 3); c /= 3; if (step != 0 && l.Count > 3) ok = false; foreach (int i in l) { py[i] = was[i] + step; if (py[i] < (d + 14) / 2 || py[i] > gh - (d + 14) / 2) ok &= step == 0; } } return ok; }
-            for (int c = 1; c < all; c++) { int n3 = 0; for (int q = c; q > 0; q /= 3) if (q % 3 > 0) n3++; if (!Move(c)) continue; float got = Math.Min(1, Fits(11)); if (got > best + 0.02f || got > best - 0.001f && pick > 0 && n3 < few) { best = got; pick = c; few = n3; } }
-            Move(pick);
+            float whole = d; bool lies = Lie(12); while (!lies && d > 20) { d--; Stand(); lies = Lie(12); } if (!lies) { d = whole; Stand(); clear = d / 2 + 14; lies = Lie(12); } if (!lies) { for (int i = 0; i < count; i++) if (Wide(i, 12) > gw * 0.14f && MatchStage.Brief(said[i]) is var brief && brief != "") said[i] = brief; float z = 12; while (!Lie(z) && z > 10) z -= 0.5f; }
+            while (size > 10 && Enumerable.Range(0, count).Any(i => Wide(i, size) > Free(i, size))) size -= 0.5f;
+            // a team of very long names: who still has no room at the smallest size shows the shirt's number, and the one beside him too where that isn't enough, the name is under the mouse
+            float Least(int i) { float z = size; while (z > 9 && Wide(i, z) > Free(i, z)) z -= 0.5f; return Wide(i, z); }
+            for (int go = 0; go < 2; go++) for (int i = 0; i < count; i++) for (int j = 0; j < i; j++) if (Math.Abs(py[i] - py[j]) < 12.5f && Math.Abs(px[i] - px[j]) < (Least(i) + Least(j)) / 2 - 2) { int q = Least(i) >= Least(j) ? i : j; said[q] = men[q].No.ToString(Inv); }
+            if (Placings.Count > 40) Placings.Clear(); Placings[key] = (px, py, said, d, clear, size);
         }
-        float size = 12.5f; while (size > 10 && Enumerable.Range(0, count).Any(i => Wide(i, size) > Free(i, size))) size -= 0.5f;
-        // a team of very long names: who still has no room at the smallest size shows the shirt's number, the name is under the mouse
-        float Least(int i) { float z = size; while (z > 9 && Wide(i, z) > Free(i, z)) z -= 0.5f; return Wide(i, z); }
-        for (int i = 0; i < count; i++) for (int j = 0; j < i; j++) if (Math.Abs(py[i] - py[j]) < 12.5f && Math.Abs(px[i] - px[j]) < (Least(i) + Least(j)) / 2 - 2) said[i] = men[i].No.ToString(Inv);
         for (int i = 0; i < count; i++)
         {
             var m = men[i]; float z = size, top = R(py[i] - (d + 14) / 2); while (z > 9 && Wide(i, z) > Free(i, z)) z -= 0.5f; float w = R(Wide(i, z)), x = R(px[i] - d / 2); Faced(b, x, top, d, m, n);
@@ -457,21 +466,8 @@ internal static partial class MatchGrid
         for (int i = 0; i < m; i++) { var q = n.Men[i]; if ((s.Men.Find(z => z.No == q.No) ?? s.Rest.Find(z => z.No == q.No)) is { } man) Disc(b, px[i], py[i], d, s, man, "man:"); }
     }
 
-    // FM's places for shots as boxes on the pitch, each with how many and how good. Metres: out from the goal line, across from their left
-    private static readonly (float Out, float To, float From, float Till)[] Zone = { (0, 16.5f, 11, 25), (0, 16.5f, 25, 43), (0, 16.5f, 43, 57), (16.5f, 32, 6, 34), (16.5f, 32, 34, 62), (32, 48, 14, 54) };
-    private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Shots")
-    {
-        var s = f.Now.Of(home); var z = NowRule.Zones(s.Shots); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); Boxed(Lawn(t, gx, gy, gw, gh), f, home, z, gw, gh, 1);
-    }
-    private static void Boxed(Bx b, StageFacts f, bool home, (int N, double Xg)[] z, float gw, float gh, float k1)
-    {
-        uint c = MatchNowPlan.Mark(f.Now, home); double most = Math.Max(0.15, z.Max(q => q.Xg)); float k = gw / 105, v = gh / 68;
-        for (int i = 0; i < z.Length; i++)
-        {
-            if (z[i].N == 0) continue; var q = Zone[i]; float a = 0.3f + 0.65f * (float)Math.Min(1, z[i].Xg / most), bx = gw - q.To * k, bw = (q.To - q.Out) * k, by = q.From * v, bh = (q.Till - q.From) * v; uint ink = MatchDayPlan.Ink(Mix(0x1C4236, c, a), White);
-            var r = b.Add(new Bx { X = bx, Y = by, W = bw, H = bh, Fill = c, FillA = a, TipTitle = z[i].N == 1 ? "1 shot from here" : $"{z[i].N} shots from here", Tip = new() { ("Expected goals", z[i].Xg.ToString("0.00", Inv)) } }); bool two = bh > 27 * k1; T(r, 0, bh / 2 - (two ? 16 : 9.5f) * k1, bw, z[i].N.ToString(Inv), 13.5f * k1, ink, true, 0); if (two) T(r, -4, bh / 2 - 1, bw + 8, z[i].Xg.ToString("0.00", Inv), 11 * k1, ink, false, 0);
-        }
-    }
+    // ShotMap.cs: one mark for each shot
+    private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Shots") => ShotMap.Small(page, f, key, home, x, y, w, h, title);
 
     private static void Heat(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {

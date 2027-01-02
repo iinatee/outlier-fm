@@ -7,10 +7,10 @@ namespace Outlier;
 // The team talk's dressing room as a picture: its greys are concrete, wood and leather, not the page's (MatchGridDressing.cs lays the page over it)
 internal static partial class MatchGrid
 {
-    // a locker with its rail and hook
+    // a locker with its rail and the hanger, its middle the shirt's
     private static void Locker(IPen p, float iw, float cab, float sz, uint back)
     {
-        p.Area(HomePlan.Crown(iw, cab, 6), Theme.Blend(0x0B1015, back, 0.34), 1); for (int k = 0; k < 14; k++) p.Rect(0, cab * k / 14, iw, cab / 14 + 0.5f, 0x05080B, 0.035f * k); p.Rect(0, 12, iw, 3, White, 0.16f); p.Rect(0, 15, iw, 3, 0x05080B, 0.7f); p.Path(new[] { sz / 2 - 12, 15, sz / 2 - 12, 22, sz / 2 - 16, 25 }, 0xD5DCE3, 0.9f, 2);
+        p.Area(HomePlan.Crown(iw, cab, 6), Theme.Blend(0x0B1015, back, 0.34), 1); for (int k = 0; k < 14; k++) p.Rect(0, cab * k / 14, iw, cab / 14 + 0.5f, 0x05080B, 0.035f * k); p.Rect(0, 12, iw, 3, White, 0.16f); p.Rect(0, 15, iw, 3, 0x05080B, 0.7f); float m = sz / 2 - 12; p.Path(new[] { m, 15, m, 20 + sz * 0.07f }, 0xD5DCE3, 0.9f, 2); p.Path(new[] { m - sz * 0.19f, 20 + sz * 0.15f, m, 20 + sz * 0.07f, m + sz * 0.19f, 20 + sz * 0.15f }, 0xD5DCE3, 0.9f, 2);
     }
 
     // the dressing room, ours: a back wall in the club's colour, a side wall each way with the kit on its pegs, benches with towels and bottles, boots under them, a bag and balls on the floor

@@ -162,7 +162,7 @@ internal sealed class NxgnShortlist
 
     // ---- FM's own ways of doing it -----------------------------------------------------------------------------------------------------------------
 
-    private static void Send(uint what, TypedValue to, TypedValue with)
+    internal static void Send(uint what, TypedValue to, TypedValue with)
     {
         var game = GameSubsystems.Get<GameInteropSubsystem>(); var on = to?.Get()?.TryCast<InteropReference>();
         if (game == null || on == null) throw new InvalidOperationException(game == null ? "FM doesn't listen" : "nothing to send it to");

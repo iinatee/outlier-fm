@@ -113,7 +113,7 @@ internal sealed class NowBook
         if (r.On > 0 || r.Off > 0) { int side = home ? 0 : 1; bool news = false; if (r.On > 0) { news |= _onSaid[side].Add(r.No) || m.On != (int)r.On; m.On = (int)r.On; } if (r.Off > 0) { news |= _offSaid[side].Add(r.No) || m.Off != (int)r.Off; m.Off = (int)r.Off; } if (news) Timed(side); }
         if (!double.IsNaN(r.Fit)) m.Fit = r.Fit; if (!double.IsNaN(r.Sharp)) m.Sharp = r.Sharp;
         if (!double.IsNaN(r.MoodLevel)) m.MoodLevel = (int)r.MoodLevel;
-        if (r.Mood != "") m.Mood = r.Mood;
+        if (r.Mood != "") { if (m.Mood != "" && m.Mood != r.Mood) m.Stirs++; m.Mood = r.Mood; }      // Stirs: how often it has changed while it was looked at
         if (r.Doing != "") m.Doing = r.Doing;
         if (r.Plays != "") m.Plays = r.Plays;
         if (r.Hurt == true) m.Hurt = true; if (r.Harm > 0) (m.Hurt, m.Harm) = (true, r.Harm);

@@ -377,7 +377,7 @@ public class MatchGridTests
     public void WhatIsntKnownOfAShotIsSaidAsNotKnown()
     {
         var f = MatchGrids.Over(); var l = f.Now.Away.Log.All; l.Clear(); l.Add(new NowShot { Cell = 4, Minute = -1, Xg = .2 }); l.Add(new NowShot { Cell = 4, Minute = 12, No = 9, Xg = .1, Mean = true, Unsure = true }); string w = Words(MatchWide.Build(f, false, "shots", 638, 742)); Assert.Equal(2, w.Split("Not known").Length - 1);
-        l.Clear(); Assert.Contains("No shots yet", Words(MatchWide.Build(f, false, "shots", 638, 742))); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "heat", 638, 742))); f.Now.Away.Heat.Phases[2].None = true; f.Grid.Phase[1] = 2; Assert.Contains("No heat map available", Words(MatchWide.Build(f, false, "heat", 638, 742)));
+        l.Clear(); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "shots", 638, 742))); Array.Clear(f.Now.Away.Shots); Assert.Contains("No shots yet", Words(MatchWide.Build(f, false, "shots", 638, 742))); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "heat", 638, 742))); f.Now.Away.Heat.Phases[2].None = true; f.Grid.Phase[1] = 2; Assert.Contains("No heat map available", Words(MatchWide.Build(f, false, "heat", 638, 742)));
     }
 
     // ---- Tactics -------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -668,6 +668,18 @@ public class MatchGridTests
         }
          Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
         var back = MatchGrid.Aimed(s, f, over, false, w, h); Assert.All(back.Where(t => t.No != over.No), t => Assert.False(s.Of(t.No).On)); foreach (var t in back) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one on the bench"); Said();
+    }
+
+    // From the pitch to the bench (owner 2 Jan 2027), on both shapes of screen: each place lit is the place of the man it is said to be, who can't come on takes nobody, and beside everybody is still the bench
+    [Theory, InlineData(1704f, 670f), InlineData(1209f, 668f)]
+    public void TheBenchTakesAManFromThePitch(float w, float h)
+    {
+        var f = Late(); var s = MatchGrids.Tactic(f); (s.Subs, s.Waits) = (2, false); var off = s.Men.First(m => m.On && s.Men.Any(o => !o.On && !o.Out && ShapeRule.Fits(o, m))); var bench = ShapeRule.Bench(s); bench[0].Out = true;
+        var all = MatchGrid.Aimed(s, f, off, false, w, h).Where(t => t.No != off.No).ToList(); Assert.Equal(bench.Count, all.Count); Assert.Contains(all, t => t.Fits);
+        foreach (var t in all) { float x = t.X + t.W / 2, y = t.Y + t.H / 2; var r = MatchGrid.ShapeMan(s, f, x, y, w, h); Assert.Equal((t.No, true), (r?.Man.No, r?.Bench)); Assert.True(MatchGrid.OnSeats(s, x, y, w, h)); Assert.Equal(!r.Value.Man.Out, MatchGrid.Swaps(s, r.Value.Man, off)); }
+        var b = MatchGrid.ShapeAt(s, "seats", w, h).Value; Assert.True(MatchGrid.OnSeats(s, b.X + 6, b.Y + 6, w, h)); Assert.Null(MatchGrid.ShapeMan(s, f, b.X + 6, b.Y + 6, w, h)); Assert.False(MatchGrid.OnSeats(s, b.X + 6, b.Y - 4, w, h) || MatchGrid.OnSeats(s, b.X + b.W + 1, b.Y + 6, w, h) && MatchGrid.Blocks(w));
+        // no change left: nobody, unless one that waits is turned round. Nor anybody for a man who isn't on
+        var sub = bench.First(m => !m.Out); s.Subs = 0; Assert.False(MatchGrid.Swaps(s, sub, off)); s.Waits = true; Assert.True(MatchGrid.Swaps(s, sub, off)); Assert.False(MatchGrid.Swaps(s, sub, sub)); off.M.Red = true; Assert.False(MatchGrid.Leaves(s, off));
     }
 
     [Fact]

@@ -95,7 +95,7 @@ internal static partial class MatchNow
     // One match: what is known of it stays while its page comes and goes
     internal sealed class Match
     {
-        public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
+        public TypedValue V; public readonly NowFacts F = new(); public readonly LivePlay Live = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1, EachAt; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public readonly float[] WideAt = { -9, -9 };      // when each side's large pitch was opened
         public int Lays, LaidBy = -1; public bool Sides, Playing = true, Replay, Past; public string ReplayOf = ""; public float From; /* Past: opened from Fixtures and the like, nothing moves any more (MatchNowPast.cs) */ public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
@@ -124,7 +124,7 @@ internal static partial class MatchNow
     {
         public VisualElement Panel, Root, Tiles, Fm, Full, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
         public List<Renewed> Renew; public float SettledAt;
-        public VisualElement Said, Band; public TextElement Words; public float Up, Down; public bool Cut; public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead, NextFull, Head = float.NaN; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
+        public VisualElement Said, Band; public TextElement Words; public float Up, Down; public bool Cut; public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead, NextFull, Head = float.NaN; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat, Free; public float NextFree;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
@@ -138,6 +138,18 @@ internal static partial class MatchNow
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     // Ours is on the screen, the page or a player's card over a highlight: pictures, hover icons and tooltips are served in a match too then (Probe)
     internal static bool Up => _p is { } p && (p.Shown || p.Card is { Open: not "" });
+    // Your squad's bar, or a panel beside the play, is on the screen with a highlight running and no card open: the icons on them open FM's card all the same (owner 2 Jan 2027, of
+    // 0.59.1: "Player hover icons break mid highlight until you click on the player": only an open card had them served)
+    internal static bool Bars => _p?.Grid is { } g && (g.Strip.Seen || g.Left.Seen || g.Right.Seen);
+    // The mouse is on one of them. What is under it is looked for only then: a highlight changes the screen in every frame, and each look would be a new one
+    internal static bool MouseOnBars
+    {
+        get
+        {
+            if (_p?.Grid is not { } g || !Bars) return false; var p = PointerDeviceState.GetPointerPosition(0, ContextType.Player); var at = new Vector2(p.x, p.y);
+            bool On(Layer l) => l.Seen && l.Host?.panel != null && l.Host.worldBound.Contains(at); return On(g.Strip) || On(g.Left) || On(g.Right);
+        }
+    }
     // That, or one of the panels beside the play is open: on Full Match nothing else is ever looked at, and the figures in them go on
     private static bool Watched => Up || _p is { } p && Flanked(p);
     private static bool Flanked(Page p) => p.Grid is { Alone: >= 0 } && _m?.Stage.F.Grid is { } g && !(g.HideLeft && g.HideRight);
@@ -188,8 +200,8 @@ internal static partial class MatchNow
             Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Watched, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
-            Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); }
-            if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
+            Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); Whole(p, now); }
+            if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Scened(p, _m, now); Beside(p, _m, now); Pages(p, now); Going(p, now); }
             Fade.Kept(now);
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now); Proving(p, now);
         }
@@ -230,7 +242,7 @@ internal static partial class MatchNow
             p.Pitch = p.Fm.Q("OlrNowPitch", (string)null); p.Dug = p.Fm.Q("OlrNowDugout", (string)null);
             for (int i = 0; i < 2; i++) p.Net[i] = p.Fm.Q($"OlrNowPass{i}", (string)null)?.TryCast<FMPassMapPanel>();
             p.Mom = p.Fm.Q("OlrNowMomentum", (string)null)?.TryCast<FMMatchMomentumChart>();
-            p.W = 0; p.Renew = null;                                          // FM made it anew: the pitch goes to its place again
+            p.Free = false; p.W = 0; p.Renew = null;                                          // FM made it anew: the pitch goes to its place again
             Note($"FM's part is there after {(Time.realtimeSinceStartup - p.From) * 1000:0} ms (pitch {(p.Pitch != null ? "yes" : "no")}, passing {(p.Net[0] != null && p.Net[1] != null ? "yes" : "no")}, momentum {(p.Mom != null ? "yes" : "no")}, dugout {(p.Dug != null ? "yes" : "no")})");
         }
     }
@@ -344,8 +356,16 @@ internal static partial class MatchNow
     private static void Lay(Page p)
     {
         if (p.Host == null || !(p.K > 0)) return; float k = p.K, w = p.W, h = p.H; var (px, py, pw, ph) = p.Grid != null ? MatchGrid.Hole(w / k, h / k, _m.Stage.F.Grid.On) : MatchStage.Hole(w / k, h / k);
-        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; var all = p.Root.worldBound; s.left = px * k + all.x + p.X - o.x; s.top = py * k + all.y + p.Y - o.y; s.width = pw * k; s.height = ph * k; }
+        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; var all = p.Root.worldBound; s.left = px * k + all.x + p.X - o.x; s.top = py * k + all.y + p.Y - o.y; s.width = pw * k; s.height = ph * k; var (ex, ey) = p.Grid != null ? MatchGrid.Edge(pw, ph) : (0, 0); s.paddingLeft = s.paddingRight = ex * k; s.paddingTop = s.paddingBottom = ey * k; }
         var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
+    }
+    // The ball and who stands on the line were cut off at the edge of FM's pitch (owner's picture of 2 Jan 2027): the pitch is a little smaller than the place it has, and nothing
+    // between that place and the ball cuts anything off any more. FM makes ball and men a while after the pitch
+    private static void Whole(Page p, float now)
+    {
+        if (p.Free || p.Grid == null || p.Pitch?.panel == null || now < p.NextFree) return; p.NextFree = now + 0.5f; var ball = p.Pitch.Q("FMMatchSimulationWidget", (string)null)?.TryCast<FM.UI.MatchSimulation.FMMatchSimulationWidget>()?.m_ballInstance;
+        if (ball?.panel == null) return; p.Free = true; var over = new List<string>(); for (var e = ball.hierarchy.parent; e != null && e.Pointer != p.Pitch.Pointer; e = e.hierarchy.parent) { over.Add(e.name); e.style.overflow = Overflow.Visible; }
+        Note($"the live pitch: ball and men may stand over its edge ({string.Join(" in ", over)})");
     }
     // The whole screen's height, in the units of FM's page
     private static float High(Page p) => p.Root.panel?.visualTree.worldBound.height is { } high && high > 100 ? high : p.Root.worldBound.height;
@@ -666,13 +686,14 @@ internal static partial class MatchNow
         // the shots one by one, from what the areas and the players have got more
         if (now >= m.EachAt && f.Minute >= 0 && _last == null)
         {
-            m.EachAt = now + 0.5f;
+            m.EachAt = now + 0.5f; bool each = false;
             for (int i = 0; i < 2; i++)
             {
                 var d = f.Of(i == 0); bool home = i == 0; if (d.Men.Count == 0) continue; int had = d.Log.All.Count;
                 try { if (!d.Log.Look(f.Minute, d.Shots, d.Told, d.Men.Concat(d.Rest).ToList(), x => f.Events.Where(e => e.Home == home && e.Kind is NowKind.Goal or NowKind.Pen && e.Who == x.Says).Select(e => e.Minute).ToList())) continue; } catch (Exception e) { if (_shots++ < 12) Note("shots: " + Hover.FirstLine(e.Message)); m.EachAt = float.MaxValue; break; }
-                m.Mark("shots"); if (d.Log.All.Count != had && _shots++ < 12) Note($"shots at {m.Clock}: {(home ? "home" : "away")} {d.Log.All.Count}, {d.Log.All.Count(q => q.No == 0)} without a name yet, {d.Log.All.Count(q => q.Mean)} at once with others");
+                each = true; m.Mark("shots"); if (d.Log.All.Count != had && _shots++ < 12) Note($"shots at {m.Clock}: {(home ? "home" : "away")} {d.Log.All.Count}, {d.Log.All.Count(q => q.No == 0)} without a name yet, {d.Log.All.Count(q => q.Mean)} at once with others");
             }
+            if (each) ShotSpots.At(m, now);
         }
         return true;
     }

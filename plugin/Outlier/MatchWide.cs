@@ -20,7 +20,7 @@ internal static class MatchWide
     internal static Bx Build(StageFacts f, bool home, string on, float w, float h)
     {
         int who = Who(f, home), phase = f.Grid.Phase[home ? 0 : 1];
-        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "shut:" + side;      // a press on nothing in particular closes it
+        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); var shots = ShotMap.Of(s); string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "shut:" + side;      // a press on nothing in particular closes it
         float iw = w - 2, ih = h - 2;
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
         Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih, Flush = -1 }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
@@ -28,25 +28,25 @@ internal static class MatchWide
         var went = s.Rest.Where(m => m.Off > 0 || m.On > 0 || m.Came).OrderBy(NowRule.Stands).ToList(); var all = s.Men.Concat(went).ToList(); var man = all.Find(m => m.No == who); uint ink = MatchNowPlan.Mark(f.Now, home);
         // figures under it: one row, or two where the panel is higher than the pitch can be
         const float cell = 50; float top = Head + 10, room = end - top - CapH - Low; float gh = room, gw = gh * 68 / 105, most = iw - 2 * Pad - ListGap - ListW; int rows = 0; if (gw > most) { gw = most; gh = gw * 105 / 68; rows = Math.Min(2, (int)((room - gh - 6) / cell)); }
-        gw = R(gw); gh = R(on == "shots" ? Math.Min(gh, gw / 68 * Deep(shots.Count, gw / 68, gh)) : gh); float lx = Pad + gw + ListGap, lw = iw - Pad - lx, full = R(room - (rows > 0 ? rows * cell + 6 : 0));
+        gw = R(gw); gh = R(on == "shots" ? Math.Min(gh, gw / 68 * Deep(shots, gw / 68, gh)) : gh); float lx = Pad + gw + ListGap, lw = iw - Pad - lx, full = R(room - (rows > 0 ? rows * cell + 6 : 0));
         Facts(facts, f, home, s, all, man, on, side, iw, phase);
-        var g = field.Add(new Bx { X = Pad, Y = top, W = gw, H = gh, Sig = "turf" + on, Fill = Turf, Round = 4 }); bool half = on == "shots"; g.Draw = p => { for (int i = 1; i < 12; i += 2) p.Rect(0, gh * i / 12, gw, gh / 12, Turf2, 1); Lines(p, gw, gh, half); };
+        var g = field.Add(new Bx { X = Pad, Y = top, W = gw, H = gh, Sig = "turf" + on, Fill = on == "shots" ? null : Turf, Round = 4 }); if (on != "shots") g.Draw = p => { for (int i = 1; i < 12; i += 2) p.Rect(0, gh * i / 12, gw, gh / 12, Turf2, 1); Lines(p, gw, gh); };
         string cap = "";
         switch (on)
         {
             case "shape": Shape(g, s, man, gw, gh, ink); cap = man != null ? "Position in the formation and average position" : "Positions in the formation"; break;
             case "net": Net(g, s, all, man, gw, gh, ink, side); cap = "Average positions. Line width: number of passes"; break;
-            case "shots": Shots(g, all, man, shots, gw, gh, ink, side); Every(foot, all, man, shots, Pad, top + gh + CapH + 8, gw, full - gh - CapH - 8, ink, side); cap = "Circle size: xG. Position: shot area, not the exact spot"; break;
+            case "shots": Shots(g, field, all, man, shots, gw, gh, side, ShotMap.None(f.Now, s)); Every(foot, all, man, shots, Pad, top + gh + 2 * CapH + 6, gw, full - gh - CapH - 6, side); cap = "Larger circle: higher xG" + (shots.Any(q => !q.Exact) ? ". Shaded: area, exact spot unknown" : ""); break;
             default: Heat(g, s.Heat, who, phase, gw, gh, f.Now.Minute); break;
         }
-        if (on == "heat") Scale(field, Pad, top + gh + 4, gw, ink, man); else T(field, Pad, top + gh + 3, gw, cap, 12, Grey);
+        if (on == "heat") Scale(field, Pad, top + gh + 4, gw, ink, man); else T(field, Pad, top + gh + (on == "shots" ? 23 : 3), gw, cap, 12, Grey);
         List(list, f, s, went, man, on, side, lx, top, lw, rows > 0 ? full + CapH : end - top - Low, ink, all, rows == 0);
         if (rows > 0) Figures(foot, s, all, man, on, Pad, end - Low - rows * cell + 4, iw - 2 * Pad, cell, rows);
         return page;
     }
 
-    // how much of the half the shots are drawn on, in metres: less of it where many shots have to be listed under it
-    private static float Deep(int shots, float k, float room) => Math.Clamp((room - 30 - shots * 30) / k, 40, 52);
+    // how much of the half the shots are drawn on, in metres: less of it where many shots have to be listed under it, but always as far as the farthest
+    private static float Deep(IReadOnlyList<NowShot> shots, float k, float room) => Math.Clamp((room - 70 - shots.Count * 28) / k, ShotMap.Deep(shots), 46);
 
     // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (owner 24 Dec 2026
     // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves.
@@ -81,25 +81,25 @@ internal static class MatchWide
         {
             "shape" => man != null ? NowRule.Place(man.Pos) + (man.Role != "" ? ", " + man.Role : "") : s.Shape,
             "net" => $"{N(Sum(l, NowRule.Pass))} of {N(Sum(l, NowRule.PassOf))} passes, {Share(Sum(l, NowRule.Pass), Sum(l, NowRule.PassOf))}",
-            "shots" => $"{N(Sum(l, NowRule.Shot))} shots, {N(Sum(l, NowRule.OnGoal))} on target, {X2(Sum(l, NowRule.Xg))} xG",
             _ => ""
         };
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
+        var told = on != "shots" ? null : man == null ? ShotMap.Told(s, true) : ShotMap.Figures(Math.Max(0, man.Goals), (int)Sum(l, NowRule.OnGoal), (int)Sum(l, NowRule.Shot), Sum(l, NowRule.Xg), true); float tw = told == null ? 0 : ShotMap.Wide(told, 19, 13, 14) + 14;
         // a long name gives way to the figures, never the other way round
         float end = iw - Pad;
-        float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - (man != null ? Tail : 0); var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, man != null ? room : Math.Min(room, MatchGrid.ClubRoom(iw)), MatchGrid.ClubZ); 
+        float room = end - x - phases - tw - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - (man != null ? Tail : 0); var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, man != null ? room : Math.Min(room, MatchGrid.ClubRoom(iw)), MatchGrid.ClubZ); 
         float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, MatchGrid.ClubBadge, MatchGrid.ClubMark(iw)); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
-        if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, White);
+        if (fact != "") T(t, x, mid - 9.5f, end - x - tw, fact, 13.5f, White); if (told != null) ShotMap.Put(t, end, mid, told, 19, 13, 14);
         if (on != "heat") return; float r = end;
         for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? "side" : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= Apart; }
     }
 
-    // the lines of a pitch that stands upright, the goal they attack at the top; half: from there to a little short of the middle
-    private static void Lines(IPen p, float w, float h, bool half)
+    // the lines of a pitch that stands upright, the goal they attack at the top
+    private static void Lines(IPen p, float w, float h)
     {
-        const uint c = 0xC9D6D0; const float a = 0.42f, t = 1.2f; float k = w / 68, v = half ? k : h / 105, m = w / 2; var arc = new float[26]; float turn = MathF.Acos(5.5f / 9.15f);
-        if (half) p.Path(new[] { 0.6f, h, 0.6f, 0.6f, w - 0.6f, 0.6f, w - 0.6f, h }, c, a, t); else { p.Path(new[] { 0.6f, 0.6f, w - 0.6f, 0.6f, w - 0.6f, h - 0.6f, 0.6f, h - 0.6f }, c, a, t, true); p.Line(0, h / 2, w, h / 2, c, a, t); p.Ring(m, h / 2, 9.15f * k, c, a, t); }
-        for (int s = 0; s < (half ? 1 : 2); s++)
+        const uint c = 0xC9D6D0; const float a = 0.42f, t = 1.2f; float k = w / 68, v = h / 105, m = w / 2; var arc = new float[26]; float turn = MathF.Acos(5.5f / 9.15f);
+        p.Path(new[] { 0.6f, 0.6f, w - 0.6f, 0.6f, w - 0.6f, h - 0.6f, 0.6f, h - 0.6f }, c, a, t, true); p.Line(0, h / 2, w, h / 2, c, a, t); p.Ring(m, h / 2, 9.15f * k, c, a, t);
+        for (int s = 0; s < 2; s++)
         {
             float Y(float d) => s == 0 ? d * v : h - d * v; foreach (var (b, d) in new[] { (20.16f, 16.5f), (9.16f, 5.5f) }) p.Path(new[] { m - b * k, Y(0), m - b * k, Y(d), m + b * k, Y(d), m + b * k, Y(0) }, c, a, t);
             var o = new float[26]; for (int i = 0; i < 13; i++) { float g = -turn + 2 * turn * i / 12; o[i * 2] = m + 9.15f * k * MathF.Sin(g); o[i * 2 + 1] = Y(11 + 9.15f * MathF.Cos(g)); } p.Path(o, c, a, t); p.Disc(m, Y(11), 1.6f, c, a);
@@ -129,10 +129,15 @@ internal static class MatchWide
     }
 
     private static readonly float[] Up = { 0.935f, 0.775f, 0.66f, 0.625f, 0.46f, 0.30f, 0.13f };
+    // Where each stands: across from their left (0 to 1), along from their own goal (0 to 1). The small formation has them in the same places (MatchGrid.Portraits)
+    internal static (float Across, float Along)[] Places(IReadOnlyList<NowMan> men)
+    {
+        var at = Spots.Place(men.Select(m => m.Pos).ToList()); return men.Select((m, i) => { var (row, wide) = Spots.Line(m.Pos); return (at[i].X, 1 - (Up[row] - (wide != 0 && row == 1 ? 0.06f : 0))); }).ToArray();
+    }
     private static void Shape(Bx g, NowSide s, NowMan man, float gw, float gh, uint ink)
     {
-        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); string side = men.Count > 0 && men[0].Home ? "h:" : "a:";
-        var px = new float[men.Count]; var py = new float[men.Count]; for (int i = 0; i < men.Count; i++) { var (row, wide) = Spots.Line(men[i].Pos); px[i] = Math.Clamp(at[i].X * gw, 40, gw - 40); py[i] = (Up[row] - (wide != 0 && row == 1 ? 0.06f : 0)) * gh; }
+        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Places(men); string side = men.Count > 0 && men[0].Home ? "h:" : "a:";
+        var px = new float[men.Count]; var py = new float[men.Count]; for (int i = 0; i < men.Count; i++) { px[i] = Math.Clamp(at[i].Across * gw, 40, gw - 40); py[i] = (1 - at[i].Along) * gh; }
         int k = man == null ? -1 : men.IndexOf(man); var node = man == null ? null : s.Net?.Men.Find(q => q.No == man.No);
         for (int i = 0; i < men.Count; i++) if (i != k) Stand(g, men[i], px[i], py[i], 42, ink, false, man != null, $"pick:{side}{men[i].No}", gw);
         if (k < 0) return;
@@ -155,38 +160,22 @@ internal static class MatchWide
         if (me >= 0) Stand(g, man, px[me], py[me], d, ink, true, false, $"pick:{side}0", gw, false);
     }
 
-    private static uint Dark(uint c) => ClubInk.Contrast(c, Olr.OnFill) >= 4.5 ? Olr.OnFill : White;
-    // each shot in its area, the shots of an area side by side
-    private static void Shots(Bx g, List<NowMan> all, NowMan man, IReadOnlyList<NowShot> shots, float gw, float gh, uint ink, string side)
+    private static void Shots(Bx g, Bx field, List<NowMan> all, NowMan man, IReadOnlyList<NowShot> shots, float gw, float gh, string side, string none)
     {
-        float k = gw / 68; if (shots.Count == 0) Say(g, gw, gh, "No shots yet"); var placed = new List<(NowShot S, float X, float Y, float R)>();
-        foreach (var a in shots.GroupBy(q => q.Cell))
-        {
-            var c = LastMatchPlan.Cells[a.Key]; var l = a.OrderByDescending(q => q.Xg).ToList(); int n = l.Count, cols = Math.Min(n, Math.Max(1, (int)(c.W * k / 38))), rows = (n + cols - 1) / cols;
-            for (int i = 0; i < n; i++) { int row = i / cols, inRow = Math.Min(cols, n - row * cols); float r = 9.5f + 15 * MathF.Sqrt((float)Math.Min(0.8, l[i].Xg)); placed.Add((l[i], (c.X + c.W * (i % cols + 0.5f) / inRow) * k, Math.Max(r + 3, (c.Y + c.H * (row + 0.5f) / rows) * k), r)); }
-        }
-        g.Add(new Bx { W = gw, H = gh, Sig = "areas" + placed.Count, Draw = p => { foreach (int c in placed.Select(q => q.S.Cell).Distinct()) { var z = LastMatchPlan.Cells[c]; p.Rect(z.X * k + 1, z.Y * k + 1, z.W * k - 2, z.H * k - 2, White_, 0.045f); } } });
-        foreach (var (q, x, y, r) in placed.OrderByDescending(v => v.R))
-        {
-            bool dim = man != null && q.No != man.No; float a = dim ? 0.22f : 1;
-            var b = g.Add(new Bx { X = R(x - r), Y = R(y - r), W = R(2 * r), H = R(2 * r), Round = r, Do = $"pick:{side}{(man?.No == q.No ? 0 : q.No)}", Fill = q.Goal ? ink : 0x0F1C16u, FillA = q.Goal ? a : 0.9f, Edge = q.OnGoal || q.Goal ? ink : 0xA9B6B0u, EdgeA = a });
-            if (q.OnGoal && !q.Goal) b.Add(new Bx { X = -1, Y = -1, W = R(2 * r), H = R(2 * r), Round = r, Fill = ink, FillA = 0.28f * a });
-            float z = 12.5f; b.Add(new Bx { X = -6, Y = R(r) - 1 - 9, W = R(2 * r) + 10, H = 18, Text = q.No > 0 ? q.No.ToString(Inv) : "", Size = z, Ink = dim ? 0x6D7B75u : q.Goal ? Dark(ink) : White, Bold = true, Align = 0 });
-        }
-        // what the marks mean
-        float at = 10, ly = gh - 24; foreach (var (name, kind) in new[] { ("Goal", 2), ("On target", 1), ("Off target or blocked", 0) })
-        { var b = g.Add(new Bx { X = at, Y = ly + 3, W = 12, H = 12, Round = 6, Fill = kind == 2 ? ink : 0x0F1C16u, Edge = kind > 0 ? ink : 0xA9B6B0u }); if (kind == 1) b.Add(new Bx { X = -1, Y = -1, W = 12, H = 12, Round = 6, Fill = ink, FillA = 0.28f }); float w = Room(name, 12); T(g, at + 18, ly + 0.5f, w, name, 12, Soft); at += 18 + w + 16; }
+        ShotMap.Draw(g, shots, no => no > 0 ? all.Find(m => m.No == no) : null, gw, gh, Math.Clamp(gw / 50, 7, 11), man?.No ?? 0, true, q => $"pick:{side}{(man?.No == q.No ? 0 : q.No)}"); if (shots.Count == 0) Say(g, gw, gh, none);
+        float at = Pad, y = g.Y + gh + 3; foreach (var (name, kind) in ShotMap.Key) { ShotMap.Mark(field, at + 7, y + 9, 5, kind); float w = Room(name, 12); T(field, at + 19, y + 0.6f, w, name, 12, Soft); at += 19 + w + 14; }
     }
-    private static readonly string[] Where = { "Wide left", "Box, left", "Box, left", "Six-yard box", "Box, centre", "Box, right", "Box, right", "Wide right", "Wide left", "Edge, left", "Edge, right", "Wide right", "Long range" };
-    // every shot by the minute, his or theirs
-    private static void Every(Bx t, List<NowMan> all, NowMan man, IReadOnlyList<NowShot> shots, float x, float y, float w, float h, uint ink, string side)
+    internal static readonly string[] Where = { "Wide left", "Box, left", "Box, left", "Six-yard box", "Box, centre", "Box, right", "Box, right", "Wide right", "Wide left", "Edge, left", "Edge, right", "Wide right", "Long range" };
+    // every shot by the minute, his or theirs; the heads stay where they are
+    private static void Every(Bx t, List<NowMan> all, NowMan man, IReadOnlyList<NowShot> shots, float x, float y, float w, float h, string side)
     {
-        var l = shots.OrderBy(q => q.Minute).ToList(); float rh = Math.Clamp(h / Math.Max(1, l.Count), 23, 34); var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Scrolls = l.Count * rh > h, Sig = "every", Do = "side" });      // its scroll bar is no empty part
+        if (shots.Count == 0) return; const float head = 20; bool exact = shots.All(q => q.Exact); float far = exact ? 62 : 99, fx = w - 42 - far, cx = 156; T(t, x + 50, y, 90, "Player", 12, Grey); T(t, x + cx, y, 80, "Result", 12, Grey); T(t, x + fx, y, far, exact ? "Distance" : "From", 12, Grey, false, 1); T(t, x + w - 40, y, 38, "xG", 12, Grey, false, 1); y += head; h -= head;
+        var l = shots.OrderBy(q => q.Minute).ToList(); float rh = Math.Clamp(h / Math.Max(1, l.Count), 23, 32); var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Scrolls = l.Count * rh > h, Sig = "every", Do = "side" });      // its scroll bar is no empty part
         for (int i = 0; i < l.Count; i++)
         {
-            var q = l[i]; var m = all.Find(v => v.No == q.No); var r = b.Add(new Bx { Y = i * rh, W = w, H = rh, Do = $"pick:{side}{(man?.No == q.No ? 0 : q.No)}" }); if (i > 0) Hr(r, 0, 0, w); float mid = rh / 2; bool dim = man != null && q.No != man.No; uint one = dim ? Olr.Dim : Ink, two = dim ? Olr.EdgeStrong : Soft;
-            T(r, 0, mid - 9, 26, q.Minute > 0 ? q.Minute + "'" : "-", 13, dim ? two : Grey, false, 1); r.Add(new Bx { X = 36, Y = mid - 5, W = 10, H = 10, Round = 6, Fill = q.Goal ? ink : 0x0F1C16u, FillA = dim ? 0.3f : 1, Edge = q.Goal || q.OnGoal ? ink : 0xA9B6B0u, EdgeA = dim ? 0.3f : 1 });
-            Called(r, 54, mid, 112, m?.Says ?? "Not known", 13.5f, m == null ? two : one); T(r, 176, mid - 9, 94, Where[q.Cell], 13, two); T(r, w - 116, mid - 9, 72, q.Goal ? "Goal" : q.OnGoal ? "On target" : q.Unsure ? "Not known" : "", 13, dim ? two : q.Goal ? White : Soft, q.Goal && !dim); T(r, w - 40, mid - 9, 38, q.Mean ? "-" : X2(q.Xg), 13, one, false, 1);
+            var q = l[i]; var m = all.Find(v => v.No == q.No); var r = b.Add(new Bx { Y = i * rh, W = w, H = rh, Do = $"pick:{side}{(man?.No == q.No ? 0 : q.No)}" }); Hr(r, 0, 0, w); float mid = rh / 2; bool dim = man != null && q.No != man.No; uint one = dim ? Olr.Dim : q.Goal ? White : Ink, two = dim ? Olr.EdgeStrong : q.Goal ? White : Soft;
+            T(r, 0, mid - 9, 26, q.Minute > 0 ? q.Minute + "'" : "-", 13, two, q.Goal, 1); ShotMap.Mark(r, 38, mid, 4.5f, ShotMap.Kind(q), dim ? 0.3f : 1);
+            Called(r, 50, mid, cx - 56, m?.Says ?? "Not known", 13.5f, m == null ? two : one); string came = ShotMap.Came(q); if (Wide(came, 13) > fx + (exact ? 20 : 0) - cx) came = came.Replace("Off target or blocked", "Off or blocked"); T(r, cx, mid - 9, fx - cx + 20, came, 13, two, q.Goal); T(r, fx, mid - 9, far, q.Exact ? ShotMap.Metres(q) : Where[q.Cell], 13, two, q.Goal, 1); T(r, w - 40, mid - 9, 38, q.Mean ? "-" : X2(q.Xg), 13, one, q.Goal, 1);
         }
     }
 
@@ -208,7 +197,7 @@ internal static class MatchWide
     private static void Heat(Bx g, NowHeat heat, int who, int phase, float gw, float gh, int minute)
     {
         var m = heat.Big.GetValueOrDefault((who, phase)); if (m?.Pic != null) g.Add(new Bx { W = gw, H = gh, Pic = m.Pic });
-        g.Add(new Bx { W = gw, H = gh, Sig = "over", Draw = p => { Lines(p, gw, gh, false); p.Line(0, gh / 3, gw, gh / 3, White_, 0.35f, 1, true); p.Line(0, gh * 2 / 3, gw, gh * 2 / 3, White_, 0.35f, 1, true); } });
+        g.Add(new Bx { W = gw, H = gh, Sig = "over", Draw = p => { Lines(p, gw, gh); p.Line(0, gh / 3, gw, gh / 3, White_, 0.35f, 1, true); p.Line(0, gh * 2 / 3, gw, gh * 2 / 3, White_, 0.35f, 1, true); } });
         if (m?.Pic == null) { var h = heat.Phases[phase]; Say(g, gw, gh, m != null || h.None || heat.None || h.Round > 0 && Lying(heat, who, phase) == null ? "No heat map available" : minute < 2 ? "No data yet" : "Loading"); return; }
         var q = m.Thirds; for (int i = 0; i < 3; i++) { string n = q[2 - i] + "%", of = new[] { "final third", "middle third", "own third" }[i]; float a = Wide(n, 15, true) + 2, b = Room(of, 12); var c = g.Add(new Bx { X = 8, Y = R(gh * i / 3) + 8, W = a + b + 20, H = 24, Fill = Olr.Deep, FillA = 0.78f, Round = 4 }); T(c, 7, 1.5f, a, n, 15, White, true); T(c, 12 + a, 4, b, of, 12, Soft); }
     }
@@ -243,8 +232,9 @@ internal static class MatchWide
             if (on == "shots") { bool any = m.V[NowRule.Shot] > 0; T(r, w - 8 - vw, mid - 9.5f, vw - xw - 6, v, 13.5f, any ? White : Nought, any, 1); T(r, w - 8 - xw, mid - 9.5f, xw, any ? X2(m.V[NowRule.Xg]) : "", 13, Soft, false, 1); }
             else T(r, w - 8 - vw, mid - 9.5f, vw, v, 13.5f, on == "shape" ? MarkInk(m.Rating) : White, on == "shape", 1);
         }
-        Row(null); at += rh; foreach (var m in s.Men) { Row(m); at += rh; }
-        if (went.Count > 0) { T(t, x + 8, at + 4, 120, "Substituted", 12, Grey); at += 24; foreach (var m in went) { Row(m); at += rh; } }
+        IEnumerable<NowMan> By(List<NowMan> l) => on == "shots" ? l.OrderByDescending(m => m.V[NowRule.Shot] > 0 ? m.V[NowRule.Shot] : 0).ThenByDescending(m => m.V[NowRule.Xg] > 0 ? m.V[NowRule.Xg] : 0) : l;
+        Row(null); at += rh; foreach (var m in By(s.Men)) { Row(m); at += rh; }
+        if (went.Count > 0) { T(t, x + 8, at + 4, 120, "Substituted", 12, Grey); at += 24; foreach (var m in By(went)) { Row(m); at += rh; } }
         if (!under) { if (man != null) Page(t, x + 8, y + h - 24, w - 16, man); return; } float fy = y + h - 5 * 21 - 32; Hr(t, x, fy - 8, w); var set = Told(all, man, on, s); for (int i = 0; i < 5; i++) { var (name, v) = set[i]; if (Wide(v, 13.5f, true) + Wide(name, 12.5f) > w - 24) v = v.Replace(" of ", "/"); float vw2 = Wide(v, 13.5f, true) + 1, nz = 12.5f; while (nz > 10 && Wide(name, nz) > w - 22 - vw2) nz -= 0.5f; T(t, x + 8, fy + i * 21, w - 16 - vw2, name, nz, Grey); T(t, x + w - 8 - vw2, fy - 1 + i * 21, vw2, v, 13.5f, White, true, 1); }
         if (man != null) Page(t, x + 8, y + h - 24, w - 16, man);
     }
@@ -258,7 +248,7 @@ internal static class MatchWide
         {
             "shape" => new[] { ("Rating", man != null ? Mark(man.Rating) : Mark(all.Where(m => m.Rating > 0).Select(m => m.Rating).DefaultIfEmpty().Average())), ("Passes", Pair(NowRule.Pass, NowRule.PassOf)), tack, air, km, ("Shots", Of(NowRule.Shot)), ("Interceptions", Of(NowRule.Cut)), ("Dribbles", Of(NowRule.Past)), ("Pressures", Of(NowRule.Press)), ("Possession lost", Of(NowRule.Lost)) },
             "net" => new[] { ("Completed", Share(Sum(l, NowRule.Pass), Sum(l, NowRule.PassOf))), ("Key passes", Of(NowRule.Key)), ("Progressive", Of(NowRule.Forward)), ("Crosses", Pair(NowRule.Cross, NowRule.CrossOf)), ("Long passes", Pair(NowRule.Long, NowRule.LongOf)), ("Possession lost", Of(NowRule.Lost)), ("Possession won", Of(NowRule.Won)), ("Expected assists", X2(Sum(l, NowRule.Xa))), ("Dribbles", Of(NowRule.Past)), km },
-            "shots" => new[] { ("Goals", N(l.Sum(m => m.Goals))), ("On target", Pair(NowRule.OnGoal, NowRule.Shot)), ("Expected goals", X2(Sum(l, NowRule.Xg))), ("xG per shot", Sum(l, NowRule.Shot) > 0 ? X2(Sum(l, NowRule.Xg) / Sum(l, NowRule.Shot)) : "-"), ("Key passes", Of(NowRule.Key)), ("Dribbles", Of(NowRule.Past)), ("Headers won", Pair(NowRule.Air, NowRule.AirOf)), ("Expected assists", X2(Sum(l, NowRule.Xa))), ("Crosses", Pair(NowRule.Cross, NowRule.CrossOf)), ("Assists", N(l.Sum(m => m.Assists))) },
+            "shots" => new[] { ("Shots on target", Share(Sum(l, NowRule.OnGoal), Sum(l, NowRule.Shot))), ("Shots scored", Share(l.Sum(m => m.Goals), Sum(l, NowRule.Shot))), ("Goals minus xG", (l.Sum(m => m.Goals) - Sum(l, NowRule.Xg)).ToString("+0.00;-0.00;0.00", Inv)), ("xG per shot", Sum(l, NowRule.Shot) > 0 ? X2(Sum(l, NowRule.Xg) / Sum(l, NowRule.Shot)) : "-"), ("Key passes", Of(NowRule.Key)), ("Dribbles", Of(NowRule.Past)), ("Headers won", Pair(NowRule.Air, NowRule.AirOf)), ("Expected assists", X2(Sum(l, NowRule.Xa))), ("Crosses", Pair(NowRule.Cross, NowRule.CrossOf)), ("Assists", N(l.Sum(m => m.Assists))) },
             _ => new[] { km, ("Sprints", Of(NowRule.Sprint)), ("Pressures", Of(NowRule.Press)), ("Possession won", Of(NowRule.Won)), ("Possession lost", Of(NowRule.Lost)), tack, air, ("Interceptions", Of(NowRule.Cut)), ("Clearances", Of(NowRule.Clear)), ("Dribbles", Of(NowRule.Past)) }
         };
     }

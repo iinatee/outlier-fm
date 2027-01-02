@@ -10,6 +10,7 @@ internal static class MatchGrids
     internal const float W = 2258, H = 786;      // from FM's bar down to the squad's, since 0.39
     internal static IEnumerable<(string, Bx)> Pages()
     {
+        yield return ("lopsided", Lopsided());
         yield return ("grid-late", Page(Late())); yield return ("grid-early", Page(Early())); yield return ("grid-start", Page(MatchStages.Start()));
         var f = Late(); f.Grid.Set[0] = 3; f.Grid.Set[1] = 1; f.Grid.Menu = "ateam"; yield return ("grid-sets", Page(f));
         f = Full(); yield return ("grid-full", Page(f)); yield return ("grid-narrow", Page(Late(), MatchGrid.LeastW, MatchGrid.LeastH));
@@ -84,6 +85,14 @@ internal static class MatchGrids
         foreach (bool tall in new[] { false, true }) foreach (var (v, who) in new[] { ("shape", 14), ("net", 25), ("shots", 9), ("heat", 7) }) foreach (int no in new[] { 0, who })
         { var f = Over(); f.Grid.Pick[1] = no; var (_, _, w, hh) = MatchGrid.ManAt(W, H, false); var p = Wide(f, false, v, w, tall ? 872 : hh); p.Fill = 0x0D131A; yield return ($"wide-{(tall ? "tall-" : "")}{v}-{(no == 0 ? "team" : "man")}", p); }
     }
+    // the same nine and the four a third of the match in, each on its own spot
+    private static readonly (float, float)[] Nines = { (24.5f, 21), (31, 11.5f), (45.5f, 24), (37.5f, 13.8f), (57, 19), (36.2f, 9.4f), (29.5f, 7.6f), (33, 3.4f), (48.5f, 12.2f) };
+    internal static StageFacts Exact(StageFacts f) { var l = f.Now.Away.Log.All; for (int i = 0; i < l.Count; i++) { var q = l[i]; l[i] = new NowShot { Minute = q.Minute, No = q.No, Cell = q.Cell, Xg = q.Xg, OnGoal = q.OnGoal, Goal = q.Goal, Across = Nines[i].Item1, Down = Nines[i].Item2 }; } return f; }
+    internal static IEnumerable<(string, Bx)> ShotMaps()
+    {
+        foreach (int no in new[] { 0, 9 }) foreach (bool tall in new[] { false, true }) { var f = Exact(Over()); f.Grid.Pick[1] = no; var (_, _, w, hh) = MatchGrid.ManAt(W, H, false); var p = Wide(f, false, "shots", w, tall ? 872 : hh); p.Fill = 0x0D131A; yield return ($"shots-{(no == 0 ? "team" : "man")}{(tall ? "-tall" : "")}", p); }
+        yield return ("shots-page", Page(Exact(Over()))); yield return ("shots-page-area", Page(Over())); yield return ("shots-page-narrow", Page(Exact(Over()), MatchGrid.LeastW, MatchGrid.LeastH));
+    }
     // opened large, its heat map drawn at once
     internal static Bx Wide(StageFacts f, bool home, string on, float w, float h)
     {
@@ -135,6 +144,13 @@ internal static class MatchGrids
     }
     internal static Bx Page(StageFacts f, float w = W, float h = H) { var p = MatchGrid.Build(f, w, h); p.Fill = 0x2E4A35; return p; }
 
+    // A formation that isn't the same on both sides: the small one, both teams
+    private static Bx Lopsided()
+    {
+        var f = MatchStages.Start(); var page = new Bx { W = 672, H = 210, Fill = 0x16202A }; var l = new (int At, string Name, string Pos)[] { (1, "Keller", "GK"), (32, "Chilwell", "WBL"), (128 | Spots.LeftOf, "Massengo", "DM"), (128 | Spots.RightOf, "Timber", "DM"), (16 | Spots.LeftOf, "Ahanor", "DC"), (16, "Chaloupek", "DC"), (16 | Spots.RightOf, "Mingueza", "DC"), (256, "Osorio", "MR"), (8192 | Spots.LeftOf, "Mora", "AMC"), (8192 | Spots.RightOf, "Kamada", "AMC"), (Spots.Mask("ST"), "Larsen", "ST") };
+        foreach (bool home in new[] { true, false }) { var s = f.Now.Of(home); s.Men.Clear(); int no = 1; foreach (var (at, name, pos) in l) s.Men.Add(new NowMan { No = no++, Pos = pos is "WBL" or "MR" or "ST" or "GK" ? Spots.Mask(pos) : at, Home = home, Shirt = name, Rating = 6.8, P = new Named { Name = name } }); MatchGrid.Shape(page, f, home ? "hshape" : "ashape", home, home ? 16 : 344, 16, 312, 178); }
+        return page;
+    }
     internal static StageFacts Late() { var f = MatchStages.Late(); More(f); return f; }
     internal static StageFacts Early() { var f = MatchStages.Early(); More(f); return f; }
 

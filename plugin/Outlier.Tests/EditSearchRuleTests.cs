@@ -425,4 +425,23 @@ public class EditSearchRuleTests
         Assert.Equal((0f, 13f, true, 0f, 1f), EditSearchRule.Amounts(54f, 93f, false, 52f, 0f, 0f, 13f));
         Assert.Equal((6f, 23f, true, 0f, 1f), EditSearchRule.Amounts(93f, 110f, false, 30f, 0f, 40f));      // but not at the cost of the other
     }
+
+    // attributes beside "Must" and "Any", in FM's letters (wider than the font's own): on two lines at the most, and shorter only where two
+    // values leave them the narrowest column (16:9). The ticks at the top and the line at the foot have the whole name
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void An_attribute_fits_beside_its_group(bool slim, bool two)
+    {
+        float room = EditSearchRule.GroupColumns(slim, two).Name - 1f; float wide(string s) => Sheet.Drawn(s, slim ? 12f : 14f) * 1.35f / 1.3f * 1.06f;      // FM has them semibold
+        foreach (string n in "Attacking|Defending|Fitness|Goalkeeping|Possession|Set Pieces|Tactical|Technical|Working With Youngsters|Adaptability|Authority|Determination|Motivating|Negotiating|People Management|Physiotherapy|Sports Science|Analysing Data|Judging Player Ability|Judging Player Potential|Judging Staff Ability|Tactical Knowledge|Communication|Concentration|Rushing Out (Tendency)|Free Kick Taking|Off The Ball|Pace".Split('|'))
+        {
+            var (text, size) = EditSearchRule.Attribute(n, room, slim, wide); float full = slim ? 12f : 14f;
+            Assert.True(EditSearchRule.Takes(text, room * full / (size > 0f ? size : full), wide) <= 2, $"{n}: {text} {size}");
+            Assert.True(text.Split(' ').All(w => w == "Mgmt." || n.Contains(w.TrimEnd('…')) && w.TrimEnd('…').Length >= 3), text);
+            if (!slim || !two) Assert.Equal(n, text);
+        }
+    }
 }

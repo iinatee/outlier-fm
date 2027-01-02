@@ -23,7 +23,7 @@ internal static class Slims
         { const float pitch = 508, w = W - pitch, full = 1180; float k = w / full; var p = PageScale.Shrink(MatchGrids.ShapePage(full, 690 / k), k); var page = new Bx { W = W, H = 945, Fill = 0x16202A }; foreach (var t in p.Kids) { t.X += pitch - 8; t.Y += 150; page.Add(t); } yield return ("slim-tactics", page); }
     }
     private static void Grid2(this BreakFacts r, string home, string away) { r.Stage.Grid.Second[0] = home; r.Stage.Grid.Second[1] = away; }
-    private static Bx Whole(StageFacts f, NowMan open = null) => Bar(Live(f, MatchGrids.Whole(f, open, false, "", W)), 8, false, "31:24", "2", "0");
+    internal static Bx Whole(StageFacts f, NowMan open = null) => Bar(Live(f, MatchGrids.Whole(f, open, false, "", W)), 8, false, "31:24", "2", "0");
     private static Bx Half(BreakFacts r) { var p = MatchReports.Whole(r, 883, W); foreach (var k in p.Kids) k.Y += 62; p.H = 945; return Bar(p, 16, true, r.Over ? "90:00" : "45:00", "0", r.Over ? "2" : "1"); }
     // FM's own small pitch, which the page leaves open, as a stand-in
     private static Bx Live(StageFacts f, Bx page)

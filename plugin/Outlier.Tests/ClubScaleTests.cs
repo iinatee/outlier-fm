@@ -71,7 +71,7 @@ public class ClubScaleTests
     [Fact]
     public void Figures_of_another_day_or_competition_match_no_club()
     {
-        Assert.Null(League().Fit(new[] { F("Goals per Game", 2.75), F("Shots per Game", 14) }, out string why));      // one club's goals with another's shots
+        Assert.Null(League().Fit(new[] { F("Goals per Game", 2.75), F("Shots per Game", 14) }, out string why)); { var late = League().Fit(new[] { F("Goals per Game", 2.75), F("Shots per Game", 14) }, out _, true); Assert.NotNull(late); Assert.All(late, p => Assert.InRange(p.At, 0f, 1f)); }      // one club's goals with another's shots
         Assert.Equal("no club has these figures", why);
         Assert.NotNull(League().Fit(new[] { F("Goals per Game", 1.5), F("Shots per Game", 10) }, out _));               // another club's own, for its report
     }

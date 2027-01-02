@@ -48,7 +48,7 @@ internal static partial class PageKeep
     private static readonly List<One> Kept = new();
     internal static int Count => Kept.Count + Going.Count;
     // One that is being taken apart, a step at a time
-    private sealed class Leaving { public One K; public string Why; public int Step, Faults; public float At; public double Ms, Most; public PanelManager Pm; public VisualElement Root; }
+    private sealed class Leaving { public One K; public string Why; public int Step, Faults, Waited = -1; public float At; public double Ms, Most; public PanelManager Pm; public VisualElement Root; }
     private static readonly List<Leaving> Going = new();
     // What a page took the place of as it came back: put out of sight at once, until FM has taken it off. FM reads from where a page stands whether it is to be seen (Panel.IsVisible), so how it
     // was is noted before that. On 0.54.0 it wasn't: News, left for Squad, was taken for one FM had hidden, and never kept
@@ -459,7 +459,7 @@ internal static partial class PageKeep
                 Do(() => Fade.Cancel(p));
                 Do(() => GameSubsystems.Get<FocusSubsystem>()?.ReleaseUnityFocusWithin(p));
                 break;
-            case 1: if ((int)p.CurrentState > Made) Do(p.Unbind); break;
+            case 1: if (_more && ContinueCard.On) l.Waited = Beat.Count - _hadAt; if ((int)p.CurrentState > Made) Do(p.Unbind); break;
             case 2:
                 Do(p.RemoveFromHierarchy);
                 Do(() => { if (l.Root != null && Array.IndexOf(Pages, l.Root.name) >= 0 && l.Root.childCount == 0) l.Root.style.display = DisplayStyle.None; });
@@ -472,7 +472,7 @@ internal static partial class PageKeep
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - at) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; l.Ms += ms; l.Most = Math.Max(l.Most, ms);
         if (l.Step < 4) return true;
         Going.Remove(l);
-        Note($"#{k.Of.Page.Name} is let go after {l.At - k.Since:0} s: {l.Why} ({l.Ms:0.0} ms, {l.Most:0.0} at most in one go, over {Now - l.At:0.0} s)");
+        Note($"#{k.Of.Page.Name} is let go after {l.At - k.Since:0} s: {l.Why} ({l.Ms:0.0} ms, {l.Most:0.0} at most in one go{(l.Waited >= 0 ? $", {l.Waited} beats after FM had the press" : "")}, over {Now - l.At:0.0} s)");
         return false;
     }
 
@@ -481,10 +481,12 @@ internal static partial class PageKeep
         && (_more ? !Fade.Busy && !Glide.Moving : UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true);
 
     // With MorePagesKept. Continue was pressed, Outlier's panel is up and stands still, and FM has just had the press. None is shown again from here on; they are taken apart in the frames that
-    // follow, a step in each (Tick). To 0.57.0 that came first, in one go: two pages held the press up by 88 ms
+    // follow, a step in each (Tick), once FM's long frame is over (PageKeepRule.Eases). To 0.57.0 that came first, in one go: two pages held the press up by 88 ms
+    private static int _hadAt = -PageKeepRule.Patience;              // the beat in which FM had it
     internal static void DayGoes()
     {
         if (!_more) return;
+        _hadAt = Beat.Count;
         try { Drop("the game goes on", true); while (Kept.Count > 0) LetGo(Kept[^1], "the game goes on", true); }
         catch (Exception x) { Fail(x); }
     }
@@ -499,7 +501,7 @@ internal static partial class PageKeep
         {
             if (_more && ContinueCard.Comes) { }                                                              // not before FM has the press (DayGoes)
             else if (PageKeepRule.Hurries(_more, State())) while (Going.Count > 0) Finish(Going[^1]);      // what they are bound to may be about to go
-            else if (PageKeepRule.Steps(_more, State())) Step(Going[0]);
+            else if (PageKeepRule.Steps(_more, State())) { if (PageKeepRule.Eases(Beat.Count - _hadAt, Time.unscaledDeltaTime)) Step(Going[0]); }      // FM's own long frame is not to be longer for it
             else if (MatchDay.InTalk && now - Going[0].At < PageKeepRule.Lingers) { }                          // 30 to 40 ms at a time: not while talks are clicked through
             else if (Going[0] is { } l && (PageKeepRule.MayGo(_more, Calm, now - _touched, now - l.At) || _more && l.Step == 1 && Twice(l.K.P))) Step(l);
         }

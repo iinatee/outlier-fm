@@ -31,25 +31,24 @@ internal static partial class MatchGrid
         b.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "SQUAD", Size = Olr.HeadSize, Ink = Title, Bold = true, Narrow = true }); if (!still) Chevron(b, lab - 21, low ? h / 2 - 3 : 17);
         if (!low) { Allowed(b, 12, 35, lab - 21, "Changes", n.Subs, n.SubsOf); Allowed(b, 12, 61.5f, lab - 21, "Stoppages", n.Stops, n.StopsOf); }
         int count = Math.Max(11, s.Men.Count); float cw = (w - lab) / count;
+        // their names in letters of one size, as large as the longest of them has room for
+        float called = 15.5f; foreach (var m in s.Men) while (called > 13 && HomePlan.Slim(m.Says, called) * 1.03f + 2 > MathF.Floor(cw) - 46) called -= 0.5f;
         for (int i = 0; i < s.Men.Count; i++)
         {
             var m = s.Men[i]; float x = R(lab + i * cw), mw = R(lab + (i + 1) * cw) - x; bool open = f.Grid.Open == "man:" + m.Id; var c = t.Add(new Bx { X = x, W = mw, H = h, Do = "man:" + m.Id, Lit = true, Fill = open ? Field : Bad(m) ? Olr.Harm : Back, FillA = open ? 0.55f : Bad(m) ? HarmA : 0, Live = "cell" + i }); Up(c, 0, h); uint tone = m.Hurt ? HarmLine(m.Knock) : Tone(m.Pos);
             c.Add(new Bx { X = 1, W = mw - 1, H = 3, Fill = tone, Live = "line" + i });
             if (low) { float r = 28; var few = new List<Bx>(); foreach (float z in new[] { 13.5f, 12, 11 }) { float spare = mw - r - 17 - HomePlan.Slim(m.Says, z) * 1.03f; for (float large = 17; few.Count == 0 && large >= 12; large--) few = Deeds(m, large, spare); if (few.Count > 0) break; } float fw = Long(few); foreach (var q in few) { q.X += mw - r - 6 - fw; q.Y += R(h / 2 - 7); c.Add(q); } float nx = 7, nw = mw - r - 12 - (fw > 0 ? fw + 3 : 0); if (HomePlan.Slim(m.Says, 13.5f) * 1.03f + 2 + FootIcon <= nw) { Icon(c, 5, h / 2, m.P); nx += FootIcon; nw -= FootIcon; } NameOf(c, nx, h / 2 + 1, nw, m, 15); T(c, mw - r - 4, h / 2 - 8.5f, r, Mark(m.Rating), 13, MarkInk(m.Rating), true, 1).Live = "mark" + i; continue; }
             if (mw < LeanW) { Leaner(c, f, m, mw, i); Injured(c, m); continue; }
-            Portrait(c, 5, 25, 32, m.P); ReportPlan.Fit(c, 39, 8.5f, mw - 73, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; Rating(c, mw - 4, 16.5f, m.Rating, "mark" + i, 31); var signs = new List<Bx>(); if (m.Red || m.Yellow) signs.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; if (m.Hurt && goes) signs.Add(Inj(m)); NameOf(c, 39, 36, mw - 43, m, 15.5f);
+            Portrait(c, 5, 25, 32, m.P); Feels(c, m, 24, 26, 18); ReportPlan.Fit(c, 39, 8.5f, mw - 73, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; Rating(c, mw - 4, 16.5f, m.Rating, "mark" + i, 31); NameOf(c, 44, 36.5f, mw - 46, m, called); bool goes = f.Coming.Find(q => q.Off == m) is { On: not null };
             // a card or an injury ends the line of his condition: the name has the whole of its own
-            float sx = mw - 8; foreach (var q in signs) { sx -= q.W; q.X = sx; q.Y = R(61 - q.H / 2); c.Add(q); sx -= 5; }
+            var signs = new List<Bx>(); if (m.Red || m.Yellow) signs.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); if (m.Hurt && goes) signs.Add(Inj(m)); float sx = mw - 8; foreach (var q in signs) { sx -= q.W; q.X = sx; q.Y = R(61 - q.H / 2); c.Add(q); sx -= 5; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit), bw = sx - 45; T(c, 8, 51.5f, 38, $"{v:0}%", 12.5f, Ink).Live = "fits" + i; c.Add(new Bx { X = 45, Y = 59, W = bw, H = 4, Fill = Olr.Rule, Round = 2 }); c.Add(new Bx { X = 45, Y = 59, W = bw * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fit" + i }); }
-            // his own of FM under the mouse at the foot on the left, then how he is (owner 1 Jan 2027, of 0.55.0: "I want a player hover in the bottom left next to the player's
-            // morale."), what he did at the right: a goal is what one looks for, and the mood gives way to it
-            Icon(c, 6, Math.Min(78, h - 11), m.P); const float foot = 8 + FootIcon;
-            if (f.Coming.Find(c => c.Off == m) is { On: { } next }) { c.TipTitle = m.Says; c.Tip = new() { ("Goes off at the next stoppage", "for " + next.Says) }; T(c, foot, 69.5f, mw - foot - 8, "Going off", 12.5f, Olr.BadText); Injured(c, m); continue; } 
-            float end = mw - 7; var did = Deeds(m, 20, mw - 14 - FootIcon - (m.Hurt ? InjW + 5 : 0)); if (did.Count > 0) { end -= Long(did); foreach (var q in did) { q.X += end; q.Y += 68; c.Add(q); } end -= 5; }
-            // the minute he came on, where a goal leaves it room
-            if (m.On > 0) { string at = m.On + "'"; float aw = Room(at, 12.5f); if (end - 17 - aw >= (m.Hurt ? foot + InjW + 4 : foot)) { T(c, end - aw, 69.5f, aw, at, 12.5f, White, false, 1).Live = "on" + i; var up = SwapIcon(true, 14); up.X = end - aw - 17; up.Y = 71; c.Add(up); end = up.X - 5; } }
-            if (m.Hurt) { var j = Inj(m, true); if (foot - 1 + j.W > end) j = Inj(m); j.X = foot - 1; j.Y = 70; c.Add(j); if (m.Mood != "") { c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood) }; } Injured(c, m); continue; } float room = end - foot;
-            if (m.Mood != "") { float z = 12.5f; while (z > 9.5f && Room(m.Mood, z) > room) z -= 0.5f; if (Room(m.Mood, z) <= room) T(c, foot, 78 - z * 0.7f, room, m.Mood, z, Mind(m)).Live = "mood" + i; else { c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood) }; } } Injured(c, m);
+            // the foot: his own of FM under the mouse, since when he is on, and at the right what he did; for a few seconds all of it gives way to a reaction that is new
+            const float foot = 8 + FootIcon; if (f.Coming.Find(c => c.Off == m) is { On: { } next }) { Icon(c, 6, Math.Min(78, h - 11), m.P); c.TipTitle = m.Says; c.Tip = new() { ("Goes off at the next stoppage", "for " + next.Says) }; T(c, foot, 69.5f, mw - foot - 8, "Going off", 12.5f, Olr.BadText); Injured(c, m); continue; }
+            Minded(c, m); if (Fresh(c, m, mw, h)) { Injured(c, m); continue; } Icon(c, 6, Math.Min(78, h - 11), m.P); float from = foot; if (m.Hurt) { bool alone = m.On <= 0 && m.Goals + m.Assists == 0; var j = Inj(m, alone); j.X = foot - 1; j.Y = R(78 - j.H / 2); c.Add(j); from = j.X + j.W + 4; }
+            float end = mw - 5; string at = m.On > 0 ? m.On + "'" : ""; float aw = at == "" ? 0 : Room(at, 12.5f), least = aw > 0 ? 16 + aw : 0; var did = new List<Bx>(); float deed = 21; while (deed > 13 && m.Goals + m.Assists > 0 && did.Count < Math.Min(2, m.Goals + m.Assists)) did = Deeds(m, --deed, end - from - least + 2); if (did.Count == 0) for (deed = 21; deed > 13 && did.Count == 0;) did = Deeds(m, --deed, end - from);
+            if (did.Count > 0) { end -= Long(did); foreach (var q in did) { q.X += end; q.Y += R(78 - deed / 2); c.Add(q); } }
+            if (aw > 0 && from + 16 + aw <= end + 2) { var up = SwapIcon(true, 13); up.X = from; up.Y = 71.5f; c.Add(up); T(c, from + 16, 69.5f, aw, at, 12.5f, White).Live = "on" + i; } Injured(c, m);
         }
         if (s.Men.Count == 0) T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, "Loading", Body, Grey);
     }
@@ -57,10 +56,23 @@ internal static partial class MatchGrid
     private const float LeanW = 96;
     private static void Leaner(Bx c, StageFacts f, NowMan m, float w, int i)
     {
-        Portrait(c, 4, 25, 30, m.P); float end = w - 5; if (m.Red || m.Yellow) { c.Add(new Bx { X = end - 8, Y = 10, W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); end -= 12; } const float from = 6 + FootIcon; float foot = w - 5 - from; Icon(c, 4, Math.Min(77, c.H - 11), m.P);
+        Portrait(c, 4, 25, 30, m.P); Feels(c, m, 20, 26, 17); float end = w - 5; if (m.Red || m.Yellow) { c.Add(new Bx { X = end - 8, Y = 10, W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); end -= 12; } const float from = 6 + FootIcon; float foot = w - 5 - from;
         ReportPlan.Fit(c, 37, 8.5f, end - 37, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; NameOf(c, 37, 34, w - 40, m, 15.5f, Leanest(m.Says, w - 40));
         if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(c, 7, 49, 40, $"{v:0}%", 13, Condition(v)).Live = "fits" + i; } Rating(c, w - 5, 57.5f, m.Rating, "mark" + i, 34);
-        bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; var did = goes ? new() : Deeds(m, 19, foot - (m.Hurt ? InjW + 3 : 0)); string said = goes ? "Going off" : did.Count > 0 || m.Hurt ? "" : m.On > 0 ? $"On {m.On}'" : m.Mood; foreach (var q in did) { q.X += from; q.Y += 67.5f; c.Add(q); } if (m.Hurt) { var j = Inj(m, said == "" && did.Count == 0); j.X = said == "" && did.Count == 0 ? from - 1 : w - 5 - j.W; j.Y = R(77 - j.H / 2); c.Add(j); foot -= j.W + 3; } c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood == "" ? "-" : m.Mood) }; if (said == "") return; float z = 12.5f; while (z > 9.5f && Room(said, z) > foot) z -= 0.5f; if (Room(said, z) <= foot) T(c, from, 77 - z * 0.7f, foot, said, z, goes ? Olr.BadText : m.On > 0 ? White : Mind(m)).Live = "did" + i;
+        bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; var did = goes ? new() : Deeds(m, 19, foot - (m.Hurt ? InjW + 3 : 0)); string said = goes ? "Going off" : did.Count > 0 || m.Hurt ? "" : m.On > 0 ? $"On {m.On}'" : ""; Minded(c, m); if (!goes && Fresh(c, m, w, c.H)) return; Icon(c, 4, Math.Min(77, c.H - 11), m.P); foreach (var q in did) { q.X += from; q.Y += 67.5f; c.Add(q); } if (m.Hurt) { var j = Inj(m, said == "" && did.Count == 0); j.X = said == "" && did.Count == 0 ? from - 1 : w - 5 - j.W; j.Y = R(77 - j.H / 2); c.Add(j); foot -= j.W + 3; } if (said == "") return; float z = 12.5f; while (z > 9.5f && Room(said, z) > foot) z -= 0.5f; if (Room(said, z) <= foot) T(c, from, 77 - z * 0.7f, foot, said, z, goes ? Olr.BadText : White).Live = "did" + i;
+    }
+    // How he is: one of the five faces of a team talk at the foot of his own, and none where he is as always; FM's word for it is under the mouse (owner 2 Jan 2027, of 0.59.1: "Can we
+    // have a better way of displaying player reactions. They get cut off & it's too busy anyway."; drawing v20)
+    private static void Feels(Bx c, NowMan m, float x, float y, float d)
+    {
+        int way = Felt(m.MoodLevel); if (m.Mood == "" || way == 2) return; var q = c.Add(new Bx { X = x, Y = y, W = d, H = d, Fill = Olr.Deep, Round = d / 2 }); float r = (d - 3) / 2; q.Add(new Bx { X = 1.5f, Y = 1.5f, W = 2 * r, H = 2 * r, Sig = "way" + way, Draw = p => WayFace(p, way, r) });
+    }
+    private static void Minded(Bx c, NowMan m) { if (m.Mood == "") return; c.TipTitle = m.Says; (c.Tip ??= new()).Add(("Body language", m.Mood)); }
+    // The word itself, over the whole foot, in the seconds after it has changed; FM's sentences ("Delighted to make debut") as the kind they belong to
+    private static bool Fresh(Bx c, NowMan m, float w, float h)
+    {
+        int way = Felt(m.MoodLevel); if (!m.Stirred || m.Hurt || m.Mood == "" || way == 2) return false; uint ink = WayInk(way); var b = c.Add(new Bx { X = 5, Y = Math.Min(69, h - 21), W = w - 9, H = 20, Fill = Theme.Blend(Olr.Tile, ink, 0.3), Edge = ink, EdgeA = 0.8f, Round = 10 });
+        float z = 13; string s = m.Mood; float Need() => Wide(s, z, true) * 1.02f; while (z > 11 && Need() > w - 17) z -= 0.5f; if (Need() > w - 17) { s = Ways[way]; z = 13; while (z > 9 && Need() > w - 17) z -= 0.5f; } T(b, 0, 9 - z * 0.71f, w - 11, s, z, White, true, 0); return true;
     }
     // The whole name where it can be read, then without the first names, then what follows a hyphen; "Bruno G." is never "G."
     internal static string Leanest(string s, float w)
@@ -76,7 +88,10 @@ internal static partial class MatchGrid
         p.Add(new Bx { X = x, Y = R(mid - z * 0.68f), W = w, H = R(z * 1.4f), Text = s, Size = z, Ink = White, Bold = true, Narrow = true });
     }
     internal static uint Condition(double v) => v >= 88 ? Olr.Good : v >= 78 ? Scale.Attributes.At(5) : v >= 70 ? Scale.Attributes.At(4) : Scale.Attributes.At(2);
-    internal static uint Mind(NowMan m) => m.MoodLevel < 0 || m.MoodLevel is 12 or 13 ? Grey : m.MoodLevel > 13 ? Good : m.MoodLevel >= 8 ? Olr.Amber : Olr.Bad;
+    // FM's number of a man's body language is none of how good it is: 2 Frustrated, 3 Agitated, 12 Normal, 13 Calm, 14 Uninterested, 18 Confident, 19 Assured, 21 Motivated, 22 Fired up
+    // (its logs; "Uninterested" stood there in green, 2 Jan 2027). One of the five of a team talk (Ways); what hasn't been seen yet between two kinds counts as no reaction
+    internal static int Felt(int level) => level < 0 || level is 12 or 13 or (> 14 and < 18) ? 2 : level >= 21 ? 0 : level >= 18 ? 1 : level >= 8 ? 3 : 4;
+    internal static uint Mind(NowMan m) => Felt(m.MoodLevel) switch { 2 => Grey, < 2 => Good, 3 => Olr.Amber, _ => Olr.Bad };
 
     // How the bench stands: so many next to each other in so many rows, each as wide as that, from there
     internal const float BenchLab = 104; private const float NarrowBench = 600;      // beside the eleven on a 16:9 screen: two rows, also when the strip is one line of names

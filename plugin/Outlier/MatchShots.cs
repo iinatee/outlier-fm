@@ -5,8 +5,9 @@ using System.Linq;
 namespace Outlier;
 
 // One shot, as it was seen to come. Cell: FM's area (LastMatchPlan.Cells). No: who took it, 0 while that isn't certain. Minute: -1 where it had been taken before we
-// looked. Mean: its xG is the mean of a few that came at once. Unsure: he had several at once and FM only says how many went in
-internal sealed class NowShot { public int Minute, No, Cell, Step; public double Xg; public bool OnGoal, Goal, Mean, Unsure; }
+// looked. Mean: its xG is the mean of a few that came at once. Unsure: he had several at once and FM only says how many went in. Across, Down: its exact spot in metres,
+// from their left and from the goal line, where it is known (ShotFit.cs)
+internal sealed class NowShot { public int Minute, No, Cell, Step; public double Xg; public bool OnGoal, Goal, Mean, Unsure; public float Across = float.NaN, Down = float.NaN; public bool Exact => !float.IsNaN(Across); }
 
 // Every shot of one side, put together as it happens. FM never gives them one by one: it counts them by thirteen areas (how many, and their xG together) and by player
 // (the same two). Both grow by the same xG with a shot, so what an area has got more is whose figures have got the same more. The two are read a few seconds apart, so

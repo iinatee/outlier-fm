@@ -27,12 +27,12 @@ internal static class Probe
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
         PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), POverTime = t => OverTime.Tick(t), PHome = t => HomeSite.Tick(t), PFixtureOpen = t => FixtureOpen.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => { SaveLoad.Tick(t); SaveCheck.Tick(t); }, PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PTrainingPages = t => TrainingPages.Tick(t), PPlannerPages = t => PlannerPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => { ProCon.Tick(t); FlagRows.Tick(t); }, PHidden = t => HiddenView.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
-        PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PLastMatch = t => { LastMatch.Tick(t); LastMatchOpen.Tick(t); LastMatchMen.Tick(t); SetPiecePage.Tick(t); }, PFinance = t => Finance.Tick(t),
+        PProjection = t => { Projection.Tick(t); MessageGraph.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PLastMatch = t => { LastMatch.Tick(t); LastMatchOpen.Tick(t); LastMatchMen.Tick(t); SetPiecePage.Tick(t); }, PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => { ProcTime.Tick(t); DayWatch.Tick(t); }, PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PPlaces = t => PagePlaces.Tick(t), PPageKeep = PageKeep.Tick, PNews = NewsSite.Tick, PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); PitchFrame.Tick(); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PCrew = t => CrewPages.Tick(t), PEditor = t => EditorPage.Tick(t), PNxgn = t => NxgnPage.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSearchGroups = t => SearchGroups.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => { PitchNames.Tick(t); PitchFaces.Tick(t); PitchFrame.Tick(); PickStays.Tick(t); }, PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PIntensity = t => IntensityMarks.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PStaffOffers = t => StaffOffers.Tick(t), PCrew = t => CrewPages.Tick(t), PEditor = t => EditorPage.Tick(t), PNxgn = t => NxgnPage.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSearchGroups = t => SearchGroups.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PFrameRate = t => FrameRate.Tick(t), PSeasonKeep = t => SeasonKeep.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -161,7 +161,8 @@ internal static class Probe
         // match, only between highlights or while a player's card is open, by the same small steps as elsewhere. Once it is there, not again before the match is over
         if (MatchMode.Live && !League.Ready && MatchNow.Up) Run("league", PLeague, t);
         // a tip that is up has to be looked after until it is gone: with the card it belonged to closed in a highlight, nothing of ours is up any more, and it stayed (0.46.1: "Close")
-        if (MatchMode.Live && (MatchDay.Up || MatchNow.Up || MatchShape.Up || MatchTool.AnyUp || Tip.Up)) { Run("faces", PFaces, t); Run("playericon", PPlayerIcon, t); Run("tip", PTip, t); }   // which rest in a match otherwise
+        bool served = MatchMode.Live && (MatchDay.Up || MatchNow.Up || MatchShape.Up || MatchTool.AnyUp || Tip.Up);
+        if (served || MatchMode.Live && MatchNow.Bars) { Run("faces", PFaces, t); Run("playericon", PPlayerIcon, t); if (served || MatchNow.MouseOnBars) Run("tip", PTip, t); }   // which rest in a match otherwise
         Run("census", PCensus, t);
         Run("tableheads", PTableHeads, t);
         Run("startkeep", PStartKeep, t);     // after 0.27: what the start screen shows of the last career
@@ -183,7 +184,7 @@ internal static class Probe
 
     private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(), BHover = t => Hover.Between(),
         BDay = t => MatchDay.Between(), BTip = t => Tip.Between(), BStart = t => StartScreen.Between(), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen(),
-        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between(), BGlide = Glide.Between, BGlideOpen = Glide.Go, BRows = RowPace.Tick;
+        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BLive = _ => MatchNow.Lived(Beat.Step), BCarry = _ => MatchShape.Carried(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between(), BGlide = Glide.Between, BGlideOpen = Glide.Go, BRows = RowPace.Tick;
 
     // What moves whatever its page does: in every frame, a beat or not. A page that lies under a pop-up isn't looked at in each beat, and its tiles
     // stood still in every third frame for it.
@@ -195,6 +196,8 @@ internal static class Probe
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);
         if (ClubView.Moving) Run("pages", BPages, t);
         if (MatchNow.Turning) Run("matchnow", BTurns, t);
+        if (MatchNow.Living) Run("matchlive", BLive, t);
+        if (MatchShape.Carrying) Run("matchshape", BCarry, t);
         if (MatchGround.Moving) Run("matchnow", BGround, t);
         if (MatchDay.Moving) Run("matchday", BDay, t);      // after 0.54: until then only between two beats, and at 60 frames a second there are none: a talk that had left stayed on the screen
         if (PrefHelp.Moving) Run("prefs", BLit, t);
@@ -512,6 +515,7 @@ internal static class Fm
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
+        if (path == PlayAs.Path_) { path = League.PositionField; sink = PlayAs.Said(source, sink); }      // FM's position, or the one the player is compared in
         var ask = Ask(path, sink); var kind = ask.Kind = Asks.Of(path, named || scope.IsValid());
         Waiting[ask] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();

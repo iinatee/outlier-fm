@@ -96,7 +96,7 @@ internal static partial class MatchGrid
     {
         var t = Panel(page, "worth", x, y, w, h); float iw = w - 2, ih = h - 2; T(t, 12, 9, 80, "Suggested", 12, Title); T(t, 12, 29, 80, "changes", 12, Title); const float lab = 82; int n = iw >= 640 ? 2 : 1; var l = ShapeRule.Worth(s, n); float cw = (iw - lab) / n;
         if (picked != null) { ReportPlan.Fit(t, lab, ih / 2 - 10, iw - lab - 12, picked.On ? $"Select who comes on for {picked.M.Says}, on the bench below" : $"Select who goes off for {picked.M.Says}, in the table above", 14, White); return; }
-        if (l.Count == 0) { ReportPlan.Fit(t, lab, ih / 2 - 10, iw - lab - 12, !s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions. Drag a bench player onto the pitch to substitute", 13, Soft); return; }
+        if (l.Count == 0) { ReportPlan.Fit(t, lab, ih / 2 - 10, iw - lab - 12, !s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions. Drag a player onto the bench, or from it, to substitute", 13, Soft); return; }
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var r = t.Add(new Bx { X = lab + i * cw, W = cw, H = ih }); Up(r, 0, ih); float nw = cw - 78; Line(8, q.On, "On", Good, ShapeRule.Offer(q.On, q.Off)); Line(30, q.Off, "Off", Olr.BadText, ShapeRule.Why(q.Off));

@@ -2,19 +2,162 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: attribute groups for staff, and a list behind it that follows them (NOT YET SEEN IN GAME)
 
-In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
+The owner on 0.60.0, with a picture: "The last attachment is staff attribute searching not working as designed in the player database."
 
-- **The cause.** An amount's box grows where its words need more than it has. How much it has was measured once, at the first amount, and before the box had been laid out: FM's own box is as wide as its words until then. So the answer was the width of that first amount. In 0.59.0 it was "£100M": every box came out too wide and nothing was cut. In 0.59.1 it was "£20,000 p/w" itself: it seemed to fit, and its end was cut by 10.
-- **Now the room follows from the template**, and a test holds the two together. Afterwards Outlier looks whether the words have what they need, and gives them the rest if not.
-- **Larger wages fit too, in both screen shapes.** The box takes what the row has left at its end, as far as needed: "£1,000,000 p/w" is whole with about 230 to spare at 21:9. With "Is Between" and two such amounts the small arrows in the boxes go first. Where the page is narrowest at 16:9 the name's column gives way, as "Wage" needs a quarter of it. Only if all of that isn't enough do the letters get smaller.
-- At 16:9 the boxes of conditions didn't grow at all before.
-- **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
-- Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
-- Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
+- **Why staff had no groups.** They were only made for the search for players. FM makes one of two blocks of attributes, by whom the search is for, and the groups left where the players' wasn't there (log: "groups: not the search for players").
+- **Now** the search of staff has the same: "Must" and "Any" on each row, "Any 1 to 9 of these", "+ Another group", the line at the foot, and the groups come back with the search. Each attribute is asked for as the Staff pages do it (`AttributeGroups.Ask`).
+- **One name for one attribute.** FM ticks "Attacking" at the top and lists "Attack Coaching" below. The row and the line at the foot have the name of the tick now.
+- **The list behind Edit Search never followed the groups, for players either.** FM has one number ("Match"), which Outlier sets right; whoever has enough attributes but not the ones that are a must was to be taken out of the list (`SearchGroups`). That never began: the table was waited for among FM's switches, and it isn't one. In all logs since 0.57.0 there is no line of it. The table is now known as FM fills it, and as it is first seen (no new hook). A second fault would have come next: FM doesn't answer for a player's attribute unless the ask has your name beside it.
+- **A check before anybody is taken out**: of those who would go, 30 are read whole. Each must have as many attributes as FM was asked for, or FM wouldn't have found them. Where more than a fifth don't, all stay and the log says so.
+- "Any" in Reputation (staff) while nothing is picked, as in the other fields.
+- At 16:9 with "Is Between" a long attribute ran out of its column; it is made smaller, then shorter, and the whole name is at the mouse.
+- NOT PROVEN in FM: all of it. Log: "editsearch: groups:", "searchgroups: ... people FM found stay" or "... players FM found stay". Switch: [Views] `AttributeGroups`. Tests: `AttributeGroupsTests`, `EditSearchRuleTests`, tests/test_editsearch.py.
 
-## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
+## 2 Jan 2027: the graph in an analyst's message is Outlier's (NOT YET SEEN IN GAME)
+
+"Best Performing Attacking Player Analysis" and "... Team Analysis" still had FM's wheel, with "Premier League Average" in its key. Plugin only, `MessageGraph.cs`; way back: [Views] MessageGraphs = false.
+
+- **The graph** is the Data Hub's: a club on the scale of the league's clubs, a player by percentile among the league's players of the same position, with the median dotted, each figure at its name and the rest under the mouse. The player's figures are Outlier's own, of all competitions, as everywhere outside FM's graphs.
+- **The sentence** under Summary compared with FM's average. Where the graph is on our scale ours stands there. FM's stays where it isn't: another league, or a player who isn't in our league's list.
+- A message of some days ago has figures no club has any more: they are placed among the clubs as they are today (`ClubScaleRule.Fit`, `any`), only where the message names your own league.
+- NOT PROVEN: that FM's key names the player as in the owner's picture ("Tottenham - Omar Marmoush"), and the graph's size in a message. Log: "messagegraph:".
+
+## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.
+
+- **Scales** (`GraphScale.cs`): one rule for the large statistic graphs and FM's enlarged scatters. A share ends at 100% and never starts below 0, a count has whole steps, nothing that can't be negative starts below 0, a rating stays within 0 to 10. Cause of the 120%: FM gives some shares as 0 to 100, which were treated as plain numbers. `GraphScaleTests` runs it over every statistic. The other graphs with a scale of their own (funnels, a match's xG, money) were read and were right.
+- **Squad by area**: a dash was an area that isn't part of the position's data score. The figure now stands there too, faded, against the same part of the team (`SquadAreaPlan.Rest`, `PeerPool.In`). A dash is left only where FM has no figure. The data score itself is unchanged; its heading says it is by position, and pointing at it says whom it is against.
+- **The key** is in the page's top line and changes with what is in view: clubs at the graphs, players at their list. Until now it said "Team score" over the players.
+- **Shots on their exact spot**: 0.60.0 found none. It read the match FM keeps for the page, which never gets the engine's notes. Now `ShotMemory` goes to the match that is played, through FM's list of fixtures to play, and takes the one with the page's fixture. Still only read, and a spot is still only drawn where it agrees with FM's counts by area. NOT PROVEN: that both sides hold the same fixture. Log: "shotspots: a match in place ..." says how it was found.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box, second try (NOT YET SEEN IN GAME)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **Why 0.60.0 changed nothing.** It held back a change in what a row is sorted by. FM stops asking for those figures as soon as a table is sorted (`ClearSortingState`), so there never was such a change: the log has nine right clicks and not one held.
+- **What is wrong,** from FM's code and that log. The right click works: the pitch is laid out again 30 to 40 ms after it. But FM sends the whole table anew after each change (`StreamedListView.SetList`) and sorts it from the start. The player's row goes to the end and every row below moves up, so the next player is under the mouse; while it sorts, the mouse does nothing on the table; and each row that has another player than before is unbound and bound anew, which is one frame of 89 to 161 ms after most of the clicks on Team Selection, with some 60 MB more memory in use now and then.
+- **Now** (`PickStays.cs`) the new table is taken, but each player in the row they had (`PickStaysRule.Places`), without sorting. FM finds the same player in a row and leaves it alone, the mouse works all the time, and the box changes in its place. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed, never while a mouse button is held. That sorting still costs the one long frame, once and not with every click.
+- Left alone: left clicks, the other columns, sorting by a heading, matches, and a new table with more than two others in it (a filter).
+- NOT PROVEN: that the table is sent anew is read from FM's code (nothing else can move a row of a sorted table) and fits the log, which doesn't name it. Nor that FM's players in the new table are the same to it (`TypedValue.Equals`). If not, the rows still keep their places, but are filled anew as before. The log tells: "pickstays: ... longest frame N ms; the table came N times (N of N rows with the same player)".
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.SetList`, `StreamedListView.ApplySorting` in place of `OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (0.60.0: NEVER TOOK HOLD, see the entry above)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **What was wrong.** The right click is FM's own: it takes the player out of the eleven, or picks one who isn't in it. FM's box still has it, and the log of 0.59.2 has the order reach the game with the click. But the table is sorted by Pkd. FM sorts it again right after, so the player's row goes to the end, mostly out of sight, and the next player's row comes up under the mouse, with a position in its box too. It looks as if nothing had happened, and a second click takes out the next player or puts the first one back. That FM took him out at once is read from its code, not seen; the log line below will tell.
+- **Now** (`PickStays.cs`, `PickStaysRule.cs`) the rows stay where they are while the mouse is on the table, and the box changes in its place; another right click picks the player again. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed (a swap, Undo, Quick Pick), never while a mouse button is held. Sorting by a heading goes through at once. Left clicks, the other columns and matches are as before.
+- **How.** FM's list isn't told of a row's new place until then, and is then asked to sort as it does by itself (`ApplySorting`). In between it is whole, so scrolling, choosing and dragging work on the rows as they stand.
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Log: "pickstays:", with how long FM took to answer. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: The NXGN page comes up, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 2 Jan, on 0.60.0 with "NXGN 2027: The 50 best wonderkids in football" open: "No scout all". Plugin only.
+
+- FM's own cards stood there and the log had no word about it: the page built on 29 Dec never noticed the message. FM keeps its messages in a page turner, one beside the other, and leaves the message before in its place, out of sight but laid out. The plugin took the first one it found and held on to it, so it read the title of a message that was no longer on the screen.
+- It now asks FM which page is turned to (`FlipView.ActivePage`), in every frame. Where FM doesn't say, the one that can be seen counts: `PortalPage.cs`, `PortalPick.cs`. Log: "portal: 2 message views: not up ...; this: up ...", without titles. Tests: `PortalPickTests`.
+
+## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
+
+In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
+
+- **Cause**, from the log: FM gives its small pitch both squads with their benches, 45 in all, each with a place on the pitch. Outlier took at most 24 for a match.
+- **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
+- PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
+
+## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
+
+The owner: "You should be able to drag a player from the pitch to the bench in order to sub them off when mid match." Plugin only.
+
+- **Until now** it went from the bench to the pitch, and between the bench and the team's table. On the pitch a drag is FM's own, as it also changes places there, and our bench meant nothing to it.
+- **Now** (`MatchShapeCarry.cs`) the bench shows whom the player can be changed with as soon as FM's drag begins. Over the bench FM's drag is called off and ours goes on, with the same On/Off card, the same change and FM's own Confirm after it. Moving players about on the pitch stays FM's.
+- **Dropped on the bench beside everybody**, the player is chosen to go off, and a press on the bench says for whom. That goes for a drag from the team's table too.
+- **Who can't come on** doesn't take the drop, nor does anybody once no change is left, unless one is waiting for Confirm (`MatchGrid.Swaps`). Until now such a drop was tried, and ended on FM's own page.
+- On 16:9 the places on the bench are lit while a player is dragged, as on 21:9.
+- FM's own table lies unseen under our bench; it can't be dropped on during such a drag.
+- NOT PROVEN: that FM lets go of its drag on `CancelDrag` with the button held, and that no second one starts. Log: "from FM's pitch over the bench:". Tests: `TheBenchTakesAManFromThePitch`.
+
+## 2 Jan 2027: the squad bar's reactions on the faces, the live match from the side of the stand (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1, drawing v20, "Build both as drawn". Plugin only, no new hook. For a version after the fixes below.
+
+- **Reactions on the squad bar** ("Can we have a better way of displaying player reactions. They get cut off & it's too busy anyway."): one of the team talk's five faces on the player's picture (`MatchGrid.Feels`, by `Felt`), none where he is as always. FM's word stands over the foot of his cell for 6 seconds after it has changed (`Fresh`), and under the mouse at any time. Names in one size, the minute he came on and his goals at the foot. 16:9 the same (`Leaner`).
+- **Live Match opened large** ("Can this have more life to it when expanded. Take up other graphs if you need to."): the three columns in the middle down to the commentary, momentum over their whole width. The pitch in perspective with stand, boards and nets; every man and the ball where FM has them, the ball in the air over its shadow; who has the ball with his face, a ring and his name; the names near it; the passes of the move; who is on the ball, his rating, where the ball has been in the last five minutes; a goal with the scorer for 7 seconds. The small panel is as it was.
+  - FM's places: `FMMatchSimulationWidget.m_data` of the small pitch (`MatchNowLive.cs`), turned into ours by where FM draws three corners (`LiveMap`), so after half-time too. FM doesn't say whose a man is: `LivePlay.Sides` by shirt colour and number. Whose ball it is, passes and thirds: `LivePlay` (`LiveRule.cs`). Drawing: `MatchGridLive.cs`.
+  - Everything that moves is a tile that is only moved (translate), in every frame (`Probe.Moves`, `MatchNow.Lived`); nothing is laid out or drawn again for it. Nothing of it runs while it is small but the ball's place ten times a second.
+  - Where FM's places can't be read, or anything goes wrong, the live match grows as it did before. Log: "the live match's men: read; ...", else why not.
+  - Tests: `LiveMatchTests`. Pictures: pages "v20-".
+
+## 2 Jan 2027: Key Findings: a player's position can be chosen, and every statistic opens a large graph (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.2: "Can you add an ability to recategorise players where they can fit multiple positions." (a striker who plays behind the strikers) and "Can clicking each graph bring you to the relevant larger graph, in a click-through format like when team/player analytics are enlarged." Plugin only, no new hook, no style rule.
+
+- **The position beside a player's name opens a small menu**, in the squad by area and in the player's own panel: FM's position first, then those FM has the player able to play, then the others. Goalkeepers have none. The player moves to that part of the team and is compared with its players, with its measures and its data score. A changed position is blue, and pointing at it says what FM's is. The first line puts FM's back.
+- **Wherever Outlier compares that player** the choice counts (player card, comparison, profile, match player card): `PlayAs.cs` answers in place of FM's position where a screen asks through `League.Fields`. Pages about FM's own positions (Tactics, Squad Planner, Team Selection) keep FM's, and so do Find Players' rows, Last Match and who the league's other players are.
+- **Kept for each career** in `BepInEx/config/outlier-positions.txt`. FM's own data isn't changed. Where the career can't be told, a choice lasts until FM is closed.
+- **A press on a statistic opens it large** (`StatGraph.cs`, `StatGraphPlan.cs`): the league's players of the same part as dots, with the statistic that belongs to it on the other axis, median and quarters dotted, ours named, and the league's list beside it. Previous and Next go through all of the player's statistics, a list jumps to one. Better is always up and to the right, also where less is better. Going back returns to the same player and the same place. All of its figures are of all competitions, as in the panel.
+- **The hover box** of the panel's rows stands left of the panel, clear of the rows under it.
+- Log: "playas:", "statgraph:", without a name. Tests: `PlayAsTests`, `StatGraphTests`.
+
+## 2 Jan 2027: Key Findings: goalkeepers first in the squad by area (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.2: "Why are goalkeepers at the end?" They had columns of their own, under everybody else's.
+
+- **Goalkeepers, defenders, midfielders, attackers**, in that order. The goalkeepers' columns are named over them, the others' over the defenders, and the names that stay in view while scrolling are always those of the players under them.
+- **No empty columns.** Reliability and Handling were a dash for every goalkeeper: FM has no numbers for mistakes and saves held of anybody (log of 0.59.2), and the key called that "not part of the position". An area that nobody in the list has a figure in isn't shown; should FM give them, they are back.
+- The line at the top right is about the team's graphs and says so: "Team score (0 = league's worst club, 50 = median, 100 = best)".
+
+## 2 Jan 2027: Match: both shot maps drawn anew, with each shot on its exact spot (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the shots came from, and which shots converted to goals?" and, of the first drawing, "Make it cleaner and more modern". Built as drawn. Plugin only, no new hook, no style rule.
+
+- **One look for both** (`ShotMap.cs`): half a pitch in thin lines, one circle for each shot. White is a goal, blue was on target, a ring was off target or blocked; the larger the circle, the higher the xG. In the large one the scorer and the minute stand beside each goal, and choosing a player makes the others' shots faint. Pointing at a shot says whose it was, when, what came of it, from how far and its xG.
+- **One list for both.** One map said 9 shots and the other 8: the small one counted FM's areas, the large one added up the players. Both, and the figures over them, now use the same list.
+- **The exact spot.** FM hands its screens thirteen areas only, but its match engine notes every shot with its spot, in a highlight or not. `ShotMemory.cs` reads those notes, and only reads. `ShotFit.cs` uses a spot only where the shots of both sides lie in exactly the areas FM has counted them in and no other reading of the notes would put it elsewhere. A shot FM hasn't counted yet waits, so none is shown early.
+- **Without a spot** a shot lies in its area, the area is shaded, and the large map says so. That is so for matches from before the game was started, on any other version of FM's file, and with `[Views] ShotSpots = false`.
+- The large map's list has heads, the distance and what came of each shot; the players are in the order of their shots. Goals, shots on target and xG are at the top only; under it stand the share on target, the share scored and goals minus xG instead.
+- Log: "shotspots:", without a name.
+
+## 2 Jan 2027: Player pop-up: DATA is never above the card, and Season Stats adds up (NOT YET SEEN IN GAME)
+
+Owner on 0.59.1, with a picture from a match: "Data should never be above". No new hook target, no style rule.
+
+- **Cause.** FM has one frame for everything that comes up at the mouse, and moves a tooltip's content into it. It takes the last one out again only if the frame is still up when the next one is shown. A frame that went down by itself keeps its content, and it goes down by itself whenever what was pointed at leaves the screen, as the rows of a match do with every change. The next card then came as a second box under the first, and DATA went into the first, which had emptied by then. Every screen could do this; a match does it all the time.
+- **One card in the frame.** What an earlier tooltip left in there goes before the next one is shown, and DATA only looks for the card of the tooltip that is shown. This also brings back hovers that brought nothing: a card left in the frame can't be shown itself.
+- **DATA under the card, all of it on the screen.** FM moves a pop-up up and to the side until it fits. Where the screen has less room than the card and DATA take together (a larger Interface Scaling), the whole of it is drawn that much smaller, in the same order, where FM would have cut DATA off at the foot. At FM's usual size nothing changes, in 21:9 or 16:9.
+- **The same card shown twice on one hover** (FM's own listener after Outlier's) stays as it is and doesn't fade in a second time.
+- **Season Stats, the total's appearances** have room for "66 (20)". "22 (10)" was cut to "22 (1...". The column of the other small Season Stats tables is 6 wider with it, outfield and goalkeeper.
+- **Season Stats, four competitions.** The tile had room for three rows; a fourth stood behind the total, so the rows didn't add up to it. The headings are 8 nearer the title, the rows 18.4 high (20 before) and the headings' line 20 (24 before). Only in the pop-up's tile, the profile's larger ones are as they were. Left over: with five competitions the fifth is still hidden.
+- Log: "tipframe: n in FM's pop-up frame before the next one, n now" (what was left in there), "tipframe: DATA under the card: card a to b, DATA c to d; all of it ... on ..." (the first four cards, and every one where that isn't so: "DATA NOT UNDER THE CARD", "NOT ALL ON THE SCREEN"), "tipframe: a player card of ... drawn at k" (only where the screen has less room).
+- Files: `TipFrameRule.cs`, `TipFrame.cs`, `Hover.cs`; `builder/popup.py` (season), `builder/rework.py` (the appearances' column). Tests: `TipFrameRuleTests`. The code before it: 27cf62c7.
+
+## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Managerial, Coaching, Scouting and Medical: "Can these headers also be cleaner."
+
+- **No boxes.** The four stood in outlines that touched each other, with a unit round the words. They are words now, like the tabs of a page: about 13 units between them, the open one white with a line in the accent colour under it, the others softer and brighter under the mouse. Each can be pressed up to the next.
+- **Heading and tabs are one**, with one thin line under both; the line between them is gone, and so is the wide gap after "Role:".
+- **The same in all three places:** the staff pop-up on FM's screens (`builder/staffpopup.py`), Outlier's own staff card on Responsibilities, Staff offers and All Staff (`StaffCardPlan.cs`), and FM's page of a member of staff, over the attributes.
+- **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
+- The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
+
+## 2 Jan 2027: After 0.59.1: rows selected as in FM, goals and assists by themselves, and any shortlist (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows. G/A should be listed clearer - I don't like the comma at all." And: "You should be able to add the selected player(s) to any given shortlist, not just FM's own." Scout Reports as a list, and the lists of Find Players. Plugin only.
+
+- **A click selects the row**, and only that one. Shift and a click select everybody from the last click to this one, Ctrl and a click add one or take one away, both together add a stretch. The row is lit over its whole width. The box at the left still adds one or takes one away, and the one in the headings selects everybody or nobody. It shows a dash while some are selected.
+- **The buttons under the list go for everybody lit.** A double click on a row of Scout Reports, or Open Report with one selected, opens the report. In Find Players the player clicked last is beside the list, with a line at the left edge of the row.
+- **What was decided last stands under how many are selected**, with Undo at a place of its own. It was hidden as soon as somebody was selected.
+- **Goals and Assists are two lines** in a report, without the comma.
+- **Any shortlist.** The arrow on Shortlist opens a small menu with every shortlist you have in FM, how many are on each and which one is open, and "Manage Shortlists in FM". Shortlist itself still means the one that is open. It is there for several players and for one, on all three pages.
+  - Where FM names the chosen list for that player, it is sent for that list. Where FM only offers the open one, the chosen list is opened in FM first, the players are added, and the list that was open before is opened again. Nothing is sent for a list that isn't the chosen one. The pages read nothing of the shortlist while another one is open.
+  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list. Undo also counts in the second in which FM has the players already and the list from before is being opened again.
+- Code: `ReportRule.cs` (which rows), `OrderRule.cs` (which entry, by how many it grew), `FmShortlists.cs` (new: the lists in FM, and opening one), `FmOrder.cs`, `FindTable.cs`, `ReportPage.cs`. Log: `recruit: FM offers ... has N`, `is opened first`, `is open in FM after`, `is opened again`, `had N and has M more`. Tests: `ReportRuleTests`, `OrderRuleTests`, `FindPlanTests`, `test_find_presses.py`.
+
+## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (IN 0.59.1, SHORTLIST AND NOT INTERESTED SEEN REACHING FM, THE REST NOT YET)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
 
@@ -26,6 +169,18 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **The buttons under a list stay in their place**, whatever is ticked or said beside them.
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
+
+## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
+
+In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
+
+- **The cause.** An amount's box grows where its words need more than it has. How much it has was measured once, at the first amount, and before the box had been laid out: FM's own box is as wide as its words until then. So the answer was the width of that first amount. In 0.59.0 it was "£100M": every box came out too wide and nothing was cut. In 0.59.1 it was "£20,000 p/w" itself: it seemed to fit, and its end was cut by 10.
+- **Now the room follows from the template**, and a test holds the two together. Afterwards Outlier looks whether the words have what they need, and gives them the rest if not.
+- **Larger wages fit too, in both screen shapes.** The box takes what the row has left at its end, as far as needed: "£1,000,000 p/w" is whole with about 230 to spare at 21:9. With "Is Between" and two such amounts the small arrows in the boxes go first. Where the page is narrowest at 16:9 the name's column gives way, as "Wage" needs a quarter of it. Only if all of that isn't enough do the letters get smaller.
+- At 16:9 the boxes of conditions didn't grow at all before.
+- **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
+- Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
+- Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
 
 ## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (SEEN IN 0.59.1)
 
@@ -43,6 +198,27 @@ Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box cha
 - Left over, without that number: a search loaded with "Save or load" can have "Is At Least" for a "Wage" that is "Is At Most". And on a gamepad a comparison changed without opening its list can go unnoticed, as before.
 - Log: "editsearch: compare: "Wage" is "Is At Most", and FM has of it: Operator ...; FilterValue ...; MinValue ...", once for each condition and after each choice; ""Wage": its box says "Is At Least" with its list open: "Is At Most" stays"; ""Wage": FM says "Is At Least" now, and nobody has chosen that"; "editsearch: Escape: FM's list is shut". Off: `[Views] SteadyComparisons` (all but Escape).
 - Files: `ComparePicks`, `EditSearchCompare`, `EditSearchKeys`, `SearchRules`, `EditSearch`. Tests: `ComparePicksTests`. The code before it: 4d3b631f.
+
+## 2 Jan 2027: Match day after 0.59.1: small formations, hover icons in a highlight, the edge of the live match (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1. Plugin only, no new hook.
+
+- **Small formation** ("This small formation is just incorrect."): each line was shared out evenly over the width, and a wing-back stood in one line with the defensive midfielders, so a formation that isn't the same on both sides came out wrong. Everyone now stands where the large formation has him (`MatchWide.Places`, used by both). Lines only move apart along the pitch, in their order, where names would touch. Opposition Instructions' pitch had the same fault and is mended too (`MatchStageTools.Standing`). Tests: `SmallFormationTests`.
+- **Hover icons on the squad bar** ("Player hover icons break mid highlight until you click on the player"): with a highlight running, `Probe` served icons and tips only while a player's card was open, so a hover began and nothing made its card. They are served now while the squad's bar or a panel beside the play is there; what lies under the mouse is looked for only while the mouse is on one of them (`MatchNow.Bars`, `MouseOnBars`).
+- **"Uninterested" in green**: FM's number for body language doesn't run from bad to good, and 14 is "Uninterested". It is orange now, on the squad bar, on Tactics and on the player's card (`MatchGrid.Felt`).
+- **The live match's edge**: the ball and a goalkeeper on his line were cut off. The pitch is a little smaller than its place, with grass round the lines, and nothing of FM's between that place and the ball cuts anything off (`MatchGrid.Edge`, `MatchNow.Whole`). Log: "the live pitch: ball and men may stand over its edge".
+- **Kit numbers in the team talk** ("Kit numbers are misaligned"): a number's box was narrower than its shirt, so it stood left of the middle. The same width now. Each shirt hangs on a whole hanger in place of a hook bent to the left, and the dark dot beside each shirt is gone: the square for choosing a player, not in use, had an edge but no size. Tests: `A_kit_number_stands_in_the_middle_of_its_shirt`.
+
+## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
+
+From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
+
+- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
+- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
+- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
+- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
+- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
+- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
 
 ## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (SEEN IN GAME, 0.59.0, WITHOUT A SHORTLIST REACHING FM: SEE THE TOP)
 

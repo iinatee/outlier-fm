@@ -136,3 +136,23 @@ def test_fms_keys_are_held_off_in_one_place_and_always_come_back():
     assert 'EditSearchKeys.Hears();' in probe[probe.index('public static void Between()'):]
     tick = CS[CS.index('public static void Tick(float now)'):]
     assert tick.index('EditSearchKeys.Hears();') < tick.index('if (_page == null) return;')
+
+
+def _cs(name): return open(os.path.join(ROOT, 'plugin', 'Outlier', name + '.cs'), encoding='utf-8').read()
+
+
+def test_any_stands_in_each_field_fm_leaves_empty():
+    """Transfer Status and Loan Status, and Reputation in the search of staff (the owner's picture of 0.60.0)"""
+    assert "fame = p['world-reputation-role']" in SRC and re.search(r"for r in \(transfer, loan, fame\):\n\s+a = p\.says\(r, 'Any'.*\n\s+_set\(t, a, name='OlrAny'", SRC)
+
+
+def test_the_groups_are_there_for_players_and_for_staff():
+    """FM makes only one of the two, by whom the search is for. Until 0.60.0 the staff's had no groups"""
+    assert '{ "player-attributes", "non-player-attributes" }' in _cs('EditSearchGroups')
+
+
+def test_the_list_behind_the_search_is_shortened_to_those_who_fit():
+    """until 0.60.0 it never was: its table was looked for among FM's switches, and it isn't one. Every table comes by Calm's hook when it
+    is given its rows, and when it is seen for the first time; FM doesn't answer for a player's attribute without a name for who asks"""
+    sg = _cs('SearchGroups'); assert 'SearchGroups.Bound(__instance)' in _cs('Calm') and 'SearchGroups.Found(e)' in _cs('Census') and 'SearchGroups' not in _cs('Fade')
+    assert 'ClubAsk.PlaceOf(' in sg and '"nonplayertable"' in sg

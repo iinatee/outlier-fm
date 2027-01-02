@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Outlier/FrameRule.cs" Link="Plugin/FrameRule.cs" />
+    <Compile Include="../Outlier/TipFrameRule.cs" Link="Plugin/TipFrameRule.cs" />
     <Compile Include="../Outlier/SeasonBook.cs" Link="Plugin/SeasonBook.cs" />
     <Compile Include="../Outlier/OverRule.cs" Link="Plugin/OverRule.cs" />
     <Compile Include="../Outlier/OverPlan.cs" Link="Plugin/OverPlan.cs" />
@@ -31,6 +32,9 @@
     <Compile Include="../Outlier/GroupRule.cs" Link="Plugin/GroupRule.cs" />
     <Compile Include="../Outlier/LastMatchMenPlan.cs" Link="Plugin/LastMatchMenPlan.cs" />
     <Compile Include="../Outlier/SquadAreaPlan.cs" Link="Plugin/SquadAreaPlan.cs" />
+    <Compile Include="../Outlier/StatGraphPlan.cs" Link="Plugin/StatGraphPlan.cs" />
+    <Compile Include="../Outlier/GraphScale.cs" Link="Plugin/GraphScale.cs" />
+    <Compile Include="../Outlier/PlayAsRule.cs" Link="Plugin/PlayAsRule.cs" />
     <Compile Include="../../tools/club-preview/MatchMen.cs" Link="Preview/MatchMen.cs" />
     <Compile Include="../../tools/club-preview/SquadAreas.cs" Link="Preview/SquadAreas.cs" />
     <Compile Include="../Outlier/HiddenRule.cs;../Outlier/PlayerMemory.cs" />
@@ -58,6 +62,7 @@
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
     <Compile Include="../Outlier/FaceSharp.cs" Link="Plugin/FaceSharp.cs" />
+    <Compile Include="../Outlier/PickStaysRule.cs" Link="Plugin/PickStaysRule.cs" />
     <Compile Include="../Outlier/PitchFrameRule.cs" Link="Plugin/PitchFrameRule.cs" />
     <Compile Include="../Outlier/PlaceRule.cs" Link="Plugin/PlaceRule.cs" />
     <Compile Include="../Outlier/TacticStarsRule.cs" Link="Plugin/TacticStarsRule.cs" />
@@ -178,7 +183,7 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
-    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/NxgnPlan.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnRule.cs;../Outlier/PortalPick.cs;../Outlier/NxgnPlan.cs" />
     <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainAdviceRule.cs;../Outlier/OopRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs;../Outlier/TrainingGraph.cs;../Outlier/PlannerRule.cs;../Outlier/PlannerPlan.cs;../Outlier/PlannerList.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Planners.cs" Link="Preview/Planners.cs" />
@@ -215,11 +220,16 @@
     <Compile Include="../Outlier/MatchStage.cs" Link="Plugin/MatchStage.cs" />
     <Compile Include="../Outlier/MatchGrid.cs" Link="Plugin/MatchGrid.cs" />
     <Compile Include="../Outlier/MatchGridMid.cs" Link="Plugin/MatchGridMid.cs" />
+    <Compile Include="../Outlier/MatchGridLive.cs" Link="Plugin/MatchGridLive.cs" />
+    <Compile Include="../Outlier/LiveRule.cs" Link="Plugin/LiveRule.cs" />
     <Compile Include="../Outlier/MatchGridStrip.cs" Link="Plugin/MatchGridStrip.cs" />
     <Compile Include="../Outlier/MatchDeeds.cs" Link="Plugin/MatchDeeds.cs" />
     <Compile Include="../Outlier/MatchSharp.cs" Link="Plugin/MatchSharp.cs" />
     <Compile Include="../Outlier/MatchGridV8.cs" Link="Plugin/MatchGridV8.cs" />
     <Compile Include="../Outlier/MatchWide.cs" Link="Plugin/MatchWide.cs" />
+    <Compile Include="../Outlier/ShotMemory.cs" Link="Plugin/ShotMemory.cs" />
+    <Compile Include="../Outlier/ShotFit.cs" Link="Plugin/ShotFit.cs" />
+    <Compile Include="../Outlier/ShotMap.cs" Link="Plugin/ShotMap.cs" />
     <Compile Include="../Outlier/MatchShots.cs" Link="Plugin/MatchShots.cs" />
     <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
     <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />
