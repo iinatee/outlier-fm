@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
+
+In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
+
+- **Cause**, from the log: FM gives its small pitch both squads with their benches, 45 in all, each with a place on the pitch. Outlier took at most 24 for a match.
+- **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
+- PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
+
 ## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
 
 The owner: "You should be able to drag a player from the pitch to the bench in order to sub them off when mid match." Plugin only.
