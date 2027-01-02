@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.UIElements;
 using Document = SI.UI.Document;
+using Info = SI.Bindable.PanelRegistry.PanelInfo;
 using Panel = SI.Bindable.Panel;
 using Position = UnityEngine.UIElements.Position;
 
@@ -27,6 +28,11 @@ namespace Outlier;
 //    page was left under the number of that visit, and a page reads it as it is made (Persistence).
 //  * FM's description of a page (PanelID) is one of its files, let go of as the page closes. One more hold on it keeps it there, taken while the page is open: so FM's loader has it at hand, and never
 //    has to call anybody back later.
+//
+// After 0.58.2 (its run of 2 Jan 2027: nothing was ready after the first Continue that followed a load). Until then a page was only made once its row had been pressed since the save was loaded: what the row
+// asks for it with was learnt from that, and FM's description of it was there to be held. Now neither has to wait for a press (First): what a row asks with is the same in every log but for the team, and the
+// description is loaded in a quiet moment, as FM does it.
+//
 // Whatever fails, this is off for the session, and FM makes the page. [Views] PagesAhead. Log: "pagekeep:".
 internal static partial class PageKeep
 {
@@ -109,6 +115,87 @@ internal static partial class PageKeep
     // Only while somebody has it already: then it is there on the spot. Later FM would want somebody to call
     private static ResourceHandle<PanelID> Loads(AssetReferenceT<PanelID> from) => ResourcesSubsystem.LoadAssetAsync<PanelID>(from, null, null);
 
+    // ---- before its row was ever pressed -----------------------------------------------------------------------------------------------------------
+
+    // FM's description of a page on its way, in FM's own note of a page: that one says when it is there, without anybody being called
+    private sealed class Coming { public Info Info; public AssetReferenceT<PanelID> From; }
+    private static readonly Dictionary<string, Coming> Fetched = new(StringComparer.Ordinal);      // over saves as well: it is FM's file
+    private static bool _noFirst;                        // for the session
+    private static int _saves, _tries; private static float _firstAt;
+    private static bool? _has; private static string _shape = "";      // has the club a tactic, in FM's word, and its formation
+    private const int Tries = 24, Enough = 4;            // quiet moments
+
+    // One step, while somebody reads: true if it was one. Each page once after a load, as if its row had been pressed that day
+    private static bool First(float now)
+    {
+        if (_noFirst || now < _firstAt || _tries >= Tries) return false;
+        _firstAt = now + 1f;
+        try
+        {
+            var left = PageKeepRule.Pages.Where(p => p.Ahead && !Known.ContainsKey(p.Name)).ToList(); if (left.Count == 0) { _tries = Tries; return false; }
+            // Without a tactic FM's page begins on a new one, and nobody asked for that. The formation is known to be answered, should FM leave the other question open
+            if (_has == false) { _tries = Tries; Note("the club has no tactic yet: no page is made ready before its row was pressed"); return false; }
+            bool has = _has == true || _tries >= Enough && _shape.Any(char.IsDigit); var ours = MarkPages.Ours_("team");
+            if (++_tries >= Tries)
+            {
+                Note($"#{string.Join(", #", left.Select(p => p.Name))}: not made ready before the row was pressed: " + (Fetched.Count > 0 ? "FM's description of it didn't come" : !has ? "FM didn't say whether there is a tactic" : ours == null ? "FM didn't say which team is yours" : "the page that is open doesn't tell where it goes"));
+                return false;
+            }
+            if (ours == null) MarkPages.Refresh(now);
+            if (!has)
+            {
+                int save = _saves;
+                Fm.Once("game.GameCurrentManager.Team.Tactic.HasTactic", v => { if (save == _saves && v is { IsNull: false }) _has = ClubAsk.Yes(v); });
+                Fm.Once("game.GameCurrentManager.Team.Tactic.FormationNameNoWords", v => { if (save == _saves) _shape = ClubAsk.Str(v) ?? ""; });
+            }
+            foreach (var page in left)
+            {
+                if (!Holding.ContainsKey(page.Name)) { if (Fetch(page, now)) return true; continue; }
+                if (!has || ours is not { } team || PageAheadRule.First(page.Name, team.Words) is not { } about) continue;
+                if (!Fms.TryGetPanel(Rail.OpenPage(), out var open) || open == null || !Layers(Fms, open.Document).Exists(l => l.Layer?.Name == page.Layer)) continue;
+                var own = new Own { Page = page, Asked = PageKeepRule.Asked(page.Uid, about), About = about, At = now };
+                Known[page.Name] = new Plan { Page = page, Of = own, From = From(page), Names = Names(about, team.Value), Document = open.Document };
+                _rule.Visited(page.Name, PagePicture.Day); _firstAt = now + 0.25f;
+                Note($"#{page.Name} can be made ready before its row was pressed ({own.Asked}){(_has == true ? "" : ", by the formation " + _shape)}");
+                return true;
+            }
+        }
+        catch (Exception x) { _noFirst = true; Out.Line($"{Part}: no page is made ready before its row was pressed, in this session: {Hover.FirstLine(x.Message)} {ClubPage.Where(x)}"); }
+        return false;
+    }
+
+    private static AssetReferenceT<PanelID> From(PageKeepRule.Page page) => Fetched.TryGetValue(page.Name, out var c) ? c.From : new(MarkPages.Guid(page.Uid) ?? throw new InvalidOperationException($"#{page.Name} isn't in the table of pages"));
+
+    // FM's description of a page. FM's loader has two forms. This one, with one thing beside it, asks whether there is anybody to call, before and after the file is there (27.2.1, LoadInternal), so nobody has
+    // to be: the note is looked at. The other (Loads) asks only for a file that is there, and FM would close later on: it is only used once this one is through
+    private static bool Fetch(PageKeepRule.Page page, float now)
+    {
+        if (!Fetched.TryGetValue(page.Name, out var c))
+        {
+            c = new Coming { From = From(page) }; var all = Fms.m_registry; c.Info = all.Prepare(c.From); all.m_inProgress.Remove(c.Info);
+            var handle = new ResourceHandle<PanelID>(); ResourcesSubsystem.LoadAssetAsync<PanelID, Panel.TransitionCompleteCallback>(ref handle, c.From, null, null);
+            Fm.SetValue(c.Info, "PanelIDHandle", handle); Fetched[page.Name] = c; _firstAt = now + 0.25f;
+            return true;
+        }
+        if (c.Info.PanelID is not { } id) return false;
+        if (id.ID != page.Uid) throw new InvalidOperationException($"FM's description of #{page.Name} is another page's");
+        Holding[page.Name] = Loads(c.From); Fms.m_registry.Unregister(c.Info); Fetched.Remove(page.Name); _firstAt = now + 0.25f;      // ours first: it is never let go of in between
+        return true;
+    }
+
+    // Laid down as FM does it with what a row asks for (Names)
+    private static Bindings.Key Names(List<PageKeepRule.Given> about, TypedValue team)
+    {
+        var key = Fm.Child(Bindings.RootKey, "olrkept"); if (!key.IsValid()) throw new InvalidOperationException("FM made no place for what it is about");
+        foreach (var g in about)
+        {
+            var name = Fm.Span(g.Name);
+            if (g.Other) BindingUtils.Remap(Fm.B, key, name, Fm.Span(g.What));
+            else Fm.B.Set(ref key, ref name, g.What == "b1" ? TypedValue.Create(true) : team, Bindings.NodeFlags.None, Bindings.SetFlags.Default);
+        }
+        return key;
+    }
+
     // As PanelBuilder lays down what a page is asked for with. Null: some of it isn't what it was
     private static Bindings.Key? Again(Plan plan)
     {
@@ -135,7 +222,7 @@ internal static partial class PageKeep
         if (_making is { } m) { Mark(); Make(m, now, ends); return; }
         if (now < _aheadAt) return;
         _aheadAt = now + 0.25f;
-        if (ends != null || Known.Count == 0 || !Restful(now)) return;
+        if (ends != null || !Restful(now) || First(now)) return;
         foreach (var plan in Known.Values)
         {
             string name = plan.Page.Name;
@@ -254,6 +341,7 @@ internal static partial class PageKeep
         Drop("another save"); Forget(_plan); _plan = null; _fresh = IntPtr.Zero;
         foreach (var p in Known.Values) if (p.Names.IsValid()) Fm.Leave(p.Names);
         Known.Clear(); _rule = new PageAheadRule();
+        _saves++; _tries = 0; _firstAt = 0f; _has = null; _shape = "";
     }
 
     // Whatever failed, FM makes its pages as without this, and those that have been seen stay as they did

@@ -202,7 +202,7 @@ internal static class Marks
     {
         if (_box == null) return;
         if (!Wanted || _box.panel == null) { Drop(); return; }
-        MarkPages.Tick(now);
+        MarkPages.Tick(now); Hears();
         if (!Rail.Beside) { if (_menu != null) CloseMenu(); if (_edit != null) EndEdit(true); if (_down != null) EndDrag(); return; }     // a match, a page that fills the screen
         if (_down != null) Held(now);
         if (_edit != null) Editing();
@@ -576,6 +576,9 @@ internal static class Marks
         foreach (var e in new[] { _menu, _away }) try { e?.RemoveFromHierarchy(); } catch { }
         _menu = _away = null; Lent.Over(MenuKeep);
     }
+
+    // Escape puts it away, as it does with FM's own (run of 0.58.2). Unity says a press in one frame only: heard between two beats as well (Probe)
+    internal static void Hears() { if (_menu != null && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true) Safe(CloseMenu); }
 
     private static void AddMenu() { if (_menu != null) { CloseMenu(); return; } var b = _plus.worldBound; AddMenu(new Vector2(b.xMin, b.yMax + 2f)); }
     private static void AddMenu(Vector2 at)

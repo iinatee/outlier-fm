@@ -32,7 +32,7 @@ namespace UnityEngine
     public class Object { }
     public static class Resources { public static object[] Has = Array.Empty<object>(); public static T[] FindObjectsOfTypeAll<T>() => Has.OfType<T>().ToArray(); }
 }
-namespace UnityEngine.InputSystem { public class Mouse { public static Mouse current = new(); public Button leftButton = new(); public class Button { public bool isPressed; } } }
+namespace UnityEngine.InputSystem { public class Keyboard { public static Keyboard current = new(); public Key escapeKey = new(); public class Key { public bool wasPressedThisFrame; } } public class Mouse { public static Mouse current = new(); public Button leftButton = new(); public class Button { public bool isPressed; } } }
 
 namespace UnityEngine.UIElements
 {
