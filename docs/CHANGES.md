@@ -31,6 +31,15 @@ In 0.58.1 the panel came on a member of staff and on a club, and took itself awa
 - **No empty strip.** Wherever the panel does give way to FM's tabs, its place is hidden, no longer set back to a style that FM had already let go.
 - Log: "FM's page shows ...: ... is put back", "FM keeps showing ..., so the panel does too", "what FM's page shows can't be told". Files: `EditorPage`, `EditorPlan`. Test: `EditorTests`. The code before it: da6491e.
 
+## 2 Jan 2027: Mentoring after 0.58.1: more than five groups, a colour for each tier, a quicker graph (NOT YET SEEN IN GAME)
+
+The owner on 0.58.1: "Can you colour the hierarchy based on their tier. You should be able to add more than 5 groups; FM allows for more. Influence graphs should load quicker." Plugin only, no new hook.
+
+- **As many groups as you like.** Five was Outlier's own limit, taken from a tile of FM's ("/5 Active"). FM's code for a new group stops at five only in its simplified editions; otherwise it always makes one. From five groups on the list scrolls, and after the last there is always an empty row, a piece of which is seen (`MentorRule.InView`).
+- **Hierarchy in colour**: Team Leader violet, Highly Influential pink, Influential turquoise, Others grey; in the groups, the graph and the list of players (`MentorRule.Tier`, `TierInk`). None of them is a colour of the influence marks. "Player" is left out of FM's words, so that they fit.
+- **The graph stands a third of a second after the press.** FM had answered long before (13 to 49 ms in the log): what took 1.3 s was our own coming on, one after the other. It still does, but quicker, and the page is given more of each frame just after a press.
+- Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-six". The code before it: da6491e.
+
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 
 Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.

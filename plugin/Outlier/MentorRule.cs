@@ -18,7 +18,8 @@ internal sealed class MentorMan { public Named P = new(); public string Nature =
 
 internal static class MentorRule
 {
-    internal const int Most = 5, Size = 3, Young = 21;      // FM has five groups, each of three
+    // FM takes as many groups as it is asked for: only its simplified editions stop at five (read in its own code for a new group, 27.2.1; "/5 Active" on a tile of its is from those). A group has three
+    internal const int InView = 5, Size = 3, Young = 21;      // InView: how many are seen at once, the rest by scrolling
 
     internal enum Do { Drop, Set, Make }
     internal sealed record Step(Do What, MentorSet To);
@@ -32,7 +33,7 @@ internal static class MentorRule
     internal static List<MentorSet> Put(List<MentorSet> all, int group, int place, string man, string id)
     {
         var o = Copied(all); if (man == "" || group < 0 || place < 0 || place >= Size || group < o.Count && o[group].Who.Contains(man)) return o;
-        if (group >= o.Count) { if (o.Count >= Most) return o; group = o.Count; o.Add(new MentorSet { Id = id, Name = Free(o) }); }
+        if (group >= o.Count) { group = o.Count; o.Add(new MentorSet { Id = id, Name = Free(o) }); }
         for (int i = 0; i < o.Count; i++) if (i != group) o[i].Who.Remove(man);
         var who = o[group].Who; if (place < who.Count) who[place] = man; else who.Add(man); return Filled(o, all);
     }
@@ -60,7 +61,7 @@ internal static class MentorRule
         foreach (var d in drafts)
         {
             var who = d.Who.Where(s => !taken.Contains(s) || has.Any(h => h.Id == d.Id && h.Who.Contains(s))).ToList(); if (who.Count == 0) continue;
-            if (o.Find(g => g.Id == d.Id) is { } on) { if (!Full(on)) on.Who = who; } else if (o.Count < Most) o.Add(new MentorSet { Id = d.Id, Name = d.Name, Who = who }); else continue; taken.UnionWith(who);
+            if (o.Find(g => g.Id == d.Id) is { } on) { if (!Full(on)) on.Who = who; } else o.Add(new MentorSet { Id = d.Id, Name = d.Name, Who = who }); taken.UnionWith(who);
         }
         int At(string id) { int i = order?.IndexOf(id) ?? -1; return i < 0 ? int.MaxValue : i; } return o.OrderBy(g => At(g.Id)).ToList();
     }
@@ -86,11 +87,17 @@ internal static class MentorRule
     }).ToList();
 
     // "3:2": the place that is being chosen for; null where there is none such
-    internal static (int Group, int Place)? At(string place) { var q = (place ?? "").Split(':'); return q.Length == 2 && int.TryParse(q[0], out int g) && int.TryParse(q[1], out int p) && g is >= 0 and < Most && p is >= 0 and < Size ? (g, p) : null; }
+    internal static (int Group, int Place)? At(string place) { var q = (place ?? "").Split(':'); return q.Length == 2 && int.TryParse(q[0], out int g) && int.TryParse(q[1], out int p) && g >= 0 && p is >= 0 and < Size ? (g, p) : null; }
     internal static List<string> Others(TrainFacts f, string place) => At(place) is not { } at || at.Group >= f.Groups.Count ? new() : f.Groups[at.Group].Ids.Where((s, i) => s != "" && i != at.Place).ToList();
     internal static string Key(List<string> others) => string.Join("\t", others);
     // After a choice: the next empty place of the same group, so that three presses on players make a group
     internal static string Next(List<MentorSet> all, int group) => group >= 0 && group < all.Count && all[group].Who.Count < Size ? $"{group}:{all[group].Who.Count}" : "";
+
+    // Where someone stands in the squad: 3 team leader, 2 highly influential, 1 influential, 0 the others. By FM's word, and by its number where that is in another language
+    internal static int Tier(string standing, int weight) => standing switch { "Team Leader" => 3, "Highly Influential Player" or "Highly Influential" => 2, "Influential Player" or "Influential" => 1, "Others" or "Other" => 0, _ => Math.Clamp(weight, 0, 3) };
+    // A colour for each, none of them one of those for how much influence there is (TrainingRule.PullInk)
+    internal static uint TierInk(int tier) => tier switch { 3 => 0xC9A0FF, 2 => 0xFF9CC2, 1 => 0x63D2DC, _ => Olr.Soft };
+    internal static string TierWord(string standing) => standing.EndsWith(" Player", StringComparison.Ordinal) ? standing.Substring(0, standing.Length - 7) : standing;
 
     internal static int Sway(TrainFacts f, string from, string on) => f.Sway.TryGetValue((from, on), out int k) ? k : -1;
 
