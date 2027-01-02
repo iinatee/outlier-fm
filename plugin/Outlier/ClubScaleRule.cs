@@ -55,7 +55,7 @@ internal sealed class ClubScaleRule
     }
 
     // Where each of a graph's figures stands among the clubs; null: not one of them is to be drawn on this scale, and why
-    internal Place[] Fit(IReadOnlyList<Figure> all, out string why)
+    internal Place[] Fit(IReadOnlyList<Figure> all, out string why, bool any = false)
     {
         why = "";
         if (all == null || all.Count == 0) { why = "no figures"; return null; }
@@ -63,10 +63,10 @@ internal sealed class ClubScaleRule
         var o = new Place[all.Count];
         for (int i = 0; i < keys.Length; i++) if (Has(keys[i]) < Need) { why = $"'{all[i].Name}' known of {Has(keys[i])} of {Clubs} clubs"; return null; }
         var us = Array.Find(_clubs, c => Enumerable.Range(0, keys.Length).All(i => c.TryGetValue(keys[i], out double v) && Math.Abs(v - all[i].Value) <= LeagueFigures.Tol((float)all[i].Value)));
-        if (us == null) { why = "no club has these figures"; return null; }
+        if (us == null && !any) { why = "no club has these figures"; return null; }
         for (int i = 0; i < keys.Length; i++)
         {
-            double own = us[keys[i]], lo = double.MaxValue, hi = double.MinValue; int better = 0; var clubs = new List<double>();
+            double own = us == null ? all[i].Value : us[keys[i]], lo = double.MaxValue, hi = double.MinValue; int better = 0; var clubs = new List<double>();
             foreach (var c in _clubs)
             {
                 if (!c.TryGetValue(keys[i], out double v)) continue;

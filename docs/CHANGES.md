@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: the graph in an analyst's message is Outlier's (NOT YET SEEN IN GAME)
+
+"Best Performing Attacking Player Analysis" and "... Team Analysis" still had FM's wheel, with "Premier League Average" in its key. Plugin only, `MessageGraph.cs`; way back: [Views] MessageGraphs = false.
+
+- **The graph** is the Data Hub's: a club on the scale of the league's clubs, a player by percentile among the league's players of the same position, with the median dotted, each figure at its name and the rest under the mouse. The player's figures are Outlier's own, of all competitions, as everywhere outside FM's graphs.
+- **The sentence** under Summary compared with FM's average. Where the graph is on our scale ours stands there. FM's stays where it isn't: another league, or a player who isn't in our league's list.
+- A message of some days ago has figures no club has any more: they are placed among the clubs as they are today (`ClubScaleRule.Fit`, `any`), only where the message names your own league.
+- NOT PROVEN: that FM's key names the player as in the owner's picture ("Tottenham - Omar Marmoush"), and the graph's size in a message. Log: "messagegraph:".
+
 ## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
 
 The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.
