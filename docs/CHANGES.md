@@ -8,6 +8,7 @@ The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the 
 
 - **FM's match engine notes every shot** with its spot, minute, side and end, whether it is in a highlight or not. The shot map FM hands to its screens has 13 areas only.
 - **`ShotSpots.cs` reads those notes** every two seconds in a match and writes them to the log ("shotspots:", no names) beside FM's own counts by area, so that one match shows whether they can be trusted. It only reads. It is off on any other version of FM's file, after a fault, and with `[Views] ShotSpots = false`.
+
 ## 2 Jan 2027: Player pop-up: DATA is never above the card, and Season Stats adds up (NOT YET SEEN IN GAME)
 
 Owner on 0.59.1, with a picture from a match: "Data should never be above". No new hook target, no style rule.
