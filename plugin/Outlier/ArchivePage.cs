@@ -165,6 +165,8 @@ internal static class ArchivePage
         var c = _listCard.worldBound; float w = ArchivePlan.SwitchW; var title = Row(_head); var tabs = Row(_tabs); var acts = Row(_acts);
         var at = ArchivePlan.SwitchAt((c.x, c.width), Good(title) ? (title.xMax, title.center.y) : null, Good(tabs) ? tabs.xMax : null, Good(acts) ? (acts.xMin, acts.center.y) : null);
         if (at is not { } p) { Gone(ref _switch); Why($"no room for the switch: the list is {c.width:0} wide, its title ends at {title.xMax - c.x:0}, its tabs at {tabs.xMax - c.x:0}, its buttons begin at {acts.xMin - c.x:0}"); return; }
+        // the title is the first thing in the card: further down it would be another one's (0.60.2), and the card's own top right corner can't be wrong
+        if (Good(title) && (p.Y < c.y || p.Y > c.y + 70)) { Why($"the title row is said to be {p.Y - c.y:0} under the top of its card: the switch goes by the card"); p.Y = c.y + 10 + ArchivePlan.SwitchH / 2; }
         _switch ??= Made("olr-archive-switch", a => { if (a == "archive") Open(); }); Put(_switch, p.X, p.Y - ArchivePlan.SwitchH / 2, w, ArchivePlan.SwitchH); bool was = _switch.Shown; Draw(_switch, "inbox" + Theme.Version, () => ArchivePlan.Switch(false));
         if (!was && _switch.Shown) Why($"the switch is shown, {p.X - c.x:0} from the left and {p.Y - c.y:0} from the top of a list {c.width:0} by {c.height:0}");
     }
