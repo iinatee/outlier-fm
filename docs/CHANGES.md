@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Inbox: the boxes get their last column back (NOT YET SEEN IN GAME)
+
+Seen in 0.60.1: the margins that were to put a message's boxes at the text's left edge took 3 units too many, so FM dropped one of 18 columns and centred the rest, further in than before. The margins are smaller now (`inbox.page`), with 18 units to spare.
+
 ## 2 Jan 2027: Messages: an archive, and every message kept past FM's limit (NOT YET SEEN IN GAME)
 
 The owner: "Can you look at implementing an ability to archive messages? Currently the game only seems to hold 150", and on the drawing: "Build it as drawn". Plugin only.
