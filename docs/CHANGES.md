@@ -2,15 +2,25 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: a new condition says what it is, and an amount is whole (NOT YET SEEN IN GAME)
+
+Both found in the run of 0.58.4. Plugin only, no new hook.
+
+- **"Wage" said "Is At Most"** when it was added after "Transfer Value", until Edit Search was opened again; then it said "Is At Least". The word was that of the condition that had been in its row before. The entry below was meant to put that right, but left out every box whose list FM hasn't filled, and FM most likely fills one only as it is opened. Now such a box gets FM's word for its condition too.
+- **Choosing the line that FM's box has already** ("Is At Least" on Pace, which had said "Is Between"): FM does take it, so Outlier no longer sends it a second time. The box said the old word for a second then; now it follows at once.
+- A list that is opened and put away again changes no word.
+- **"£20,000 ..." on Wage is "£20,000 p/w".** At 21:9 the box of an amount grows as far as its words need it, up to 80, with "Is Between" up to 18 for each of the two, and beyond that it gives up its arrow. At 16:9 a row has no room left: as before.
+- Log: "editsearch: compare: "Wage": FM says "Is At Least", its box "Is At Most", its list isn't filled yet: put right", "editsearch: amount: ...". Not good: "FM's own words stay", "the boxes keep their width". Off: `[Views] SteadyComparisons` (the words only).
+- Files: `EditSearchCompare`, `EditSearchAmount`, `EditSearchRule`, `EditSearch`. Tests: `EditSearchRuleTests`. The code before it: 8f0710ff.
+
+## 2 Jan 2027: Edit Search: "Is Between" stays (SEEN IN GAME, 0.58.4)
 
 Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.
 
 - Cause, as far as the log and the pictures show: FM works out the word for a comparison when somebody asks for it, and hands the same one on for as long as anybody has it. A choice in a drop-down goes to the game, and whoever has the word isn't told. FM alone leaves the row that was chosen in as it is. In my lists (the conditions without the attributes, the attributes under their groups) the rows change places with every change, so that row was told the old word again.
 - What is chosen is kept by Outlier, by FM's number of the condition, and written into its box again in the same frame, while the rows still stand still. The line under the attributes and the groups go by it too ("Pace 17 to 20").
 - It counts until the condition is taken away, another search is loaded, everything is cleared, FM names a comparison it hadn't named before, or the row's values say otherwise ("Is Between" has two, every other has one).
-- A new condition no longer shows the word of the one that was in its row before. "Wage" came up as "Is At Most" like that, next to "Transfer Value".
-- FM's box itself isn't set to anything: FM writes down what a box is set to. In FM's open list the line from before can therefore be the lit one. Choosing just that line does nothing in FM, so Outlier sends it then.
+- FM's box itself isn't set to anything: FM writes down what a box is set to. In FM's open list the line from before can therefore be the lit one.
 - Not solved: changed by a gamepad within 0.6 seconds of another change, a box can say "Is At Least" for "Is At Most" until Edit Search is opened again. The search is right then too.
 - Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
 - Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
