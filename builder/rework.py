@@ -1012,9 +1012,12 @@ def fixture_match_report_colours(ctx):
 # fit header and values (516 px), so the competition name takes the remaining ~260.
 # 23 Dec (owner: "Also needs some outlier polish"): 260 still cut "CONMEBOL World Cup Qualifiers" and "Dutch Second Division", so
 # the stat columns are as wide as their longest figure and heading (470), and a goalkeeper's, never fixed before, are too.
-SEASON_STATS_COLS = {'total-apps': 52, 'gls': 34, 'asts': 34, 'expected-goals': 46, 'expected-assists': 46, 'pens': 40,
+# 2 Jan 2027 (owner's picture of the pop-up): the total is bold, and "22 (10)" takes 44 beside the cell's own 8: it was cut in 52. 58 holds any two
+# figures of two digits ("66 (20)", 48), and is FM's own width for it. More would cost the small tile's table a column: FM gives the
+# competition at least 65, and 65 + 58 and the four others are 285 of 288.
+SEASON_STATS_COLS = {'total-apps': 58, 'gls': 34, 'asts': 34, 'expected-goals': 46, 'expected-assists': 46, 'pens': 40,
                      'player-of-match': 40, 'yellow': 32, 'red': 32, 'shots-on-target-percentage': 60, 'average-rating': 54}
-SEASON_KEEPER_COLS = {'total-apps': 52, 'clean-sheets': 44, 'conceded': 44, 'saves-held': 44, 'saves-tipped': 44, 'saves-parried': 44,
+SEASON_KEEPER_COLS = {'total-apps': 58, 'clean-sheets': 44, 'conceded': 44, 'saves-held': 44, 'saves-tipped': 44, 'saves-parried': 44,
                       'penalties-saved': 44, 'player-of-match': 40, 'yellow': 32, 'red': 32, 'average-rating': 54}
 # Fixture Schedule list: opposition and competition both grew, so "UEFA Champions League L..." was cut beside short
 # club names. Opposition fixed at 200 (longest seen "Borussia Dortmund" + crest ~175), the long date at 125.
