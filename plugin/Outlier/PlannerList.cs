@@ -17,6 +17,7 @@ internal static partial class PlannerPlan
     };
     internal static readonly ColList OfPlan = new("planner", new[] { "place", "order", "name", "role", "ability", "potential", "age", "wage", "expires", "status" }, Own.Concat(PlayerCols.Right), "name");
     internal static readonly ColList OfForm = new("plannerform", new[] { "pkd", "name", "ability", "oop", "effect", "last", "last5", "average", "apps", "goals", "s:xg", "assists", "s:xa" }, Own.Concat(PlayerCols.Right), "name");
+    internal static readonly ColList[] Lists = { OfPlan, OfForm };
     internal static ColList List(PlannerView v) => Formed(v) ? OfForm : OfPlan;
     internal static bool Formed(PlannerView v) => v.Form && v.Season == 0;
 

@@ -121,6 +121,8 @@ internal static class CompStatsRule
     private static readonly Dictionary<string, ColList> Lists_ = Tabs.ToDictionary(t => t, t => new ColList("teams-" + t.ToLowerInvariant(), All.Where(c => c.Tab == t).Take(1).Select(c => c.Key).Prepend("team").ToArray(),
         All.OrderBy(c => c.Tab == t ? 0 : 1).Select(c => new ListCol { Key = c.Key, Name = c.Name, Group = c.Tab, Want = LeastOf(c), Least = LeastOf(c), Grows = 1, Most = 9999 }).Prepend(new ListCol { Key = "team", Name = "Team", Group = Overview })));
     private static float LeastOf(CsCol c) => (float)Math.Ceiling(Math.Max(112, 18 + Math.Max(Sheet.Wide(c.Name, 12.5f, true) + 4, Sheet.Wide(c.Unit, 13) + 4)));
+    // A ready-made set holds only what FM has for this competition
+    internal static void Sets(CsFacts f) { foreach (var l in Lists_.Values) ColumnSets.Lacks[l.Id] = k => Array.Find(All, c => c.Key == k) is not { } c || !There(f, c); }
     internal static ColList ListOfTab(string tab) => Lists_[tab]; internal static IEnumerable<ColList> AllLists => Tabs.Select(t => Lists_[t]);
     internal static List<CsCol> ColumnsOf(CsFacts f, string tab, ColumnBook book)
     {

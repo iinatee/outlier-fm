@@ -11,6 +11,16 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 - A message of some days ago has figures no club has any more: they are placed among the clubs as they are today (`ClubScaleRule.Fit`, `any`), only where the message names your own league.
 - NOT PROVEN: that FM's key names the player as in the owner's picture ("Tottenham - Omar Marmoush"), and the graph's size in a message. Log: "messagegraph:".
 
+## 2 Jan 2027: ready-made column sets fit their list (NOT YET SEEN IN GAME)
+
+The owner: "Can column preset options be contextually relevant to the list they're displaying?", and on Individual Training "none of the pre-sets were suitable because they changed the function of the list". Plugin only, no new hook. The code before it: 8a9a443.
+
+- **What a list is there for always stays** (`ColumnSets.Core`). On Individual Training: player, position, rating, praise and criticise, individual focus and both roles. A set only changes what stands beside them, and the menu says how many columns it adds and, under the mouse, which. Taking a column away by hand works as before.
+- **Each list has sets of its own**: training lists have progress, fitness, workload, potential, character and matches played; contracts and wages have terms, keep or sell and worth the wage; transfers have the deal and how the players do; the Squad Planner has years ahead, contract, season and fitness; each tab of a competition's teams has sets of its own subject. Before, all lists of players had the same twelve.
+- **Sets for a position come with the position**: attributes of a position and goalkeeping only while the Player Database is set to it, and the statistics that suit it there and in Find Players. Players nobody has watched have no sets of attributes.
+- **No set holds what FM has no figures for** there (xG in some cups, the advised wage without advice), and none is offered that there is no room for.
+- FM's own view menus already differ by list and stay as they are; saved views aren't touched.
+
 ## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
 
 The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.

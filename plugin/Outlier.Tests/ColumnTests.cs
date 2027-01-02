@@ -7,6 +7,7 @@ namespace Outlier.Tests;
 
 // The columns of Outlier's lists as the player chooses them (ColumnRule, PlayerCols, ColumnMenu): the choice is kept, a list is never without its name, everything has room, and each press of the
 // menu does what it says
+[Collection("the scale")]      // the ready-made sets are told what a page shows: never beside the tests that draw those pages
 public class ColumnTests
 {
     private static readonly ColList Ind = TrainingPeople.OfIndividual, Dev = TrainingPeople.OfDevelopment;
@@ -173,6 +174,51 @@ public class ColumnTests
                 var b = new ColumnBook(); var p = new ColPick(); ColumnMenu.Press($"set:{i}:{string.Join(",", k)}", b, l, p, _ => null); Assert.Equal(string.Join(",", k), Now(b, l)); Assert.Equal(Now(b, l), Now(ColumnBook.Read(b.Write(), new[] { l.Id }), l)); ColumnMenu.Press("reset", b, l, p, _ => null); Assert.Equal(string.Join(",", l.Standard), Now(b, l));
             }
         }
+    }
+
+    // ---- a set fits its list, and never takes away what the list is for (owner 2 Jan 2027 on Individual Training: "they changed the function of the list")
+
+    private static IEnumerable<ColList> EveryList => new[] { Ind, Dev, DataCols.OfData, TrainingPeople.OfIntensity }.Concat(FindPlan.Lists).Concat(PlannerPlan.Lists).Concat(Drawn).Append(CompTablePlan.OfTable).Concat(CompStatsRule.AllLists);
+
+    // The room each list has on a 21:9 screen with its panel beside it (the narrowest it gets there), and the gap between two columns
+    private static (float Room, float Gap) RoomOf(ColList l) => l.Id switch { "individual" => (1320, 10), "development" => (1370, 12), "intensity" => (1200, 12), "players" => (1400, 0), "find-players" => (1390, 12), "find-unseen" => (1390, 12), "scout-reports" => (1900, 12), "planner" or "plannerform" => (1940, 12), "league-table" => (1300, 12), "contracts" or "wages" => (1250, 0), _ when l.Id.StartsWith("deals") => (950, 0), _ => (1300, 0) };
+
+    [Fact]
+    public void A_ready_made_set_keeps_what_the_list_is_for()
+    {
+        var seen = new System.Text.StringBuilder(); ColumnSets.Before.Clear(); ColumnSets.Places.Clear(); ColumnSets.Lacks.Clear();
+        foreach (var l in EveryList)
+        {
+            var (room, gap) = RoomOf(l); var core = ColumnSets.Core(l); Assert.All(core, k => Assert.NotNull(l.Of(k))); Assert.Contains(l.First, core); Assert.True(ColumnRule.Fits(core.Select(l.Of), room, gap), $"{l.Id}: {ColumnRule.Least(core.Select(l.Of), gap)}");
+            seen.AppendLine($"{l.Id} [{string.Join(", ", core)}] {ColumnRule.Least(core.Select(l.Of), gap)} of {room}");
+            var all = ColumnSets.Of(l); var sets = ColumnSets.Offered(l, room, gap); Assert.Equal(all.Select(s => s.Name), sets.Select(s => s.Name));
+            foreach (var (name, keys) in sets) { seen.AppendLine($"    {name}: {string.Join(", ", keys.Except(core))}"); Assert.All(core, k => Assert.Contains(k, keys)); Assert.True(keys.Except(core).Count() >= 2, $"{l.Id}, {name}"); Assert.True(ColumnRule.Fits(keys.Select(l.Of), room, gap)); }
+            Assert.DoesNotContain(sets, s => s.Name.Contains("goalkeep"));       // nine in ten would stand there without a figure
+        }
+        foreach (string k in new[] { "praise", "focus", "role", "oop" }) Assert.Contains(k, ColumnSets.Core(Ind)); Assert.Contains("intensity", ColumnSets.Core(TrainingPeople.OfIntensity));
+        if (Environment.GetEnvironmentVariable("OLR_SETS") is { Length: > 0 } f) System.IO.File.WriteAllText(f, seen.ToString());
+    }
+
+    [Fact]
+    public void Every_column_a_set_names_is_one_of_the_lists()
+    {
+        foreach (var l in EveryList) foreach (string k in ColumnSets.Named(l)) Assert.True(l.Of(k) != null, $"{l.Id} has no {k}");
+    }
+
+    [Fact]
+    public void What_FM_has_no_figures_for_is_in_no_set()
+    {
+        var l = CompTablePlan.OfTable; ColumnSets.Lacks[l.Id] = k => k.StartsWith("xg") || k == "ball";
+        try { var s = ColumnSets.Offered(l, 1300, 12); Assert.DoesNotContain(s, q => q.Name == "Expected goals"); Assert.All(s, q => Assert.DoesNotContain(q.Keys, k => k.StartsWith("xg"))); Assert.Contains(s, q => q.Name == "Results"); } finally { ColumnSets.Lacks.Remove(l.Id); }
+    }
+
+    [Fact]
+    public void Sets_for_a_position_come_with_the_position()
+    {
+        var l = DataCols.OfData; List<string> Names(params string[] at) { ColumnSets.Places[l.Id] = at.ToList(); try { return ColumnSets.Of(l).Select(s => s.Name).ToList(); } finally { ColumnSets.Places.Remove(l.Id); } }
+        var gk = Names("GK"); Assert.Contains("Stats: goalkeeping", gk); Assert.Contains("Attributes: goalkeeper", gk); Assert.DoesNotContain("Stats: attacking", gk); Assert.DoesNotContain("Attributes: forward", gk);
+        var st = Names("ST"); Assert.Contains("Attributes: forward", st); Assert.DoesNotContain("Stats: goalkeeping", st); Assert.DoesNotContain("Stats: defending", st); var any = Names(); Assert.DoesNotContain(any, n => n.StartsWith("Attributes")); Assert.Contains("Stats: attacking", any);
+        foreach (string g in Posn.All.Select(s => s.Group).Distinct()) Assert.True(Names(g).Count(n => n.StartsWith("Attributes") || n.StartsWith("Stats")) >= 2, g);
     }
 
     [Fact]
