@@ -19,8 +19,10 @@ namespace Outlier;
 //    heading the list has one row more: an attribute's a second time, with nothing of it drawn. Nothing of the search changes with that.
 //  * FM's "Match" is still there, out of sight, and is set as if a line of it had been pressed.
 //  * FM keeps a search without its groups: they are kept beside it (GroupStore) and known again by what FM has of it.
-// Where any of it can't be done FM's own list and "Match" are back, and the log says why. Only for players, and where FM's names are
-// English (the names say which attribute it is). [Views] AttributeGroups
+//  * The search of staff is the same page with other attributes on it, and has all of this too. FM calls some of them otherwise in the list
+//    than at the top ("Attack Coaching" for "Attacking"): here they have one name, the one at the top.
+// Where any of it can't be done FM's own list and "Match" are back, and the log says why. Only where FM's names are English (the names say
+// which attribute it is). [Views] AttributeGroups
 internal static class EditSearchGroups
 {
     private const string Row = "olr-es-row", Slim = "olr-es-slim";
@@ -34,6 +36,7 @@ internal static class EditSearchGroups
         public readonly Label[] Parts = new Label[AttributeGroups.MostAny + 1];
         public Label Letter, Title, Number, Note;
         public readonly List<object> Keep = new();
+        public TextElement Called; public string Fms, Ours; public bool Two, Tipped;      // its name: FM's, and ours in its place
         public int At = -1, Group = -1, Any = -1, Wide = -1; public bool IsHead; public string Said = "";
     }
 
@@ -52,7 +55,8 @@ internal static class EditSearchGroups
     private static readonly List<IntPtr> Heard = new();
     private static EventCallback<PointerDownEvent> _press;
     private static List<string> _names;                          // the attributes as the groups know them; null: not begun
-    private static bool _on, _off, _again, _english, _needAsk;
+    private static bool _on, _off, _again, _needAsk;
+    private static bool _staff; private static readonly bool[] English = new bool[2];      // whom the search is for; whose names were seen to be English ones
     private static GiveAgain _gives = new(Most); private static bool _rests, _told;      // _rests: FM's list stands for a while, then this is tried again
     private static int _version, _reads, _tries, _lines, _menuFor = -1, _wide;
     private static float _at, _soon, _next, _lookAt, _clicked, _inside, _beside, _pend = -1f, _ourPress = -9f;
@@ -114,20 +118,24 @@ internal static class EditSearchGroups
         _on = false; GroupStore.Gone(); var page = _page; Drop(); _page = page; _off = true;
     }
 
-    // Players, and FM's names are the English ones: by the names at the top of the page
+    private static readonly string[] Tops = { "player-attributes", "non-player-attributes" };
+
+    // Whom the search is for, and that FM's names are the English ones: by the names at the top of the page
     private static void Decide(float now)
     {
         if (now < _lookAt) return;
         if (now - _at > 4f) _lookAt = now + 1f;
-        // FM makes the half with the attributes of whom the search is for: none in the players' one is a search for staff, or not there yet
-        if (!(_page.Q("player-attributes", (string)null)?.Query<VisualElement>("text", (string)null).ToList().Count > 0)) { Wait(now, "not the search for players"); return; }
-        if (!_english)
+        // FM makes the half with the attributes of whom the search is for
+        int who = Array.FindIndex(Tops, t => _page.Q(t, (string)null)?.Query<VisualElement>("text", (string)null).ToList().Count > 0);
+        if (who < 0) { Wait(now, "no attributes at the top"); return; }
+        _staff = who == 1;
+        if (!English[who])
         {
             // FM makes their rows over some frames. Some known ones are enough: on 0.56.0 four that weren't known (the headings) left all of it off
-            var names = EditSearch.Ticks(); var odd = names.Where(n => AttributeGroups.Ask(n) == null).ToList();
+            var names = EditSearch.Ticks(); var odd = names.Where(n => AttributeGroups.Ask(n, _staff) == null).ToList();
             if (names.Count - odd.Count < Math.Max(8, odd.Count)) { Wait(now, $"{names.Count - odd.Count} of {names.Count} attributes are known by their names, not {string.Join(", ", odd.Take(6))}"); return; }
-            if (odd.Count > 0) Log($"{string.Join(", ", odd)}: not known by name, so not read of a player");
-            _english = true;
+            if (odd.Count > 0) Log($"{string.Join(", ", odd)}: not known by name, so not read of anybody");
+            English[who] = true;
         }
         _on = true; _again = _needAsk = true;
         Hide(_matchBox, true); Header(); Foot(); Listen();
@@ -156,7 +164,7 @@ internal static class EditSearchGroups
                     if (_menu != null && !In(at, _menu) && !(_menuFor > 0 && at != null && at.name == "olr-es-need")) Shut();
                     if (In(at, _menu)) return;
                     if (In(at, _page)) _inside = now; else _beside = now;
-                    if (!In(at, _half) && !In(at, _page.Q("player-attributes", (string)null))) GroupStore.Keep();      // "Apply", "Save or load"
+                    if (!In(at, _half) && !In(at, _page.Q(Tops[_staff ? 1 : 0], (string)null))) GroupStore.Keep();      // "Apply", "Save or load"
                 }
                 catch { }
             };
@@ -253,6 +261,7 @@ internal static class EditSearchGroups
             else _g.Set(rules);
         }
         else { _pend = -1f; if (rules.Count == 0) _g.Clear(); else _g.Set(rules); }
+        if (_staff && names.Where(n => AttributeGroups.Ask(n, true) == null).ToList() is { Count: > 0 } unknown) Log($"{string.Join(", ", unknown)}: not known by name");
         _version = Rules.Version; _names = names; Named(names);
         Changed(now);
     }
@@ -373,6 +382,7 @@ internal static class EditSearchGroups
         }
         _wide = two ? 1 : 0;
         foreach (var r in Rows.Values) if (!r.IsHead && r.Wide != _wide) { r.Wide = _wide; Columns(r, two); }
+        foreach (var r in Rows.Values) if (!r.IsHead) Called(r, two);
     }
 
     // the row's place in the list
@@ -437,8 +447,28 @@ internal static class EditSearchGroups
         if (slim && r.Of.Q("and-text", (string)null) is { } and) and.style.width = w.And;
     }
 
+    // An attribute's name in the room there is: in two lines, in smaller letters, or shorter. One of the staff's by the name it has at the
+    // top. FM writes its own again with each list
+    private static void Called(Dressed r, bool two)
+    {
+        r.Called ??= r.Name?.Q("condition-name-text", (string)null)?.TryCast<TextElement>();
+        if (r.Called == null || r.Called.text is not { Length: > 0 } t || t == r.Ours && r.Two == two) return;
+        string fms = t == r.Ours ? r.Fms : t; float has = r.Called.resolvedStyle.fontSize;
+        if (!(has > 1f)) return;                                 // not laid out yet: with the next look
+        bool slim = r.Of.ClassListContains(Slim); float full = slim ? EditSearchRule.NameSlim : EditSearchRule.NameSize;
+        float Wide(string s) => r.Called.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * full / has;
+        var (text, size) = EditSearchRule.Attribute(AttributeGroups.Called(fms, _staff), EditSearchRule.GroupColumns(slim, two).Name - 1f, slim, Wide);
+        r.Fms = fms; r.Ours = text; r.Two = two;
+        r.Called.style.fontSize = size > 0f ? size : StyleKeyword.Null;
+        if (r.Called.text != text) r.Called.text = text;
+        if (r.Tipped || text == AttributeGroups.Called(fms, _staff)) return;
+        r.Tipped = true;
+        Tip.Add(r.Name, (_, _) => r.Called.text == r.Ours && AttributeGroups.Called(r.Fms, _staff) is var whole && whole != r.Ours ? new Tip.Info { Title = whole, Accent = Hex(Olr.Accent) } : null);
+    }
+
     private static void Undress(Dressed r)
     {
+        if (r.Ours != null) { r.Called.style.fontSize = StyleKeyword.Null; if (r.Called.text == r.Ours) r.Called.text = r.Fms; r.Ours = null; }
         r.Switch?.RemoveFromHierarchy(); r.Head?.RemoveFromHierarchy();
         r.Of.style.display = StyleKeyword.Null;
         bool slim = r.Of.ClassListContains(Slim); var w = EditSearchRule.GroupColumns(slim, null);
@@ -545,13 +575,13 @@ internal static class EditSearchGroups
         s.height = 33; s.flexShrink = 0; s.marginLeft = s.marginRight = 8; s.justifyContent = Justify.Center; s.borderTopWidth = 1; s.borderTopColor = Hex(Olr.Rule); s.visibility = Visibility.Hidden;
         _words = Says(_foot, "", 14f, Olr.Soft); _words.style.overflow = Overflow.Hidden; _words.style.textOverflow = TextOverflow.Ellipsis; _words.enableRichText = true;
         _half.hierarchy.Add(_foot);
-        Tip.Add(_foot, (_, _) => _g.InWords() is { Length: > 0 } all && PizzaLabels.TextW(all, 14f) > _foot.layout.width - 4f ? new Tip.Info { Title = "Attributes", Accent = Hex(Olr.Accent), Note = all } : null);
+        Tip.Add(_foot, (_, _) => _g.InWords(n => AttributeGroups.Called(n, _staff)) is { Length: > 0 } all && PizzaLabels.TextW(all, 14f) > _foot.layout.width - 4f ? new Tip.Info { Title = "Attributes", Accent = Hex(Olr.Accent), Note = all } : null);
     }
 
     private static void Say()
     {
         string ink = Theme.Map(Olr.Text).ToString("X6");
-        string all = _g.InWords(n => $"<color=#{ink}>{n}</color>");
+        string all = _g.InWords(n => $"<color=#{ink}>{AttributeGroups.Called(n, _staff)}</color>");
         _words.text = all; _foot.style.visibility = all == "" ? Visibility.Hidden : Visibility.Visible;
         bool can = _g.CanMore; _moreWords.style.color = Hex(can ? Olr.White : Olr.Dim);
         if (can) Tip.Hot(_more, Hex(Olr.Lifted), Hex(Olr.Rule), Hex(Olr.EdgeStrong), Hex(Olr.Accent)); else { Tip.NotHot(_more); Border(_more, 1, Hex(Olr.Edge)); _more.style.backgroundColor = Hex(Olr.Tile); }

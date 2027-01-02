@@ -158,6 +158,7 @@ internal static class ScreenTime
             try { Fade.Bound(__instance); } catch { }   // 0.10.17
             try { TableRows.Bound(__instance); } catch { }   // after 0.32
             try { FinanceWages.Bound(__instance); } catch { }   // 0.10.15
+            try { SearchGroups.Bound(__instance); } catch { }   // after 0.60: who doesn't fit the attribute groups of a search
             float now = Time.realtimeSinceStartup;
             if (_root != null) { Adopt(__instance, now); return; }
             // bound before the screen's open is announced: kept for a moment
