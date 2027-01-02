@@ -94,3 +94,10 @@ def test_a_chosen_shortlist_never_gets_another_lists_entry():
     chosen = order[order.index("private bool Chosen("):order.index("private void Ask(")]
     assert "OrderRule.Pick" not in chosen and "OrderRule.Named" not in chosen and chosen.count("OrderRule.Chosen(") == 2
     assert re.search(r"internal void End\(\) \{ Return\(\);", order) and "_over = true; Return();" in order
+
+
+def test_undo_right_after_it_was_sent_still_goes_to_fm():
+    """With a chosen shortlist an order isn't over when it is sent: FM opens the list from before again first. An Undo in that second must not count as 'FM never heard of it'"""
+    pages = (PLUGIN / "RecruitReports.cs").read_text(encoding="utf-8")
+    back = pages[pages.index("private static void TakeBack("):pages.index("private static void Decisions(")]
+    assert "!c.Out && c.O?.Sent != true && c.Who.TrueForAll(ids.Contains)" in back

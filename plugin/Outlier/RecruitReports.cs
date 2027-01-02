@@ -55,10 +55,10 @@ internal static partial class RecruitPages
         if (r.New.Count == 0) return; foreach (var c in _sure) if (c.Fate == r.Fate && c.To == r.To) c.Ids.RemoveAll(r.New.Contains);
         _sure.Add(new Check { R = r, Of = of, F = f, Fate = r.Fate, To = r.To, Who = r.New.ToList(), Ids = r.New.ToList(), Id = r.Fate switch { Fate.Short => RecruitDraw.Do.Shortlist, Fate.No => Discard, _ => 0 }, Out = r.Fate == Fate.Watch, From = now, Next = now + First, Until = now + Long });
     }
-    // The way back of a decision, or of what was so before. What FM hasn't heard of yet it never hears of
+    // The way back of a decision, or of what was so before. What FM hasn't heard of yet it never hears of. (Sent, but not out yet: the shortlist from before is still being opened again, and FM has the players)
     private static void TakeBack(Recruiting f, Fate fate, List<string> ids, Ticked of, string to = "")
     {
-        foreach (var c in _sure.ToList()) if (c.Fate == fate && c.To == to) { if (!c.Back && !c.Out && c.Who.TrueForAll(ids.Contains)) { ids.RemoveAll(c.Who.Contains); EndSure(c); } else c.Ids.RemoveAll(ids.Contains); }
+        foreach (var c in _sure.ToList()) if (c.Fate == fate && c.To == to) { if (!c.Back && !c.Out && c.O?.Sent != true && c.Who.TrueForAll(ids.Contains)) { ids.RemoveAll(c.Who.Contains); EndSure(c); } else c.Ids.RemoveAll(ids.Contains); }
         Note($"taken back: {ReportRule.Said(fate).ToLowerInvariant()}, {ids.Count} for FM to undo"); if (ids.Count == 0) return;
         _sure.Add(new Check { Of = of, F = f, Fate = fate, To = to, Back = true, Who = ids, Ids = ids.ToList(), Id = fate switch { Fate.Short => RecruitDraw.Do.OffShortlist, Fate.Watch => RecruitDraw.Do.StopScout, _ => OffDiscard } });
     }

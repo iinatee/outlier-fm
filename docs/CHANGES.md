@@ -33,7 +33,7 @@ The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a
 - **Goals and Assists are two lines** in a report, without the comma.
 - **Any shortlist.** The arrow on Shortlist opens a small menu with every shortlist you have in FM, how many are on each and which one is open, and "Manage Shortlists in FM". Shortlist itself still means the one that is open. It is there for several players and for one, on all three pages.
   - Where FM names the chosen list for that player, it is sent for that list. Where FM only offers the open one, the chosen list is opened in FM first, the players are added, and the list that was open before is opened again. Nothing is sent for a list that isn't the chosen one. The pages read nothing of the shortlist while another one is open.
-  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list.
+  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list. Undo also counts in the second in which FM has the players already and the list from before is being opened again.
 - Code: `ReportRule.cs` (which rows), `OrderRule.cs` (which entry, by how many it grew), `FmShortlists.cs` (new: the lists in FM, and opening one), `FmOrder.cs`, `FindTable.cs`, `ReportPage.cs`. Log: `recruit: FM offers ... has N`, `is opened first`, `is open in FM after`, `is opened again`, `had N and has M more`. Tests: `ReportRuleTests`, `OrderRuleTests`, `FindPlanTests`, `test_find_presses.py`.
 
 ## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (IN 0.59.1, SHORTLIST AND NOT INTERESTED SEEN REACHING FM, THE REST NOT YET)
@@ -49,21 +49,6 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
-## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (NOT YET SEEN IN GAME)
-
-Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box changed to "Is At Least" as soon as its list was opened. Plugin only, no new hook, no style rule.
-
-- **Which of the two is right.** Most likely "Is At Most", the word it has from the start. Set to "Is Between" it had £0 to £20,000, which is at most £20,000. "Transfer Value", the other condition with money, starts at "Is At Most" too. And of a "Wage" that was "Is Between" FM said "Is At Least" as well, after another attribute had been added. So "Is At Least" is the first line of FM's list: its box falls back to that as the list is filled, and FM then says it to whoever asks. It isn't proven: nobody has counted the players found.
-- **FM's first word for a condition counts** until somebody chooses another one. "Is At Least" alone, with nobody having chosen it, no longer takes the place of another word. Before, a condition could say "Is At Least" after another one was changed or the page was opened again, while the search went on with "Is At Most".
-- **With its list open a box says what it is**, not the first line of the list ("Wage") and not nothing ("Pace").
-- **Opened again after Apply** each condition says what it said before. After Cancel that of the last Apply counts.
-- **FM's own number for it** ("Operator") is read beside the words. No box of FM's writes that one. Once it was right for two conditions that differ, it is asked before all else; until then it only stands in the log. This settles the question above either way.
-- **Escape shuts FM's own lists on that page** (how a condition is compared, its amount, Exclude). FM leaves them open and does nothing else with the key. The page stays.
-- A click on the box itself to shut its list is no longer taken for a choice.
-- Left over, without that number: a search loaded with "Save or load" can have "Is At Least" for a "Wage" that is "Is At Most". And on a gamepad a comparison changed without opening its list can go unnoticed, as before.
-- Log: "editsearch: compare: "Wage" is "Is At Most", and FM has of it: Operator ...; FilterValue ...; MinValue ...", once for each condition and after each choice; ""Wage": its box says "Is At Least" with its list open: "Is At Most" stays"; ""Wage": FM says "Is At Least" now, and nobody has chosen that"; "editsearch: Escape: FM's list is shut". Off: `[Views] SteadyComparisons` (all but Escape).
-- Files: `ComparePicks`, `EditSearchCompare`, `EditSearchKeys`, `SearchRules`, `EditSearch`. Tests: `ComparePicksTests`. The code before it: 4d3b631f.
-
 ## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
 
 In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
@@ -75,19 +60,6 @@ In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin
 - **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
 - Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
 - Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
-
-## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
-
-What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
-
-- **Shortlist reaches FM**, for one player and for several. FM's "Add To Shortlist" opens a list of how long (Indefinitely, 1 Month, 3 Months, 6 Months, 1 Year), so a press on FM's button only opened that list and nobody was ever added. Outlier now asks FM what there is to choose and sends the first of them, which has no end, to the place where FM's own menus send theirs. With more than one shortlist it is the one that is open in FM. Shortlist on Find Players did the same and is mended with it.
-- **Not Interested goes onto FM's own Not Interested List** the same way, and Undo and Look Again take the player off it. Where FM doesn't take it the decision still counts in Outlier, and the page says "only in Outlier".
-- **Undo asks nothing.** After Keep Watching FM asked whether to cancel the assignment. That question is answered from Outlier, as the press on Undo is the answer. Undo of something FM hasn't heard of yet is never sent. If FM keeps a player all the same, the page says "FM still has" and the name.
-- **Undo puts a player back in the old place**, also after a look at another tab. They came last before.
-- **Back from a player's page the list is still a list.** A press on the name also counted as a press on the row, which opens the report one at a time. The name is a place of its own now. Somebody who was put on the shortlist on FM's own page makes way for the next report, not for the first.
-- **The buttons under a list stay in their place**, whatever is ticked or said beside them.
-- **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
-- Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
 ## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (SEEN IN 0.59.1)
 
