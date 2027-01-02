@@ -18,10 +18,10 @@ public class FindPlanTests
     public void Every_press_on_it_does_something()
     {
         var bad = new List<string>(); int all = 0;
-        foreach (var (name, page) in Finds.Pages())
+        foreach (var (name, page) in Finds.Pages().Where(q => !q.Item1.StartsWith("reports-")))
             foreach (string what in Deep(page).SelectMany(b => new[] { b.Do, b.Act?.Along }).Where(s => !string.IsNullOrEmpty(s)).Distinct())
             {
-                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "sort") continue; all++;      // the menu of columns, and what RecruitPages does itself
+                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "sort" or "go" or "rule" or "undo" or "tick" or "tickall" or "untick" or "cmp") continue; all++;      // the menu of columns, what RecruitPages does itself, and what ReportRuleTests has
                 var v = Finds.View("none"); v.Find.Open = v.Find.Sort = v.Find.Tab = "x"; v.Find.Show = 9; if (Press(v, what) == Did.None) bad.Add($"{name}: {what}");
             }
         Assert.True(all > 100); Assert.True(bad.Count == 0, string.Join("\n", bad));
@@ -38,7 +38,7 @@ public class FindPlanTests
     public void From_the_team_to_a_place_and_back()
     {
         var f = Finds.Full(); var v = Finds.View(""); Bx Page() => FindPlan.Build(f, v, 2061, 889); string Keys() => string.Join(" ", Page().Kids.Select(k => k.Key)); Assert.Equal("strip steps team needed origins", Keys());
-        Press(v, "pos:DM-R"); Assert.Equal("strip steps now sentence list rows case", Keys()); Assert.Equal("Right defensive midfielder", FindPlan.At(f, v).Name); Press(v, "most:3000000"); Press(v, "age:25"); Press(v, "show:1"); string sel = FindPlan.Chosen(f, v).Sel?.P.Id;
+        Press(v, "pos:DM-R"); Assert.Equal("ask list rows foot case deeds", Keys()); Assert.Equal("Right defensive midfielder", FindPlan.At(f, v).Name); Press(v, "most:3000000"); Press(v, "age:25"); Press(v, "show:1"); string sel = FindPlan.Chosen(f, v).Sel?.P.Id;
         Press(v, "pos:"); Assert.Equal("strip steps team needed origins", Keys()); Press(v, "pos:DM-R"); Assert.Equal((3e6, 25, 1), (v.Find.Most, v.Find.Age, v.Find.Show)); Assert.Equal(sel, FindPlan.Chosen(f, v).Sel?.P.Id);
         Press(v, "pos:"); Press(v, "pos:ST"); Assert.Equal((double.NaN, 0, 0), (v.Find.Most, v.Find.Age, v.Find.Show)); Assert.Contains(FindPlan.Chosen(f, v).Sel.P, f.Of("ST").Targets);
         // the tactic has changed: a place that isn't there any more is the nearest of its position, or the team is shown
@@ -52,7 +52,7 @@ public class FindPlanTests
         Press(v, "age:21"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.True(c.P.Age <= 21)); Press(v, "fresh"); Assert.Equal(all, Count());
         Press(v, "show:1"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.StartsWith("Better than", c.Verdict)); Press(v, "show:3"); Assert.All(FindPlan.Chosen(f, v).List, c => Assert.Equal("Not scouted yet", c.Verdict));
         Press(v, "show:0"); Press(v, "cut:1"); Assert.True(Count() > all);      // "Show Them": any fee
-        int any = Count(); Press(v, "most:"); Assert.Equal(all, Count()); Press(v, "most:any"); Assert.Equal(any, Count()); string Words() => string.Join(" ", Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "sentence")).Select(b => b.Text).Where(t => t != null)); Assert.Contains("for any fee", Words());
+        int any = Count(); Press(v, "most:"); Assert.Equal(all, Count()); Press(v, "most:any"); Assert.Equal(any, Count()); string Words() => string.Join(" ", Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "ask")).Select(b => b.Text).Where(t => t != null)); Assert.Contains("for any fee", Words());
         Press(v, "most:5000000"); Assert.Contains("for up to \u00a35M", Words()); Press(v, "most:0"); Assert.Contains("on a free transfer", Words()); Press(v, "most:"); f.Purse.Transfer = 0; Assert.Contains("on a free transfer", Words()); f.Purse.Transfer = double.NaN; Assert.Contains("for any fee", Words());
         v.Find.Open = "fee"; foreach (double m in new[] { double.NaN, 0, 9e6 }) { f.Purse.Transfer = m; foreach (var (press, on) in new[] { ("most:", m > 0 ? "9M" : m == 0 ? "Free" : "Any fee"), ("most:0", "Free"), ("most:any", "Any fee") }) { Press(v, press); v.Find.Open = "fee"; var b = Assert.Single(Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "menu")), b => b.Fill == Olr.Picked); Assert.Contains(on, b.Kids[0].Text); } }      // one of the choices is always the one that holds
     }
@@ -130,8 +130,8 @@ public class FindPlanTests
         {
             var t = FindPlan.Build(f, Finds.View(""), w, h).Kids.Find(b => b.Key == "team"); var at = t.Kids.Where(b => b.Do != null).ToList(); Assert.Equal(11, at.Count); foreach (var b in at) Assert.True(b.X >= 8 && b.Y >= 6 && b.X + b.W <= t.W - 8 && b.Y + b.H <= t.H - 6, $"{w}x{h} {b.Do} {b.X} {b.Y}");
             for (int a = 0; a < 11; a++) for (int c = a + 1; c < 11; c++) { var (p, q) = (at[a], at[c]); Assert.False(p.X < q.X + q.W + 4 && q.X < p.X + p.W + 4 && p.Y < q.Y + q.H && q.Y < p.Y + p.H, $"{w}x{h} {p.Do} and {q.Do}"); }
-            // and in the small one beside the list
-            if (w < 1850) continue; foreach (var mini in Deep(FindPlan.Build(f, Finds.View(f.Needs[0].Key), w, h).Kids.Find(b => b.Key == "now")).Where(b => b.Fill == Olr.Pitch)) { var pills = mini.Kids.Where(b => b.TipTitle != null).ToList(); Assert.Equal(11, pills.Count); for (int a = 0; a < 11; a++) for (int c = a + 1; c < 11; c++) { var (p, q) = (pills[a], pills[c]); Assert.False(p.X < q.X + q.W && q.X < p.X + p.W && p.Y < q.Y + q.H && q.Y < p.Y + p.H, $"small: {p.TipTitle} and {q.TipTitle}"); } }
+            // and on the small one in the choice of a place
+            foreach (var mini in Deep(FindPlan.Build(f, Finds.View(f.Needs[0].Key, more: q => q.Open = "place"), w, h).Kids.Find(b => b.Key == "menu")).Where(b => b.Fill == Olr.Pitch)) { var pills = mini.Kids.Where(b => b.TipTitle != null).ToList(); Assert.Equal(11, pills.Count); for (int a = 0; a < 11; a++) for (int c = a + 1; c < 11; c++) { var (p, q) = (pills[a], pills[c]); Assert.False(p.X < q.X + q.W && q.X < p.X + p.W && p.Y < q.Y + q.H && q.Y < p.Y + p.H, $"small: {p.TipTitle} and {q.TipTitle}"); } }
         }
     }
 
@@ -139,7 +139,7 @@ public class FindPlanTests
     [Fact]
     public void Where_nobody_is_picked_the_page_says_so()
     {
-        string Said(Recruiting f, string key) => string.Join("|", Deep(FindPlan.Build(f, Finds.View(key), 2061, 889)).Select(b => b.Text)); const string now = "YOUR PLAYER NOW", best = "YOUR BEST PLAYER HERE", none = "Nobody is picked yet, so your best are shown";
+        string Said(Recruiting f, string key) => string.Join("|", Deep(FindPlan.Build(f, Finds.View(key), 2061, 889)).Select(b => b.Text)); const string now = "Your player", best = "Your best here", none = "Nobody is picked yet, so your best are shown";
         List<(string, string)> Tip(Recruiting f, string key) => Deep(FindPlan.Build(f, Finds.View(""), 2061, 889)).Single(b => b.Do == "pos:" + key && b.Tip != null).Tip;
         var f = Finds.Full(); Assert.Contains(now, Said(f, "DM-L")); Assert.DoesNotContain(best, Said(f, "DM-L")); Assert.Contains(best, Said(f, "AMC-R")); Assert.DoesNotContain(now, Said(f, "AMC-R"));
         Assert.DoesNotContain(none, Said(f, "")); Assert.Contains(Tip(f, "AMC-R"), t => t.Item1 == "Nobody is picked here yet"); Assert.DoesNotContain(Tip(f, "DM-L"), t => t.Item1 == "Nobody is picked here yet");
@@ -151,7 +151,7 @@ public class FindPlanTests
     public void Choosing_another_player_leaves_the_rest_as_it_is()
     {
         var f = Finds.Full(); var v = Finds.View(); var a = FindPlan.Build(f, v, 2061, 889); Press(v, "sel:" + FindPlan.Chosen(f, v).List[2].P.Id); var b = FindPlan.Build(f, v, 2061, 889);
-        var other = a.Kids.Zip(b.Kids).Where(q => Tree(q.First) != Tree(q.Second)).Select(q => q.First.Key).ToList(); Assert.Equal(new[] { "steps", "case" }, other);      // the third step has the name
+        var other = a.Kids.Zip(b.Kids).Where(q => Tree(q.First) != Tree(q.Second)).Select(q => q.First.Key).ToList(); Assert.Equal(new[] { "case", "deeds" }, other);
         static string Tree(Bx b) => string.Join(";", Deep(b).Select(q => $"{q.X},{q.Y},{q.W},{q.H},{q.Text},{q.Fill},{q.Sig},{q.Holds},{q.Do}"));
     }
 

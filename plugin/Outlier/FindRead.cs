@@ -27,7 +27,7 @@ internal static class FindRead
         public Prospect P; public TypedValue Src; public ClubAsk A; public readonly Depth D = new();
         public string[] Keys = Array.Empty<string>();
         public RecruitPlan.Who Who;                                // of the picked leagues, not in the lists yet
-        public bool Part, Words;                                   // Part: only the attributes another role needs; Words: only what the scouts wrote
+        public bool Part, Words;                                   // Part: only the attributes another role needs; Words: only what the page of one player says
     }
 
     private static Recruiting _of;
@@ -162,7 +162,8 @@ internal static class FindRead
     private static void Plan(Recruiting f, RecruitView v, float now, bool shown)
     {
         var q = v.Find; var all = Everybody(f); int had = Todo.Count; var with = FindPlan.With(f, q);
-        var here = !shown || q.Tab == "scouts" ? null : q.Tab == "compare" ? with.Count == 0 ? null : f.NeedOf(with[0], v.Pos != "" ? v.Pos : q.Last) : f.Of(v.Pos);
+        if (shown && q.Front) { Waiting(f, v); if (Todo.Count > had || Open.Count > 0) return; }
+        var here = !shown || q.Front ? null : q.Tab == "compare" ? with.Count == 0 ? null : f.NeedOf(with[0], v.Pos != "" ? v.Pos : q.Last) : f.Of(v.Pos);
         if (here != null)
         {
             For(f, v, here, all, FindRule.MostShown, true);
@@ -172,10 +173,9 @@ internal static class FindRead
             if (of != _lookedFor) { _lookedFor = of; if (!done && here.Read) { here.Read = false; _news = true; } }
             if (done && !here.Read) { here.Read = true; _news = true; }
             // what the scouts wrote, of the one beside the list and those compared
-            foreach (var p in new[] { FindPlan.Chosen(f, v).Sel?.P }.Concat(with)) if (p != null && !p.Ours && Worded.Add(p)) Todo.Enqueue(new Man { P = p, Words = true });
+            foreach (var p in new[] { q.Tab == "find" && FindPlan.Hidden(v) ? null : FindPlan.Chosen(f, v).Sel?.P }.Concat(with)) Word(p);
             if (Todo.Count > had) return;                           // the rest once these are in
         }
-        if (shown && q.Tab == "scouts") foreach (var (n, p) in FindRule.News(f, q).Take(24).Concat(FindRule.Watched(f).Take(24))) Want(f, p, FindRule.Keys(n, q), Stale);
         foreach (var n in f.Needs)
         {
             if (n == here || n.Read) continue;
@@ -188,7 +188,18 @@ internal static class FindRead
         var told = f.Found.Where(p => p.More.In).ToList(); int Of(Func<Depth, bool> is_) => told.Count(p => is_(p.More));
         Note($"{_men} players asked about in {now - _from:0.0} s, {_asks} asks{(shown ? "" : ", ahead")}; of {told.Count}: attributes {Of(d => d.At.Count > 0)}, how well known {Of(d => !double.IsNaN(d.Known))}, work permit {Of(d => d.Permit != "")} "
             + $"({string.Join(", ", Permits.Take(8))}), interest {Of(d => d.Joins != null)} ({string.Join(", ", Interest.Take(12))}), personality {Of(d => d.Person != "")}, injured {Of(d => d.Back >= 0)}; without a club {f.Found.Count(p => p.Free)}; "
-            + $"{More.Count} more from the leagues, {f.Crowds.Values.Sum(c => c.All)} in them");
+            + $"reports read whole {Of(d => d.Rep != null)}, with the scout's name {Of(d => d.Rep is { Scout: not "" })}, {(_said2 ? "with" : "without")} the scout's own sentence, with a season {Of(d => d.Rep is { Av: > 0 })}; {More.Count} more from the leagues, {f.Crowds.Values.Sum(c => c.All)} in them");
+    }
+
+    private static void Word(Prospect p) { if (p != null && Worded.Add(p)) Todo.Enqueue(new Man { P = p, Words = true }); }
+    // Scout Reports: everything of the report that is open and of the one after it, and of ours they are held against; of the others what puts them beside ours
+    private const int Queued = 40;
+    private static void Waiting(Recruiting f, RecruitView v)
+    {
+        var (_, left, sel) = FindPlan.Looked(f, v); int at = sel == null ? -1 : left.IndexOf(sel);
+        if (!v.Find.Rep.List && at >= 0) foreach (var i in left.Skip(at).Take(2)) { Want(f, i.P, FindPlan.Every(i.S), Stale); Word(i.P); if (i.S.Best != null) { Want(f, i.S.Best, i.S.Keys, Stale); Word(i.S.Best); } }
+        if (Todo.Count > 0 || Open.Count > 0) return;               // the rest once these are in
+        foreach (var i in left.Skip(Math.Max(0, at - 5)).Concat(left).Take(Queued)) { Want(f, i.P, i.S.Keys, Stale); if (i.S.Best != null) Want(f, i.S.Best, i.S.Keys, Stale); }
     }
 
     // One place: ours there, the list from the top, and the best of the picked leagues who aren't in it yet. here: the one on the page
@@ -239,7 +250,7 @@ internal static class FindRead
         _at ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true);
         var a = m.A = new ClubAsk("find player") { At = _at }; var d = m.D; var src = m.Src;
         Open.Add(m); _men++;
-        if (m.Words) { Written(a, src, d, m.P.P.Name); a.Pump(until); return; }
+        if (m.Words) { if (!p.Ours) Written(a, src, d, m.P.P.Name); Page(a, src, d.Rep = new(), m.P.P.Name, p.Ours); a.Pump(until); return; }
         foreach (string k in m.Keys)
         {
             string at = PlayerCols.Fm(k), name = k; double lo = double.NaN, hi = double.NaN;
@@ -280,14 +291,24 @@ internal static class FindRead
             }, true, null, 8);
     }
 
+    // The season so far; and of somebody else's player the country, who wrote the last report and the sentence in it
+    private static void Page(ClubAsk a, TypedValue src, PlayerReport r, string name, bool ours)
+    {
+        const string season = "SeasonStatsCombinedRow."; a.Num(src, season + "AverageRating", n => r.Av = n); if (!ours || r.Apps == "") a.Text(src, season + "Appearances", s => r.Apps = s == "-" ? "0" : s);
+        if (ours) return; a.Num(src, season + "Goals", n => r.Goals = n); a.Num(src, season + "Assists", n => r.Assists = n); a.Text(src, "Nation.Name", s => r.Nation = s, false);
+        a.Text(src, "PlayerReportForContextTeam.ScoutedReportBasicInfo.ReportProvider.Name", s => { string n = ClubRead.Said(Fm.Text(s)); if (n == "") n = s; if (n == "" || n.Contains('{')) return; r.Scout = n; Out.AddPrivate(new List<string> { n }); }, false);
+        a.Text(src, "ScoutRecommendation", s => { string n = Fm.Text(s) ?? ""; if (n.Length > 12 && n.Contains(' ') && !n.Contains('{')) { r.Says = FindRule.Wrote(n, "", name); _said2 |= r.Says != ""; } }, false);
+    }
+    private static bool _said2;
+
     // FM has had its time for a player: what came stands in the place of what was known before
     private static void Came(Recruiting f, Man m)
     {
         var p = m.P; var d = m.D; _news = true; _told |= f.Told;
-        if (m.Words) { p.More.Pros.Clear(); p.More.Pros.AddRange(d.Pros.Where(s => s != "")); p.More.Cons.Clear(); p.More.Cons.AddRange(d.Cons.Where(s => s != "")); if (p.More.Pros.Count > 0) _told = f.Told |= Told.Pros; return; }
+        if (m.Words) { p.More.Rep = d.Rep; p.More.Pros.Clear(); p.More.Pros.AddRange(d.Pros.Where(s => s != "")); p.More.Cons.Clear(); p.More.Cons.AddRange(d.Cons.Where(s => s != "")); if (p.More.Pros.Count > 0) _told = f.Told |= Told.Pros; return; }
         if (m.Part) { foreach (var (k, v) in d.At) p.More.At[k] = v; p.More.For.UnionWith(m.Keys); return; }
         foreach (var (k, v) in p.More.At) if (!m.Keys.Contains(k)) d.At.TryAdd(k, v);      // of another role, read before
-        d.Pros.AddRange(p.More.Pros); d.Cons.AddRange(p.More.Cons);
+        d.Pros.AddRange(p.More.Pros); d.Cons.AddRange(p.More.Cons); d.Rep = p.More.Rep;
         d.For.UnionWith(p.More.For); d.For.UnionWith(m.Keys); d.Day = f.Today;
         d.In = d.Asked = true; p.More = d; if (p.Id != "") { Kept[p.Id] = d; if (Kept.Count > 3000) Kept.Clear(); }
         if (m.Who == null) return;
@@ -431,7 +452,8 @@ internal static class FindRead
     // ---- who was turned down -------------------------------------------------------------------------------------------------------------------------
 
     private static string FilePath => Path.Combine(Paths.ConfigPath, "outlier-find.txt");
-    private static TurnedBook _book; private static string _career = "";
+    private static string DonePath => Path.Combine(Paths.ConfigPath, "outlier-reports.txt");      // those whose report was decided on with Keep Watching, and the day of it
+    private static TurnedBook _book, _done; private static string _career = "";
 
     // Those of this career, once it is known which it is
     private static void Turned(FindView q)
@@ -441,14 +463,19 @@ internal static class FindRead
             if (MarkPages.Career == "") return;
             _career = MarkPages.Career.Replace('\t', ' ').Replace('\n', ' ');
             if (_book == null) { string s = ""; try { if (File.Exists(FilePath)) s = File.ReadAllText(FilePath); } catch (Exception e) { Note("who was turned down could not be read: " + Hover.FirstLine(e.Message)); } _book = TurnedBook.Read(s); }
+            if (_done == null) { string s = ""; try { if (File.Exists(DonePath)) s = File.ReadAllText(DonePath); } catch (Exception e) { Note("the reports decided on could not be read: " + Hover.FirstLine(e.Message)); } _done = TurnedBook.Read(s); }
+            ReportRule.Take(q, _done.Of(_career));
             foreach (string id in _book.Of(_career)) if (q.Turned.Add(id)) _news = true;
         }
     }
     internal static void Keep(FindView q)
     {
         if (_career == "" || _book == null) return;
-        _book.Put(_career, q.Turned);
+        _book.Put(_career, q.Turned); _done?.Put(_career, ReportRule.Keep(q));
         try { File.WriteAllText(FilePath + ".new", "# Players turned down on Find Players, by career\n" + _book.Write()); File.Move(FilePath + ".new", FilePath, true); }
         catch (Exception e) { Note("who was turned down could not be kept: " + Hover.FirstLine(e.Message)); }
+        if (_done == null) return;
+        try { File.WriteAllText(DonePath + ".new", "# Reports decided on with Keep Watching on Scout Reports, by career: player and day\n" + _done.Write()); File.Move(DonePath + ".new", DonePath, true); }
+        catch (Exception e) { Note("the reports decided on could not be kept: " + Hover.FirstLine(e.Message)); }
     }
 }

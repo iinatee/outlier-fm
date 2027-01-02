@@ -278,7 +278,7 @@ internal static class FindRule
         else if (double.IsNaN(ours)) { c.Level = 0; c.Verdict = none ? "" : $"{RecruitRule.StarText(now)}"; }
         else
         {
-            c.Better = Beats(now, ours, c.Role, s.BestRole); c.Level = c.Better ? 2 : now == ours || now == ours - 0.5 && c.Role >= s.BestRole ? 1 : 0; c.Verdict = (c.Level == 2 ? "Better than " : c.Level == 1 ? "As good as " : "Not as good as ") + them;
+            c.Better = Beats(now, ours, c.Role, s.BestRole); c.Level = c.Better ? 2 : now == ours || now == ours - 0.5 && c.Role >= s.BestRole ? 1 : 0; c.Verdict = (c.Level == 2 ? "Better than " : c.Level == 1 ? "As good as " : "Weaker than ") + them;
             if (now > ours) good.Put(6, $"More ability than {them}", ""); else if (now == ours - 0.5) bad.Put(4, $"Half a star below {them} today", ""); else if (now < ours) bad.Put(7, $"Not as good as {them} today", "");
         }
         // the role
@@ -359,15 +359,5 @@ internal static class FindRule
         return l.OrderBy(c => at[c.P.Id]).ToList();
     }
 
-    // ---- the scouts -------------------------------------------------------------------------------------------------------------------------
-
-    internal const int NewFor = 30;                                // days a report waits to be decided on
-    // The scouts' reports nobody has decided on, where we need someone most and best first
-    internal static List<(Need N, Prospect P)> News(Recruiting f, FindView v) => f.Kinds.SelectMany(n => n.Targets.Select(p => (N: n, P: p)))
-        .Where(q => (q.P.By & (By.Scouts | By.Focus)) != 0 && (q.P.Grade != "" || q.P.Now.Known) && (q.P.Days is >= 0 and <= NewFor || q.P.Days < 0 && q.P.Grade != "") && !q.P.Listed && !v.Settled.Contains(q.P.Id) && !v.No(q.P.Id)).ToList();
     internal static int Free(Recruiting f) => f.Scouts.Count(s => RecruitRule.Work(f, s).State == 0);
-    internal static List<(Need N, Prospect P)> Watched(Recruiting f) => f.Kinds.SelectMany(n => n.Targets.Where(p => p.Scouted).Select(p => (n, p))).ToList();
-
-    // "1 scout is free. Send them", "4 scouts are free. Send one"
-    internal static string Spare(int n) => n <= 0 ? "" : n == 1 ? "1 scout is free" : $"{n} scouts are free";
 }

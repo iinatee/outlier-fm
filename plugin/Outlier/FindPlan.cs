@@ -8,40 +8,33 @@ namespace Outlier;
 
 // Find Players as three steps (the owner 1 Jan 2027, on 0.57.0: "I think you need to show each position in the tactic rather than trying to clump
 // positions together ... I still don't understand how to use it?", 20:13 "Build it as drawn"): first the team, every one of the eleven places by itself
-// with who plays there and the role (FindTeam.cs); then the players found for the place that was pressed, in a sentence that says what is looked
-// for (FindList.cs); beside them the one that was pressed, against our own, and what can be done (FindCase.cs). FindCompare.cs has the Compare tab,
-// FindScouts.cs the Scouts tab. Boxes only; FindRule.cs says what follows from what is known.
+// with who plays there and the role (FindTeam.cs); then the players found for the place that was pressed, under a sentence that says what is looked
+// for (FindList.cs), in the table Scout Reports has too (FindTable.cs); beside them the one that was pressed, against our own, and what can be done
+// (FindCase.cs). FindCompare.cs has the Compare tab, ReportPage.cs Scout Reports. Boxes only; FindRule.cs says what follows from what is known.
 internal static partial class FindPlan
 {
-    internal const float FindW = 1440, FindH = 780, TabW = 1960, TabH = 800;      // the least the page needs: Find Players by itself fits a 16:9 screen as it is, the other two are made smaller there
-    internal static (float W, float H) Least(string tab) => tab == "find" ? (FindW, FindH) : (TabW, TabH);
+    internal const float FindW = 1440, FindH = 780, TabW = 1960, TabH = 800, ReportW = 1440, ReportH = 850;      // the least each page needs: Find Players and Scout Reports fit a 16:9 screen as they are, Compare is made smaller there
+    internal static (float W, float H) Least(string tab) => tab == "find" ? (FindW, FindH) : tab == "reports" ? (ReportW, ReportH) : (TabW, TabH);
 
-    private const float BarH = 48, StepH = 58, StepsY = Top + BarH + 10, BodyY = StepsY + StepH + 10, ColGap = 14, RowPad = 10, RingW = 58;
-    private static bool Roomy(float w) => w > 1850;               // 21:9; else 16:9, where our own player isn't at the left of the list
-    private static float LeftW(float w) => Roomy(w) ? 330 : 0;
-    private static float CaseW(float w) => Roomy(w) ? 520 : 430;
-    private static float ListX(float w) => Left + (Roomy(w) ? LeftW(w) + Space : 0);
-    private static float ListW(float w) => w - Left - ListX(w) - CaseW(w) - Space;
+    private const float BarH = 48, StepH = 58, StepsY = Top + BarH + 10, BodyY = StepsY + StepH + 10, Gap = 10;
+    private static bool Roomy(float w) => w > 1850;               // 21:9; else 16:9
+    private static float CaseW(float w) => Roomy(w) ? 500 : 430;
 
-    // tab: the one to draw; "": as chosen
+    // Find Players, or Compare. Scout Reports is a page of its own (Reports)
     internal static Bx Build(Recruiting f, RecruitView v, float w, float h)
     {
         var page = new Bx { W = w, H = h };
-        float y = StepsY, body = h - y - Top;
-        Strip(page, f, v, w);
-        if (v.Find.Tab == "compare") Compare(page, f, v, w, y, body);
-        else if (v.Find.Tab == "scouts") ScoutsTab(page, f, v, w, y, body);
+        if (v.Find.Tab == "compare") { Strip(page, f, v, w); Compare(page, f, v, w, StepsY, h - StepsY - Top); }
         else Find(page, f, v, w, h);
         return page;
     }
 
-    // ---- the strip on top: the three parts of it, and the money --------------------------------------------------------------------------
+    // ---- the strip on top: the two parts of it, and the money -----------------------------------------------------------------------------
 
     private static void Strip(Bx page, Recruiting f, RecruitView v, float w)
     {
-        var t = page.Add(new Bx { Key = "strip", X = Left, Y = Top, W = w - Left * 2, H = BarH, Fill = Tile, Edge = Edge, Round = 8 }); float x = 6, ih = BarH - 2;
-        int fresh = f.FoundIn ? FindRule.News(f, v.Find).Count : 0, with = With(f, v.Find).Count;
-        foreach (var (key, name, badge) in new[] { ("find", "Find Players", ""), ("compare", "Compare", with > 0 ? with.ToString(Inv) : ""), ("scouts", "Scouts", fresh > 0 ? $"{fresh} new" : "") })
+        var t = page.Add(new Bx { Key = "strip", X = Left, Y = Top, W = w - Left * 2, H = BarH, Fill = Tile, Edge = Edge, Round = 8 }); float x = 6, ih = BarH - 2; int with = With(f, v.Find).Count;
+        foreach (var (key, name, badge) in new[] { ("find", "Find Players", ""), ("compare", "Compare", with > 0 ? with.ToString(Inv) : "") })
         {
             bool on = v.Find.Tab == key; float tw = Wide(name, 16, true) + 4, bw = badge == "" ? 0 : Wide(badge, 12.5f, true) + 18, all = 40 + tw + (bw > 0 ? bw + 10 : 0);
             var b = t.Add(new Bx { X = x, W = all, H = ih, Do = on ? null : "tab:" + key, Lit = !on });
@@ -52,13 +45,24 @@ internal static partial class FindPlan
         }
         float right = t.W - 2 - 8;
         if (f.ClubRef != null) { RecruitDraw.Fm(t, right - 150, 6, 150, Do.Budgets, f.ClubRef, "Adjust Budgets"); right -= 150 + 36; }
-        var p = f.Purse; string M(double d) => double.IsNaN(d) ? "" : Money(d, p.Sign);
-        string window = p.Window == "" ? "" : p.Window.StartsWith("Opens", StringComparison.Ordinal) && p.WindowDays > 0 ? $"Opens in {p.WindowDays:0} {(p.WindowDays == 1 ? "day" : "days")}" : p.WindowDays > 0 ? $"Open, {p.WindowDays:0} {(p.WindowDays == 1 ? "day" : "days")} left" : p.Window;
-        foreach (var (label, value, low) in new[] { ("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", p.Wages < 0), ("Transfer budget", M(p.Transfer), p.Transfer < 0), ("Transfer window", Roomy(w) ? window : "", false) })
+        var p = f.Purse; string window = p.Window == "" ? "" : p.Window.StartsWith("Opens", StringComparison.Ordinal) && p.WindowDays > 0 ? $"Opens in {p.WindowDays:0} {(p.WindowDays == 1 ? "day" : "days")}" : p.WindowDays > 0 ? $"Open, {p.WindowDays:0} {(p.WindowDays == 1 ? "day" : "days")} left" : p.Window;
+        var money = Funds(f, false); money.Insert(0, ("Transfer window", Roomy(w) ? window : "", false)); Funds(t, right, 4, money, 36);
+    }
+    // What there is to spend, as far as FM says it, in the order it stands in
+    private static List<(string Label, string Value, bool Low)> Funds(Recruiting f, bool scouting)
+    {
+        var p = f.Purse; string M(double d) => double.IsNaN(d) ? "" : Money(d, p.Sign); var l = new List<(string, string, bool)> { ("Transfer budget", M(p.Transfer), p.Transfer < 0), ("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", p.Wages < 0) };
+        if (scouting) l.Add(("Scouting budget left", M(p.Scouting), p.Scouting < 0)); return l;
+    }
+    // They end at right; returns where the room before them ends
+    private static float Funds(Bx t, float right, float y, List<(string Label, string Value, bool Low)> all, float gap)
+    {
+        for (int i = all.Count - 1; i >= 0; i--)
         {
-            if (value == "") continue; float vw = Math.Max(Wide(value, 15, true), Wide(label, 12)) + 4; right -= vw;
-            T(t, right, 4, vw, label, 12, Soft); T(t, right, 21, vw, value, 15, low ? Olr.BadText : White, true); right -= 36;
+            var (label, value, low) = all[i]; if (value == "") continue; float vw = Math.Max(Wide(value, 15, true), Wide(label, 12.5f)) + 4; right -= vw;
+            T(t, right, y, vw, label, 12.5f, Soft); T(t, right, y + 17, vw, value, 15, low ? Olr.BadText : White, true); right -= gap;
         }
+        return right;
     }
     private static string Money(double v, string sign) => RecruitRule.Money(v, sign);
 
@@ -140,11 +144,6 @@ internal static partial class FindPlan
         p.Add(new Bx { X = x + 16, Y = y, W = w - 16, H = n * LineH + 1, Text = s, Size = size, Wrap = true }); return n * LineH + 7;
     }
     private static float Needs(string s, float w, float size = 14) => Lines(s, w - 16, size) * LineH + 7;
-    private static void Known(Bx p, float x, float y, float w, double known, float h = 7)
-    {
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Lifted, Round = h / 2 }); float on = (float)(Math.Clamp(known, 0, 100) / 100 * w);
-        if (on > 1) p.Add(new Bx { X = x, Y = y, W = Math.Max(h, on), H = h, Fill = Olr.Accent, Round = h / 2 });
-    }
     // Hover icon and name, one size
     private static void Name(Bx b, float x, float mid, float w, Prospect p, float size, Recruiting f) { while (size > 13 && Full(Fit(p.P.Name, w - FaceIcon - 5, size, true), size, true) > w - FaceIcon - 5) size--; Who(b, x, mid, w, p.P, 0, size, true, White, Facts(p, f.Purse.Sign)); }
     private static void ClubOf(Bx b, float x, float mid, float w, Prospect p) { if (p.Free || !p.Club.Is) T(b, x, mid - 9.5f, w, p.Free ? "Free agent" : "Club not known", 13.5f, Soft); else ClubAt(b, x, mid, w, p.Club, Soft); }
@@ -171,35 +170,32 @@ internal static partial class FindPlan
     internal static (FindRule.Seek S, List<FindRule.Case> List, FindRule.Case Sel) Chosen(Recruiting f, RecruitView v)
     {
         var n = At(f, v); if (n == null) return (null, new(), null); var q = v.Find;
-        var s = new FindRule.Seek(f, n, q); if (n.Man == null && q.Show is 1 or 2) q.Show = 0; var l = FindRule.Ordered(s).Where(c => FindRule.In(c, q.Show)).ToList();
-        if (q.Show != 3 && OfFind.Of(q.Sort) is { } by && v.Cols.Has(OfFind, by.Key)) l = ColumnRule.Sorted(l, c => Of(f, v, s, c, by), by.Low);
+        var s = new FindRule.Seek(f, n, q); if (n.Man == null && q.Show is 1 or 2) q.Show = 0; var l = FindRule.Ordered(s).Where(c => FindRule.In(c, q.Show)).ToList(); var by = ListOf(q);
+        if (by.Of(q.Sort) is { } col && v.Cols.Has(by, col.Key)) l = ColumnRule.Sorted(l, c => Of(f, v, new Line(s, c), col), col.Low, q.Turn);
         int most = q.Show == 0 ? FindRule.MostShown : FindRule.MostShown * 2; if (l.Count > most) l = l.Take(most).ToList();
-        q.Seen = l.Select(c => c.P.Id).ToList();
+        q.Marks.Seen = l.Select(c => c.P.Id).ToList();
         // who was pressed; else the first, and the first again once the list has been put in another order (everybody at its top has been read, or a heading was pressed)
-        string order = q.OrderOf + "|" + q.Sort; var sel = v.Sel == q.Auto && order != q.AutoOf ? null : l.Find(c => c.P.Id == v.Sel);
+        string order = q.OrderOf + "|" + q.Sort + "|" + q.Turn; var sel = v.Sel == q.Auto && order != q.AutoOf ? null : l.Find(c => c.P.Id == v.Sel);
         if (sel == null && l.Count > 0) { sel = l[0]; v.Sel = q.Auto = sel.P.Id; q.AutoOf = order; }
         return (s, l, sel);
     }
 
     private static void Find(Bx page, Recruiting f, RecruitView v, float w, float h)
     {
-        float body = h - BodyY - Top; var (s, list, sel) = Chosen(f, v); var at = new Dictionary<string, (float X, float Y, float W)>();
+        Comes(v, w); var (s, list, sel) = Chosen(f, v); var at = new Dictionary<string, (float X, float Y, float W)>(); var q = v.Find; float y = Top + AskH + Gap, body = h - y - Top;
         if (s == null)
         {
-            float third = (float)Math.Floor((w - Left * 2) / 3); Steps(page, w, Left + third, Left + 2 * third, ("Choose a position", f.Needs.Count > 0 && f.Needs.TrueForAll(n => n.Open) ? "Nobody is picked yet, so your best are shown" : "Press a place in your team", Is.Now, null), ("Choose a player", "The best found for that place", Is.Later, null), ("Offer, scout or shortlist", "For the player you chose", Is.Later, null));
+            Strip(page, f, v, w); body = h - BodyY - Top; float third = (float)Math.Floor((w - Left * 2) / 3); Steps(page, w, Left + third, Left + 2 * third, ("Choose a position", f.Needs.Count > 0 && f.Needs.TrueForAll(n => n.Open) ? "Nobody is picked yet, so your best are shown" : "Press a place in your team", Is.Now, null), ("Choose a player", "The best found for that place", Is.Later, null), ("Offer, scout or shortlist", "For the player you chose", Is.Later, null));
             if (f.Needs.Count == 0) Nothing(Panel(page, "team", Left, BodyY, w - Left * 2, body, null), f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
             else Team(page, f, v, w, BodyY, body);
         }
         else
         {
-            page.Pick = $"sel:{sel?.P.Id}"; float x = ListX(w), lw = ListW(w), cx = x + lw + Space, two = Roomy(w) ? x - Space / 2 : Left + (float)Math.Floor(lw * 0.48f);
-            Steps(page, w, two, cx - Space / 2, (s.N.Name, "Press to change the position", Is.Done, "pos:"), ("Choose a player", "Press a name to see more", Is.Now, null), (sel == null ? "Offer, scout or shortlist" : sel.P.P.Name, sel == null ? "For the player you chose" : sel.Level < 0 ? "Send a scout or shortlist" : "Make an offer, scout or shortlist", sel == null ? Is.Later : Is.Now, null));
-            if (Roomy(w)) Now(page, f, v, s, Left, BodyY, LeftW(w), body);
-            Sentence(page, f, v, s, x, BodyY, lw, at); List(page, f, v, s, list, w, x, BodyY + AskH + Space, lw, body - AskH - Space);
-            Case(page, f, v, s, sel, cx, BodyY, CaseW(w), body);
+            RoleSet(s); page.Pick = $"sel:{sel?.P.Id}"; float cw = CaseW(w), lw = w - Left * 2 - (Hidden(v) ? 0 : cw + Gap);
+            Ask(page, f, v, s, w, at); List(page, f, v, s, list, w, Left, y, lw, body); if (!Hidden(v)) Case(page, f, v, s, sel, Left + lw + Gap, y, cw, body);
         }
-        if (v.Find.Open != "") Hanging(page, f, v, s, w, h, at);
-        else if (s != null && v.Find.Show != 3 && ColumnMenu.Draw(w, h, v.Cols, OfFind, v.Pick, Room(w), ColGap, "", (px, py) => Where(v, w, body - AskH - Space)(px - ListX(w), py - BodyY - AskH - Space)) is { } menu) page.Add(menu);
+        if (q.Open != "") Hanging(page, f, v, s, w, h, at);
+        else if (s != null && !q.Front && ColumnMenu.Draw(w, h, v.Cols, ListOf(q), v.Pick, Room(TableW(v, ListOf(q), w)), ColGap) is { } menu) page.Add(menu);
     }
     private static void Nothing(Bx t, string title, string why)
     {
@@ -215,6 +211,8 @@ internal static partial class FindPlan
         var back = page.Add(new Bx { Key = "menu", W = w, H = h, Do = "open:" });
         if (q.Open == "leagues") { Leagues(back, q, w - Left, h); return; }
         if (q.Open is "more" or "out") { More(back, f, v, s, at); if (q.Open == "more") return; }
+        // the team small: another place at a press
+        if (q.Open == "place") { const float mw = 330, mh = 300; var p = at["place"]; Mini(back.Add(new Bx { X = p.X, Y = p.Y + 6, W = mw + 2, H = mh + 2, Fill = Olr.Bar, Edge = Olr.MainEdge, Round = 6, Do = "stay", Solid = true }), f, s.N, 0, 0, mw, mh); return; }
         var o = at[q.Open]; var (with, without) = FindRule.Roles(s.N, q); double budget = FindRule.Budget(f.Purse); string M(double d) => RecruitRule.Money(d, f.Purse.Sign);
         var rows = new List<(string Text, string Note, string Act, bool On)>(); bool two = q.Open == "when";
         switch (q.Open)
@@ -226,7 +224,12 @@ internal static partial class FindPlan
                 foreach (double x in FindRule.Steps(budget)) rows.Add((M(x), "", "most:" + x.ToString(Inv), !any && q.Most == x)); rows.Add(("Free transfers only", "", "most:0", !any && FindRule.Limit(q, f.Purse) <= 0)); rows.Add(("Any fee", "", "most:any", any || double.IsNaN(FindRule.Limit(q, f.Purse)))); break;
             case "age": foreach (int a in FindRule.Ages) rows.Add((a == 0 ? "Any age" : $"Up to {a}", "", "age:" + a, q.Age == a)); break;
         }
-        float rh = two ? 58 : 38, bw = Math.Max(Math.Max(o.W, 210), rows.Max(r => two ? Math.Max(Wide(r.Text, 15, true), Wide(r.Note, 13.5f)) : Wide(r.Text, 15) + (r.Note == "" ? 0 : Wide(r.Note, 13) + 26)) + 44), all = rows.Count * rh + 10, most = h - 24, bh = Math.Min(all, most), y = o.Y + 5 + bh <= h - 8 ? o.Y + 5 : o.Y - 38 - 5 - bh >= 8 ? o.Y - 38 - 5 - bh : Math.Max(8, h - 8 - bh);      // under what was pressed, else over it
+        Choices(back, o, w, h, rows, two);
+    }
+    // What there is to choose from, under what was pressed, else over it. two: what is said of each stands under it
+    private static void Choices(Bx back, (float X, float Y, float W) o, float w, float h, List<(string Text, string Note, string Act, bool On)> rows, bool two = false)
+    {
+        float rh = two ? 58 : 38, bw = Math.Max(Math.Max(o.W, 210), rows.Max(r => two ? Math.Max(Wide(r.Text, 15, true), Wide(r.Note, 13.5f)) : Wide(r.Text, 15, r.On) + (r.Note == "" ? 0 : Wide(r.Note, 13) + 26)) + 44), all = rows.Count * rh + 10, most = h - 24, bh = Math.Min(all, most), y = o.Y + 5 + bh <= h - 8 ? o.Y + 5 : o.Y - 38 - 5 - bh >= 8 ? o.Y - 38 - 5 - bh : Math.Max(8, h - 8 - bh);
         var b = back.Add(new Bx { X = Math.Min(o.X, w - 8 - bw), Y = y, W = bw, H = bh, Fill = Olr.Bar, Edge = Olr.MainEdge, Round = 6, Do = "stay", Solid = true }); var into = all > bh ? b.Add(new Bx { X = 0, Y = 4, W = bw - 2, H = bh - 10, Scrolls = true }) : b; float ry = all > bh ? 0 : 4;
         foreach (var r in rows)
         {

@@ -907,7 +907,7 @@ internal static partial class HomeSite
                 "go:deals" => Rail.Press("OlrTransfersButton"),
                 "go:contracts" => Rail.Press("OlrPlannerButton"),
                 "go:targets" => RecruitPages.Open("find"),
-                "go:scouting" => RecruitPages.Open("scouts"),
+                "go:scouting" => RecruitPages.Open("reports"),
                 "go:vision" => Rail.Press("ClubButton"),
                 _ => true,
             };

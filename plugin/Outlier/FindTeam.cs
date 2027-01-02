@@ -114,7 +114,7 @@ internal static partial class FindPlan
         string N_(int k) => k == 0 && !f.FoundIn && !f.Done ? "Reading\u2026" : k.ToString("#,0", Inv);
         Row(q.Picked.Count == 1 ? "The league you picked" : q.Picked.Count > 1 ? $"The {q.Picked.Count} leagues you picked" : "Leagues you picked", q.Picked.Count == 0 && leagues == 0 ? "None" : leagues == 0 && q.Busy ? "Reading\u2026" : leagues.ToString("#,0", Inv), leagues == 0);
         Row("Your scouts", N_(scouts), scouts == 0); Row("Your shortlist", N_(listed), listed == 0); if (free > 0) Row("Free agents", N_(free));
-        float bw = (iw - 2 * px - 10) / 2; if (q.Leagues.Count > 0) Button(t, px, h - 2 - 14 - 36, bw, "Pick Leagues", "open:leagues", h: 36); Button(t, q.Leagues.Count > 0 ? px + bw + 10 : px, h - 2 - 14 - 36, bw, "Scouts", "tab:scouts", h: 36);
+        float bw = (iw - 2 * px - 10) / 2; if (q.Leagues.Count > 0) Button(t, px, h - 2 - 14 - 36, bw, "Pick Leagues", "open:leagues", h: 36); Button(t, q.Leagues.Count > 0 ? px + bw + 10 : px, h - 2 - 14 - 36, bw, "Scout Reports", "go:Reports", h: 36);
     }
 
     // ---- the small one, beside the list: another place at a press ---------------------------------------------------------------------------

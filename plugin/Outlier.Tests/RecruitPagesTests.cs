@@ -80,26 +80,25 @@ public class RecruitPagesTests
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));
     }
 
-    // The owner's 0.10.23 picture showed buttons of three kinds beside each other. Under a player in Find Players: one row of what to do now, large, and one of the rest, each row of one height, its ends at the card's
+    // The owner's 0.10.23 picture showed buttons of three kinds beside each other. Under a player in Find Players: what to do now over the whole width, under it three
+    // of one size (redesign v4, 2 Jan 2027). Scout Reports: one row, all of one height. None lies over another, and FM's have nothing of ours in them
     [Theory, MemberData(nameof(Sizes))]
     public void The_buttons_under_a_player_stand_in_two_rows(float w, float h)
     {
-        int rows = 0, sent = 0;
+        int rows = 0, sent = 0, reports = 0;
         foreach (var (name, page) in Finds.Pages(w, h))
         {
-            var t = page.Kids.FirstOrDefault(k => k.Key == "case"); var line = t?.Kids?.Where(b => b.H == 1 && b.W == t.W - 2 && b.Y > 200).OrderBy(b => b.Y).LastOrDefault(); if (line == null) continue;
-            var all = t.Kids.Where(b => b.Y > line.Y && (b.Act != null || b.Do != null)).ToList(); if (!all.Exists(b => b.Act?.Id == RecruitDraw.Do.Offer)) continue;
-            rows++; var two = all.GroupBy(b => b.Y).OrderBy(g => g.Key).Select(g => g.OrderBy(b => b.X).ToList()).ToList(); Assert.Equal(2, two.Count); Assert.InRange(two[0].Count, 1, 2); Assert.InRange(two[1].Count, 2, 3);
-            Assert.Contains(two[0], b => b.Act?.Text == "Make Offer"); Assert.Single(two[0], b => b.Act.Main); Assert.Contains(two[1], b => b.Act?.Id is RecruitDraw.Do.Shortlist or RecruitDraw.Do.OffShortlist); if (two[0][0].Act.Id == RecruitDraw.Do.Scout) sent++;
-            foreach (var l in two) { Assert.Single(l.Select(b => b.H).Distinct()); Assert.Equal(two[0][0].X, l[0].X); Assert.Equal((double)(two[0][^1].X + two[0][^1].W), l[^1].X + l[^1].W, 1); for (int i = 1; i < l.Count; i++) Assert.Equal(10.0, l[i].X - l[i - 1].X - l[i - 1].W, 1); }
-            Assert.True(two[1][0].Y + two[1][0].H < t.H - 6, name);
-            foreach (var b in all.Where(b => b.Act != null))
+            var t = page.Kids.FirstOrDefault(k => k.Key == "deeds"); if (t == null) continue; var all = t.Kids.Where(b => b.Act != null || b.Do != null).OrderBy(b => b.Y).ThenBy(b => b.X).ToList();
+            foreach (var b in all)
             {
-                Assert.Null(b.Kids); Assert.Null(b.Text); Assert.Null(b.Art); Assert.Null(b.Icon);
+                if (b.Act != null) { Assert.Null(b.Kids); Assert.Null(b.Text); Assert.Null(b.Art); Assert.Null(b.Icon); } Assert.True(b.X >= 0 && b.Y >= 0 && b.X + b.W <= t.W && b.Y + b.H <= t.H - 6, $"{name} {b.X} {b.Y}");
                 Assert.DoesNotContain(t.Kids, o => !ReferenceEquals(o, b) && o.X < b.X + b.W && o.X + o.W > b.X && o.Y < b.Y + b.H && o.Y + o.H > b.Y);
             }
+            if (name.StartsWith("reports-")) { reports++; Assert.InRange(all.Count, 3, 4); Assert.Single(all.Select(b => (b.Y, b.H)).Distinct()); for (int i = 1; i < 3; i++) Assert.Equal(10.0, all[i].X - all[i - 1].X - all[i - 1].W, 1); var go = page.Kids.Find(k => k.Key == "through"); Assert.True(t.X + all[^1].X + all[^1].W + 8 < go.X + go.Kids.Min(b => b.X), name); continue; }
+            rows++; Assert.Equal(4, all.Count); Assert.Equal(42, all[0].H); Assert.All(all.Skip(1), b => Assert.Equal((36f, all[1].Y, all[1].W), (b.H, b.Y, b.W))); Assert.Equal(all[0].X, all[1].X); Assert.InRange(all[0].X + all[0].W - all[3].X - all[3].W, -0.1f, 3f); for (int i = 2; i < 4; i++) Assert.Equal(8.0, all[i].X - all[i - 1].X - all[i - 1].W, 1);
+            Assert.Contains(all, b => b.Act?.Text == "Make Offer"); Assert.Contains(all.Skip(1), b => b.Act?.Id is RecruitDraw.Do.Shortlist or RecruitDraw.Do.OffShortlist); if (all[0].Act.Id == RecruitDraw.Do.Scout) sent++;
         }
-        Assert.True(rows > 0 && sent > 0);
+        Assert.True(rows > 0 && sent > 0 && reports > 0);
     }
 
     // What is made later lies on top, and takes the mouse where it takes any at all: a hover icon under it would never open its card

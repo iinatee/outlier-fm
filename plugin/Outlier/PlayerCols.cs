@@ -53,6 +53,7 @@ internal static class PlayerCols
         yield return C(Contract, "status", "Transfer status", "", 130, ColAs.Text, "TransferStatusDetails.TransferStatusDescription", least: 98);
     }
 
+    internal static string[] Names(string group) => Attributes.First(g => g.Group == group).Of.Split('|').Select(s => s.Split(':')[0]).ToArray();
     private static readonly (string Group, string Of)[] Attributes =
     {
         (Technical, "Corners:Cor|Crossing:Cro|Dribbling:Dri|Finishing:Fin|First Touch:Fir|Free Kicks:Fre|Heading:Hea|Long Shots:Lon|Long Throws:L Th|Marking:Mar|Passing:Pas|Penalty Taking:Pen|Tackling:Tck|Technique:Tec"),
@@ -133,7 +134,7 @@ internal static class PlayerCols
     // From the least to the most a player's attribute may be, where FM isn't sure
     internal static ColVal Attribute(double lo, double hi)
     {
-        if (double.IsNaN(hi) || hi <= 0) hi = lo; if (double.IsNaN(lo) || lo <= 0) lo = hi; if (double.IsNaN(hi) || hi <= 0) return new(); double mid = (lo + hi) / 2;
+        if (double.IsNaN(hi) || hi <= 0) hi = lo; if (double.IsNaN(lo) || lo <= 0) lo = hi; if (double.IsNaN(hi) || hi <= 0) return new(); if (hi - lo > 18) return new(); double mid = (lo + hi) / 2;      // (1 to 20: nobody knows)
         return new() { Text = Math.Abs(hi - lo) < 0.5 ? hi.ToString("0", Sheet.Inv) : $"{lo:0}-{hi:0}", Num = mid, Ink = Scale.Attr((float)Math.Round(mid)) };
     }
     internal static ColVal Star(double lo, double hi) { var s = RecruitRule.Sure(lo, hi); return s.Known ? new() { Stars = s, Num = s.Value + (s.Youth ? 0 : 100) } : new(); }
@@ -144,11 +145,11 @@ internal static class PlayerCols
     // ---- a value in its row -------------------------------------------------------------------------------------------------------------------------------------------------
 
     // in: FM has been asked and has had its time: a dash then, and nothing before
-    internal static void Cell(Bx row, ListCol c, float x, float mid, float w, ColVal v, bool known)
+    internal static void Cell(Bx row, ListCol c, float x, float mid, float w, ColVal v, bool known, float at = 13)
     {
-        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", 13, Sheet.Mute, false, c.Stands); return; }
+        if (v is not { Any: true }) { if (known) Sheet.T(row, x, mid - 9.5f, w, "-", at, Sheet.Mute, false, c.Stands); return; }
         if (v.Stars.Known) { row.Add(new Bx { X = x + Math.Max(0, (w - 72) / 2), Y = mid - 8, W = 72, H = 16, Stars = v.Stars }); return; }
-        float size = Sheet.Wide(v.Text, 13) <= w ? 13 : Sheet.Wide(v.Text, 12) <= w ? 12 : 11; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Stands);
+        float size = at; while (size > 11 && Sheet.Wide(v.Text, size) > w) size--; string s = TrainingPlan.Fitted(v.Text, w, size); var t = Sheet.T(row, x, (float)Math.Round(mid - size * 0.72f), w, s, size, v.Ink ?? Sheet.Txt, false, c.Stands);
         if (s != v.Text) { t.TipTitle = c.Name; t.Tip = new() { ("", v.Text) }; }
     }
 }

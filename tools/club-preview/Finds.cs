@@ -25,6 +25,8 @@ internal static class Finds
             for (int a = 0; a < Attrs.Length; a++) { double v = Math.Clamp(Math.Round(level + (a * 5 + i * 3) % 7 - 3), 3, 19); bool sure = k >= 90 || (a * 7 + i) % 10 < k / 10; d.At[Attrs[a]] = sure ? (v, v) : k < 40 ? (1, 20) : (Math.Max(1, v - 4), Math.Min(20, v + 3)); }
             if (p.Injured || i % 17 == 0) { p.Injured = true; d.Hurt = "Sprained ankle ligaments"; d.Back = i % 2 == 0 ? 17 : 74; }
             d.Permit = i % 9 == 0 ? "Unlikely" : "Not needed"; d.Allowed = i % 9 == 0 ? -1 : 1; d.Joins = i % 11 == 0 ? -1 : i % 3 == 0 ? 1 : i % 3 == 1 ? 0 : i % 2 == 0 ? 2 : null; d.Person = new[] { "Professional", "Fairly Determined", "Balanced", "Model Citizen" }[i % 4];
+            if (p.Grade != "" && p.Days < 0) p.Days = i * 7 % 24;
+            d.Rep = new PlayerReport { Nation = new[] { "Ghana", "Netherlands", "Republic of Ireland", "Spain" }[i % 4], Scout = new[] { "Yannick Moret", "Ilse Brandt", "Henrik Solvang" }[i % 3], Says = new[] { "Would be one of our best in the position from the first day. I\u2019d move for them now.", "", "Solid, and would do a job for us.", "Has the ability to play for us for many years, though the wages would need some thought and there are others like this one in the league." }[i % 4], Apps = i % 5 == 0 ? "" : $"{10 + i % 20} ({i % 6})", Goals = i % 9, Assists = i % 6, Av = i % 7 == 0 ? double.NaN : 6.4 + i % 12 * 0.09 };
             if (!p.Ours && p.Mins < 0) p.Mins = 400 + i * 83 % 1900;
         }
         f.Told = Told.Attributes | Told.Known | Told.Back | Told.Permit | Told.Joins | Told.Person;
@@ -41,7 +43,7 @@ internal static class Finds
     }
     internal static RecruitView View(string pos = "DM-L", string tab = "find", Action<FindView> more = null)
     {
-        var v = new RecruitView { Pos = pos, Of = (id, key) => Trainings.Says("p" + int.Parse(id.Substring(2)) % 25, key), Known = (_, _) => true }; v.Find.Tab = tab; v.Find.Leagues = World(); foreach (var e in v.Find.Leagues.Take(12)) v.Find.Picked.Add(e.Key); more?.Invoke(v.Find); return v;
+        var v = new RecruitView { Pos = pos, Of = (id, key) => Trainings.Says("p" + int.Parse(id.Substring(2)) % 25, key), Known = (_, _) => true }; v.Find.Tab = tab; v.Many = l => l; v.Find.Leagues = World(); foreach (var e in v.Find.Leagues.Take(12)) v.Find.Picked.Add(e.Key); more?.Invoke(v.Find); return v;
     }
     internal static Recruiting Full()
     {
@@ -64,14 +66,22 @@ internal static class Finds
         yield return ("find-full", full, View()); yield return ("find-many", many, View("ST")); yield return ("find-keeper", full, View("GK")); yield return ("find-left", many, View("DC-L")); yield return ("find-dear", full, View("ST"));
         for (int i = 1; i < 4; i++) { int k = i; yield return ("find-show-" + i, many, View("ST", more: q => q.Show = k)); } yield return ("find-sparse", Sparse(), View("ST", more: q => { q.Leagues.Clear(); q.Picked.Clear(); }));
         yield return ("find-all", many, View("DC-C", more: q => { q.Cuts = Cut.None; q.Want = Want.Future; q.W = new[] { 0, 1, 2, 3, 3 }; }));
-        foreach (string open in new[] { "leagues", "role", "out", "when", "fee", "age", "more" }) yield return ("find-open-" + open, full, View(more: q => q.Open = open));
+        foreach (string open in new[] { "place", "leagues", "role", "out", "when", "fee", "age", "more" }) yield return ("find-open-" + open, full, View(more: q => q.Open = open));
         var few = Full(); foreach (var n in few.Needs) { n.Read = false; n.Targets.RemoveRange(Math.Min(2, n.Targets.Count), Math.Max(0, n.Targets.Count - 2)); foreach (var p in n.Targets) { p.More.In = false; p.More.Known = double.NaN; p.More.At.Clear(); } } few.Crowds.Clear(); few.Told = Told.None; yield return ("find-few", few, View()); yield return ("find-team-few", few, View(""));
         var cols = View("DM-L"); foreach (string k in new[] { "club", "ends", "a:pace", "nation" }) cols.Cols.Turn(FindPlan.OfFind, k); cols.Pick = new ColPick { Open = true, X = 900, Y = 230, Col = "club", Group = "Contract" }; yield return ("find-cols", many, cols);
         var ids = full.Of("DM-L").Targets.Select(p => p.Id).ToList(); for (int i = 0; i < 4; i++) { int k = i; yield return ("compare-" + i, full, View("DM-L", "compare", q => q.With.AddRange(ids.Take(k)))); }
         var st = many.Of("DC-C").Targets.Select(p => p.Id).Take(3).ToList(); yield return ("compare-many", many, View("DC-C", "compare", q => { q.With.AddRange(st); q.Mine = 2; }));
-        yield return ("scouts-full", full, View(tab: "scouts")); yield return ("scouts-many", many, View(tab: "scouts")); yield return ("scouts-sparse", Sparse(), View(tab: "scouts")); yield return ("scouts-empty", new Recruiting(), View(tab: "scouts"));
+        // the lists with ticks, what was just decided, and the ready-made columns for the role
+        foreach (string id in new[] { "DM-L" }) { var on = FindPlan.Chosen(full, View(id)).Item2.Skip(1).Take(3).Select(c => c.P.Id).ToList(); yield return ("find-ticks", full, View(id, more: q => q.Marks.On.AddRange(on))); yield return ("find-decided", full, View(id, more: q => q.Marks.Last = new Ruling { Fate = Fate.Short, Name = "3 players", Ids = { on[0], on[1], on[2] }, New = { on[0], on[1], on[2] } })); }
+        var role = View("ST"); role.Cols.Side(FindPlan.OfFind); role.Cols.Choose(FindPlan.OfFind, new[] { "name", "position", "age", "side", "role", "scouts", "ability", "score", "club" }); yield return ("find-hidden", many, role);
+        var r = Waiting(many); foreach (var (n, more) in new (string, Action<FindView>)[] { ("one", null), ("list", q => q.Rep.List = true), ("ticks", q => { q.Rep.List = true; q.Rep.Marks.On.AddRange(r.Skip(1).Take(3)); }), ("keeper", q => q.Rep.Pos = "GK"), ("positions", q => q.Rep.Open = "pos"), ("focuses", q => q.Rep.Open = "focus"), ("orders", q => q.Rep.Open = "order"),
+            ("decided", q => { q.Rep.Sel = r[2]; q.Rep.Marks.Last = new Ruling { Fate = Fate.Short, Name = many.Found.Find(p => p.Id == r[0]).P.Name, Ids = { r[0] }, New = { r[0] } }; }), ("missed", q => { q.Rep.Sel = r[3]; q.Rep.Marks.Last = new Ruling { Fate = Fate.Watch, Name = many.Found.Find(p => p.Id == r[1]).P.Name, Ids = { r[1] }, New = { r[1] } }; q.Rep.Marks.Missed.Add(r[0]); }), ("nobody-there", q => q.Rep.Pos = "none") }) yield return ("reports-" + n, many, Front(more));
+        var cols2 = Front(q => q.Rep.List = true); cols2.Pick = new ColPick { Open = true, X = 900, Y = 120, Col = "", Group = "Scouting" }; yield return ("reports-cols", many, cols2);
+        yield return ("reports-full", full, Front()); yield return ("reports-few", few, Front()); yield return ("reports-few-list", few, Front(q => q.Rep.List = true)); yield return ("reports-none", Sparse(), Front(q => { foreach (var p in Sparse().Found) q.Turned.Add(p.Id); })); yield return ("reports-empty", new Recruiting(), Front()); yield return ("reports-empty-list", new Recruiting(), Front(q => q.Rep.List = true));
     }
+    internal static RecruitView Front(Action<FindView> more = null) { var v = View("", more: more); v.Find.Front = true; return v; }
+    private static List<string> Waiting(Recruiting f) => ReportRule.All(f, Front().Find).Select(i => i.P.Id).ToList();
     // as a 16:9 screen has them: with the side list as a strip of pictures, and open
     internal static IEnumerable<(string, Bx)> Wide() => Pages(1650, 889).Select(q => (q.Item1 + "-169", q.Item2)).Concat(Pages(1483, 889).Select(q => (q.Item1 + "-169open", q.Item2)));
-    internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889) { foreach (var (n, f, v) in All()) { var (lw, lh) = FindPlan.Least(v.Find.Tab); yield return (n, FindPlan.Build(f, v, Math.Max(w, lw), Math.Max(h, lh))); } }
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889) { foreach (var (n, f, v) in All()) { var (lw, lh) = FindPlan.Least(v.Find.Front ? "reports" : v.Find.Tab); float pw = Math.Max(w, lw), ph = Math.Max(h, lh); yield return (n, v.Find.Front ? FindPlan.Reports(f, v, pw, ph) : FindPlan.Build(f, v, pw, ph)); } }
 }

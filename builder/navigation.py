@@ -25,7 +25,7 @@ HOME, MORE, FIXTURES = 14167, 23937, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
-SCOUTING = 39960                     # what the row of Find Players and the scouts is called: FM's own word
+SCOUTING = 39960                     # what the row of Find Players and Scout Reports is called: FM's own word
 TRANSFER_PAGE = 39978      # FM's own word for its Recruitment > Transfers tab. It was "Deals" (4831) until the owner, 24 Dec 18:46: "Rename deals to transfers"
 
 
@@ -111,10 +111,11 @@ TEAM = (
 )
 RECRUITMENT = (
     # The owner, 1 Jan 2027, of Targets and Scouting: "I can't understand why scouting and targets are two separate things". One row: Find
-    # Players, Compare and Scouts on its first page (RecruitPages.cs); FM's own pages for the scouts' work are its other tabs.
-    ('Scouting', SCOUTING, (R, 'Overview (Club)'), (R, 'Scouting ', 'Recruitment Focus (Club)'), (R, 'Scouting ', 'Assignments'),
+    # Players and Compare on its first page, and Scout Reports as the second since 2 Jan 2027 ("should be it's own screen"; both RecruitPages.cs);
+    # FM's own pages for the scouts' work are its other tabs.
+    ('Scouting', SCOUTING, (R, 'Overview (Club)'), (R, 'Scouting ', 'Scout Reports'), (R, 'Scouting ', 'Recruitment Focus (Club)'), (R, 'Scouting ', 'Assignments'),
      (R, 'Scouting ', 'Scouting Range'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List'),
-     menu(MORE, (R, 'Scouting ', 'Scouting Priorities'), (R, 'Scouting ', 'Scout Reports'))),
+     (R, 'Scouting ', 'Scouting Priorities')),
     ('Players', PLAYER_DATABASE, (R, 'Player Database')),
     ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
     ('Transfers', TRANSFER_PAGE, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),

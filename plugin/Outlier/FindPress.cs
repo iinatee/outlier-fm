@@ -8,24 +8,26 @@ namespace Outlier;
 // what goes beyond the page is said back to whoever asked (RecruitPages). No Unity or FM types.
 internal static class FindPress
 {
-    // Keep: what is chosen is to be written down; Turned: who was turned down; League, Quick: of the leagues read, for the store
-    [Flags] internal enum Did { None = 0, Changed = 1, Keep = 2, Turned = 4, League = 8, Quick = 16 }
+    // Keep: what is chosen is to be written down; Turned: who was turned down, or decided on; League, Quick: of the leagues read, for the store;
+    // Ruled, Undone: something was decided, or taken back (ReportRule); Cols: the columns are to be written down
+    [Flags] internal enum Did { None = 0, Changed = 1, Keep = 2, Turned = 4, League = 8, Quick = 16, Ruled = 32, Undone = 64, Cols = 128 }
 
-    internal static Did Do(RecruitView v, string verb, string of)
+    internal static Did Do(RecruitView v, string verb, string of, Recruiting f = null)
     {
         var q = v.Find; const Did kept = Did.Changed | Did.Keep; int n = int.TryParse(of, out int i) ? i : -1;
         switch (verb)
         {
-            case "tab": if (of is not ("find" or "compare" or "scouts") || q.Tab == of) return Did.None; q.Tab = of; q.Open = ""; v.Pick.Open = false; return Did.Changed;
+            case "tab": if (of is not ("find" or "compare") || q.Tab == of) return Did.None; q.Tab = of; q.Open = ""; v.Pick.Open = false; return Did.Changed;
             // a place of the team; "": back to all of them. Another place than the one before begins without that search's limits
             case "pos":
                 if (v.Pos == of && q.Tab == "find" && q.Open == "") return Did.None; v.Pos = of; q.Tab = "find"; q.Open = ""; v.Pick.Open = false; if (of == "" || q.Last == of) return Did.Changed;
-                q.Last = of; v.Sel = ""; q.Fresh(); return Did.Changed;
+                q.Last = of; v.Sel = ""; q.Fresh(); q.Marks.Clear(); return Did.Changed;
             case "sel": q.Auto = ""; if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
-            case "sort": if (q.Sort == of) return Did.None; q.Sort = of; return Did.Changed;
+            case "sort": (q.Sort, q.Turn) = ReportPress.Sorted(q.Sort, q.Turn, of); return Did.Changed;
+            case "hide": v.Cols.Side(FindPlan.OfFind); v.Pick.Open = false; return Did.Changed | Did.Cols;      // who was pressed, beside the list: put away, or back
             case "open": if (q.Open == of) { if (of == "") return Did.None; q.Open = ""; } else q.Open = of; v.Pick.Open = false; return Did.Changed;
             case "want": if (n is < 0 or > 2) return Did.None; q.Want = (Want)n; q.W = FindRule.Weights(q.Want); q.Open = ""; return kept;
-            case "show": if (n is < 0 or > 3 || q.Show == n) return Did.None; q.Show = n; v.Sel = ""; return Did.Changed;
+            case "show": if (n is < 0 or > 3 || q.Show == n) return Did.None; q.Show = n; v.Sel = ""; q.Marks.On.Clear(); v.Pick.Open = false; return Did.Changed;
             // the fee: "" the whole budget, 0 none at all, any whatever it is. Choosing one means that it counts
             case "most": q.Open = ""; if (of == "any") { q.Most = double.NaN; q.Cuts &= ~Cut.Price; return Did.Changed; } if (of == "") q.Most = double.NaN; else if (double.TryParse(of, NumberStyles.Float, CultureInfo.InvariantCulture, out double most) && most >= 0) q.Most = most; else return Did.Changed; q.Cuts |= Cut.Price; return Did.Changed;
             case "fresh": q.Most = double.NaN; q.Age = 0; q.From = Src.All; q.Cuts |= Cut.Price; q.Open = ""; return kept;
@@ -39,11 +41,18 @@ internal static class FindPress
             }
             case "with": if (q.With.Remove(of)) return Did.Changed; if (q.With.Count >= FindRule.MostWith || of == "") return Did.None; if (q.With.Count == 0) q.Mine = 0; q.With.Add(of); return Did.Changed;
             case "mine": q.Mine++; return Did.Changed;
-            case "settle": return q.Settled.Add(of) ? Did.Changed : Did.None;
+            // those ticked, in Compare, in the place of whoever was there
+            case "cmp": if (q.Marks.On.Count is 0 or > FindRule.MostWith) return Did.None; q.With.Clear(); q.With.AddRange(q.Marks.On); q.Mine = 0; q.Tab = "compare"; q.Open = ""; return Did.Changed;
+            case "tick": case "tickall": case "untick": case "rule": case "undo":
+            {
+                var gone = verb == "rule" && of.StartsWith("n:", StringComparison.Ordinal) ? of.Substring(2) == "*" ? q.Marks.On.ToList() : new() { of.Substring(2) } : null;
+                var did = ReportPress.Common(f, q, q.Marks, verb, of, out string back); if (did == Did.None) return did;
+                if (gone != null && gone.Contains(v.Sel) && (q.Cuts & Cut.Turned) != 0) v.Sel = ReportRule.Next(q.Marks.Seen, gone, v.Sel); return did;
+            }
             case "no":
                 if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
                 // the next one in the list takes the place
-                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { q.Auto = ""; int at = q.Seen.IndexOf(of); v.Sel = at < 0 ? "" : at + 1 < q.Seen.Count ? q.Seen[at + 1] : at > 0 ? q.Seen[at - 1] : ""; }
+                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { q.Auto = ""; v.Sel = ReportRule.Next(q.Marks.Seen, new[] { of }); }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;
             case "league": return Did.Changed | Did.League; case "quick": return Did.Changed | Did.Quick;
         }
