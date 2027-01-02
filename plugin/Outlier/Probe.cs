@@ -241,7 +241,7 @@ internal static class Probe
         if (Loader.Moving) Run("loader", PLoader, t);
         if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
         if (StaffDuties.Listens) Run("staffduties", BDuties, t);
-        Marks.Hears();
+        Marks.Hears(); EditSearchKeys.Hears();
         if (MatchMode.Live) MatchMode.Frame(Time.unscaledDeltaTime, _lastPluginMs, _frameMs, TopNow);
         _lastPluginMs = _frameMs;
         PrevParts.Clear(); PrevParts.AddRange(FrameParts);

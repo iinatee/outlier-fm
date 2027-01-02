@@ -523,6 +523,7 @@ internal static class EditSearchGroups
         _root.Add(m); Tip.Font(r.Number, m); m.BringToFront();
     }
 
+    internal static void Away() => Shut();                       // Escape (EditSearchKeys)
     private static void Shut() { try { _menu?.RemoveFromHierarchy(); } catch { } _menu = null; _menuFor = -1; Lent.Over(MenuKeep); }
 
     // ---- over and under the list ----

@@ -5,7 +5,6 @@ using System.Linq;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.Core;
-using SI.Input;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Outlier.KeyFindings;
@@ -20,8 +19,8 @@ namespace Outlier;
 //    panel used it. Both lists here lie over the page, in no scroll view, and nothing in them scrolls.
 //  * One group at a time, in lines that are made once, ahead of the first press: a group that is opened, and every letter that is
 //    typed, only puts other words into them. One listener for a whole list, and one light that goes where the mouse is.
-//  * The search box: a word or a part of one, Enter or a press adds, up and down choose, Escape or a press elsewhere ends it. While it
-//    has the keys FM's own (space is Continue) are held off the way FM's text boxes do it.
+//  * The search box: a word or a part of one, Enter or a press adds, up and down choose, Escape or a press elsewhere ends it, as it does
+//    the panel. While one of them is open FM's own keys (space is Continue) are held off the way FM's text boxes do it (EditSearchKeys).
 internal static class EditSearchPanel
 {
     private const float FoundW = 730f, FoundRow = 28f, FoundFoot = 28f, StepMs = 1.0f;
@@ -193,7 +192,7 @@ internal static class EditSearchPanel
     private static Lines _hits;
     private static List<EditSearchRule.Entry> _hit = new();
     private static string _typed = "";
-    private static bool _typing, _keys, _had;
+    private static bool _typing, _had;
     private static int _wait;
     private static float _from;
     private static EventCallback<KeyDownEvent> _key;
@@ -374,13 +373,14 @@ internal static class EditSearchPanel
         Log($"Add Condition opened in {(Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency:0.00} ms{(made ? "" : ", not all of it was made yet")}");
     }
 
-    // both lists away, and the keys back to FM
+    // both lists away; FM gets its keys back once nothing is open (EditSearchKeys)
     private static void Shut()
     {
         if (_open) { _open = false; _panel.style.display = DisplayStyle.None; _list.Light(-1); }
         if (_typing) End();
-        if (_keys) Give();
     }
+
+    internal static void Away() { if (_open) Shut(); }          // Escape. While somebody types the box hears it (Key)
 
     private static void Pick(Item item) { Shut(); EditSearch.Pick(item); }
 
@@ -431,9 +431,7 @@ internal static class EditSearchPanel
     {
         if (_typing) { _wait = 2; return; }                      // on the glass: the box keeps the keys
         Shut();
-        var keys = ManualSingleton<InputManager>.Instance;
-        if (keys == null) { Log("no search box: FM's keys can't be held off"); return; }
-        keys.OnExclusiveInputBegin(); _keys = true;
+        if (!EditSearchKeys.Hold()) { Log("no search box: FM's keys can't be held off"); return; }
         _typing = true; _had = false; _typed = ""; _hit.Clear(); _wait = 2;
         _type.SetValueWithoutNotify("");
         _type.style.display = DisplayStyle.Flex;
@@ -446,12 +444,6 @@ internal static class EditSearchPanel
         if (_ask != null) _ask.style.visibility = Visibility.Visible;
         if (_found != null) _found.style.display = DisplayStyle.None;
         _hit.Clear(); _typed = "";
-    }
-
-    private static void Give()
-    {
-        _keys = false;
-        try { ManualSingleton<InputManager>.Instance?.OnExclusiveInputEnd(); } catch (Exception x) { Log("FM's keys: " + Settings.FirstLine(x.Message)); }
     }
 
     // every frame while he types
