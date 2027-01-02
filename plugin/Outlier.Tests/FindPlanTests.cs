@@ -57,6 +57,27 @@ public class FindPlanTests
         v.Find.Open = "fee"; foreach (double m in new[] { double.NaN, 0, 9e6 }) { f.Purse.Transfer = m; foreach (var (press, on) in new[] { ("most:", m > 0 ? "9M" : m == 0 ? "Free" : "Any fee"), ("most:0", "Free"), ("most:any", "Any fee") }) { Press(v, press); v.Find.Open = "fee"; var b = Assert.Single(Deep(FindPlan.Build(f, v, 2061, 889).Kids.Find(k => k.Key == "menu")), b => b.Fill == Olr.Picked); Assert.Contains(on, b.Kids[0].Text); } }      // one of the choices is always the one that holds
     }
 
+    // The first of the list is beside it until somebody is pressed. The list is put in order once more when everybody at its top has been read, and the first was then the second (run of 0.58.2, ST)
+    private static (Recruiting F, RecruitView V, Need N, string First, string Second) Reading()
+    {
+        var f = Finds.Full(); var v = Finds.View(); v.Sel = ""; var n = FindPlan.At(f, v); n.Read = false; var (_, l, sel) = FindPlan.Chosen(f, v); Assert.Equal(l[0].P.Id, sel.P.Id); return (f, v, n, l[0].P.Id, l[1].P.Id);
+    }
+    private static void Read(Recruiting f, Need n, string best)
+    {
+        foreach (var p in n.Targets) { var at = p.Id == best ? 20 : 2; foreach (string k in p.More.At.Keys.Concat(FindRule.Keys(n, new FindView())).Distinct().ToList()) p.More.At[k] = (at, at); p.More.In = true; if (p.Id == best) p.Now = p.Could = DealRule.Stars.Halves(10, 10); } n.Read = true;
+    }
+    [Fact]
+    public void The_first_stays_the_one_beside_the_list_when_it_is_put_in_order_again()
+    {
+        var (f, v, n, first, second) = Reading(); Read(f, n, second); var (_, l, sel) = FindPlan.Chosen(f, v); Assert.Equal(second, l[0].P.Id); Assert.Equal(second, sel.P.Id); Assert.Equal(second, v.Sel);
+        // pressed once, it is that one from then on, wherever it stands
+        (f, v, n, first, second) = Reading(); Press(v, "sel:" + first); Read(f, n, second); (_, l, sel) = FindPlan.Chosen(f, v); Assert.Equal(second, l[0].P.Id); Assert.Equal(first, sel.P.Id);
+        // the same after the page was left: whoever was beside the list is there again
+        (f, v, n, first, second) = Reading(); FindPlan.Gone(v); Read(f, n, second); Assert.Equal(first, FindPlan.Chosen(f, v).Sel.P.Id);
+        // an order of the page's own, with nobody pressed: its first. Figures that come in later move nobody
+        (f, v, n, first, second) = Reading(); v.Find.OrderOf = ""; Assert.Equal(first, FindPlan.Chosen(f, v).Sel.P.Id); Press(v, "sort:age"); (_, l, sel) = FindPlan.Chosen(f, v); Assert.Equal(l[0].P.Id, sel.P.Id); sel.P.Age = 99; (_, l, _) = FindPlan.Chosen(f, v); Assert.Equal(sel.P.Id, FindPlan.Chosen(f, v).Sel.P.Id);
+    }
+
     // Every place by itself: eleven cards, each with its own role, the two beside each other as well (owner 1 Jan 2027, on 0.57.0)
     [Fact]
     public void Eleven_places_each_with_its_own_role()

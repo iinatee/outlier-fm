@@ -164,6 +164,8 @@ internal static partial class FindPlan
         if (v.Pos == "" || f.Needs.Count == 0) return null; if (f.Of(v.Pos) is { } n) return n;
         int cut = v.Pos.IndexOf('-'); string of = cut < 0 ? v.Pos : v.Pos.Substring(0, cut); n = f.Needs.Find(q => q.At.Key == of); v.Pos = n?.Key ?? ""; if (n != null) v.Find.Last = v.Pos; return n;
     }
+    // The page is left: whoever was beside the list is there again at the next visit
+    internal static void Gone(RecruitView v) => v.Find.Auto = "";
     // The place, its list as it stands, and the one of it that is looked at
     internal static (FindRule.Seek S, List<FindRule.Case> List, FindRule.Case Sel) Chosen(Recruiting f, RecruitView v)
     {
@@ -171,7 +173,11 @@ internal static partial class FindPlan
         var s = new FindRule.Seek(f, n, q); if (n.Man == null && q.Show is 1 or 2) q.Show = 0; var l = FindRule.Ordered(s).Where(c => FindRule.In(c, q.Show)).ToList(); var by = ListOf(q);
         if (by.Of(q.Sort) is { } col && v.Cols.Has(by, col.Key)) l = ColumnRule.Sorted(l, c => Of(f, v, new Line(s, c), col), col.Low, q.Turn);
         int most = q.Show == 0 ? FindRule.MostShown : FindRule.MostShown * 2; if (l.Count > most) l = l.Take(most).ToList();
-        q.Marks.Seen = l.Select(c => c.P.Id).ToList(); var sel = l.Find(c => c.P.Id == v.Sel) ?? l.FirstOrDefault(); if (sel != null) v.Sel = sel.P.Id; return (s, l, sel);
+        q.Marks.Seen = l.Select(c => c.P.Id).ToList();
+        // who was pressed; else the first, and the first again once the list has been put in another order (everybody at its top has been read, or a heading was pressed)
+        string order = q.OrderOf + "|" + q.Sort + "|" + q.Turn; var sel = v.Sel == q.Auto && order != q.AutoOf ? null : l.Find(c => c.P.Id == v.Sel);
+        if (sel == null && l.Count > 0) { sel = l[0]; v.Sel = q.Auto = sel.P.Id; q.AutoOf = order; }
+        return (s, l, sel);
     }
 
     private static void Find(Bx page, Recruiting f, RecruitView v, float w, float h)

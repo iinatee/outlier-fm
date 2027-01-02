@@ -20,7 +20,7 @@ internal static partial class FindPlan
         var r = v.Find.Rep; if (f.Needs.Count == 0) { r.Marks.Seen = new(); return (new(), new(), null); } var all = ReportRule.All(f, v.Find);
         if (r.Pos != "" && !all.Exists(i => i.N.At.Key == r.Pos) && r.Marks.Last == null) r.Pos = ""; var l = ReportRule.Left(all, r);
         if (r.List && OfReports.Of(r.Sort) is { } by && v.Cols.Has(OfReports, by.Key)) l = ColumnRule.Sorted(l, i => Of(f, v, new Line(i.S, i.C), by), by.Low, r.Turn);
-        r.Marks.Seen = l.Select(i => i.P.Id).ToList(); var sel = l.Find(i => i.P.Id == r.Sel) ?? l.FirstOrDefault(); r.Sel = sel?.P.Id ?? r.Sel; return (all, l, sel);
+        r.Marks.Seen = l.Select(i => i.P.Id).ToList(); var sel = l.Find(i => i.P.Id == r.Sel); if (sel == null && l.Count > 0) { sel = l[0]; r.Sel = r.Auto = sel.P.Id; } return (all, l, sel);
     }
 
     // Every attribute there is of somebody in the position, those the role needs first

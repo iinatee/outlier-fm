@@ -21,13 +21,13 @@ internal sealed class Ticked { public readonly List<string> On = new(); public L
 internal sealed class ReportView
 {
     public bool List;                                              // as a list; else one at a time
-    public string Pos = "", Focus = "", Open = "", Sel = "";       // which are looked at, by position and focus ("": all); what hangs open; the report
+    public string Pos = "", Focus = "", Open = "", Sel = "", Auto = "";       // which are looked at, by position and focus ("": all); what hangs open; the report (Auto: only for being the first, nobody was pressed)
     public int Order;                                              // ReportRule.Orders
     public string Sort = ""; public bool Turn;                     // the list's column, and turned round
     public readonly Ticked Marks = new();
     public List<string> Stood = new(); public string StoodOf = ""; public int Round;      // as they stand: nothing moves under the mouse. Round: another one each time the page is opened
     public int Stamp = -1; internal object Of_; internal int At_; internal List<ReportRule.Item> All_;      // all of them as they were judged last, and for which facts: the page, its reading and its columns ask one after the other (-1: judged each time)
-    internal void NewSave() { Pos = Focus = Open = Sel = Sort = StoodOf = ""; Order = 0; Turn = false; Marks.Clear(); Stood = new(); Of_ = null; All_ = null; }
+    internal void NewSave() { Pos = Focus = Open = Sel = Auto = Sort = StoodOf = ""; Order = 0; Turn = false; Marks.Clear(); Stood = new(); Of_ = null; All_ = null; }
 }
 
 internal static class ReportRule
@@ -69,7 +69,12 @@ internal static class ReportRule
     }
     private static List<Item> Ordered(List<Item> l, ReportView r, bool done)
     {
-        string of = $"{r.Order}|{r.Round}|{done}"; if (r.StoodOf != of) { r.StoodOf = of; r.Stood = By_(l, r.Order).Select(i => i.P.Id).ToList(); }
+        string of = $"{r.Order}|{r.Round}|{done}"; if (r.StoodOf != of)
+        {
+            // everything has been read while the page is open: the report that is looked at isn't changed for another under the mouse, it stays the first
+            bool open = r.StoodOf.StartsWith($"{r.Order}|{r.Round}|", StringComparison.Ordinal); r.StoodOf = of; r.Stood = By_(l, r.Order).Select(i => i.P.Id).ToList();
+            if (open && r.Auto != "" && r.Auto == r.Sel && r.Stood.Remove(r.Sel)) r.Stood.Insert(0, r.Sel);
+        }
         else { var on = new HashSet<string>(r.Stood); r.Stood.AddRange(By_(l.Where(i => !on.Contains(i.P.Id)), r.Order).Select(i => i.P.Id)); }
         var at = new Dictionary<string, int>(); for (int i = 0; i < r.Stood.Count; i++) at.TryAdd(r.Stood[i], i); return l.OrderBy(i => at[i.P.Id]).ToList();
     }

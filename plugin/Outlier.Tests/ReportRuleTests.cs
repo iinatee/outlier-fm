@@ -94,6 +94,17 @@ public class ReportRuleTests
         Assert.DoesNotContain(all, b => b.Text == "8-15" && b.Ink == Olr.GoodText); Assert.Contains(all, b => b.Text == "11-13" && b.Ink == Olr.GoodText);
     }
 
+    // Once everything has been read the reports are put in order again. The one on the page isn't changed for another then: a press meant for it would be a decision on somebody else
+    [Fact]
+    public void The_report_on_the_page_stays_the_first_when_the_rest_has_been_read()
+    {
+        var f = Five(); f.Done = false; var v = View(); string one = Sel(f, v), other = Ids(f, v).Split(' ')[2]; Assert.Equal(one, Ids(f, v).Split(' ')[0]); Of(f, other).Grade = "A+"; f.Done = true; Assert.Equal(one, Sel(f, v)); Assert.Equal(new[] { one, other }, Ids(f, v).Split(' ').Take(2));
+        // somebody who was pressed stays too, at the place the order gives
+        f = Five(); f.Done = false; v = View(); FindPlan.Looked(f, v); Press(f, v, "sel:" + other); Of(f, one).Grade = "A+"; f.Done = true; Assert.Equal(other, Sel(f, v)); Assert.Equal(one, Ids(f, v).Split(' ')[0]);
+        // opened again: the best first, nobody is kept at the top
+        f = Five(); f.Done = false; v = View(); FindPlan.Looked(f, v); Of(f, other).Grade = "A+"; f.Done = true; v.Find.Rep.Round++; Assert.Equal(other, Ids(f, v).Split(' ')[0]); Assert.Equal(one, Sel(f, v));
+    }
+
     // Somebody who decides quickly has gone on by the time FM is known to have said no: that one comes back to its place, is named, and what was decided since stays as it is
     [Fact]
     public void What_FM_did_not_take_comes_back_though_more_was_decided_since()

@@ -22,7 +22,7 @@ internal static class FindPress
             case "pos":
                 if (v.Pos == of && q.Tab == "find" && q.Open == "") return Did.None; v.Pos = of; q.Tab = "find"; q.Open = ""; v.Pick.Open = false; if (of == "" || q.Last == of) return Did.Changed;
                 q.Last = of; v.Sel = ""; q.Fresh(); q.Marks.Clear(); return Did.Changed;
-            case "sel": if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
+            case "sel": q.Auto = ""; if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
             case "sort": (q.Sort, q.Turn) = ReportPress.Sorted(q.Sort, q.Turn, of); return Did.Changed;
             case "hide": v.Cols.Side(FindPlan.OfFind); v.Pick.Open = false; return Did.Changed | Did.Cols;      // who was pressed, beside the list: put away, or back
             case "open": if (q.Open == of) { if (of == "") return Did.None; q.Open = ""; } else q.Open = of; v.Pick.Open = false; return Did.Changed;
@@ -52,7 +52,7 @@ internal static class FindPress
             case "no":
                 if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
                 // the next one in the list takes the place
-                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) v.Sel = ReportRule.Next(q.Marks.Seen, new[] { of });
+                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { q.Auto = ""; v.Sel = ReportRule.Next(q.Marks.Seen, new[] { of }); }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;
             case "league": return Did.Changed | Did.League; case "quick": return Did.Changed | Did.Quick;
         }
