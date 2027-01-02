@@ -11,7 +11,7 @@ internal static class Crews
     private static readonly string[] Ages = { "44", "51", "38", "62", "33" };
     private static readonly Dictionary<string, int[]> Key = new() { ["Manager"] = new[] { 0, 1, 4, 6, 7 }, ["Assistant Manager"] = new[] { 0, 1, 4, 6, 7 }, ["Coach"] = new[] { 0, 1, 4, 6, 7 }, ["Goalkeeping Coach"] = new[] { 2 }, ["Fitness Coach"] = new[] { 3 }, ["Set Piece Coach"] = new[] { 5 }, ["Head of Youth Development"] = new[] { 8 }, ["Head Performance Analyst"] = new[] { 6 }, ["Performance Analyst"] = new[] { 6 },
         ["Scout"] = new[] { 10, 11 }, ["Chief Scout"] = new[] { 10, 11 }, ["Recruitment Analyst"] = new[] { 9 }, ["Director of Football"] = new[] { 10, 11, 12 }, ["Technical Director"] = new[] { 12 }, ["Loan Manager"] = new[] { 10 }, ["Head Physio"] = new[] { 14 }, ["Physio"] = new[] { 14 }, ["Sports Scientist"] = new[] { 15 }, ["Head of Sports Science"] = new[] { 15 } };
-    private static Random _r; private static int _n;
+    [ThreadStatic] private static Random _r; [ThreadStatic] private static int _n;       // each thread its own: tests draw the pages side by side
 
     private static CrewMan One(int dept, string job, bool known, bool you)
     {
