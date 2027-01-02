@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Match: where shots were taken from, a check in the log only (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the shots came from, and which shots converted to goals?" Nothing on screen changes yet.
+
+- **FM's match engine notes every shot** with its spot, minute, side and end, whether it is in a highlight or not. The shot map FM hands to its screens has 13 areas only.
+- **`ShotSpots.cs` reads those notes** every two seconds in a match and writes them to the log ("shotspots:", no names) beside FM's own counts by area, so that one match shows whether they can be trusted. It only reads. It is off on any other version of FM's file, after a fault, and with `[Views] ShotSpots = false`.
+
 ## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
 
 The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Managerial, Coaching, Scouting and Medical: "Can these headers also be cleaner."
