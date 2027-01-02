@@ -987,7 +987,7 @@ internal static class KeyFindings
         // third review: the team profile's slices only (General's figures are not drawn as scores); the findings row
         // says its own scale under its caption
         var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
-        Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
+        string key = KeyFor(shownStats); Lbl(legend, key == LeagueKey ? "Team s" + key[1..] : key, 12, Soft).style.marginRight = 4;      // the page is about players too
         if (shownStats.Any(s => s.All != null)) { DotKey(legend, 18f); Lbl(legend, "Median", 12, Soft); }
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }

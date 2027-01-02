@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Key Findings: goalkeepers first in the squad by area (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.2: "Why are goalkeepers at the end?" They had columns of their own, under everybody else's.
+
+- **Goalkeepers, defenders, midfielders, attackers**, in that order. The goalkeepers' columns are named over them, the others' over the defenders, and the names that stay in view while scrolling are always those of the players under them.
+- **No empty columns.** Reliability and Handling were a dash for every goalkeeper: FM has no numbers for mistakes and saves held of anybody (log of 0.59.2), and the key called that "not part of the position". An area that nobody in the list has a figure in isn't shown; should FM give them, they are back.
+- The line at the top right is about the team's graphs and says so: "Team score (0 = league's worst club, 50 = median, 100 = best)".
+
 ## 2 Jan 2027: Match: both shot maps drawn anew, with each shot on its exact spot (NOT YET SEEN IN GAME)
 
 The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the shots came from, and which shots converted to goals?" and, of the first drawing, "Make it cleaner and more modern". Built as drawn. Plugin only, no new hook, no style rule.

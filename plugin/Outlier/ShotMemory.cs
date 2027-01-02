@@ -17,11 +17,12 @@ internal sealed class ShotMemory
     internal const uint Stamp = 0x6b1bd38e, Size = 0x188ff000;                // the match engine's file, as its own head says
     internal const long Watched = 0x58c9890, Viewer = 0x5101b58, Match = 0x4ff0078, GameMatch = 0x4e58a48, Measured = 0x4ff0a68;      // from where the file lies: the list of matches being watched; then what each of them, a match (two kinds) and a measured shot begin with
     internal const int First = 0x10, Last = 0x18, Held = 0xf8, Notes = 0x14a78 + 0xf0, Clock = 0x15474, Now = 0x154fc, Pitch = 0x15408, HalfWide = 0x278, HalfLong = 0x27c;
+    internal const int AtATime = 256;                                         // notes of the list read in one piece: the whole of it, thousands every two seconds, would be much for .NET to clear away again
     internal const int Most = 60000, AtOnce = 250;                            // notes of a match; new ones at one look, so that none takes long
     internal const int Shot = 0x15, Chance = 0x17, Kick = 0x0b;               // a shot; the same one again when it is a good chance; a penalty
 
     private readonly Func<long, byte[], bool> _look; private readonly long _file;
-    private readonly byte[] _one = new byte[0x70], _eight = new byte[8]; private byte[] _all = Array.Empty<byte>();
+    private readonly byte[] _one = new byte[0x70], _eight = new byte[8]; private readonly byte[] _piece = new byte[AtATime * 16];
     private readonly Dictionary<int, (int Kind, int Slice)> _seen = new();
     internal readonly List<EngineShot> Shots = new(); internal long Which; internal int Slot = -1, Count, Slice = -1, Left; internal float Wide, Long; internal string Why = "";
 
@@ -61,12 +62,12 @@ internal sealed class ShotMemory
         long n = (to - from) / 16; if (!Place(from) || n < 0 || n > Most || (to - from) % 16 != 0) { Why = $"{n} notes"; return false; }
         // FM began anew under the same address: another match
         if (n < Count / 2 && Count > 40) Clear(); Count = (int)n; if (n == 0) return true;
-        if (_all.Length != n * 16) _all = new byte[n * 16]; if (!_look(from, _all)) { Why = "the notes moved"; return true; }
-        int fresh = 0; Left = 0;
+        int fresh = 0; Left = 0; var b = _piece;
         for (int i = 0; i < n; i++)
         {
-            int key = BitConverter.ToInt32(_all, i * 16); if (_seen.ContainsKey(key)) continue; if (fresh >= AtOnce) { Left++; continue; }
-            long at = BitConverter.ToInt64(_all, i * 16 + 8); if (!Place(at) || !_look(at, _one) || BitConverter.ToInt32(_one, 0x40) != key) continue; fresh++;
+            int j = i % AtATime; if (j == 0) { int k = (int)Math.Min(AtATime, n - i); b = k == AtATime ? _piece : new byte[k * 16]; if (!_look(from + i * 16L, b)) { Why = "the notes moved"; return true; } }
+            int key = BitConverter.ToInt32(b, j * 16); if (_seen.ContainsKey(key)) continue; if (fresh >= AtOnce) { Left++; continue; }
+            long at = BitConverter.ToInt64(b, j * 16 + 8); if (!Place(at) || !_look(at, _one) || BitConverter.ToInt32(_one, 0x40) != key) continue; fresh++;
             _seen[key] = (_one[0x68], BitConverter.ToInt32(_one, 0x44)); if (Taken(key, at, _one) is { } s) Shots.Add(s);
         }
         foreach (var s in Shots) if (s.End == 0 && s.Looks < 400) { s.Looks++; Ended(s); }

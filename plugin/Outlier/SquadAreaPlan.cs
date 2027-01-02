@@ -29,7 +29,7 @@ internal static class SquadAreaPlan
         (ScoreRule.Area.Stopping, "Shot stopping"), (ScoreRule.Area.WithBall, "Distribution"), (ScoreRule.Area.Reliable, "Reliability"), (ScoreRule.Area.Handling, "Handling"), (ScoreRule.Area.Out, "Preventing goals"), (ScoreRule.Area.Line, "Sweeping"),
     };
     internal static string Called(ScoreRule.Area a) { foreach (var q in Outfield) if (q.A == a) return q.Name; foreach (var q in Keeper) if (q.A == a) return q.Name; return ScoreRule.Names[(int)a]; }
-    internal static readonly string[] Order = { "DEF", "MID", "ATT", "GK" };
+    internal static readonly string[] Order = { "GK", "DEF", "MID", "ATT" };      // as FM has them (owner 2 Jan 2027, on 0.59.2: "Why are goalkeepers at the end?")
 
     // What each figure of the data score is called, and how it is written: 'n' one place, 'g' two, 'p' a share of a hundred, '+' over or under
     internal static readonly Dictionary<string, (string Name, char How)> Figure = new()
@@ -73,22 +73,30 @@ internal static class SquadAreaPlan
         int cut = s.LastIndexOf(' '), first = s.IndexOf(' '); if (first >= 0 && Math.Abs(first - s.Length / 2f) < Math.Abs(cut - s.Length / 2f)) cut = first; if (Wide(s, 11) <= n + 4 || cut < 0) { T(t, x, 14, n + 8, s, 11, ink); return; }
         T(t, x, 1, n + 8, s[..cut], 11, ink); T(t, x, 14, n + 8, s[(cut + 1)..], 11, ink);
     }
-    internal static Bx Heads(float w, string key = "heads")
+    // The areas that have a column: those somebody of these has a figure in. FM gives nobody's mistakes or saves held (log of 0.59.2), which left two of the goalkeepers' empty
+    internal static (ScoreRule.Area A, string Name)[] Columns(AreaFacts f, bool keepers)
+    {
+        var all = keepers ? Keeper : Outfield; var men = f?.Men.Where(m => m.Areas != null && m.Part == "GK" == keepers).ToList(); return !keepers || men == null || men.Count == 0 ? all : all.Where(a => men.Exists(m => m.At(a.A) >= 0)).ToArray();
+    }
+    // How far down the goalkeepers' columns are the ones in view: to where the next part's names go under the heads. Less than nothing: there are no goalkeepers
+    internal static float Turn(AreaFacts f, Bx table) => Parts(f) is { Count: > 1 } p && p[0].Part == "GK" && table.Kids.Find(b => b.Key == "part" + p[1].Part) is { } next ? next.Y : Parts(f) is { Count: 1 } one && one[0].Part == "GK" ? float.MaxValue : -1;
+    private static void Names(Bx t, Cols_ c, (ScoreRule.Area A, string Name)[] areas) { for (int i = 0; i < areas.Length; i++) Top(t, c.From + i * c.Each, c.Bar, areas[i].Name); }
+    internal static Bx Heads(float w, string key = "heads", (ScoreRule.Area A, string Name)[] areas = null)
     {
         var c = new Cols_(w); var t = new Bx { Key = key, W = w, H = HeadRow }; Top(t, 0, 120, "Player"); Top(t, c.Name, c.Score - 8, "Data score");
-        for (int i = 0; i < Outfield.Length; i++) Top(t, c.From + i * c.Each, c.Bar, Outfield[i].Name); Hair(t, 0, HeadRow - 1, w, 0.14f); return t;
+        Names(t, c, areas ?? Outfield); Hair(t, 0, HeadRow - 1, w, 0.14f); return t;
     }
 
     internal static Bx Table(AreaFacts f, float w)
     {
-        var parts = Parts(f); var c = new Cols_(w); float y = 0; var him = Chosen(f); var page = new Bx { W = w, Pick = him == null ? "" : "man:" + him.Id }; page.Add(Heads(w)); y = HeadRow;
+        var parts = Parts(f); var c = new Cols_(w); float y = 0; var him = Chosen(f); var page = new Bx { W = w, Pick = him == null ? "" : "man:" + him.Id }; bool keepers = parts.Count > 0 && parts[0].Part == "GK"; var theirs = Columns(f, true); page.Add(Heads(w, areas: keepers ? theirs : null)); y = HeadRow;
         foreach (var (part, men) in parts)
         {
             var g = page.Add(new Bx { Key = "part" + part, Y = y, W = w, H = PartH }); string name = part == null ? "Others" : Guards.Group(part); name = char.ToUpperInvariant(name[0]) + name[1..]; float nw = Wide(name, 13, true) + 8; T(g, 0, 10, nw, name, 13, Head, true);
             int n = part == null ? 0 : f.Pool?.Count(part) ?? 0; if (n > 0) T(g, nw + 2, 11, 220, $"against {n} {Guards.Group(part)}", 12, Mute);
-            if (part == "GK") for (int i = 0; i < Keeper.Length; i++) Top(g, c.From + i * c.Each, c.Bar, Keeper[i].Name);
+            if (keepers && parts.Count > 1 && part == parts[1].Part) Names(g, c, Outfield);
             y += PartH;
-            foreach (var m in men) { Line_(page, m, part == "GK" ? Keeper : Outfield, c, y, w); y += RowH; }
+            foreach (var m in men) { Line_(page, m, part == "GK" ? theirs : Outfield, c, y, w); y += RowH; }
         }
         var foot = page.Add(new Bx { Key = "foot", Y = y, W = w, H = FootH }); Hair(foot, 0, 0, w, 0.14f); foot.Add(new Bx { X = 0, Y = 10, W = 2, H = 11, Fill = Soft }); T(foot, 10, 7, 60, "Median", 12, Mute); T(foot, 80, 7, 200, "-  not part of the position", 12, Mute);
         T(foot, 300, 7, w - 300, "The data score is by exact position", 12, Mute, false, 1); page.H = y + FootH; return page;
