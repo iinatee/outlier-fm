@@ -369,7 +369,7 @@ internal static class EditSearchOwn
     {
         r.Name ??= r.Of.Q("condition-name-text", (string)null)?.TryCast<TextElement>();
         if (r.Name == null || r.Name.text is not { Length: > 0 } t || t == r.Ours) return;
-        float room = r.Name.hierarchy.parent.layout.width;
+        float room = EditSearchAmount.NameRoom(r.Of); if (room == 0f) room = r.Name.hierarchy.parent.layout.width;
         if (!(room > 20f)) return;                               // not laid out yet: in the next frame
         if (!Names.TryGetValue((t, (int)room), out var say))
         {

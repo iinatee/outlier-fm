@@ -248,7 +248,8 @@ internal static class EditSearch
             var typed = l.Of.Query<VisualElement>((string)null, "si-combobox__input-field").ToList();
             for (int i = 0; i < words.Count && !_measured; i++) Measure(words[i]);
             for (int i = 0; i < words.Count; i++) words[i].style.width = Length.Percent(100);
-            for (int i = 0; l == _conditions && i < words.Count; i++) EditSearchAmount.Fit(words[i]);
+            for (int i = 0; l == _conditions && i < words.Count; i++) EditSearchAmount.Add(words[i]);
+            if (l == _conditions) EditSearchAmount.Fit();
             for (int i = 0; i < typed.Count; i++) typed[i].style.width = Length.Percent(100);
         }
     }
