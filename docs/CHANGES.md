@@ -2,6 +2,24 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: NXGN: the shortlist is made, and the button always ends (NOT YET SEEN IN GAME)
+
+The owner, on 0.60.2: "Shortlisting doesn't seem to work. It just sits on the attached screen." Found with that session's log and in FM's code. Plugin only.
+
+- **It sat on "Adding..." for good** (`NxgnMaking`, new, without FM types): the shortlists were asked for again in every frame, before FM could answer and before the clock was looked at. One ask at a time now; each step has an end (4 s, 8 s for the last) and all of them together 18 s. What doesn't come is said in the button for 6 s: "FM didn't answer", "FM made no shortlist" or "FM didn't add them". Then it can be pressed again, and a shortlist that is there already is used, not made twice.
+- **No shortlist appeared.** FM's event for a new one doesn't say whether it is for players or staff. FM looks at where your shortlists are being asked for at that moment, and without such an ask makes one for staff. One is held open now until FM has made it, and nothing is made while another one is open that isn't for players.
+- **Nothing is opened in FM first.** FM's "Add To Shortlist" has an entry for each of your shortlists by its name, so the players go to that one whichever is open.
+- Done means that FM counts them on it, or that FM no longer offers that shortlist for any of them.
+- Each press of an FM button, and each step of this, is in the log.
+- FM's answers for the 50 players are asked for over more frames, so that less of it falls in the frame in which the message opens.
+
+## 2 Jan 2027: The NXGN page after its first look in FM (NOT YET SEEN IN GAME)
+
+The page came up in 0.60.2 (the owner's picture, 2 Jan). Plugin only.
+
+- **A player on loan to you is yours too.** Only the contract was looked at, so one in the squad on loan counted as another club's: he was left as the last one in "Scout all 1", and FM's button was grey because it scouts nobody in your own squad. He now has the club's colour and "Loan", and the button says "All being scouted".
+- **"Shortlist all 49" is "Create shortlist of 48".** Everyone who isn't yours goes on the new shortlist, those on another shortlist too, and beside "3 shortlisted" the number looked wrong.
+
 ## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
 
 The owner, on 0.60.1: "Still nothing; no messages seem different." Found with that session's log, FM's code and FM's own page files. Plugin only.
