@@ -41,7 +41,7 @@ internal static partial class MatchNow
         Picked(p, m, f, now); if (Broad(p)) f.Rest?.RemoveFromHierarchy(); else Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         if (GridOn) Strip(p, m, f, now);
-        if (GridOn) Coming(p, m, f, now); Offered(p); Replay(p, m, f, now); Opposing(p, now); ShoutBack.Tick(p.Root, now); GoalName.Tick(m, now);
+        if (GridOn) Coming(p, m, f, now); Offered(p); Replay(p, m, f, now); Opposing(p, now); ShoutBack.Tick(p.Root, now); GoalName.Tick(m, now); ShotSpots.Tick(m, now);
     }
 
     // The card, over all of FM's page. Made at the first press
