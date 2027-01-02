@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: After 0.58.4: no page is made ready while a window of FM's is open (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. Squad and Tactics ready after the first Continue works in the run of 0.58.4.
+
+- Seen in the same run: with Edit Search open, both were made ready again and thrown away with each condition that was set, since every condition is something the game is told. That was work for nothing, in frames of 40 to 70 ms while somebody puts a search together. Nothing is begun now until FM's window is gone.
+- Files: `PageAhead`. Tests: `PageAheadRuleTests`. The code before it: 8f0710ff.
+
 ## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.

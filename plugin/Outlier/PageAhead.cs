@@ -233,6 +233,8 @@ internal static partial class PageKeep
         if (now < _aheadAt) return;
         _aheadAt = now + 0.25f;
         if (ends != null || !Restful(now) || First(now)) return;
+        // Somebody is at work in a window of FM's over the page (run of 0.58.4: Edit Search). Each condition set there is something the game is told, and the pages go for it again
+        if (PagePicture.Windows(Beneath.Root)) return;
         foreach (var plan in Known.Values)
         {
             string name = plan.Page.Name;
