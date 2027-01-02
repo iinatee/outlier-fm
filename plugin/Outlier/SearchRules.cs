@@ -87,6 +87,13 @@ internal sealed class SearchRules
         return "";
     }
 
+    // FM's own number beside the words of a choice
+    internal static int? Id(TypedValue v)
+    {
+        try { if (v?.Get()?.TryCast<Record>() is { } row) foreach (var kv in row) if (Fm.PropName(kv.Key) == "ID" && Fm.Num(kv.Value) is { } n) return (int)n; } catch { }
+        return null;
+    }
+
     private static string Word(TypedValue v)
     {
         var o = v?.Get();

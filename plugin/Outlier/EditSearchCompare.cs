@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
+using SI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,8 +17,10 @@ namespace Outlier;
 //  * Where a box says another than that, its words are put right in the same frame: the rows are still covered then (EditSearchStill). What FM's box has
 //    chosen is left as it is, as FM writes down what a box is set to, and a second change in the same moment could be lost over it.
 //    A line that its box has chosen already is taken by FM too (the run of 0.58.4): that it was chosen is then told by the line pressed and FM's lists.
-//  * A new condition's box has the word of the one that was in that row before ("Wage" said "Is At Most"): it gets FM's own word for it. FM fills a
-//    box's list only as it is opened, and can't show another word before that, so a box without a list is put right as well.
+//  * FM's box falls back to the first line of its list when that is filled, and FM then says that word to whoever asks: a new "Wage", which is "Is At
+//    Most", said "Is At Least" with its list open, after another condition was changed, and with the page opened again (the runs of 0.58.3 to 0.59.0).
+//    So FM's first word for a rule counts, its box keeps that while its list is open, and it is kept for when the page is opened again after "Apply".
+//  * FM has a number for it beside that ("Operator"), which no box writes. Once it is proven to be the one of the comparison, it is asked before all else.
 // Nothing is written to the search from here. Off: [Views] SteadyComparisons. Log: "editsearch: compare:"
 internal static class EditSearchCompare
 {
@@ -42,6 +45,11 @@ internal static class EditSearchCompare
     private static readonly List<object> Kept = new();
     private static EventCallback<PointerDownEvent> _press;
     private static bool _loads;                                  // "Save or load" or "Clear all" was the last thing pressed on the page
+    private static string _last, _rules, _left; private static bool _first;      // the button under the page that was pressed last; the rules the search has, by their numbers, and had as it was applied
+    private static readonly Dictionary<int, string> Left = new();
+    private static readonly Dictionary<int, string> Names = new();
+    private static readonly Dictionary<int, string[]> Facts = new(); private static int _facts;
+    private static readonly string[] Asked = { "Name", "Operator", "FilterValue", "MinValue", "MaxValue", "CashMinValue", "CashMaxValue" };
 
     internal static int Version { get; private set; }            // up with every change of what Says gives
     private static void Log(string s, bool always = false) { if (_lines++ < 30 || always) EditSearch.Tell("compare: " + s); }
@@ -55,13 +63,16 @@ internal static class EditSearchCompare
         if (!Settings.On("SteadyComparisons")) return;
         _page = page; _root = page.panel?.visualTree; Sides[0].List = conditions; Sides[1].List = attributes;
         foreach (var s in Sides) { s.Ptr = IntPtr.Zero; s.Many = -1; }
-        _on = true; _lines = 0; _came = Time.realtimeSinceStartup; _next = 0f;
+        _on = _first = true; _lines = _facts = 0; _came = Time.realtimeSinceStartup; _next = 0f;
         Listen();
     }
 
     internal static void Drop()
     {
-        _on = false; Fm.Release(Asks);
+        // shut another way than with its buttons: FM gives the search back as it was, as far as is known. What was chosen in the meantime isn't counted on
+        if (_on && _last is not ("apply" or "cancel")) foreach (int rule in Left.Keys.Where(k => Picks.Chosen(k) is { } s && !ComparePicks.Same(s, Left[k])).ToList()) Left.Remove(rule);
+        Picks.Loaded = false;
+        _on = false; Fm.Release(Asks); Facts.Clear(); _last = _rules = null;
         foreach (var b in Known.Values) try { Back(b); } catch { }
         foreach (var s in Sides) { s.List = null; s.Boxes.Clear(); }
         Known.Clear(); Picks.Clear(); Shown.Clear(); _open = null; Noted.Clear(); _page = _root = null; _loads = _again = false; Version++;
@@ -85,21 +96,34 @@ internal static class EditSearchCompare
 
     private static void Pressed(VisualElement at)
     {
-        if (_open != null && _open.Drop.IsOpen && _open.Drop.ChoicesCount > 0)
+        if (_page?.panel == null) return;
+        bool own = false; if (_open != null) for (var e = at; e != null && !own; e = e.hierarchy.parent) own = e.Pointer == _open.Drop.Pointer;      // the box itself, to shut its list: its words are no line
+        if (_open != null && !own && _open.Drop.IsOpen && _open.Drop.ChoicesCount > 0)
         {
             // a line of FM's list, by its words: the first of what was pressed and what that lies in that says what a choice says
             var all = Choices(_open.Drop); var e = at;
             for (int i = 0; e != null && i < 7 && EditSearchMatch.Words(e) is { Length: < 80 } s; i++, e = e.hierarchy.parent)
                 if (all.Find(c => ComparePicks.Same(c, s)) is { } hit) { _pressed = hit; _pressedAt = Time.realtimeSinceStartup; return; }
         }
-        bool loads = false;
-        for (var e = at; e != null; e = e.hierarchy.parent) { loads |= e.name is "options-dropdown" or "clear-button"; if (e.Pointer == _page.Pointer) { _loads = loads; _away = true; return; } }
+        string what = null;
+        for (var e = at; e != null; e = e.hierarchy.parent)
+        {
+            if (e.name is "options-dropdown" or "clear-button" or "clear-all" or "apply" or "cancel") what = e.name;
+            if (e.Pointer == _page.Pointer) { _last = null; _loads = what != null; _away = true; return; }
+        }
+        if (what == null) return;
+        _last = what; _loads = what == "clear-all"; _away = true;      // the buttons under the page
+        if (what == "apply") { Left.Clear(); _left = _rules; foreach (var (rule, words) in Shown) Left[rule] = words; }
     }
+
+    internal static void Away() => _away = true;                 // its list was put away by Escape (EditSearchKeys)
+    internal static void NewSave() { Left.Clear(); _left = null; }
 
     private static List<string> Choices(SIDropdown d)
     {
         var all = new List<string>(); var l = d.ChoicesCount > 0 ? d.m_choices : null;
-        for (int i = 0; l != null && i < l.Count; i++) { string s = SearchRules.Words(l[i]); all.Add(s); if (!string.IsNullOrEmpty(s)) Words.Add(s); }
+        for (int i = 0; l != null && i < l.Count; i++) { string s = SearchRules.Words(l[i]); all.Add(s); if (!string.IsNullOrEmpty(s) && Words.Add(s) && SearchRules.Id(l[i]) is { } id) Picks.Id(s, id); }
+        Picks.Lines(all);
         return all;
     }
 
@@ -124,12 +148,12 @@ internal static class EditSearchCompare
             if (came)
             {
                 _came = now; _cameIn = _frame; _again = _gone = true;
-                if (_loads) { _loads = false; if (Picks.Count > 0) Log("another search: FM's words count"); Picks.Clear(); Shown.Clear(); Version++; }
+                if (_loads) { _loads = false; if (Picks.Count > 0) Log("another search: FM's words count"); Picks.Clear(); Shown.Clear(); Picks.Loaded = true; Version++; }
                 if (_open != null) { _moved = true; Chosen(now); }
-                Ask();
+                Again(); Ask(false);
             }
             Watch(now);
-            if (now - _came < Busy) Right(now);
+            if (now - _came < Busy || _open != null) Right(now);
         }
         catch (Exception e) { Off(e); }
     }
@@ -142,10 +166,10 @@ internal static class EditSearchCompare
             if (_page.panel == null) return;
             _frame++; Round();
             if (!_on) return;
-            if (now - _came < Busy || now >= _next) { _next = now + 0.25f; Right(now); }
+            if (now - _came < Busy || _open != null || now >= _next) { _next = now + 0.25f; Right(now); }
             if (_gone && now - _came > 0.15f) { _gone = false; Gone(); }
-            if (_again && now - _came > Settled) { _again = false; _askedAt = now; Ask(); }      // once more when it has settled: a new one may have had another word at first
-            else if (!_again && Asks.Count > 0 && now - _askedAt > Settled) Fm.Release(Asks);    // and let go: FM works a word out anew only once nobody has it
+            if (_again && now - _came > Settled) { _again = false; _askedAt = now; Ask(true); }      // once more when it has settled: the game has done it all by now
+            else if (!_again && Asks.Count > 0 && now - _askedAt > Settled) { Fm.Release(Asks); Picks.Loaded = false; Said(); }    // and let go: FM works a word out anew only once nobody has it
         }
         catch (Exception e) { Off(e); }
     }
@@ -155,9 +179,21 @@ internal static class EditSearchCompare
     // FM's whole lists, ours or not
     private static IEnumerable<Il2CppSystem.Collections.IList> Lists() { yield return EditSearchOwn.On ? EditSearchOwn.Fms : Sides[0].List.SourceData; yield return EditSearchGroups.Fms(Sides[1].List); }
 
-    private static void Ask()
+    // The page is opened again on the search that was applied: how its rules were compared then is known, and FM's boxes may have said otherwise by now
+    private static void Again()
     {
-        Fm.Release(Asks); var had = new HashSet<int>();
+        string all = null;
+        foreach (var l in Lists()) { if (l == null || Fm.N(l) == 0) return; var of = new List<int>(); for (int i = 0; i < Fm.N(l); i++) of.Add(Key(l[i])); all = string.Join(",", of); break; }
+        if (all == null) return;
+        _rules = all;
+        if (!_first) return;
+        _first = false;
+        if (all == _left) foreach (var (rule, words) in Left) Picks.Was(rule, words);
+    }
+
+    private static void Ask(bool settled)
+    {
+        Fm.Release(Asks); var had = new HashSet<int>(); settled &= Time.realtimeSinceStartup - _chose > Settled && _open == null;
         foreach (var l in Lists())
             for (int i = 0; l != null && i < Fm.N(l); i++)
             {
@@ -166,10 +202,32 @@ internal static class EditSearchCompare
                 Asks.Add(Fm.Request(rule, "SelectedCompareFlag", v =>
                 {
                     if (!_on || SearchRules.Words(v) is not { Length: > 0 } s) return;
-                    Words.Add(s);
+                    Words.Add(s); if (SearchRules.Id(v) is { } id) Picks.Id(s, id);
                     if (Picks.Said(key, s)) Log($"FM says \"{s}\" of one that was chosen otherwise: it counts");
+                    if (Picks.Kept(key) is { } kept && !ComparePicks.Same(kept, s) && Noted.Add((key, "!" + kept + s))) Log($"{Name(key)}: FM says \"{s}\" now, and nobody has chosen that: \"{kept}\" stays");
                 }));
+                if (settled || Picks.Proven) Asks.Add(Fm.Request(rule, "Operator", v => { if (_on) Picks.Op(key, Number(v), settled); }));
+                if (!settled || _facts >= 8 || !Noted.Add((key, "#" + Picks.Chosen(key)))) continue;
+                _facts++; var facts = Facts[key] = new string[Asked.Length];
+                for (int f = 0; f < Asked.Length; f++) { int at = f; Asks.Add(Fm.Request(rule, Asked[f], v => facts[at] = Cut(at == 0 ? v.AsString() : Fm.Describe(v)))); }
             }
+    }
+
+    private static int? Number(TypedValue v)
+    {
+        string words = SearchRules.Words(v);
+        return words.Length > 0 && Words.Contains(words) && Picks.IdOf(words) is { } n ? n : SearchRules.Id(v) ?? (Fm.Num(v) is { } d ? (int)d : null);
+    }
+
+    private static string Cut(string s) { s = Fm.Text(s ?? ""); return s.Length > 90 ? s[..90] : s; }
+    private static string Name(int rule) { if (Names.TryGetValue(rule, out string n)) return $"\"{n}\""; foreach (var s in Sides) foreach (var b in s.Boxes) if (b.Rule == rule) return $"\"{b.Name?.text}\""; return "one"; }
+
+    // For the log, once for each rule and after each choice: what FM has of it beside the words
+    private static void Said()
+    {
+        foreach (var (rule, f) in Facts) if (!string.IsNullOrEmpty(f[0])) Names[rule] = f[0];
+        foreach (var (rule, f) in Facts) Log($"\"{f[0]}\" is \"{Picks.Chosen(rule) ?? Picks.Kept(rule)}\", and FM has of it: {string.Join("; ", Asked.Skip(1).Select((n, i) => $"{n} {f[i + 1] ?? "-"}"))}{(Picks.Proven ? $". By its number it is \"{Picks.Numbered(rule)}\"" : "")}", true);
+        Facts.Clear();
     }
 
     private static void Gone()
@@ -189,7 +247,7 @@ internal static class EditSearchCompare
             foreach (var s in Sides) foreach (var b in s.Boxes)
                 if (b.Rule != 0 && b.Drop.IsOpen)
                 {
-                    _open = b; _rule = b.Rule; _name = b.Name?.text; _from = b.Drop.SelectedIndex; _has = Choice(b.Drop, _from); _was = EditSearchMatch.Words(b.Drop); _pressed = null; _openedAt = now; _closed = 0f; _moved = _away = false;
+                    _open = b; _rule = b.Rule; _name = b.Name?.text; _from = b.Drop.SelectedIndex; _has = Choice(b.Drop, _from); _was = Picks.Want(b.Rule, null, null, true) ?? EditSearchMatch.Words(b.Drop); _pressed = null; _openedAt = now; _closed = 0f; _moved = _away = false;
                     Picks.Opens(_rule, _was); return;
                 }
                 else ByItself(b, now);
@@ -215,7 +273,7 @@ internal static class EditSearchCompare
         {
             int at = d.panel != null ? d.SelectedIndex : _from;
             // FM fills its list as it opens, and its box is told then what it has: nobody has chosen that
-            if (at != _from && _pressed == null && now - _openedAt < 0.2f) { _from = at; _has = Choice(d, at); }
+            if (at != _from && _pressed == null && (_from < 0 || now - _openedAt < 0.2f)) { _from = at; _has = Choice(d, at); }
             else if (at != _from) to = Choice(d, at);
         }
         else if (_pressed != null) { if (now - _pressedAt < 1.5f) { to = _pressed; how = "the line pressed"; } }
@@ -223,14 +281,17 @@ internal static class EditSearchCompare
         else if (!up && !_away && _closed > 0f && now - _closed < 0.3f) { to = _has; how = "the line it had"; }
         if (!string.IsNullOrEmpty(to))
         {
-            if (!ComparePicks.Same(to, _was)) { Picks.Chose(_rule, to); _chose = now; Log($"\"{_name}\": \"{to}\", was \"{_was}\" (by {how})"); }
+            Picks.Chose(_rule, to);
+            if (!ComparePicks.Same(to, _was)) { _chose = now; Log($"\"{_name}\": \"{to}\", was \"{_was}\" (by {how})"); }
             if (!_moved) { _open.Seen = d.SelectedIndex; _open.SeenIn = _cameIn; _open.SeenOf = _rule; }
             _open = null; return;
         }
         if (up) { _closed = 0f; return; }
         if (_closed == 0f) _closed = now;
         bool comes = _pressed != null && now - _pressedAt < 1.5f;      // FM's lists for it are on their way
-        if (!comes && (_moved || now - _closed > 1.5f)) _open = null;
+        if (comes || !_moved && now - _closed <= 1.5f) return;
+        if (!_moved) Picks.Shut(_rule);                                // nothing of it was taken, or FM had brought its lists
+        _open = null;
     }
 
     // ---- the boxes ----
@@ -271,25 +332,27 @@ internal static class EditSearchCompare
 
     private static void Right(float now)
     {
-        float still = _open != null ? 0f : now - Math.Max(_came, _chose);      // what was chosen comes before the game has done it
+        float still = now - Math.Max(_came, _chose);      // what was chosen comes before the game has done it
         foreach (var s in Sides)
         {
             Find(s);
             foreach (var b in s.Boxes)
             {
-                if (b.Rule == 0 || (_open != null && b.Rule == _rule ? _pressed != null : b.Drop.IsOpen)) continue;      // a line of its list has been pressed
+                bool open = _open != null && b.Rule == _rule;
+                if (b.Rule == 0 || (open ? _pressed != null : b.Drop.IsOpen)) continue;      // a line of its list has been pressed
                 if (b.All == null || b.AllOf != b.Rule || b.All.Count != b.Drop.ChoicesCount || _frame - _cameIn < 12) { b.All = Choices(b.Drop); b.AllOf = b.Rule; }
                 var all = b.All; bool none = all.Count == 0;      // never opened: FM hasn't filled its list yet
                 string between = none ? Words.FirstOrDefault(c => AttributeGroups.HowOf(c) == AttributeGroups.Way.Between) : all.Find(c => AttributeGroups.HowOf(c) == AttributeGroups.Way.Between);
-                bool? two = still > Settled && b.Two != null ? b.Two.Value : null;
+                bool? two = !open && still > Settled && b.Two != null ? b.Two.Value : null;
                 if (still > 2f * Settled && two != null && Picks.Chosen(b.Rule) is { } had && !ComparePicks.Fits(had, two, between)) { Picks.Undo(b.Rule); Log($"\"{b.Name?.text}\" has {(two == true ? "two values" : "one value")}, \"{had}\" doesn't count any more"); }
                 // two values, and no word known for that: FM's own word is as good as any
-                if (Picks.Want(b.Rule, two, between) is not { } want || two == true && between == null && AttributeGroups.HowOf(want) is AttributeGroups.Way.AtLeast or AttributeGroups.Way.AtMost) { Back(b); Told(b.Rule, null); continue; }
+                if (Picks.Want(b.Rule, two, between, open && !_moved) is not { } want || two == true && between == null && AttributeGroups.HowOf(want) is AttributeGroups.Way.AtLeast or AttributeGroups.Way.AtMost) { Back(b); Told(b.Rule, null); continue; }
                 Told(b.Rule, want);
                 if (b.Words?.panel == null) b.Words = Text(b.Drop, 0);
                 if (b.Words == null) { if (still > 1f && Noted.Add((b.Rule, want))) Log($"\"{b.Name?.text}\" is \"{want}\", its box says \"{EditSearchMatch.Words(b.Drop)}\": no comparison, left"); continue; }
                 bool right = ComparePicks.Same(Fm.Text(b.Words.text), want);
-                if (Picks.Chosen(b.Rule) == null && b.Name?.text is { Length: > 0 } && Noted.Add((b.Rule, want))) Log($"\"{b.Name.text}\": FM says \"{want}\", its box \"{Fm.Text(b.Words.text)}\"{(none ? ", its list isn't filled yet" : "")}{(right ? "" : ": put right")}");
+                if (open) { if (!right && Noted.Add((b.Rule, "open"))) Log($"\"{b.Name?.text}\": its box says \"{Fm.Text(b.Words.text)}\" with its list open: \"{want}\" stays"); }
+                else if (Picks.Chosen(b.Rule) == null && b.Name?.text is { Length: > 0 } && Noted.Add((b.Rule, want))) Log($"\"{b.Name.text}\": FM says \"{want}\", its box \"{Fm.Text(b.Words.text)}\"{(none ? ", its list isn't filled yet" : "")}{(right ? "" : ": put right")}");
                 if (right) continue;
                 b.Fms = b.Words.text; b.Words.text = b.Ours = want;
             }

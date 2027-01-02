@@ -15,7 +15,22 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
-## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (NOT YET SEEN IN GAME)
+
+Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box changed to "Is At Least" as soon as its list was opened. Plugin only, no new hook, no style rule.
+
+- **Which of the two is right.** Most likely "Is At Most", the word it has from the start. Set to "Is Between" it had £0 to £20,000, which is at most £20,000. "Transfer Value", the other condition with money, starts at "Is At Most" too. And of a "Wage" that was "Is Between" FM said "Is At Least" as well, after another attribute had been added. So "Is At Least" is the first line of FM's list: its box falls back to that as the list is filled, and FM then says it to whoever asks. It isn't proven: nobody has counted the players found.
+- **FM's first word for a condition counts** until somebody chooses another one. "Is At Least" alone, with nobody having chosen it, no longer takes the place of another word. Before, a condition could say "Is At Least" after another one was changed or the page was opened again, while the search went on with "Is At Most".
+- **With its list open a box says what it is**, not the first line of the list ("Wage") and not nothing ("Pace").
+- **Opened again after Apply** each condition says what it said before. After Cancel that of the last Apply counts.
+- **FM's own number for it** ("Operator") is read beside the words. No box of FM's writes that one. Once it was right for two conditions that differ, it is asked before all else; until then it only stands in the log. This settles the question above either way.
+- **Escape shuts FM's own lists on that page** (how a condition is compared, its amount, Exclude). FM leaves them open and does nothing else with the key. The page stays.
+- A click on the box itself to shut its list is no longer taken for a choice.
+- Left over, without that number: a search loaded with "Save or load" can have "Is At Least" for a "Wage" that is "Is At Most". And on a gamepad a comparison changed without opening its list can go unnoticed, as before.
+- Log: "editsearch: compare: "Wage" is "Is At Most", and FM has of it: Operator ...; FilterValue ...; MinValue ...", once for each condition and after each choice; ""Wage": its box says "Is At Least" with its list open: "Is At Most" stays"; ""Wage": FM says "Is At Least" now, and nobody has chosen that"; "editsearch: Escape: FM's list is shut". Off: `[Views] SteadyComparisons` (all but Escape).
+- Files: `ComparePicks`, `EditSearchCompare`, `EditSearchKeys`, `SearchRules`, `EditSearch`. Tests: `ComparePicksTests`. The code before it: 4d3b631f.
+
+## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (SEEN IN GAME, 0.59.0, WITHOUT A SHORTLIST REACHING FM: SEE THE TOP)
 
 The owner, on 0.58.1: "Better, still clunky to use. The scout report where you got to look through each report and make a decision, or decide as a list was better and easier to use. This isn't great and should be it's own screen. Can you make these lists such as found in the player database; more columns need to be able to be displayed, and also custom ones as in other outlier screens." Drawn first and approved as drawn. Plugin, and the page list in the game's gameworld bundle (one tab moved). 21:9 and 16:9.
 
@@ -35,7 +50,7 @@ The owner, on 0.58.1: "Better, still clunky to use. The scout report where you g
 - Gone: Who Is Looking Where and Being Watched. Recruitment Focus and Assignments have both. The first tab keeps FM's word, Scouting.
 - Off with `[Views] Recruitment`. Log: "recruit: scout reports: 1 shortlisted, 1 of them new", "recruit: FM has 1 of 1 shortlisted after 1.3 s", "find: reports read whole N, with the scout's name N". Files: `ReportRule`, `ReportPage`, `FindTable`, `RecruitReports` (new), `FindPlan`, `FindList`, `FindCase`, `FindPress`, `FindRead`, `FmButton`, `ColumnMenu`, `ColumnSets`, `Rail`, `builder/navigation.py`. Tests: `ReportRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `ColumnTests`, `test_find_presses.py`, `test_navigation.py`.
 
-## 2 Jan 2027: The stadium at the tunnel's end is right and stays right; a goal's pop-up is read (THE STADIUM SEEN IN A TEST, THE REST NOT YET SEEN IN GAME)
+## 2 Jan 2027: The stadium at the tunnel's end is right and stays right; a goal's pop-up is read (THE STADIUM SEEN IN GAME, 0.59.0, THE SCORER'S NAME NOT YET)
 
 Two tests in FM (2 Jan, no fault) showed FM's own stadium with fans and grass at the end of the tunnel. Plugin only, no new hook. The tests themselves (`[Views] TunnelTrial`) are out again.
 
@@ -47,7 +62,7 @@ Two tests in FM (2 Jan, no fault) showed FM's own stadium with fans and grass at
 - **The scorer on FM's pop-up after a goal**: the look whether one is open read a piece of an address instead of FM's answer, so the correction of 1 Jan never ran. It reads FM's memory itself now (`GoalName.Value`). Log: "goalname: FM's pop-up of kind 2" is a goal's, with "in a replay" where one is on.
 - Files: `MatchGroundTunnel` (new), `MatchGround`, `MatchGroundPlan`, `MatchTunnel`, `MatchTunnelArt`, `GoalName`. Tests: `MatchTunnelTests`, `MatchGridTests`. Log: "matchground: the stadium from the tunnel". The code before it: 24b81472.
 
-## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (NOT YET SEEN IN GAME)
+## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (SEEN IN GAME, 0.59.0)
 
 The owner, on 0.58.1: "This could be higher quality... looks like a child made it." On the drawings: "Will colours match the team whose stadium you're at? Ie red liverpool, red/blue palace etc", "It would be cool if you could get the actual pitch/stadium in the background", "It should be the real stadium at the angle of 4". Plugin only, no new hook.
 
@@ -58,18 +73,18 @@ The owner, on 0.58.1: "This could be higher quality... looks like a child made i
 - Both shapes of the screen. What it holds in memory (about 14 MB) is given back ten minutes after the last match.
 - Files: `MatchTunnel`, `MatchTunnelArt` (`TunnelArt`), `MatchGridTunnel`, `MatchGround`, `art/tunnel-day.bin`, `art/tunnel-night.bin` (made by `tools/tunnel`). Tests: `MatchTunnelTests`, `MatchDayPlanTests`, `MatchBreakTests`. Log: "tunnel:". The code before it: b116ba42.
 
-## 2 Jan 2027: After 0.58.4: no page is made ready while a window of FM's is open (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.58.4: no page is made ready while a window of FM's is open (SEEN IN GAME, 0.59.0)
 
 Plugin only, no new hook. Squad and Tactics ready after the first Continue works in the run of 0.58.4.
 
 - Seen in the same run: with Edit Search open, both were made ready again and thrown away with each condition that was set, since every condition is something the game is told. That was work for nothing, in frames of 40 to 70 ms while somebody puts a search together. Nothing is begun now until FM's window is gone.
 - Files: `PageAhead`. Tests: `PageAheadRuleTests`. The code before it: 8f0710ff.
 
-## 2 Jan 2027: Mentoring: one Undo for a whole group (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Mentoring: one Undo for a whole group (SEEN IN GAME, 0.59.0)
 
 A group of three made by hand took three presses on Undo (run of 0.58.4). Its players now go back together, at any point while it is being made and after FM has it. Someone taken out, someone changed in a full group, or one more in a group that was there already is still a step of its own (`MentorRule.Making`). In the same run FM's own button on FM's own page made no mentoring groups either: the page's "Your assistant made no groups" is right. The code before it: 8f0710f.
 
-## 2 Jan 2027: Edit Search: a new condition says what it is, and an amount is whole (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: a new condition says what it is, and an amount is whole (THE AMOUNT SEEN IN GAME, 0.59.0; THE WORD: SEE THE TOP)
 
 Both found in the run of 0.58.4. Plugin only, no new hook.
 
@@ -92,7 +107,7 @@ Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its 
 - Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
 - Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
 
-## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (SEEN IN GAME, 0.58.4)
 
 Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
 
@@ -100,7 +115,7 @@ Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2"
 - It is asked of the team now, with both beside it, the way the recruitment pages and Training have asked for the tactic all along. Without an answer it is asked anew every eighth quiet second, and nothing of it stays open with FM.
 - Log, as before: "#TeamSquadReport can be made ready before its row was pressed (...)", then "is ready beforehand". Files: `PageAhead`. Tests: `PageAheadRuleTests`, and `tests/test_contexts.py` refuses an ask for a tactic by its path alone in any file. The code before it: 14b92640.
 
-## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (SEEN IN GAME, 0.58.4)
 
 Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu".
 
@@ -113,7 +128,7 @@ Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics rea
 
 After "Ask Assistant" had made no groups, the next group made by hand was taken for the assistant's: a wrong line in the log, and one Undo too many. What is pressed on the page now ends the wait for the assistant. Why FM's assistant makes no groups in the showcase save is still open: the press reaches FM, the assistant is there, and the one step that could tell (a player's training unit) can't be read. Preferences > Outlier, "Outlier screens", Team, Training off shows FM's own page, whose button settles it. The code before it: e4e56fc.
 
-## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (SEEN IN GAME, 0.59.0)
 
 Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, no style rule.
 
