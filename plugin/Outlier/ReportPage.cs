@@ -88,7 +88,7 @@ internal static partial class FindPlan
     }
     private static void Done(Bx page, Recruiting f, RecruitView v, List<ReportRule.Item> all, float w, float y, float h, bool reading)
     {
-        var t = Panel(page, "none", Left, y, w - Left * 2, h, null); Say(t, Nobody(f, v, all, reading), 0, h - 2); if (v.Find.Rep.Marks.Last is { } last) Decided(page, f, v, last, Left, y + h - 62, 372);
+        var t = Panel(page, "none", Left, y, w - Left * 2, h, null); Say(t, Nobody(f, v, all, reading), 0, h - 2); float foot = FootOf(v.Find.Rep.Marks); if (foot > 0) Decided(page, f, v, v.Find.Rep.Marks, Left, y + h - foot, 372, foot);
     }
 
     // ---- as a list ------------------------------------------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ internal static partial class FindPlan
 
     private static void Queue(Bx page, Recruiting f, RecruitView v, List<ReportRule.Item> left, float x, float y, float w, float h)
     {
-        var r = v.Find.Rep; var t = Panel(page, "queue", x, y, w, h, null); const float cap = 42, rh = 58; float iw = w - 2, foot = r.Marks.Last != null ? 62 : 0; bool wide = w > 330;
+        var r = v.Find.Rep; var t = Panel(page, "queue", x, y, w, h, null); const float cap = 42, rh = 58; float iw = w - 2, foot = FootOf(r.Marks); bool wide = w > 330;
         t.Add(new Bx { W = iw, H = cap, Fill = Olr.Bar, Round = Olr.InPanel }); t.Add(new Bx { Y = 12, W = iw, H = cap - 12, Fill = Olr.Bar }); t.Add(new Bx { Y = cap - 1, W = iw, H = 1, Fill = Olr.Rule }); Head2(t, 16, 9, "To Decide On"); T(t, iw - 16 - 60, 11, 60, left.Count.ToString(Inv), 15, Soft, false, 1);
         float lh = Math.Min(h - 2 - cap - foot - 4, left.Count * rh); var l = page.Add(new Bx { Key = "waiting", X = x + 1, Y = y + 1 + cap, W = iw, H = lh, Mends = true });
         l.Add(new Bx { W = iw, H = lh, Scrolls = true, Sig = "scout reports waiting", Rows = left.Count, RowH = rh, Holds = TrainingPeople.Said(left.Select(i => $"{i.P.Id}|{i.P.P.Name}|{i.C.Verdict}|{i.P.Grade}|{i.P.Age}|{i.N.At.Key}")), Row = k =>
@@ -114,14 +114,18 @@ internal static partial class FindPlan
             float pw = Wide(i.N.At.Pill, 12, true) * 0.75f + 15; Pos(b, nx, 40, i.N.At, pw); string say = wide ? Verdict(i.S, i.C, nw - pw - 8, 13.5f) : double.IsNaN(p.Age) ? "" : $"{p.Age:0} years"; T(b, nx + pw + 8, 30.5f, nw - pw - 8, say, 13.5f, wide ? VerdictInk(i.C) : Soft, wide); Graded(b, gx, 12, 34, p.Grade, 14);
             b.Add(new Bx { Y = rh - 1, W = rw, H = 1, Fill = Olr.Rule }); return b;
         } });
-        if (r.Marks.Last is { } last) Decided(page, f, v, last, x, y + h - foot, w);
+        if (foot > 0) Decided(page, f, v, r.Marks, x, y + h - foot, w, foot);
     }
     // "K. Diabaté"
     private static string Initial(string s) { int at = s.IndexOf(' '); return at > 1 && at < s.Length - 1 ? $"{s[0]}. {s.Substring(at + 1)}" : s; }
     // What was decided last, and the way back
-    private static void Decided(Bx page, Recruiting f, RecruitView v, Ruling r, float x, float y, float w)
+    private static float FootOf(Ticked m) => (m.Last != null ? 62 : 0) + (m.Missed.Count > 0 ? 30 : 0);
+    private static void Decided(Bx page, Recruiting f, RecruitView v, Ticked m, float x, float y, float w, float h)
     {
-        const float h = 62; var t = page.Add(new Bx { Key = "decided", X = x + 1, Y = y - 1, W = w - 2, H = h, Fill = Olr.Bar, Round = Olr.InPanel }); t.Add(new Bx { W = w - 2, H = 12, Fill = Olr.Bar }); t.Add(new Bx { W = w - 2, H = 1, Fill = Olr.Edge }); bool none = r.Ids.Count == 0; float bw = none ? 0 : 68, nw = w - 2 - 28 - bw - (none ? 0 : 10);
+        var t = page.Add(new Bx { Key = "decided", X = x + 1, Y = y - 1, W = w - 2, H = h, Fill = Olr.Bar, Round = Olr.InPanel }); t.Add(new Bx { W = w - 2, H = 12, Fill = Olr.Bar }); t.Add(new Bx { W = w - 2, H = 1, Fill = Olr.Edge });
+        // one before the last that FM didn't take: who, under it
+        if (m.Missed.Count > 0) { float ny = h - 30; if (m.Last != null) t.Add(new Bx { X = 14, Y = ny, W = w - 30, H = 1, Fill = Olr.Rule }); string no = $"FM didn\u2019t take {ReportRule.Missed(f, m)}"; float nz = 13.5f; while (nz > 12 && Wide(no, nz) > w - 30) nz -= 0.5f; T(t, 14, ny + 15 - nz * 0.7f, w - 30, no, nz, Olr.Amber); }
+        if (m.Last is not { } r) return; bool none = r.Ids.Count == 0; float bw = none ? 0 : 68, nw = w - 2 - 28 - bw - (none ? 0 : 10);
         float z = 15; while (z > 13 && Wide(r.Name, z, true) * 0.96f > nw) z -= 0.5f; T(t, 14, 10, nw, r.Name, z, White, true); T(t, 14, 32, nw, none ? "FM didn\u2019t take it" : ReportRule.Said(r.Fate) + (r.Failed ? ", not all of them" : ""), 13.5f, r.Failed ? Olr.Amber : Soft); if (!none) Undo(t, w - 2 - 14 - bw, 13, bw, 36, f, v, r, 14);
     }
 

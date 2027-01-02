@@ -16,7 +16,7 @@ internal enum Fate : byte { Short, Watch, No }
 internal sealed class Ruling { public Fate Fate; public readonly List<string> Ids = new(), New = new(); public string Name = ""; public bool Failed; }
 
 // What is ticked in a list, who is in it just now from the top, and the last decision
-internal sealed class Ticked { public readonly List<string> On = new(); public List<string> Seen = new(); public Ruling Last; public void Clear() { On.Clear(); Seen = new(); Last = null; } }
+internal sealed class Ticked { public readonly List<string> On = new(); public List<string> Seen = new(); public Ruling Last; public readonly List<string> Missed = new(); public void Clear() { On.Clear(); Seen = new(); Last = null; Missed.Clear(); } }      // Missed: who FM didn't take, of a decision before the last
 
 internal sealed class ReportView
 {
@@ -102,7 +102,7 @@ internal static class ReportRule
         var r = new Ruling { Fate = fate };
         foreach (string id in ids.Distinct().ToList())
         {
-            if (Who(f, id) is not { } p) continue; if (r.Ids.Count == 0) r.Name = p.P.Name; r.Ids.Add(id);
+            if (Who(f, id) is not { } p) continue; if (r.Ids.Count == 0) r.Name = p.P.Name; r.Ids.Add(id); m.Missed.Remove(id);
             switch (fate)
             {
                 case Fate.Short: if (!p.Listed) { p.Listed = true; r.New.Add(id); } break;
@@ -112,12 +112,15 @@ internal static class ReportRule
         }
         if (r.Ids.Count == 0) return null; if (r.Ids.Count > 1) r.Name = $"{r.Ids.Count} players"; m.On.Clear(); return m.Last = r;
     }
-    // Those FM said no to are as they were, and the page says so. Nobody left of them: the decision is gone
-    internal static void Refused(Recruiting f, FindView v, Ruling r, IEnumerable<string> ids)
+    // Those FM said no to are as they were, and the page says so. Nobody left of them: the decision is gone. Of one before the last they are named beside it until they are decided on again
+    internal static void Refused(Recruiting f, FindView v, Ticked m, Ruling r, IReadOnlyCollection<string> ids)
     {
+        if (!ReferenceEquals(m.Last, r)) m.Missed.AddRange(ids.Where(id => !m.Missed.Contains(id)));
         foreach (string id in ids) { Back(f, v, r.Fate, id); r.Failed |= r.New.Remove(id) | r.Ids.Remove(id); }
         if (r.Ids.Count > 1) r.Name = $"{r.Ids.Count} players"; else if (r.Ids.Count == 1 && Who(f, r.Ids[0]) is { } p) r.Name = p.P.Name;
     }
+    // "Karel Dekker", "3 players"; "": FM took all of them
+    internal static string Missed(Recruiting f, Ticked m) => m.Missed.Count == 0 ? "" : m.Missed.Count == 1 && Who(f, m.Missed[0]) is { } p ? p.P.Name : m.Missed.Count == 1 ? "one player" : $"{m.Missed.Count} players";
     private static void Back(Recruiting f, FindView v, Fate fate, string id)
     {
         var p = Who(f, id); switch (fate) { case Fate.Short: if (p != null) p.Listed = false; break; case Fate.Watch: if (p != null) p.Scouted = false; v.Done.Remove(id); break; default: v.Turned.Remove(id); break; }

@@ -181,7 +181,7 @@ internal static class RecruitDraw
     internal static void Fm(Bx p, float x, float y, float w, uint id, object on, string text, bool main = false, float h = 34, string along = "", float size = 13)
     {
         if (on == null) return;
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main, Along = along, Size = size } });
+        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main, Along = along, Sent = along != "", Size = size } });
     }
     // Which answer a button of FM's gives
     internal static Reply ReplyBy(string cell, Dealing d) => cell switch

@@ -27,7 +27,7 @@ internal static partial class RecruitPages
         if (verb is "rule" or "undo") { if (FmButton.TooSoon(now)) return FindPress.Did.None; FmButton.Decided = now; }      // a double click isn't a second decision
         var back = verb == "undo" ? marks.Last : null; var did = s == Reports ? ReportPress.Do(f, V, verb, of) : FindPress.Do(V, verb, of, f);
         if (did.HasFlag(FindPress.Did.Ruled) && marks.Last is { } r) { Note($"{(s == Reports ? "scout reports" : "find players")}: {r.Ids.Count} {ReportRule.Said(r.Fate).ToLowerInvariant()}, {r.New.Count} of them new"); Sure(f, r, marks); }
-        if (did.HasFlag(FindPress.Did.Undone) && back != null) { Note($"taken back: {back.Ids.Count} {ReportRule.Said(back.Fate).ToLowerInvariant()}"); if (ReferenceEquals(_sure?.R, back)) EndSure(); }
+        if (did.HasFlag(FindPress.Did.Undone) && back != null) { Note($"taken back: {back.Ids.Count} {ReportRule.Said(back.Fate).ToLowerInvariant()}"); if (_sure.Find(c => ReferenceEquals(c.R, back)) is { } c) EndSure(c); }
         return did;
     }
 
@@ -35,25 +35,28 @@ internal static partial class RecruitPages
 
     private const float Long = 8f, First = 1.2f;       // how long FM has for it; when it is asked for the first time
     private sealed class Check { public Ruling R; public Ticked Of; public ClubAsk A; public float From; public readonly Dictionary<string, bool> Done = new(); public Recruiting F; }
-    private static Check _sure;
-    private static void EndSure() { _sure?.A?.End(); _sure = null; }
-    private static void NoDecision() { EndSure(); _toTab = -1f; Waiting = ""; _countAt = 0; _manyOf = ""; _many = null; }
+    private static readonly List<Check> _sure = new();        // one for each decision of the last seconds: somebody who decides quickly hears of every one of them
+    private static void EndSure(Check c) { c.A?.End(); _sure.Remove(c); }
+    private static void NoDecision() { foreach (var c in _sure.ToList()) EndSure(c); _toTab = -1f; Waiting = ""; _countAt = 0; _manyOf = ""; _many = null; }
     private static void Sure(Recruiting f, Ruling r, Ticked of)
     {
-        EndSure(); if (r.Fate == Fate.No || r.New.Count == 0) return; _sure = new Check { R = r, Of = of, F = f, From = Time.realtimeSinceStartup };
+        if (r.Fate != Fate.No && r.New.Count > 0) _sure.Add(new Check { R = r, Of = of, F = f, From = Time.realtimeSinceStartup });
     }
     private static void Decisions(Recruiting f, float now)
     {
-        if (_sure is not { } c || now - c.From < First || FmButton.Going(now)) return;
-        if (!ReferenceEquals(c.Of.Last, c.R)) { EndSure(); return; }                // (decided on again since, or taken back)
+        if (_sure.Count == 0 || FmButton.Going(now)) return;
+        for (int i = _sure.Count - 1; i >= 0; i--) if (now - _sure[i].From >= First) Decision(_sure[i], f, now);
+    }
+    private static void Decision(Check c, Recruiting f, float now)
+    {
         if (c.A == null)
         {
             c.A = new ClubAsk("recruit decided") { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
             foreach (string id in c.R.New) if (c.F.Found.Find(p => p.Id == id)?.P.Ref is Il2CppSystem.Object o && Fm.AsTyped(o) is { } src) { string who = id; c.Done[who] = false; c.A.Ask(src, c.R.Fate == Fate.Short ? "IsShortlisted" : "IsBeingScouted", v => c.Done[who] = ClubAsk.Yes(v)); }
         }
         if (!c.A.Empty) c.A.Pump(Idle.ForPage(1)); bool all = c.Done.Values.All(d => d); if (!all && now - c.From < Long) return;
-        var not = c.Done.Where(d => !d.Value).Select(d => d.Key).ToList(); Note($"FM has {c.Done.Count - not.Count} of {c.Done.Count} {ReportRule.Said(c.R.Fate).ToLowerInvariant()} after {now - c.From:0.0} s"); EndSure();
-        if (not.Count == 0) return; ReportRule.Refused(f ?? c.F, V.Find, c.R, not); FindRead.Keep(V.Find); _change++;
+        var not = c.Done.Where(d => !d.Value).Select(d => d.Key).ToList(); Note($"FM has {c.Done.Count - not.Count} of {c.Done.Count} {ReportRule.Said(c.R.Fate).ToLowerInvariant()} after {now - c.From:0.0} s"); EndSure(c);
+        if (not.Count == 0) return; ReportRule.Refused(f ?? c.F, V.Find, c.Of, c.R, not); FindRead.Keep(V.Find); _change++;
     }
 
     // Several players as the one thing FM's button is for: FM's own menu on a selection gets such a list too

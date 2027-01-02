@@ -50,7 +50,7 @@ internal sealed class FmButton
     private bool? _able;
     private static int _asks, _made, _none, _notes, _other, _ways;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
-    internal static void NewSave() { Said.Clear(); _wishes = null; if (_going != null) { _going._then = false; _going = null; } }
+    internal static void NewSave() { Said.Clear(); _wish.Off(); if (_going != null) { _going._then = false; _going = null; } }
     private readonly string _key;
     private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
     private readonly bool _answers;                         // it sends an answer: never two for one double click
@@ -182,7 +182,7 @@ internal sealed class FmButton
     private static float _goingAt, _held = -100f;
     internal static bool Going(float now)
     {
-        if (_wishes != null) { if (now - _wishAt is >= 0 and < WishFor && _wishes._holder.panel != null) return true; if (_none++ < 4) Note($"{_wishes._act.Text}: pressed before FM's button was there, and it didn't come"); _wishes = null; }
+        if (_wish.Waits(now, static b => b._holder.panel != null && b._able != false, b => b.Look(now, long.MaxValue), static b => b.Lost())) return true;
         if (now - _held is >= 0 and < 0.6f) return true;
         if (_going == null) return false;
         if (now - _goingAt < 5f && (_going._then && now - _goingAt < 0.05f || _going.InLine())) return true;
@@ -191,7 +191,7 @@ internal sealed class FmButton
         g._then = false; try { g._do?.Invoke(g._act.Along); } catch (Exception x) { if (_none++ < 4) Note($"after {g._act.Text}: {Hover.FirstLine(x.Message)}"); }
         return false;
     }
-    internal bool Its => ReferenceEquals(_going, this) || ReferenceEquals(_wishes, this);
+    internal bool Its => ReferenceEquals(_going, this) || _wish.Is(this);
 
     // One of FM's drop-downs is open, or what was chosen in it is on its way. Its list hangs on the drop-down: made again in between, the list stands there for nothing
     // and the choice never gets to FM (a player's focus, 28 Dec 2026: the press on his row asked for his details, and with those in all the rows were made again)
@@ -213,9 +213,9 @@ internal sealed class FmButton
     // made anew at the press itself has taken the button away by then (Scout Reports: the next report comes at once). Nothing on the page is made again until then (Going), and Going does the page's
     // part. A press while FM is still making its button is kept for a moment, and goes to FM as its own keyboard would send it. For a moment after a decision no press counts (Decided): a double click
     // would decide on the next one too
-    private const float WishFor = 1.5f, Twice = 0.35f;
+    private const float Twice = 0.35f;
     private bool _then;
-    private static FmButton _wishes; private static float _wishAt;
+    private static readonly PressWish<FmButton> _wish = new();
     internal static float Decided = -100f;
     internal static bool TooSoon(float now) => now - Decided is >= 0 and < Twice;
     private void Then()
@@ -224,10 +224,10 @@ internal sealed class FmButton
         Action<PointerDownEvent> down = e =>
         {
             if (e.button != 0) return; float now = Time.realtimeSinceStartup;
-            if (TooSoon(now) || _going != null || _wishes != null || _able == false) { e.StopImmediatePropagation(); return; }
-            _held = now; if (_fm == null && !_told) { _wishes = this; _wishAt = now; }
+            if (TooSoon(now) || _going != null || _wish.Any || _able == false) { e.StopImmediatePropagation(); if (_able == false && !TooSoon(now)) Alone(); return; }
+            _held = now; if (_fm == null && !_told) _wish.Make(this, now);
         };
-        Action<ClickEvent> click = e => { _held = -100f; if (_wishes == null && !_then && _fm is { enabledInHierarchy: true }) Goes(Time.realtimeSinceStartup); };
+        Action<ClickEvent> click = e => { _held = -100f; if (!_wish.Any && !_then && _fm is { enabledInHierarchy: true }) Goes(Time.realtimeSinceStartup); };
         _box.RegisterCallback(Lent.Ear(down, _keep), TrickleDown.TrickleDown);
         _holder.RegisterCallback(Lent.Ear(click, _keep), TrickleDown.TrickleDown);
     }
@@ -235,9 +235,12 @@ internal sealed class FmButton
     // The one that was pressed too early, now that FM's button is there
     private void Wished(float now)
     {
-        if (!ReferenceEquals(_wishes, this) || _fm?.TryCast<SIButton>() is not { } b || b.panel == null || !b.enabledInHierarchy) return;
-        _wishes = null; _held = -100f; Goes(now); b.Submit();
+        if (!_wish.Is(this) || _fm?.TryCast<SIButton>() is not { } b || b.panel == null || !b.enabledInHierarchy) return;
+        _wish.Off(); _held = -100f; Goes(now); b.Submit();
     }
+    // FM's button can't be pressed, or never came: the page's own part all the same where it has nothing to do with FM's (the row is chosen), but no decision
+    private void Alone() { if (_act.Sent) return; try { _do?.Invoke(_act.Along); } catch (Exception x) { if (_none++ < 4) Note($"{_act.Text}: {Hover.FirstLine(x.Message)}"); } }
+    private void Lost() { _held = -100f; if (_none++ < 4) Note($"{_act.Text}: pressed before FM's button was there, and it didn't come"); Alone(); }
     // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
     private static bool _listed, _counted; private static string _said = "";
     internal static int Choices; internal static (string Own, string Key, string Words) Chosen;

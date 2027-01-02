@@ -191,10 +191,10 @@ internal static partial class FindPlan
     private static void Foot(Bx page, Recruiting f, RecruitView v, Ticked m, float px, float py, float w, float h, params (string Text, Many Does)[] buttons)
     {
         var t = page.Add(new Bx { Key = "foot", X = px + 1, Y = py + h - 1 - FootH, W = w - 2, H = FootH }); const float bh = 36, by = (FootH - bh) / 2f; int k = m.On.Count; string n = $"{k} ticked"; float x = 14, size = 14, pad = w < 1000 ? 12 : 16;
-        string said = k > 0 || m.Last == null ? n : m.Last.Ids.Count == 0 ? "FM didn\u2019t take it" : $"{m.Last.Name}: {ReportRule.Said(m.Last.Fate).ToLowerInvariant()}"; float nw = Math.Max(96, Wide(said, 15, k > 0) + 6);
+        string no = ReportRule.Missed(f, m), said = k > 0 || m.Last == null && no == "" ? n : no != "" ? $"FM didn\u2019t take {no}" : m.Last.Ids.Count == 0 ? "FM didn\u2019t take it" : $"{m.Last.Name}: {ReportRule.Said(m.Last.Fate).ToLowerInvariant()}"; float nw = Math.Max(96, Wide(said, 15, k > 0) + 6);
         float all = buttons.Sum(b => Wide(b.Text, size) + 2 * pad + 10), right = w - 2 - 14; bool undo = k == 0 && m.Last is { Ids.Count: > 0 }; string end = k > 0 ? "Clear Ticks" : undo ? "Undo" : ""; float ew = end == "" ? 0 : Wide(end, size) + 2 * pad;
-        float most = right - ew - 14 - all - x; if (nw > most) { said = k > 0 || m.Last == null ? n : ReportRule.Said(m.Last.Fate); nw = Math.Max(0, Math.Min(most, Math.Max(96, Wide(said, 15, k > 0) + 6))); }
-        T(t, x, FootH / 2 - 11, nw, said, 15, k > 0 || m.Last != null ? White : Soft, k > 0); x += nw + 10;
+        float most = right - ew - 14 - all - x; if (nw > most) { said = k > 0 || m.Last == null && no == "" ? n : no != "" || m.Last.Ids.Count == 0 ? "FM didn\u2019t take it" : ReportRule.Said(m.Last.Fate); nw = Math.Max(0, Math.Min(most, Math.Max(96, Wide(said, 15, k > 0) + 6))); }
+        T(t, x, FootH / 2 - 11, nw, said, 15, k == 0 && no != "" ? Olr.Amber : k > 0 || m.Last != null ? White : Soft, k > 0); x += nw + 10;
         foreach (var (text, does) in buttons)
         {
             float bw = Wide(text, size) + 2 * pad; bool first = text == buttons[0].Text; var who = does is Many.Short or Many.Watch ? ReportRule.ToDo(f, does == Many.Short ? Fate.Short : Fate.Watch, m.On) : null;
@@ -214,11 +214,11 @@ internal static partial class FindPlan
     private static void Ruled(Bx t, float x, float y, float w, float h, string text, Fate fate, RecruitView v, List<Prospect> who, string ids, bool main, float size)
     {
         string act = $"rule:{(fate == Fate.Short ? 's' : 'w')}:{ids}"; if (who.Count == 0) { Button(t, x, y, w, text, act, main, h: h, size: size); return; }
-        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = fate == Fate.Short ? Do.Shortlist : Do.Scout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = text, Main = main, Along = act, Size = size } });
+        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = fate == Fate.Short ? Do.Shortlist : Do.Scout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = text, Main = main, Along = act, Sent = true, Size = size } });
     }
     private static void Undo(Bx t, float x, float y, float w, float h, Recruiting f, RecruitView v, Ruling r, float size)
     {
         var who = r.Fate == Fate.No ? new() : r.New.Select(id => f.Found.Find(p => p.Id == id)).Where(p => p?.Tag != null).ToList(); if (who.Count == 0) { Button(t, x, y, w, "Undo", "undo:", h: h, size: size); return; }
-        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = r.Fate == Fate.Short ? Do.OffShortlist : Do.StopScout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = "Undo", Along = "undo:", Size = size } });
+        t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = r.Fate == Fate.Short ? Do.OffShortlist : Do.StopScout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = "Undo", Along = "undo:", Sent = true, Size = size } });
     }
 }

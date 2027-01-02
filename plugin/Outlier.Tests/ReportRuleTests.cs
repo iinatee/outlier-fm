@@ -94,6 +94,26 @@ public class ReportRuleTests
         Assert.DoesNotContain(all, b => b.Text == "8-15" && b.Ink == Olr.GoodText); Assert.Contains(all, b => b.Text == "11-13" && b.Ink == Olr.GoodText);
     }
 
+    // Somebody who decides quickly has gone on by the time FM is known to have said no: that one comes back to its place, is named, and what was decided since stays as it is
+    [Fact]
+    public void What_FM_did_not_take_comes_back_though_more_was_decided_since()
+    {
+        var f = Five(); var v = View(); var m = v.Find.Rep.Marks; string before = Ids(f, v), one = Sel(f, v); Press(f, v, "rule:w:" + one); var first = m.Last; string two = Sel(f, v); Press(f, v, "rule:s:" + two); var last = m.Last; Assert.NotSame(first, last); Assert.DoesNotContain(one, Ids(f, v));
+        ReportRule.Refused(f, v.Find, m, first, new[] { one }); v.Find.Rep.Stamp = -1; Assert.Contains(one, Ids(f, v).Split(' ')); Assert.Equal(before.Split(' ').Where(i => i != two), Ids(f, v).Split(' ')); Assert.False(v.Find.Done.ContainsKey(one)); Assert.False(Of(f, one).Scouted);
+        Assert.Same(last, m.Last); Assert.False(last.Failed); Assert.True(Of(f, two).Listed); string says = "FM didn\u2019t take " + Of(f, one).P.Name;
+        foreach (string list in new[] { "0", "1" }) { Press(f, v, "list:" + list); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == says); }
+        // the last can still be taken back, and the name goes once there is a decision on that one
+        Press(f, v, "undo:"); Assert.False(Of(f, two).Listed); Press(f, v, "list:0"); Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == says); Press(f, v, "rule:n:" + one); Assert.Empty(m.Missed); Assert.DoesNotContain(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == says);
+    }
+
+    // A decision waits for FM: where its button can't be pressed the page does nothing either
+    [Fact]
+    public void A_decision_only_counts_once_FM_has_it()
+    {
+        var f = Five(); var v = View(); foreach (var p in f.Found) p.Tag ??= p.Id; var acts = Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act is { Along: not "" }).Select(b => b.Act).ToList(); Assert.Equal(2, acts.Count); Press(f, v, "rule:s:" + Sel(f, v));
+        acts.AddRange(Deep(FindPlan.Reports(f, v, 2061, 889)).Where(b => b.Act is { Along: not "" }).Select(b => b.Act)); Assert.Contains(acts, a => a.Along == "undo:"); Assert.All(acts, a => Assert.True(a.Sent));
+    }
+
     // The page, its reading and its columns ask one after the other: for the same facts they are judged once
     [Fact]
     public void The_same_facts_are_judged_once()
@@ -139,8 +159,8 @@ public class ReportRuleTests
     [Fact]
     public void What_FM_did_not_do_is_taken_back()
     {
-        var f = Five(); var v = View(); Press(f, v, "list:1"); foreach (string id in new[] { "a", "b", "c" }) Press(f, v, "tick:" + id); Press(f, v, "rule:s:*"); var r = v.Find.Rep.Marks.Last; ReportRule.Refused(f, v.Find, r, new[] { "b", "c" });
-        Assert.True(r.Failed); Assert.Equal("Player A", r.Name); Assert.Equal("b c e d", Ids(f, v)); Assert.True(Of(f, "a").Listed); ReportRule.Refused(f, v.Find, r, new[] { "a" }); Assert.Empty(r.Ids); Assert.Equal("b c e a d", Ids(f, v)); v.Find.Rep.List = false; Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == "FM didn\u2019t take it");
+        var f = Five(); var v = View(); Press(f, v, "list:1"); foreach (string id in new[] { "a", "b", "c" }) Press(f, v, "tick:" + id); Press(f, v, "rule:s:*"); var r = v.Find.Rep.Marks.Last; ReportRule.Refused(f, v.Find, v.Find.Rep.Marks, r, new[] { "b", "c" });
+        Assert.True(r.Failed); Assert.Equal("Player A", r.Name); Assert.Equal("b c e d", Ids(f, v)); Assert.True(Of(f, "a").Listed); ReportRule.Refused(f, v.Find, v.Find.Rep.Marks, r, new[] { "a" }); Assert.Empty(r.Ids); Assert.Equal("b c e a d", Ids(f, v)); v.Find.Rep.List = false; Assert.Contains(Deep(FindPlan.Reports(f, v, 2061, 889)), b => b.Text == "FM didn\u2019t take it");
     }
 
     [Fact]
