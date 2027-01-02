@@ -88,7 +88,7 @@ internal static partial class RecruitData
             ColsEnd(); _colHost = new VisualElement { name = "olr-recruit-cols", pickingMode = PickingMode.Ignore }; var s = _colHost.style; s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = _w; s.height = _h;
             _colView = new ClubView("olr-recruit-cols-view", "recruitdata", w => ColsPressed(w, "")); _colHost.Add(_colView.Root); ClubStage.Dress(_colHost); _page.hierarchy.Add(_colHost);
         }
-        _colHost.BringToFront(); var page = new Bx { W = _w, H = _h }; if (ColumnMenu.Draw(_w, _h, ColumnStore.Book, DataCols.OfData, Pick, ListW, 0, "player details") is { } m) page.Add(m); _colView.Show(page); _colView.Pump(8);
+        ColumnSets.Places[DataCols.OfData.Id] = Picked; _colHost.BringToFront(); var page = new Bx { W = _w, H = _h }; if (ColumnMenu.Draw(_w, _h, ColumnStore.Book, DataCols.OfData, Pick, ListW, 0, "player details") is { } m) page.Add(m); _colView.Show(page); _colView.Pump(8);
     }
     private static void ColsClose() { Pick.Open = false; ColsEnd(); }
     private static void ColsEnd() { try { _colView?.Dispose(); } catch { } try { _colHost?.RemoveFromHierarchy(); } catch { } _colView = null; _colHost = null; }

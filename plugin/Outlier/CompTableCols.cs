@@ -110,6 +110,7 @@ internal static partial class CompTablePlan
     private static void Hears(Bx b, TableLook v, float name, float nameW) { b.Alt = "cols:open"; b.AltAt = (x, _) => x < name || x > name + nameW; }
     internal static Bx ColMenu(TableFacts t, TableLook v, float w, float h)
     {
+        ColumnSets.Lacks[OfTable.Id] = k => !Can(t, k);
         float end = Heads + t.F.Table.Count * RowOf(t, h); return ColumnMenu.Draw(w, h, v.Cols, OfTable, v.Pick, w - From - 16, ColGap, where: (_, y) => y < end);
     }
     private static float RowOf(TableFacts t, float h) => Math.Min(44, (h - Heads - Key) / t.F.Table.Count);
