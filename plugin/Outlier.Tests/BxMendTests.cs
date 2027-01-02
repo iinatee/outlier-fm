@@ -6,6 +6,7 @@ using Xunit;
 namespace Outlier.Tests;
 
 // A list that gets one more column keeps what it has on the screen: only what is new is made (BxMend; the owner on 0.55.0: "List stutters when adding columns.")
+[Collection("the scale")]      // compares colours, which ScaleTests changes: never at the same time
 public class BxMendTests
 {
     private static Bx B(float x, string text = null, string act = null, float w = 10) => new() { X = x, W = w, H = 10, Text = text, Do = act };

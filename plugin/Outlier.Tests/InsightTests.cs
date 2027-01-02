@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
+[Collection("the scale")]      // compares colours, which ScaleTests changes: never at the same time
 public class InsightTests
 {
     // 18 clubs; ours (index 0) has the figures given
