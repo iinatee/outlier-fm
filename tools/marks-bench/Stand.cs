@@ -185,6 +185,7 @@ namespace Outlier
     internal sealed class ColPick { }
     internal sealed class Ticked { public void Clear() { } }      // Scout Reports (ReportRule): only named by the facts
     internal sealed class ReportView { public bool List; public void NewSave() { } }
+    internal sealed class Listing { }
     internal static class ContinueCard { public static bool On; }
     internal static class Lent { public static void Over(List<object> keep) => keep.Clear(); }
     internal static class DayRule { public static string Score(Game g) => g.Score ?? ""; }

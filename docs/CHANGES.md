@@ -14,6 +14,15 @@ Owner on 0.59.1, with a picture from a match: "Data should never be above". No n
 - **Season Stats, four competitions.** The tile had room for three rows; a fourth stood behind the total, so the rows didn't add up to it. The headings are 8 nearer the title, the rows 18.4 high (20 before) and the headings' line 20 (24 before). Only in the pop-up's tile, the profile's larger ones are as they were. Left over: with five competitions the fifth is still hidden.
 - Log: "tipframe: n in FM's pop-up frame before the next one, n now" (what was left in there), "tipframe: DATA under the card: card a to b, DATA c to d; all of it ... on ..." (the first four cards, and every one where that isn't so: "DATA NOT UNDER THE CARD", "NOT ALL ON THE SCREEN"), "tipframe: a player card of ... drawn at k" (only where the screen has less room).
 - Files: `TipFrameRule.cs`, `TipFrame.cs`, `Hover.cs`; `builder/popup.py` (season), `builder/rework.py` (the appearances' column). Tests: `TipFrameRuleTests`. The code before it: 27cf62c7.
+## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Managerial, Coaching, Scouting and Medical: "Can these headers also be cleaner."
+
+- **No boxes.** The four stood in outlines that touched each other, with a unit round the words. They are words now, like the tabs of a page: about 13 units between them, the open one white with a line in the accent colour under it, the others softer and brighter under the mouse. Each can be pressed up to the next.
+- **Heading and tabs are one**, with one thin line under both; the line between them is gone, and so is the wide gap after "Role:".
+- **The same in all three places:** the staff pop-up on FM's screens (`builder/staffpopup.py`), Outlier's own staff card on Responsibilities, Staff offers and All Staff (`StaffCardPlan.cs`), and FM's page of a member of staff, over the attributes.
+- **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
+- The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
 
 ## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
 
@@ -26,7 +35,20 @@ From the log of 0.59.1, not something that was reported. Plugin only, no new hoo
 - Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
 - Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
 
-## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.59.1: rows selected as in FM, goals and assists by themselves, and any shortlist (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows. G/A should be listed clearer - I don't like the comma at all." And: "You should be able to add the selected player(s) to any given shortlist, not just FM's own." Scout Reports as a list, and the lists of Find Players. Plugin only.
+
+- **A click selects the row**, and only that one. Shift and a click select everybody from the last click to this one, Ctrl and a click add one or take one away, both together add a stretch. The row is lit over its whole width. The box at the left still adds one or takes one away, and the one in the headings selects everybody or nobody. It shows a dash while some are selected.
+- **The buttons under the list go for everybody lit.** A double click on a row of Scout Reports, or Open Report with one selected, opens the report. In Find Players the player clicked last is beside the list, with a line at the left edge of the row.
+- **What was decided last stands under how many are selected**, with Undo at a place of its own. It was hidden as soon as somebody was selected.
+- **Goals and Assists are two lines** in a report, without the comma.
+- **Any shortlist.** The arrow on Shortlist opens a small menu with every shortlist you have in FM, how many are on each and which one is open, and "Manage Shortlists in FM". Shortlist itself still means the one that is open. It is there for several players and for one, on all three pages.
+  - Where FM names the chosen list for that player, it is sent for that list. Where FM only offers the open one, the chosen list is opened in FM first, the players are added, and the list that was open before is opened again. Nothing is sent for a list that isn't the chosen one. The pages read nothing of the shortlist while another one is open.
+  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list. Undo also counts in the second in which FM has the players already and the list from before is being opened again.
+- Code: `ReportRule.cs` (which rows), `OrderRule.cs` (which entry, by how many it grew), `FmShortlists.cs` (new: the lists in FM, and opening one), `FmOrder.cs`, `FindTable.cs`, `ReportPage.cs`. Log: `recruit: FM offers ... has N`, `is opened first`, `is open in FM after`, `is opened again`, `had N and has M more`. Tests: `ReportRuleTests`, `OrderRuleTests`, `FindPlanTests`, `test_find_presses.py`.
+
+## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (IN 0.59.1, SHORTLIST AND NOT INTERESTED SEEN REACHING FM, THE REST NOT YET)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
 
@@ -39,7 +61,21 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
-## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
+
+In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
+
+- **The cause.** An amount's box grows where its words need more than it has. How much it has was measured once, at the first amount, and before the box had been laid out: FM's own box is as wide as its words until then. So the answer was the width of that first amount. In 0.59.0 it was "£100M": every box came out too wide and nothing was cut. In 0.59.1 it was "£20,000 p/w" itself: it seemed to fit, and its end was cut by 10.
+- **Now the room follows from the template**, and a test holds the two together. Afterwards Outlier looks whether the words have what they need, and gives them the rest if not.
+- **Larger wages fit too, in both screen shapes.** The box takes what the row has left at its end, as far as needed: "£1,000,000 p/w" is whole with about 230 to spare at 21:9. With "Is Between" and two such amounts the small arrows in the boxes go first. Where the page is narrowest at 16:9 the name's column gives way, as "Wage" needs a quarter of it. Only if all of that isn't enough do the letters get smaller.
+- At 16:9 the boxes of conditions didn't grow at all before.
+- **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
+- Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
+- Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
+
+## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (SEEN IN 0.59.1)
+
+Seen in the owner's test of 0.59.1: "Wage" says "Is At Most" from the start and after the page was opened again, and Escape works. FM's number ("Operator") had no text in the log, so it stays unused.
 
 Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box changed to "Is At Least" as soon as its list was opened. Plugin only, no new hook, no style rule.
 

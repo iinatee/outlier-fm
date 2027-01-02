@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Outlier;
@@ -382,16 +383,46 @@ public class EditSearchRuleTests
         Assert.Equal(99, Takes("abc defghijk", 6f, Wide));
     }
 
-    // room 89 at 21:9: "£100M" stays as it is, "£20,000 p/w" had its end cut
+    // How wide words of a wage are was measured in the game: "£20,000 p/w" 100, "£0 p/w" 54 at 21:9; some 1/14 less at 16:9. "£20,000 p/w" had its end
+    // cut in 0.59.1, and the row had 250 left
     [Theory]
-    [InlineData(52, false, 0, true)]
-    [InlineData(87, false, 0, true)]
-    [InlineData(105, false, 18, true)]
-    [InlineData(150, false, 63, true)]
-    [InlineData(180, false, 73, false)]
-    [InlineData(400, false, 80, false)]
-    [InlineData(105, true, 18, true)]
-    [InlineData(112, true, 5, false)]
-    [InlineData(150, true, 18, false)]
-    public void An_amounts_box_grows_only_as_its_words_need_it(float need, bool two, float extra, bool arrow) => Assert.Equal((extra, arrow), EditSearchRule.Amount(need, 89f, two));
+    [InlineData(53, 0, false, 250, 0, 0, true, 1f)]              // £100M
+    [InlineData(87, 0, false, 250, 0, 0, true, 1f)]
+    [InlineData(100, 0, false, 250, 13, 0, true, 1f)]            // £20,000 p/w
+    [InlineData(127, 0, false, 250, 40, 0, true, 1f)]            // £1,000,000 p/w
+    [InlineData(260, 0, false, 250, 173, 0, true, 1f)]
+    [InlineData(54, 100, false, 52, 0, 13, true, 1f)]            // is between: £0 and £20,000
+    [InlineData(110, 110, false, 52, 23, 23, true, 1f)]
+    [InlineData(127, 127, false, 52, 20, 20, false, 1f)]         // the arrows go, for both
+    [InlineData(93, 0, true, 150, 20, 0, true, 1f)]              // 16:9
+    [InlineData(118, 0, true, 150, 45, 0, true, 1f)]
+    public void The_boxes_grow_until_the_amounts_are_whole(float a, float b, bool slim, float free, float x, float y, bool arrow, float size) =>
+        Assert.Equal((x, y, arrow, 0f, size), EditSearchRule.Amounts(a, b, slim, free, 0f));
+
+    [Fact]
+    public void Without_room_at_the_rows_end_the_name_gives_way_and_then_the_letters_get_smaller()
+    {
+        Assert.Equal((20f, 27f, true, 44f, 1f), EditSearchRule.Amounts(93f, 100f, true, 3f, 105f));        // "Wage" at 16:9, on the narrowest page
+        var (x, y, arrow, name, size) = EditSearchRule.Amounts(118f, 118f, true, 3f, 40f);
+        Assert.InRange(name, 30f, 40f); Assert.True(x + y <= 43f && size is < 1f and >= 0.75f); Assert.True(118f * size + 2f <= EditSearchRule.AmountRoomSlim + x);
+        // never more than there is, whatever is asked for
+        for (float a = 40f; a < 400f; a += 7f)
+            for (float b = 0f; b < 400f; b += 50f)
+                foreach (bool slim in new[] { false, true })
+                    foreach (float free in new[] { -5f, 0f, 30f, 250f })
+                    {
+                        var r = EditSearchRule.Amounts(a, b, slim, free, 20f);
+                        Assert.True(r.A >= 0f && r.B >= 0f && r.Name is >= 0f and <= 20f && r.A + r.B <= Math.Max(0f, free) + r.Name);
+                        if (r.Size == 1f) Assert.True(Math.Max(a - r.A, b - r.B) + 2f <= (slim ? EditSearchRule.AmountRoomSlim : EditSearchRule.AmountRoom + (r.Arrow ? 0f : EditSearchRule.AmountArrow)));
+                    }
+    }
+
+    // pressing + again and again: "£19,750 p/w" is narrower than "£20,000 p/w", and the button stays where it is
+    [Fact]
+    public void A_box_doesnt_get_narrower_while_its_amount_is_stepped()
+    {
+        Assert.Equal((13f, 0f, true, 0f, 1f), EditSearchRule.Amounts(93f, 0f, false, 250f, 0f, 13f));
+        Assert.Equal((0f, 13f, true, 0f, 1f), EditSearchRule.Amounts(54f, 93f, false, 52f, 0f, 0f, 13f));
+        Assert.Equal((6f, 23f, true, 0f, 1f), EditSearchRule.Amounts(93f, 110f, false, 30f, 0f, 40f));      // but not at the cost of the other
+    }
 }

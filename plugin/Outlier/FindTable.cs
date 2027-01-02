@@ -8,8 +8,8 @@ namespace Outlier;
 
 // The table every list of players on Find Players and Scout Reports is (the owner 1 Jan 2027, on 0.58.1: "Can you make these lists such as found in the
 // player database; more columns need to be able to be displayed, and also custom ones as in other outlier screens", 2 Jan 00:12 "Build it as drawn"):
-// a tick before each player, our own on top with the same columns, headings that sort and can be dragged, and below it what can be done with those who
-// are ticked. The columns are the player's own (ColumnMenu). Who is in a list: FindPlan.Chosen, ReportRule.
+// our own on top with the same columns, headings that sort and can be dragged, rows that are selected as in FM's own lists (click, Ctrl and Shift, or the tick before each player: ReportRule.Mark),
+// and below it what can be done with those who are. The columns are the player's own (ColumnMenu). Who is in a list: FindPlan.Chosen, ReportRule.
 internal static partial class FindPlan
 {
     internal const float RowH = 44, FootH = 60; private const float HeadsH = 38, TickW = 30, RowPad = 10, ColGap = 12, Slim = 8, Tick_ = 20;
@@ -87,7 +87,7 @@ internal static partial class FindPlan
     internal readonly record struct Line(FindRule.Seek S, FindRule.Case C) { public Prospect P => C.P; public Need N => S.N; }
     private sealed class Grid
     {
-        public ColList Of; public List<Line> Rows; public Line? Own; public Ticked Marks; public string Name = "", Press = "sel:", Sort = ""; public bool Turn;      // Name: the list's own, the same at each visit, so that it stands where it stood
+        public ColList Of; public List<Line> Rows; public Line? Own; public Ticked Marks; public string Name = "", Sort = ""; public bool Turn;      // Name: the list's own, the same at each visit, so that it stands where it stood
         public Action<float, float> Nobody;                        // what the room says where there is nobody: from where, how high
     }
     // The headings and the rows in a panel (t, at px and py of the page), from y on, h high
@@ -96,7 +96,7 @@ internal static partial class FindPlan
         float iw = t.W - 2; var cols = Placed(v, g.Of, w); var name = cols.Find(c => c.C.Key == "name"); g.Marks.On.RemoveAll(id => !g.Marks.Seen.Contains(id)); bool all = g.Rows.Count > 0 && g.Marks.On.Count == g.Rows.Count;
         // a right click for the columns: on the headings, and on the rows but for the name, where FM's own menu on a player opens
         bool Row_(float x) => x > 0 && x < iw && (x < ColsX + name.X || x > ColsX + name.X + name.W); t.Alt = "cols:open"; float top = y, end = y + h; t.AltAt = (x, at) => at >= top && at < top + HeadsH && x > 0 && x < iw || at >= top + HeadsH && at < end && Row_(x);
-        var every = t.Add(new Bx { X = 0, Y = y, W = ColsX - 2, H = HeadsH - 1, Do = g.Rows.Count > 0 ? "tickall" : null, Hand = g.Rows.Count > 0 }); Box_(every, RowPad, (HeadsH - 1) / 2, all);
+        var every = t.Add(new Bx { X = 0, Y = y, W = ColsX - 2, H = HeadsH - 1, Do = g.Rows.Count > 0 ? "tickall" : null, Hand = g.Rows.Count > 0 }); Box_(every, RowPad, (HeadsH - 1) / 2, all, g.Marks.On.Count > 0);
         foreach (var c in cols) ColumnMenu.Heading(t, c, ColsX + c.X, y + 5, c.C.Key, g.Sort, 13, c.C.Key == g.Of.First, 28, g.Turn); t.Add(new Bx { Y = y + HeadsH - 1, W = iw, H = 1, Fill = Olr.Edge }); y += HeadsH; h -= HeadsH;
         if (g.Own is { } own) { var b = t.Add(new Bx { Y = y, W = iw, H = RowH, Fill = OwnFill }); b.Add(new Bx { Y = RowH - 2, W = iw, H = 2, Fill = OwnEdge }); Cells(b, f, v, own, g.Of, cols, RowH / 2 - 1); y += RowH; h -= RowH; }
         if (g.Rows.Count == 0) { g.Nobody?.Invoke(y, h); return; }
@@ -108,13 +108,14 @@ internal static partial class FindPlan
     }
     private static Bx Row(Recruiting f, RecruitView v, Grid g, Line l, List<ColAt> cols, float y, float w)
     {
-        const float m = RowH / 2 - 0.5f; var p = l.P; bool on = g.Marks.On.Contains(p.Id); var r = new Bx { Y = y, W = w, H = RowH, Do = g.Press + p.Id, Pick = "sel:" + p.Id, Lit = true, Fill = on ? Olr.Picked : null, FillA = on ? 0.7f : 1 };
+        // selected: the whole row is lit. Who stands beside Find Players' list has a line at the left, selected or not
+        const float m = RowH / 2 - 0.5f; var p = l.P; bool on = g.Marks.On.Contains(p.Id); var r = new Bx { Y = y, W = w, H = RowH, Do = "mark:" + p.Id, Pick = g.Of == OfReports || Hidden(v) ? null : "sel:" + p.Id, PickLine = true, Lit = true, Fill = on ? Olr.Picked : null, Hot = on ? Olr.Action : null };
         Hair(r, 0, RowH - 1, w); var t = r.Add(new Bx { W = ColsX - 2, H = RowH - 1, Do = "tick:" + p.Id, Hand = true }); Box_(t, RowPad, m, on); Cells(r, f, v, l, g.Of, cols, m); return r;
     }
-    private static void Box_(Bx b, float x, float m, bool on)
+    private static void Box_(Bx b, float x, float m, bool on, bool some = false)
     {
         var q = b.Add(new Bx { X = x, Y = m - Tick_ / 2, W = Tick_, H = Tick_, Fill = on ? Main : Olr.Well, Edge = on ? 0xB8D0EAu : Olr.ActionEdge, Round = 4 });
-        if (on) q.Add(new Bx { W = Tick_ - 2, H = Tick_ - 2, Sig = "tick", Draw = d => d.Path(new[] { 4f, 9.2f, 7.6f, 12.8f, 14, 5.2f }, White, 1, 2.1f) });
+        if (!on && some) q.Add(new Bx { X = 4, Y = Tick_ / 2 - 2, W = Tick_ - 10, H = 2, Fill = Txt }); if (on) q.Add(new Bx { W = Tick_ - 2, H = Tick_ - 2, Sig = "tick", Draw = d => d.Path(new[] { 4f, 9.2f, 7.6f, 12.8f, 14, 5.2f }, White, 1, 2.1f) });
     }
 
     // ---- a cell ---------------------------------------------------------------------------------------------------------------------------
@@ -155,7 +156,7 @@ internal static partial class FindPlan
             void Blank(string s = "-") => T(r, x, m - 9.5f, w, s, 13, Mute, false, q.C.Stands);
             switch (q.C.Key)
             {
-                case "name": r.Add(new Bx { X = x, Y = m - 17, W = 34, H = 34, Face = p.P }); Title(r, x + 44, m, w - 44, p, f, of == OfReports && !p.Ours); break;
+                case "name": r.Add(new Bx { X = x, Y = m - 17, W = 34, H = 34, Face = p.P }); Title(r, x + 44, m, w - 44, p, f, !p.Ours); break;
                 case "position": Pos(r, x + (w - 56) / 2, m, At(l, of)); break;
                 case "age": if (double.IsNaN(p.Age)) Blank(); else Say(N(p.Age), Txt); break;
                 case "club": if (!p.Ours) ClubOf(r, x, m, w, p); else if (!cols.Exists(k => k.C.Key == "side")) Say(l.N.Open ? "Your best here" : "Your player", Olr.Gold, true); break;
@@ -175,8 +176,7 @@ internal static partial class FindPlan
             }
         }
     }
-    // The name with its icon. On Scout Reports a press on the row opens the report and leaves the list; one on the name opens the player's page, so there the name is a place of its own, no
-    // wider than it is: back from that page the list is still a list (run of 0.59.0: it had become One at a Time)
+    // The name with its icon. A press on the row selects it; one on the name opens the player's page and leaves what is selected as it is, so the name is a place of its own, no wider than it is
     private static void Title(Bx r, float x, float m, float w, Prospect p, Recruiting f, bool own)
     {
         if (!own) { Name(r, x, m, w, p, 16, f); return; } var b = r.Add(new Bx { X = x, Y = 0, W = Math.Min(w, FaceIcon + 5 + Full(p.P.Name, 16, true) + 8), H = RowH - 1, Do = "sel:" + p.Id }); Name(b, 0, m, b.W, p, 16, f);
@@ -188,27 +188,46 @@ internal static partial class FindPlan
         uint c = g == "" ? Mute : TransferPlan.GradeAt(g) is var n && n >= 10 ? Olr.GoodText : n >= 7 ? 0xE8CF2Eu : Olr.Amber; var q = b.Add(new Bx { X = x, Y = y, W = d, H = d, Sig = $"grade {c}", Draw = p => p.Ring(d / 2, d / 2, d / 2 - 1, c, 1, 2) }); q.Add(new Bx { W = d, H = d, Text = g == "" ? "-" : g, Size = size, Ink = c, Bold = true, Align = 0 });
     }
 
-    // ---- below it: what can be done with those who are ticked ------------------------------------------------------------------------------
+    // ---- below it: what can be done with those who are selected ----------------------------------------------------------------------------
 
     // Ground and line, in the panel; what is on it is a tile of its own, so that FM's buttons stay while the list changes
     private static void Ground(Bx t, float h) { float iw = t.W - 2, y = t.H - 2 - h; t.Add(new Bx { Y = y, W = iw, H = h, Fill = Olr.Bar, Round = Olr.InPanel }); t.Add(new Bx { Y = y, W = iw, H = h - 12, Fill = Olr.Bar }); t.Add(new Bx { Y = y, W = iw, H = 1, Fill = Olr.Edge }); }
 
-    private enum Many { Short, Watch, No, Compare }
+    private enum Many { Short, Watch, No, Compare, Open }
+    private const float ArrowW = 32;
     private static void Foot(Bx page, Recruiting f, RecruitView v, Ticked m, float px, float py, float w, float h, params (string Text, Many Does)[] buttons)
     {
-        var t = page.Add(new Bx { Key = "foot", X = px + 1, Y = py + h - 1 - FootH, W = w - 2, H = FootH }); const float bh = 36, by = (FootH - bh) / 2f; int k = m.On.Count; string n = $"{k} ticked"; float x = 14, size = 14, pad = w < 1000 ? 12 : 16;
-        // the words at the left have a room of their own, whatever they say: the buttons never move under the mouse (run of 0.59.0: with a tick they went 84 to the left, and a press meant for one got another)
-        float all = buttons.Sum(b => Wide(b.Text, size) + 2 * pad + 10), right = w - 2 - 14; bool undo = k == 0 && m.Last is { Ids.Count: > 0 }; string end = k > 0 ? "Clear Ticks" : undo ? "Undo" : ""; float ew = end == "" ? 0 : Wide(end, size) + 2 * pad, nw = Math.Clamp(right - Wide("Clear Ticks", size) - 2 * pad - 14 - all - x, 0, 264);
-        bool no = k == 0 && (m.Missed.Count > 0 || m.Last is { Ids.Count: 0 }); var says = new List<string>(); if (k > 0 || m.Last == null && m.Missed.Count == 0) { says.Add(n); says.Add(k.ToString(Inv)); } else if (m.Missed.Count > 0) { says.Add(ReportRule.Missed(f, m)); says.Add(ReportRule.Missed(f, m, true)); says.Add(m.Still ? "FM has it still" : "FM didn\u2019t take it"); } else { string how = ReportRule.Fared(m.Last); if (!no) says.Add($"{m.Last.Name}: {char.ToLowerInvariant(how[0]) + how.Substring(1)}"); says.Add(how); if (m.Last.Here.Count > 0) says.Add("Only in Outlier"); else if (!no) says.Add(ReportRule.Said(m.Last.Fate)); }
-        string said = says.Find(q => Wide(q, 15, k > 0) <= nw) ?? ""; if (said != "") { var b = T(t, x, FootH / 2 - 11, nw, said, 15, no || m.Still && k == 0 ? Olr.Amber : k > 0 || m.Last != null ? White : Soft, k > 0); if (said != says[0]) { b.TipTitle = said; b.Tip = new() { ("", says[0]) }; } } x += nw + 10;
-        foreach (var (text, does) in buttons)
+        var t = page.Add(new Bx { Key = "foot", X = px + 1, Y = py + h - 1 - FootH, W = w - 2, H = FootH }); const float bh = 36, by = (FootH - bh) / 2f; int k = m.On.Count; float x = 14, size = 14, pad = w < 1000 ? 11 : 16; float W_((string Text, Many Does) b) => Wide(b.Text, size) + 2 * pad + (b.Does == Many.Short ? ArrowW : 0);
+        // the words at the left have a room of their own, whatever they say, and so has the way back: the buttons never move under the mouse (run of 0.59.0: with a tick they went 84 to the left, and a press meant for one got another)
+        float right = w - 2 - 14, ew = Wide("Undo", size) + 2 * pad, nw = Math.Clamp(right - ew - 14 - buttons.Sum(b => W_(b) + 10) - x, 0, 264); string how = Lately(f, m, nw, out string whole, out bool amber);
+        string n = k == 0 ? "None selected" : $"{k} selected"; if (Wide(n, 15, k > 0) > nw) n = k == 0 ? "" : k.ToString(Inv);
+        if (n != "") { var b = T(t, x, how == "" ? FootH / 2 - 11 : 9, nw, n, 15, k > 0 ? White : Soft, k > 0); b.TipTitle = "Select players"; b.Tip = new() { ("Click", "This row alone"), ("Ctrl and click", "One more, or one less"), ("Shift and click", "All the rows between") }; }
+        if (how != "") { var b = T(t, x, n == "" ? FootH / 2 - 10 : 31, nw, how, 13.5f, amber ? Olr.Amber : Soft); if (how != whole) { b.TipTitle = "The last decision"; b.Tip = new() { ("", whole) }; } } x += nw + 10;
+        foreach (var b in buttons)
         {
-            float bw = Wide(text, size) + 2 * pad; bool first = text == buttons[0].Text; var who = does is Many.Short or Many.Watch ? ReportRule.ToDo(f, does == Many.Short ? Fate.Short : Fate.Watch, m.On) : null;
-            if (k == 0 || does == Many.Compare && k > FindRule.MostWith) { var o = Off(t, x, by, bw, bh, text, size); if (k > 0) { o.TipTitle = "Compare"; o.Tip = new() { ("", "Three players at the most") }; } }
-            else if (does == Many.Compare) Button(t, x, by, bw, text, "cmp:", h: bh, size: size); else if (does == Many.No) Button(t, x, by, bw, text, "rule:n:*", h: bh, size: size);
-            else Ruled(t, x, by, bw, bh, text, does == Many.Short ? Fate.Short : Fate.Watch, v, who, "*", first, size); x += bw + 10;
+            var (text, does) = b; float bw = W_(b); bool first = text == buttons[0].Text;
+            if (k == 0 || does == Many.Compare && k > FindRule.MostWith || does == Many.Open && k > 1)
+            {
+                var o = Off(t, x, by, bw - (does == Many.Short ? ArrowW : 0), bh, text, size); if (does == Many.Short) { o.W = bw; o.Add(new Bx { X = bw - 2 - ArrowW, Y = 7, W = 1, H = bh - 16, Fill = Olr.Edge }); Arrow(o, bw - 2 - ArrowW / 2 - 5.5f, (bh - 2) / 2, false, Olr.Dim); }
+                if (k > 0) { o.TipTitle = text; o.Tip = new() { ("", does == Many.Compare ? "Three players at the most" : "One report at a time") }; }
+            }
+            else if (does == Many.Short) Short(t, x, by, bw, bh, v, v.Find.Front ? v.Find.Rep.Open : v.Find.Open, "*", first, size);
+            else if (does == Many.Watch) Ruled(t, x, by, bw, bh, text, v, ReportRule.ToDo(f, Fate.Watch, m.On), "*", first, size);
+            else { var o = Button(t, x, by, bw, text, does switch { Many.Compare => "cmp:", Many.Open => "row:" + m.On[0], _ => "rule:n:*" }, h: bh, size: size); if (does == Many.Open) { o.TipTitle = text; o.Tip = new() { ("", "A double click on the row does the same") }; } }
+            x += bw + 10;
         }
-        if (k > 0) Button(t, right - ew, by, ew, end, "untick", h: bh, size: size); else if (undo) Button(t, right - ew, by, ew, end, "undo:", h: bh, size: size);
+        if (m.Last is { Ids.Count: > 0 } last) { var o = Button(t, right - ew, by, ew, "Undo", "undo:", h: bh, size: size); o.TipTitle = "Undo"; o.Tip = new() { (last.Name, ReportRule.Fared(last)) }; }
+    }
+    // What was decided last, or what FM didn't take, in the words there is room for; whole: in all of them
+    private static string Lately(Recruiting f, Ticked m, float w, out string whole, out bool amber)
+    {
+        var says = new List<string>(); amber = m.Missed.Count > 0 || m.Last is { Ids.Count: 0 };
+        if (m.Missed.Count > 0) { says.Add(ReportRule.Missed(f, m)); says.Add(ReportRule.Missed(f, m, true)); says.Add(m.Still ? "FM has it still" : "FM didn\u2019t take it"); }
+        else if (m.Last is { } r)
+        {
+            string how = ReportRule.Fared(r); if (!amber) says.Add($"{r.Name}: {char.ToLowerInvariant(how[0]) + how.Substring(1)}"); says.Add(how); if (r.Here.Count > 0) says.Add("Only in Outlier"); else if (amber) says.Add("FM added nobody"); else says.Add(ReportRule.Said(r.Fate));
+        }
+        whole = says.Count == 0 ? "" : says[0]; return says.Find(q => Wide(q, 13.5f) <= w) ?? "";
     }
     private static Bx Off(Bx t, float x, float y, float w, float h, string text, float size) { var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Edge = Olr.Edge, Round = 4 }); b.Add(new Bx { W = w - 2, H = h - 2, Text = text, Size = size, Ink = Mute, Align = 0 }); return b; }
 
@@ -216,11 +235,34 @@ internal static partial class FindPlan
 
     // FM's own of one player, or of several as one thing FM's button takes
     private static object On(RecruitView v, List<Prospect> who) => who.Count == 1 ? who[0].Tag : who.Count == 0 ? null : v.Many?.Invoke(who) ?? who[0].Tag;
-    // A scout is FM's own button, which may have something to ask first (who goes, for how long), and the page's part comes once FM has it. The shortlist is the page's own: FM's button for it
-    // only opens a list of how long, so RecruitReports sends the first in that list (FmOrder). So is a scout where there is nothing left for FM to do
-    private static void Ruled(Bx t, float x, float y, float w, float h, string text, Fate fate, RecruitView v, List<Prospect> who, string ids, bool main, float size)
+    // A scout is FM's own button, which may have something to ask first (who goes, for how long), and the page's part comes once FM has it; the page's own where there is nothing left for FM to do
+    private static void Ruled(Bx t, float x, float y, float w, float h, string text, RecruitView v, List<Prospect> who, string ids, bool main, float size)
     {
-        string act = $"rule:{(fate == Fate.Short ? 's' : 'w')}:{ids}"; if (fate == Fate.Short || who.Count == 0) { Button(t, x, y, w, text, act, main, h: h, size: size); return; }
+        string act = "rule:w:" + ids; if (who.Count == 0) { Button(t, x, y, w, text, act, main, h: h, size: size); return; }
         t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = Do.Scout, On = On(v, who), Key = string.Join(",", who.Select(p => p.Id)), Text = text, Main = main, Along = act, Sent = true, Size = size } });
+    }
+    // The shortlist is the page's own: FM's button for it only opens a list of how long, so RecruitReports sends the first in that list (FmOrder). The button is the shortlist that is open in FM,
+    // or off it for somebody who is on one; the arrow at its right has all of them (the owner 2 Jan 2027: "You should be able to add the selected player(s) to any given shortlist")
+    private static void Short(Bx t, float x, float y, float w, float h, RecruitView v, string open, string ids, bool main, float size, bool listed = false)
+    {
+        bool hangs = open == "to:" + ids; float iw = w - 2, ih = h - 2, aw = w < 150 ? 27 : ArrowW, lw = iw - aw; uint edge = main ? Olr.MainEdge : Olr.ActionEdge; string text = listed ? "Off Shortlist" : "Shortlist", on = v.Find.Lists?.Find(l => l.Open)?.Name ?? "", from = ReportRule.On(v.Find, ids); while (size > 12 && Wide(text, size) > lw - 12) size -= 0.5f;
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? Main : Olr.Bar, Edge = edge, Round = 4 }); var one = b.Add(new Bx { W = lw, H = ih, Round = 3, Do = (listed ? "off:s:" : "rule:s:") + ids, Lit = true }); one.Add(new Bx { W = lw, H = ih, Text = text, Size = size, Ink = main ? White : Txt, Align = 0 });
+        if (listed ? from != "" : on != "") { one.TipTitle = text; one.Tip = new() { (listed ? "Off" : "Onto", listed ? from : on) }; }
+        b.Add(new Bx { X = lw, Y = 6, W = 1, H = ih - 12, Fill = edge }); var arrow = b.Add(new Bx { X = lw + 1, W = aw - 1, H = ih, Round = 3, Fill = hangs ? Olr.Picked : null, Do = "open:to:" + ids, Lit = true, TipTitle = "Another shortlist", Tip = new() { ("", "Choose which one") } }); Arrow(arrow, aw / 2 - 6.5f, ih / 2, hangs);
+    }
+
+    // ---- which shortlist ------------------------------------------------------------------------------------------------------------------------
+
+    // All of yours, over the button with the arrow. open: "to:" and who it is for, as in the press ("*": those selected)
+    private static void Onto(Bx page, Recruiting f, RecruitView v, Ticked m, string open, float w, float h)
+    {
+        string ids = open.Substring(3); int n = ids == "*" ? m.On.Count : 1; if (n == 0 || Where(page, "open:" + open, 0, 0) is not { } o) return; var l = v.Find.Lists; var rows = new List<(string, string, string, bool)>(); string who = n > 1 ? $"{n} players" : f.Found.Find(p => p.Id == (ids == "*" ? m.On[0] : ids))?.P.Name ?? "one player";
+        if (l == null) rows.Add(("Reading your shortlists\u2026", "", "", false)); else if (l.Count == 0) rows.Add(("You have no shortlist yet", "", "", false)); else foreach (var k in l) rows.Add((k.Name, (k.Count < 0 ? "" : k.Count == 0 ? "empty" : k.Count == 1 ? "1 player" : $"{k.Count} players") + (!k.Open ? "" : k.Count < 0 ? "open in FM" : ", open in FM"), $"into:{ids}|{k.Name}", false));
+        rows.Add(("Manage Shortlists in FM", "", "go:Lists", false)); Choices(page.Add(new Bx { Key = "menu", W = w, H = h, Do = "open:" }), (o.X, o.Y + o.H, o.W), w, h, rows, head: $"Add {who} to", line: rows.Count - 1, high: o.H);
+    }
+    // Where on the page the box is that holds what is pressed for this
+    private static (float X, float Y, float W, float H)? Where(Bx b, string act, float x, float y)
+    {
+        float e = b.Edge != null ? 1 : 0; if (b.Kids == null) return null; foreach (var k in b.Kids) { if (k.Do == act) return (x, y, b.W, b.H); if (Where(k, act, x + e + k.X, y + e + k.Y) is { } at) return at; } return null;
     }
 }

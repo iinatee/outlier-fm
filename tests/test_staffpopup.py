@@ -38,13 +38,13 @@ def test_a_director_has_no_attributes_and_no_jobs():
 
 
 def test_the_career_and_the_jobs_have_room_beside_the_attributes():
-    whole = S.BANNER + S.GAP + S.MAIN; jobs = 8 + S.HEAD + S.KINDS + S.JOB_ROWS * S.ROW + 6
+    whole = S.BANNER + S.GAP + S.MAIN; jobs = 8 + S.TITLE + S.TAB + S.UNDER + S.JOB_ROWS * S.ROW + 6
     assert whole - jobs - S.GAP >= 8 + S.HEAD + S.SPELLS * S.SPELL_ROW and S.BANNER + S.GAP + S.INFO >= 8 + S.HEAD + 3 * S.SPELL_ROW
 
 
 def test_every_patch_is_registered_before_the_hand_cursor():
     at = [i for i, p in enumerate(engine.PATCHES) if p[2].__module__ == 'staffpopup']; hands = [i for i, p in enumerate(engine.PATCHES) if p[2].__module__ == 'hands']
-    assert len(at) == 4 and max(at) < min(hands)
+    assert len(at) == 5 and max(at) < min(hands)
 
 
 def test_the_row_written_over_is_not_one_fm_asks_for(): assert S.HISTORY[1] not in taken.outside() and S.JOBS[1] not in taken.outside()
@@ -57,8 +57,15 @@ def test_the_attributes_go_by_the_job_pressed_or_else_by_their_own():
 
 
 def test_the_four_kinds_have_room():
-    """at 11 units on the owner's PC: 64, 53, 49 and 44, with an outline and a unit between"""
-    assert S.SIDE - 2 - 16 >= 64 + 53 + 49 + 44 + 4 * 2 + 3
+    """at 11 units on the owner's PC: 65, 55, 50 and 46. 2 Jan 2027, of four boxes with nothing round their words: "Can these headers also be cleaner." """
+    words = (65, 55, 50, 46); between = (S.SIDE - 2 - 2 * 12 - sum(words)) / 3
+    assert S.WORD == 11 and between >= 12 and between >= 2 * S.BESIDE      # a tab can be pressed up to the next
+
+
+def test_the_open_kind_is_told_by_its_number_on_the_pop_up_and_on_the_page():
+    """FM's own comparison said no until one of the four had been pressed. Both templates get the same tab, without a box"""
+    assert SOURCE.count("_tab(t, ink, ") == 3 and "int_class_args('selectedtab', 2, k, OPEN, SHUT)" in SOURCE and S.OPEN.endswith('active-true') and S.SHUT.endswith('active-false')
+    assert all(S.NO_BOX[f'border_{e}_width'] == 0 for e in ('top', 'right', 'bottom', 'left')) and S.NO_BOX['background_color'][3] == 0 and S.KINDS == ('managerial', 'coaching', 'scouting', 'medical')
 
 
 def test_captions_are_plain_nouns():
