@@ -11,6 +11,16 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 - A message of some days ago has figures no club has any more: they are placed among the clubs as they are today (`ClubScaleRule.Fit`, `any`), only where the message names your own league.
 - NOT PROVEN: that FM's key names the player as in the owner's picture ("Tottenham - Omar Marmoush"), and the graph's size in a message. Log: "messagegraph:".
 
+## 2 Jan 2027: Inbox: every kind of message tidied (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0, of a training report: "Can these messages be tidied - can you start a new thread working on as many as possible through the code without actually seeing them; there's too many variations for me to reasonably check", and 21 more pictures. Skin only (`builder/inbox.py`); OUTLIER_INBOX=0 when building leaves all of it out.
+
+- **How it was done unseen.** FM has 79 layouts for messages. 77 were drawn offline from the built files and looked at, with the blocks' own heights; the cells of tables can't be drawn that way. Causes were found from the pictures, and the same fault was then put right wherever a template has it.
+- **Every message:** text and boxes start at one left edge (21:9; at 16:9 the grid hasn't been measured and stays), lines of text at most 1100 wide, one heading (condensed capitals; green or red where FM says good or bad) in 59 blocks that had four fonts and five sizes, no line over "Related Information" and the heading close to its cards, a thin line over the bottom bar, boxes as high as what is in them (25 tiles).
+- **One kind at a time:** training report whole without scrolling; advice (name and age no longer over each other, buttons of one width, the thumb says "Acknowledge"); key findings (buttons under each other); promises (a gap before the days); scout report (the recommendation once); match preparation (session names inside their buttons); staff report card ("Age 48", the job whole); mentoring (two players of a group whole); loans card (players' names whole, the club's column gone); loan round-up; forwarded article; matches round-up; offers (figures in reach of their names); GOAL50 (long names); focus update (dates and clubs whole, 21:9).
+- **Left as FM has it:** Agent Feedback and the work permit's box (they fill the height they get), everything that is in FM's own words ("|#Palace", an empty first line in the mentoring message, a finding named twice).
+- `loans.narrower` looks a template up in FM's other bundle too. Tests: `tests/test_inbox.py`.
+
 ## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
 
 The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.
