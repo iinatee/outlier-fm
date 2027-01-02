@@ -10,8 +10,9 @@ namespace Outlier;
 // the page stands there nothing of it is open with FM, and nothing at all once it is left (coordinator 1 Jan 2027: Continue became slower in 0.57.0 while many asks were open). Read anew after a
 // Continue, on coming back and after every change; until then what was read stays. Log: "planner page:".
 //
-// FM's: Team.Manager.SquadPlanner, CurrentFullSquadPositionPlans for a season (SquadPlanType 0, 1, 2), a tactic and a judge: every position with its players in order. Never CurrentPlan: FM takes the
-// season, tactic and position of a change from the first one that is open, and that is to be its own page's (PlannerWrite).
+// FM's: Team.Manager.SquadPlanner, CurrentFullSquadPositionPlans for a season (SquadPlanType 0, 1, 2), a tactic and a judge: every position with its players in order. It names the first
+// three of each. All of them come from CurrentPlan, for one place alone. TRAP: FM takes the season, tactic and position of a change from the first ask for CurrentPlan that is open. So those here are
+// gone, with their places, before anything is sent, and none is made while something is (PlannerWrite, PlannerAim).
 internal static class PlannerRead
 {
     internal static PlanFacts F = new(); internal static int Version, Asks; internal static List<string>[][] Said = PlannerRule.None(0);      // Said: FM's plans as read last, which the page may be ahead of
@@ -20,7 +21,7 @@ internal static class PlannerRead
 
     // ---- a part that is asked for, and let go once it is in ------------------------------------------------------------------------------------------------------------------------
 
-    private sealed class Part { public string Key = ""; public ClubAsk A; public float At, Cap = 4f; public Action Done; }
+    private sealed class Part { public string Key = ""; public ClubAsk A; public float At, Cap = 4f; public Action Done, Over; }
     private static readonly List<Part> Open = new(); private static readonly Dictionary<string, float> In = new(); private static readonly HashSet<string> Old = new();
     internal static bool Has(string key) => In.ContainsKey(key); internal static bool Reading(string key) => Open.Exists(p => p.Key == key); internal static bool Busy => Open.Count > 0;
     internal static void Again(string key) => Old.Add(key); internal static float When(string key) => In.TryGetValue(key, out float t) ? t : -100f;
@@ -34,26 +35,26 @@ internal static class PlannerRead
         for (int i = 0; i < Open.Count; i++)
         {
             var p = Open[i]; if (!p.A.Empty) p.A.Pump(until); if (!p.A.Settled(now, now - p.At > p.Cap * 0.6f, p.Cap)) continue;
-            Open.RemoveAt(i--); In[p.Key] = now; try { p.Done(); } finally { Asks += p.A.Count; p.A.End(); } Version++; if (_told++ < 24) Note($"{p.Key}: {p.A.Count} asks in {(now - p.At) * 1000:0} ms{(p.A.AllIn ? "" : ", not answered: " + p.A.Missing)}");
+            Open.RemoveAt(i--); In[p.Key] = now; try { p.Done(); } finally { Asks += p.A.Count; p.A.End(); p.Over?.Invoke(); } Version++; if (_told++ < 24) Note($"{p.Key}: {p.A.Count} asks in {(now - p.At) * 1000:0} ms{(p.A.AllIn ? "" : ", not answered: " + p.A.Missing)}");
         }
     }
     private static int _told;
     // Nothing of it stays open: how many were. What is half read is read again the next time
-    internal static int End() { int n = Open.Sum(p => p.A.Count); foreach (var p in Open) { Old.Add(p.Key); p.A.End(); } Open.Clear(); _wants.Clear(); _seen = -1; _asked.ExceptWith(_asking); _asking.Clear(); return n; }
+    internal static int End() { int n = Open.Sum(p => p.A.Count); foreach (var p in Open) { Old.Add(p.Key); p.A.End(); p.Over?.Invoke(); } Open.Clear(); _wants.Clear(); _seen = -1; _asked.ExceptWith(_asking); _asking.Clear(); return n; }
     internal static void Stale() { foreach (string k in In.Keys) Old.Add(k); _asked.Clear(); _places.Clear(); }
     internal static void NewSave() { End(); In.Clear(); Old.Clear(); F = new(); Said = PlannerRule.None(0); Planner = Judge = null; Numbers.Clear(); _asked.Clear(); _places.Clear(); PlannerRule.Said.Clear(); _plan = null; _told = 0; _seen = -1; Version++; }
 
     // ---- what the page wants ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     private static readonly Dictionary<int, TypedValue> Numbers = new(); internal static TypedValue Tactic(int no) => Numbers.TryGetValue(no, out var v) ? v : TypedValue.Create(no);      // a tactic's number as FM gives it
-    private static string Id(TypedValue v) { var (kind, no) = ClubAsk.Record(v); return no < 0 ? "" : $"{kind}:{no}"; }
+    internal static string Id(TypedValue v) { var (kind, no) = ClubAsk.Record(v); return no < 0 ? "" : $"{kind}:{no}"; }
 
     // page: the tactic FM's own page looks at (-1: not known)
     private static int _seen = -1;
     internal static void Want(PlannerView v, float now, int page, int stamp)
     {
         if (Due("base")) Base(); if (Planner == null || Judge == null || F.Tactics.Count == 0) return; if (page >= 0 && F.Tactics.Exists(t => t.No == page) && page != F.Tactic || F.Tactic < 0) { F.Tactic = page >= 0 ? page : F.Tactics[0].No; Old.Add("plans"); _asked.Clear(); }
-        if (Due("plans")) Plans(); if (Due("men")) Men(); if (Due("eleven")) Eleven(); if (v.From == "short" && v.Mode == "pitch" && Due("short")) Short(); if (v.From == "ask" && v.Mode == "pitch" && Due("asks")) Suggests(v.Season); if (v.Mode == "list" && PlannerPlan.Formed(v) && Has("eleven") && Due("form")) Form();
+        if (Due("plans") && !PlannerWrite.Sending) Plans(); if (Due("men")) Men(); if (Due("eleven")) Eleven(); if (v.From == "short" && v.Mode == "pitch" && Due("short")) Short(); if (v.From == "ask" && v.Mode == "pitch" && Due("asks")) Suggests(v.Season); if (v.Mode == "list" && PlannerPlan.Formed(v) && Has("eleven") && Due("form")) Form();
         if (!Has("plans") || F.Lists.Count == 0) return; stamp = HashCode.Combine(stamp, Version, PlannerWrite.Version); if (stamp == _seen) { Stars(now); return; } _seen = stamp;      // looked through only when something is another
         // the stars: those in the plan, the one who is carried in every place, and those who could be added where one is looked at
         for (int s = 0; s < PlannerRule.Seasons; s++) for (int l = 0; l < F.Lists.Count; l++) foreach (string id in F.Plans[s][l]) Star(id, s, l); if (v.Drag != "") for (int s = 0; s < PlannerRule.Seasons; s++) if (v.Mode == "all" || s == v.DragSeason) for (int l = 0; l < F.Lists.Count; l++) Star(v.Drag, s, l);
@@ -75,11 +76,13 @@ internal static class PlannerRead
 
     // ---- the plans -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-    private sealed class Row { public int Mask; public double Role = double.NaN; public TypedValue MaskOf, RoleOf; public List<TypedValue> Men = new(); public bool In; }
-    private static List<Row>[] _plan;
+    private sealed class Row { public int Mask; public double Role = double.NaN; public TypedValue MaskOf, RoleOf; public List<TypedValue> Men = new(); public bool In, Asked, Cut; }
+    private static List<Row>[] _plan; private static readonly List<ClubAsk.Place> _only = new(); private static int _mute; internal static readonly HashSet<(int Season, int List)> Cut = new();
+    // To ask the plan of one place from. Whoever makes one takes it away again (Fm.Drop)
+    internal static ClubAsk.Place Plan(int season, int tactic, TypedValue mask) { var p = At(("squadplantype", TypedValue.Create(season)), ("tacticindex", Tactic(tactic)), ("positionindex", mask), ("showallpositions", TypedValue.Create(false))); p.Ours = false; return p; }
     private static void Plans()
     {
-        Old.Remove("plans"); int tactic = F.Tactic; var got = _plan = new List<Row>[PlannerRule.Seasons]; var a = Part_("plans", 4f, null, () => Take(got, tactic));
+        Old.Remove("plans"); int tactic = F.Tactic; var got = _plan = new List<Row>[PlannerRule.Seasons]; var a = Part_("plans", 4f, null, () => Take(got, tactic)); Open[^1].Over = () => { foreach (var p in _only) Fm.Drop(p.Key, new()); _only.Clear(); };
         for (int i = 0; i < PlannerRule.Seasons; i++)
         {
             int s = i; var at = At(("squadplantype", TypedValue.Create(s)), ("tacticindex", Tactic(tactic)));
@@ -87,8 +90,15 @@ internal static class PlannerRead
             {
                 var l = got[s] = new(); foreach (var r in rows)
                 {
-                    var o = new Row(); l.Add(o); a.Ask(r, "Position", x => { double n = ClubAsk.Number(x); o.Mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(x)) : (int)n; o.MaskOf = TypedValue.CreateCopyFrom(x); }, true, at); a.Ask(r, "Role", x => { o.Role = ClubAsk.Number(x); o.RoleOf = TypedValue.CreateCopyFrom(x); }, true, at);
-                    a.List(r, "Players", m => { o.Men = m; o.In = true; }, true, at, PlannerRule.Most);
+                    var o = new Row(); l.Add(o);
+                    // the rest of a list that may go on
+                    void Rest()
+                    {
+                        if (!o.In || o.MaskOf == null || o.Asked || o.Men.Count < PlannerRule.First) return; o.Asked = o.Cut = true; if (_mute >= 2) return; var only = Plan(s, tactic, o.MaskOf); _only.Add(only);
+                        a.List(Planner, "CurrentPlan.Players", m => { if (!m.Take(o.Men.Count).Select(Id).SequenceEqual(o.Men.Select(Id))) return; o.Men = m; o.Cut = false; }, true, only, PlannerRule.Most);
+                    }
+                    a.Ask(r, "Position", x => { double n = ClubAsk.Number(x); o.Mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(x)) : (int)n; o.MaskOf = TypedValue.CreateCopyFrom(x); Rest(); }, true, at); a.Ask(r, "Role", x => { o.Role = ClubAsk.Number(x); o.RoleOf = TypedValue.CreateCopyFrom(x); }, true, at);
+                    a.List(r, "Players", m => { if (o.Asked) return; o.Men = m; o.In = true; Rest(); }, true, at, PlannerRule.Most);
                 }
             }, true, at, 40);
         }
@@ -99,19 +109,20 @@ internal static class PlannerRead
         var first = got.FirstOrDefault(l => l is { Count: > 0 }); if (first == null) { Note("FM gave no plan for this tactic"); if (F.Lists.Count == 0) F.PlansIn = Came > 0; Came++; return; }
         // a place whose players FM hasn't named isn't one without players: what was known of it stays, and it is read again
         int dumb = got.Sum(l => l?.Count(r => !r.In) ?? 1); if (dumb > 0 && _dumb++ < 3) { Old.Add("plans"); Note($"{dumb} positions without an answer: read again"); if (F.PlansIn) return; } if (dumb == 0) _dumb = 0;
+        int asked = got.Sum(l => l?.Count(r => r.Asked) ?? 0), cut = got.Sum(l => l?.Count(r => r.Cut) ?? 0); if (asked > 0) _mute = cut == asked ? _mute + 1 : 0; if (cut > 0 && _cuts++ < 4) Note($"{cut} of {asked} places of three or more named no more than their first three"); var cuts = new HashSet<(int, int)>();
         // the lists, as the first season has them. Alike twice: the first of one season is the first of another
         var lists = first.Select(r => new PlanList { Mask = r.Mask, Role = r.Role, MaskOf = r.MaskOf, RoleOf = r.RoleOf }).ToList(); var plans = PlannerRule.None(lists.Count);
         for (int s = 0; s < got.Length; s++)
         {
-            var left = got[s]?.ToList() ?? new(); for (int i = 0; i < lists.Count; i++) { int at = left.FindIndex(r => r.Mask == lists[i].Mask && r.Role.Equals(lists[i].Role)); if (at < 0) at = left.FindIndex(r => r.Mask == lists[i].Mask); if (at < 0) continue; foreach (var m in left[at].Men) { string id = Id(m); if (id == "") continue; Meet(m, id); if (!plans[s][i].Contains(id)) plans[s][i].Add(id); } left.RemoveAt(at); }
+            var left = got[s]?.ToList() ?? new(); for (int i = 0; i < lists.Count; i++) { int at = left.FindIndex(r => r.Mask == lists[i].Mask && r.Role.Equals(lists[i].Role)); if (at < 0) at = left.FindIndex(r => r.Mask == lists[i].Mask); if (at < 0) continue; foreach (var m in left[at].Men) { string id = Id(m); if (id == "") continue; Meet(m, id); if (!plans[s][i].Contains(id)) plans[s][i].Add(id); } if (left[at].Cut) cuts.Add((s, i)); left.RemoveAt(at); }
         }
         // Two rows of one position hold the same players where FM keeps one list for both: then it is one list
-        for (int i = lists.Count - 1; i > 0; i--) { int j = lists.FindIndex(0, i, l => l.Mask == lists[i].Mask); if (j < 0 || !plans.All(p => p[i].SequenceEqual(p[j]))) continue; if (_twice++ == 0) Note($"FM lists {Posn.Of(RecruitRule.Base(lists[i].Mask))?.Pill} twice with the same players: one list for both"); lists.RemoveAt(i); plans = plans.Select(p => p.Where((_, q) => q != i).ToArray()).ToArray(); }
+        for (int i = lists.Count - 1; i > 0; i--) { int j = lists.FindIndex(0, i, l => l.Mask == lists[i].Mask); if (j < 0 || !plans.All(p => p[i].SequenceEqual(p[j]))) continue; if (_twice++ == 0) Note($"FM lists {Posn.Of(RecruitRule.Base(lists[i].Mask))?.Pill} twice with the same players: one list for both"); lists.RemoveAt(i); plans = plans.Select(p => p.Where((_, q) => q != i).ToArray()).ToArray(); cuts = cuts.Where(c => c.Item2 != i).Select(c => (c.Item1, c.Item2 > i ? c.Item2 - 1 : c.Item2)).ToHashSet(); }
         bool other = F.Lists.Count != lists.Count || F.Lists.Zip(lists).Any(q => q.First.Mask != q.Second.Mask || !q.First.Role.Equals(q.Second.Role)); if (other) { F.Stars.Clear(); _asked.Clear(); _places.Clear(); PlannerWrite.Others(); }
-        F.Lists.Clear(); F.Lists.AddRange(lists); Said = plans; Came++; if (!PlannerWrite.Ahead || other) F.Plans = PlannerRule.Copy(plans); PlannerRule.Seat(F); F.PlansIn = true;
+        F.Lists.Clear(); F.Lists.AddRange(lists); Cut.Clear(); Cut.UnionWith(cuts); Said = plans; Came++; if (!PlannerWrite.Ahead || other) F.Plans = PlannerRule.Copy(plans); PlannerRule.Seat(F); F.PlansIn = true;
         if (Came < 4) Note($"{first.Count} positions of FM's, {lists.Count} lists, {F.Seats.Count} places; players {string.Join(", ", plans.Select(p => p.Sum(l => l.Count)))}; positions {string.Join(" ", lists.Select(l => $"{l.Mask}/{l.Role:0}"))}");
     }
-    private static int _dumb, _twice;
+    private static int _dumb, _twice, _cuts;
 
     // ---- the players --------------------------------------------------------------------------------------------------------------------------------------------------------------------
 

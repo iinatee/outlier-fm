@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Squad Planner: a change only goes to the place it was meant for (NOT YET SEEN IN GAME)
+
+Seen in 0.58.1: a player added at M (R) came into the goalkeepers' list. Plugin only, no new hook.
+
+- **Cause, as far as the log and FM's code show.** FM's orders don't say which season and position they are for. FM takes both from the first question about the current plan that is open, whoever asked it. Outlier's recruitment pages asked one themselves, which starts at the goalkeeper, and it had been read moments before. The page only made sure of where FM's own page stood.
+- **That question is gone.** The recruitment pages take the places from the tactic, as they already did first. A test keeps any other file from asking it.
+- **Two proofs before anything is sent.** Every question about a plan that is open with FM has to be for this season, tactic and position, and FM has to name the very players there that the page has there. Else nothing is sent.
+- **One order first.** The first order for a place goes alone. The others follow only once FM shows it there.
+- **Whole lists.** FM names only the first three players of each place in a season's plan, so a fourth was never seen again and the page took it for refused. Places with three are now asked for all of theirs.
+- Log: "FM's plan is at season ..., N open for a plan", "not sure to reach ...; nothing sent", "the first order didn't come to ...".
+- Files: `PlannerAim` (new), `PlannerWrite`, `PlannerRead`, `PlannerRule`, `PlannerPages`, `RecruitRead`, `Probe` (Drop). Tests: `PlannerTests`, `tests/test_contexts.py`. The code before it: da6491e.
+
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 
 Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.
