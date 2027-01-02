@@ -19,6 +19,11 @@ internal static class ContinueRule
 
     // What FM opens by itself after a Continue only to be read. Everything else it opens is left where it is
     private static readonly string[] Reading = { "PortalScreen", "PortalMessagesTool", "NewsHomeSite", "NewsCompetitionHubSite", "CompetitionsOverviewTool", "CompetitionSite" };
+    // One of those, but for Home itself: it comes to be closed again a moment later
+    internal static bool Reads(string panel) => panel != "PortalScreen" && Array.IndexOf(Reading, panel) >= 0;
+    // Kept out of sight while the pop-up stands? home: Home is what lies under it. bare: nothing lay over the main screen when Continue was pressed, so that
+    // is what one was looking at. Else a screen would come up there that nobody had open
+    internal static bool Veils(string panel, bool home, bool bare) => Reads(panel) && (home || bare);
     // The pop-up itself, and what stands on a page and not in its place
     internal static bool Passing(string panel) => string.IsNullOrEmpty(panel) || panel.Contains("Processing", StringComparison.Ordinal) || panel.Contains("Tooltip", StringComparison.OrdinalIgnoreCase) || panel.Contains("Tutorial", StringComparison.OrdinalIgnoreCase);
     // A question of FM's, or a match being loaded: nothing of Outlier's may lie over it

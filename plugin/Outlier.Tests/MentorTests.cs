@@ -55,6 +55,26 @@ public class MentorTests
         }
     }
 
+    // 0.58.2 in FM: a press on a name put the player in the group and opened their page
+    [Theory]
+    [InlineData("")] [InlineData("0:1")] [InlineData("3:2")]
+    public void A_name_is_a_link_only_where_the_press_does_nothing_else(string place)
+    {
+        var f = Trainings.Facts(); var page = TrainingGroups.Mentoring(f, new TrainLook { Place = place, Swayed = true }, 2030, 867); var twice = new List<string>(); int links = 0;
+        void Look(Bx b, bool press) { press |= b.Do != null; if (b.Link != null) { links++; if (press) twice.Add(b.Text); } foreach (var k in b.Kids ?? new()) Look(k, press); for (int i = 0; b.Row != null && i < b.Rows; i++) Look(b.Row(i), press); }
+        Look(page, false); Assert.Empty(twice); Assert.Equal(place == "", links > 0);
+    }
+
+    // and the assistant who makes no groups is said to
+    [Fact]
+    public void An_assistant_who_makes_no_groups_is_said_to()
+    {
+        Assert.Equal("Your assistant made no groups", MentorRule.NoneMade(0)); Assert.Equal("Your assistant changed nothing", MentorRule.NoneMade(2));
+        TrainFacts Squad(params (string At, double Age, int Weight)[] men) { var f = new TrainFacts(); int i = 0; foreach (var (at, age, weight) in men) { string id = "m" + i++; f.Men.Add(new TrainMan { Id = id, Position = at, Age = age }); f.Kin[id] = new MentorMan { Weight = weight }; } return f; }
+        Assert.Equal(new[] { "defenders" }, MentorRule.Fits(Squad(("D (C)", 28, 3), ("D (R)", 21, 0), ("WB (L)", 25, 1), ("GK", 30, 2), ("GK", 22, 0))));
+        Assert.Empty(MentorRule.Fits(Squad(("D (C)", 28, 3), ("D (R)", 26, 0), ("D (L)", 21, 1)))); Assert.Empty(MentorRule.Fits(Squad(("ST (C)", 20, 3), ("ST (C)", 16, 0), ("AM (L)", 17, 1))));
+    }
+
     // "Can you colour the hierarchy based on their tier"
     [Fact]
     public void Every_tier_of_the_squad_has_a_colour_that_is_none_of_influence()

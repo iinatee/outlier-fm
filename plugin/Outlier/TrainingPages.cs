@@ -212,7 +212,7 @@ internal static class TrainingPages
         bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
         if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy && !Cols.Busy || now - s.DrawnAt > 0.25f))
         {
-            long t0 = Stopwatch.GetTimestamp(); L.Undo = s == Mentoring ? MentorWrite.Undos : TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = TrainingWrite.Said; L.Refused = MentorWrite.Refused; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
+            long t0 = Stopwatch.GetTimestamp(); L.Undo = s == Mentoring ? MentorWrite.Undos : TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = s == Mentoring && MentorWrite.Said != "" ? MentorWrite.Said : TrainingWrite.Said; L.Refused = MentorWrite.Refused; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
             s.Stage.View.Show(s.Build(f, L, s.Stage.W, s.Stage.H)); s.Built = stamp == -1 ? 0 : stamp; s.DrawnAt = now; s.Spent += Us(t0);
         }
         long t1 = Stopwatch.GetTimestamp(); bool done = s.Stage.View.Pump(!s.Shown || pressed ? 12 : s == Mentoring && now - _pressed < 0.4f ? 8 : 2.5); if (!s.Shown) s.Spent += Us(t1); if (!done || s.Shown) return; s.Shown = true; _faults = 0;

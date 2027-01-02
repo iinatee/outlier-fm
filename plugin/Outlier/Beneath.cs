@@ -50,6 +50,8 @@ internal static class Beneath
     }
     internal static VisualElement Root => _root;           // what holds FM's layers
     internal static bool Covered => Rule.Covered;
+    // ContinueCard: the page over it is kept out of sight for a while, so the main screen is what there is to see
+    internal static void Uncover() => Release("the page over it is out of sight behind the Continue pop-up");
     // The page over the main screen gives way to it: whatever opens next opens over the main screen
     internal static void Bare() => Rule.Bare();
 
@@ -68,7 +70,7 @@ internal static class Beneath
             if (_root?.panel == null || _menu == null) Find(layer);
             float now = Time.realtimeSinceStartup;
             bool other = _last == null || _last.Pointer != page.Pointer || _turned <= BeneathRule.Frames;
-            bool cover = Rule.Opened(other, now) && !MatchMode.Live && Fade.Under(page) && !MatchDay.Coming;      // (a press conference or a talk comes over what is on the screen)
+            bool cover = Rule.Opened(other, now) && !MatchMode.Live && Fade.Under(page) && !MatchDay.Coming && !ContinueCard.Veiled;      // (a press conference or a talk comes over what is on the screen)
             _last = page; _was = page.Pointer;
             if (Rule.Covered && other) { _for = page; Rule.Cover(now); return; }     // on to the next page while one is still coming
             if (!cover || _menu == null || _menu.style.opacity.keyword != StyleKeyword.Null) return;
