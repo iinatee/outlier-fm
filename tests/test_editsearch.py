@@ -47,11 +47,9 @@ def test_nothing_of_the_plugins_hangs_out_of_the_page():
     assert '_root.Add(_panel)' in PANEL and '_root.Add(_found)' in PANEL and '_page.hierarchy.Add' not in CS + PANEL
 
 
-def test_the_search_box_stands_beside_add_condition_and_gives_fm_its_keys_back():
+def test_the_search_box_stands_beside_add_condition_and_has_the_keys():
     assert SRC.index("p.to(heads['conditions'], add)") < SRC.index("p.new(heads['conditions'], 'OlrFind'") and '"OlrFind"' in PANEL
-    assert PANEL.count('OnExclusiveInputBegin()') == PANEL.count('OnExclusiveInputEnd()') == 1
-    shut = PANEL[PANEL.index('private static void Shut()'):PANEL.index('private static void Pick(')]
-    assert 'if (_keys) Give();' in shut and 'EditSearchPanel.Drop()' in CS                     # whatever closes it, the page itself too
+    assert PANEL.count('EditSearchKeys.Hold()') == 1 and 'EditSearchPanel.Drop()' in CS        # how they come back: the last test here
 
 
 def test_the_pitch_has_what_the_plugin_reads_and_fills():
