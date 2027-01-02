@@ -142,20 +142,23 @@ internal sealed class PeerPool
     public List<(ScoreRule.Area Area, int Share, int Score)> Areas(string pos, int[] p, float minutes, string set)
     {
         var l = new List<(ScoreRule.Area, int, int)>();
-        if (p == null || Figs(pos) is not { } r) return l;
-        foreach (var (a, share) in ScoreRule.Areas(set))
-        {
-            string key = "area " + (int)a;
-            if (!_scales.TryGetValue((pos, key), out var scale))
-            {
-                var raw = new double[r.Of.Length];
-                for (int i = 0; i < raw.Length; i++) raw[i] = ScoreRule.Of(r.Of[i], a, r.Mins[i]);
-                _scales[(pos, key)] = scale = ScoreRule.Over(raw);
-            }
-            double at = ScoreRule.Stands(ScoreRule.Of(p, a, minutes), scale);
-            l.Add((a, share, double.IsNaN(at) ? -1 : ScoreRule.Whole(at)));
-        }
+        if (p != null && Figs(pos) != null) foreach (var (a, share) in ScoreRule.Areas(set)) l.Add((a, share, In(pos, p, minutes, a)));
         return l;
+    }
+
+    // One area alone, whether or not it counts for the player's position
+    public int In(string pos, int[] p, float minutes, ScoreRule.Area a)
+    {
+        if (p == null || Figs(pos) is not { } r) return -1;
+        string key = "area " + (int)a;
+        if (!_scales.TryGetValue((pos, key), out var scale))
+        {
+            var raw = new double[r.Of.Length];
+            for (int i = 0; i < raw.Length; i++) raw[i] = ScoreRule.Of(r.Of[i], a, r.Mins[i]);
+            _scales[(pos, key)] = scale = ScoreRule.Over(raw);
+        }
+        double at = ScoreRule.Stands(ScoreRule.Of(p, a, minutes), scale);
+        return double.IsNaN(at) ? -1 : ScoreRule.Whole(at);
     }
 
     // Do two of FM's names mean the same league?
