@@ -161,9 +161,13 @@ internal static class MarkPages
     };
     private static readonly Dictionary<string, TypedValue> Mine = new();
     private static float _askedAt = -100f;
-    internal static string Career = "";                 // when it was made, the game's own words; "" until it says
-    private static int _careerTries;
-    private static float _careerAt;
+    internal static string Career = "";                 // which one this is (CareerName); "" until the game has said
+    private static int _careerTries, _gen;
+    private static float _careerAt, _jobsFrom = -1f, _jobsAt;
+    private static string _day = "", _start = "";
+    private static ClubAsk _asks; private static List<Post> _posts = new();
+    private sealed class Post { public string Club = "", No = ""; public int From; }
+    private const float JobsBy = 5f;
 
     // The manager, team, club and team's squad that are ours, as Asks says them
     private static HashSet<string> _own;
@@ -177,7 +181,7 @@ internal static class MarkPages
         }
     }
 
-    internal static void NewSave() { Mine.Clear(); _own = null; _askedAt = -100f; Career = ""; _careerTries = 0; _careerAt = 0f; _going = null; _late.Clear(); }
+    internal static void NewSave() { Mine.Clear(); _own = null; _askedAt = -100f; Career = _day = _start = ""; _careerTries = 0; _careerAt = _jobsAt = 0f; _jobsFrom = -1f; _gen++; _asks?.End(); _asks = null; _going = null; _late.Clear(); }
 
     // Asked again whenever it is about to matter: the club may have changed. The last answer stands until then.
     internal static void Refresh(float now)
@@ -391,14 +395,47 @@ internal static class MarkPages
         }
     }
 
+    // Which career this is: the day it was made, and the jobs its manager has had (CareerName says why). Once after a load. Where FM doesn't tell the jobs in time, the day has to do
+    private static void Which(float now)
+    {
+        if (_day == "")
+        {
+            if (_careerTries >= 6 || now < _careerAt) return;
+            _careerTries++; _careerAt = now + 2f; int gen = _gen;
+            Fm.Once("game.DateCreated", v => { if (gen == _gen && ClubAsk.Str(v) is { Length: > 0 } s) _day = s; });
+            Fm.Once("game.GameStartDate", v => { if (gen == _gen && ClubAsk.Str(v) is { Length: > 0 } s) _start = s; });
+            _askedAt = -100f; Refresh(now);
+            if (_day == "") return;
+        }
+        if (_jobsFrom < 0f) _jobsFrom = now;
+        bool late = now - _jobsFrom >= JobsBy;
+        if (_asks == null && !late)
+        {
+            if (now < _jobsAt) return;
+            if (!Mine.TryGetValue("human", out var me)) { Refresh(now); return; }
+            var a = _asks = new ClubAsk("marks"); var posts = _posts = new();
+            a.List(me, "StaffHistory", rows =>
+            {
+                foreach (var r in rows)
+                {
+                    var p = new Post(); posts.Add(p);
+                    a.Text(r, "Team.Name", s => p.Club = s);
+                    a.Ask(r, "Team", v => { if (ClubAsk.Record(v) is { Kind: >= 0 } t) p.No = FormattableString.Invariant($"{t.Kind}:{t.No}"); });
+                    a.Ask(r, "StartDate", v => { var (y, m, d) = TransferPlan.DateOf(ClubAsk.Str(v)); p.From = y * 10000 + m * 100 + d; });
+                }
+            }, most: 60);
+        }
+        _asks?.Pump(System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 2000);
+        if (!late && _asks is not { AllIn: true }) return;
+        _asks?.End(); _asks = null;
+        if (!late && !_posts.Exists(p => p.Club != "")) { _jobsAt = now + 1f; return; }      // just after a load FM may have nothing to say yet
+        Career = CareerName.Of(_day, _start, _posts.Select(p => new CareerName.Job(p.Club, p.No, p.From)));
+        Note($"this career is {Career}{(Career == _day ? $": made that day; of {_posts.Count} jobs FM doesn't say which was the first, so it is told by the day alone" : $", {_posts.Count} jobs")}");
+    }
+
     internal static void Tick(float now)
     {
-        if (Career == "" && _careerTries < 6 && now >= _careerAt && !League.BeforeCareer && !MatchLoadFade.Loading)
-        {
-            _careerTries++; _careerAt = now + 2f;
-            Fm.Once("game.DateCreated", v => { if (ClubAsk.Str(v) is { Length: > 0 } s) Career = s; });
-            _askedAt = -100f; Refresh(now);
-        }
+        if (Career == "" && !League.BeforeCareer && !MatchLoadFade.Loading) Which(now);
         if (_going is not { } g) return;
         var p = g.Page;
         bool mine = p.Args.All(a => a.Kind != 'm' || Mine.ContainsKey(a.Value));

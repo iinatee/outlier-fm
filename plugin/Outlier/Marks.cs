@@ -87,7 +87,7 @@ internal static class Marks
         try { Drop(); } catch { }
     }
 
-    internal static void NewSave() { MarkPages.NewSave(); _module = null; _finds = 0; _sig = ""; _here = null; _ahead = _guess = _opened = null; _new = false; _hereAt = Time.realtimeSinceStartup + 1f; _drawn = null; }
+    internal static void NewSave() { MarkPages.NewSave(); _module = null; _finds = 0; _sig = ""; _here = null; _ahead = _guess = _opened = null; _new = false; _hereAt = Time.realtimeSinceStartup + 1f; _drawn = null; Early.Clear(); }
 
     // FM's history moved: another page is open, or will be in a moment
     internal static void Turned(PanelHistoryManager history, int at) { _history = history; _at = at; _turnedAt = Time.realtimeSinceStartup; _new = true; if (_ahead == null) _opened = null; _hereAt = _turnedAt + Up; _looks = 0; CloseMenu(); if (_edit != null) EndEdit(true); }
@@ -215,7 +215,11 @@ internal static class Marks
         if (_book == null) Load();
         if (_triedAt >= 0f && now > _triedAt + 2f) { _triedAt = -1f; _book.Trying = ""; Save(); }     // the page he opened stands
         if (MarkPages.Numbered()) Save();
-        if (_career != MarkPages.Career) { _career = MarkPages.Career; _drawn = null; }
+        if (_career != MarkPages.Career)
+        {
+            _career = MarkPages.Career; _drawn = null;
+            if (_career != "" && Early.Count > 0) { foreach (var p in Early) p.Career = _career; Early.Clear(); Save(); }
+        }
         if (!Fresh()) { Fail(new InvalidOperationException("FM's bookmarks were not found")); return; }
         _above = Rail.RowsUp;
         Draw();
@@ -269,9 +273,10 @@ internal static class Marks
         return true;
     }
 
+    private static readonly List<MarkBook.Page> Early = new();      // kept before the game had said which career it is: theirs as soon as it has
     private static bool _above = true;                   // the rows MarkBook.Listed knows stand in the list above
     // Whether a bookmark shows: FM has it chosen, or a page of his own is of this career, and no row of the list above opens the same page
-    private static bool There(string mark) => MarkBook.Own(mark) ? _book.Pages.TryGetValue(mark, out var p) && (!p.OfOne || p.Career == _career || p.Career == "") && !(_above && MarkBook.Listed(p))
+    private static bool There(string mark) => MarkBook.Own(mark) ? _book.Pages.TryGetValue(mark, out var p) && p.In(_career) && !(_above && MarkBook.Listed(p))
         : Fms.ContainsKey(mark) && !(_above && MarkBook.Listed(uint.Parse(mark)));
     private static string Words(string mark) => MarkBook.Own(mark) ? _book.Pages[mark].Title : Fms[mark].Name;
 
@@ -594,7 +599,7 @@ internal static class Marks
         else
         {
             var f = _here;
-            l.Add(new(say, () => { p.Career = MarkPages.Career; string id = _book.Keep(p, group); MarkPages.Number(f); Show(id); }, p.Title));
+            l.Add(new(say, () => { p.Career = MarkPages.Career; if (p.Career == "") Early.Add(p); string id = _book.Keep(p, group); MarkPages.Number(f); Show(id); }, p.Title));
         }
         if (_here.Next is { } next && _book.Find(next) == null) l.Add(new("Always for your next opponent", () => Show(_book.Keep(next, group)), next.Title));
         return l;

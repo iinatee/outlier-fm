@@ -12,6 +12,8 @@ using System.Linq;
 namespace UnityEngine { }
 namespace UnityEngine.AddressableAssets { public class AssetReferenceT<T> { public string AssetGUID; public AssetReferenceT(string g) { AssetGUID = g; } } }
 namespace Il2CppSystem { public class Object { public T TryCast<T>() where T : class => this as T; } public class Text : Object { public string S; } }
+namespace Il2CppSystem.Collections.Generic { public class List<T> : System.Collections.Generic.List<T> { } }
+namespace SI.Bindable.Events { public class IOpenPanelEvent { public class Argument { public string name, path; public SI.Bindable.BindMethod method; public SI.Bindable.Bindings.Key key; } } }
 namespace SI.Core
 {
     public static class ManualSingleton<T> where T : class, new() { public static T Instance = new(); }
@@ -20,13 +22,14 @@ namespace SI.Core
         public object V; public TypedValue(object v = null) { V = v; }
         public bool IsNull => V == null; public Type DataType => V?.GetType() ?? typeof(object);
         public Il2CppSystem.Object Get() => V as Il2CppSystem.Object; public string AsString() => Convert.ToString(V, System.Globalization.CultureInfo.InvariantCulture);
-        public static TypedValue Create<T>(T v) => new(v);
+        public static TypedValue Create<T>(T v) => new(v); public T TryCast<T>() where T : class => this as T;
     }
+    public class NumericTypedValue : TypedValue { }
 }
 namespace SI.Bindable
 {
     using SI.Core; using UnityEngine.AddressableAssets;
-    public enum RebindMethod { None }
+    public enum RebindMethod { None } public enum BindMethod { Copy, Remap }
     public class PanelDescription { public List<string> parameters = new(); }
     public class PanelID { public uint m_id; public PanelDescription m_panelDescription = new(); }
     public class Panel { public uint Number, Identifier; public Bindings.Key Key; }
@@ -46,6 +49,7 @@ namespace SI.Bindable
         public static readonly Key RootKey = new() { N = new() };
         public Key FindNodeWithName(ref Key k, ref string name) { for (var n = k.N; n != null; n = n.Up) if (n.Kids.TryGetValue(name, out var x)) return new() { N = x }; return default; }
         public TypedValue Get(ref Key k) => k.N == null ? throw new Exception("no such node") : (k.N.V is Key to ? to.N.V : k.N.V) as TypedValue;
+        public bool Exists(ref Key k, ref string name) => k.N != null && k.N.Kids.ContainsKey(name); public static Key MakeKey(ref Key k, ref string name) => new() { N = k.N.Kids[name] };
         public void Set(ref Key k, ref string name, TypedValue v, NodeFlags f, SetFlags s) => k.N.Kids[name] = new Node { Up = k.N, Name = name, V = v };
         internal static Key Child(Key k, string name, object v = null) { var n = new Node { Up = k.N, Name = name, V = v }; k.N.Kids[name] = n; return new() { N = n }; }
         public delegate void ValueChangedCallback(Key k, TypedValue v);
@@ -81,9 +85,20 @@ namespace Outlier
     internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) => Lines.Add(s); }
     internal static class Settings { public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class League { public static bool BeforeCareer; }
+    internal static class SaveLoad { public static void Who(string what, string who) { } } internal static class GlideRule { public const float Wait = 0.5f; } internal static class Glide { public static bool There = true; }
     internal static class MatchLoadFade { public static bool Loading; }
-    internal static class ClubAsk
+    internal static class TransferPlan { public static (int, int, int) DateOf(string s) { var p = (s ?? "").Split('/'); return p.Length == 3 ? (int.Parse(p[2]), int.Parse(p[1]), int.Parse(p[0])) : default; } }
+    // StaffHistory of whoever manages, one row a job: what FM answers in the frame after it was asked, unless it stays silent
+    internal sealed class ClubAsk
     {
+        public sealed class Job : Il2CppSystem.Object { public string Club, From; public TeamReference Team; }
+        public static readonly List<Job> Jobs = new(); public static bool Silent; public static int Made;
+        private readonly Queue<Action> _q = new(); public ClubAsk(string part) { Made++; }
+        public bool AllIn => _q.Count == 0 && !Silent; public void Pump(long until) { if (!Silent) for (int n = _q.Count; n > 0; n--) _q.Dequeue()(); } public void End() => _q.Clear();
+        public void List(TypedValue from, string path, Action<List<TypedValue>> sink, int most = 200) => _q.Enqueue(() => { if (path == "StaffHistory" && from.V is PersonReference) sink(Jobs.Take(most).Select(j => new TypedValue(j)).ToList()); });
+        public void Ask(TypedValue from, string path, Action<TypedValue> sink) => _q.Enqueue(() => { var j = (Job)from.V; sink(path switch { "Team" => new(j.Team), "StartDate" => new(j.From), "Team.Name" => new(j.Club), _ => new() }); });
+        public void Text(TypedValue from, string path, Action<string> sink) => Ask(from, path, v => sink(Str(v)));
+        public static (int Kind, int No) Record(TypedValue v) => v?.V is DatabaseRecordReference r ? (r.Type, r.Index) : (-1, -1);
         public static int RecordKind(TypedValue v) => v?.V is DatabaseRecordReference r ? r.Type : -1; public static string Str(TypedValue v) => v?.V as string;
         public static bool Yes(TypedValue v) => v.V is true; public static double Number(TypedValue v) => Convert.ToDouble(v.V);
     }
