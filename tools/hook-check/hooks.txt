@@ -68,8 +68,8 @@ SILineChart.BuildXAxisLabels	ok
 SIScatterChart.DrawContent	ok
 SIStyleSetterCore.SetClassStyle	ok
 SITwoTeamMatchChart.BindToDataInternal	ok
+StreamedListView.ApplySorting	ok
 StreamedListView.BindToData	ok
-StreamedListView.OnSortingDataChanged	ok
 StreamedListView.SetList	ok
 TabGroup.RemoveClosingTab	ok
 TeamReferenceDataHandler.HandleClicked	ok
