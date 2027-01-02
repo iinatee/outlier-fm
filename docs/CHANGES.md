@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: one frame for every message (NOT YET SEEN IN GAME)
+
+The owner, on 0.60.1: "Still nothing; no messages seem different.", then on a first drawing "Cleaner, more professional and better framing.", and on the second: "Build as drawn". Skin and plugin.
+
+- **Every message** (`builder/inbox.py`, `styles/messages.uss`): a flat header 76 high with the subject large over the sender and a line in the club's colour, text of 18, and a foot 72 high with the buttons at the right. FM's blocks lost their boxes: a section has a heading and a line. One button is lit; where FM marks none, the one that does something (`MessageFrameRule.Main`).
+- **Who or what it is about** stands in a column at the right (`MessageFrame.cs`, `MessageFramePlan.cs`): a player or one of the staff with age, club and terms, a match with its score, date and ground, a club or a competition. It is told by the names in the message, and where more than one could be meant there is no column. FM's page is made 336 narrower for it, so FM lays its blocks out in 14 columns; where a block needs more, or at 16:9 beside blocks, there is no column and FM's page keeps its width.
+- **Job offer for one of the staff**: all their attributes in three columns, with the offer at the side. **Key Findings**: our graphs of momentum, expected goals and both passing maps with FM's findings under them (`MatchNow.PastRead`, `MatchGrid.Finding`, and what they are read from in `inbox.findings_read`); a click opens FM's own graph. **News and awards**: the article and its reactions in columns. **Staff advice**: its topics at the side, FM's two buttons for all of it at the foot.
+- FM's page is seen after the few frames it takes to know what it is about and to lay it out beside the column; the column's ground stands at once and its content follows together, 0.7 s at the most. Only a page of ours is waited for, 1.6 s at the most.
+- NOT PROVEN, least sure first: that the graphs fill within a message (else the findings as rows); how FM words a job offer for other jobs (then FM's own page, in the frame).
+- [Views] `MessageFrame`. Log: "frame:". Tests: `MessageFrameTests`, `test_message_frame.py`. Preview: `tools/club-preview` "msg".
+- Nothing of FM's that can be pressed goes out of reach: a page of Outlier's stands only where all of it is on it too, and beside the column every box and button has to be in sight; otherwise FM's
+  own message, and a line in the log that says why. Each thing found in a match keeps its own graph to open, also where two are about the same one.
+
 ## 2 Jan 2027: NXGN: the shortlist is made, and the button always ends (NOT YET SEEN IN GAME)
 
 The owner, on 0.60.2: "Shortlisting doesn't seem to work. It just sits on the attached screen." Found with that session's log and in FM's code. Plugin only.

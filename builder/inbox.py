@@ -12,7 +12,7 @@ from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Unused, patch a
 from loans import narrower
 from negotiation import _kind, _parent, _texts
 from overview import WHOLE, Build
-from pitch import Inline
+from pitch import Inline, PROPS
 from popup import HEADING, Unexpected, _cut, _data, _dress, _instances, _only, _open, _set, _shown
 
 ON = os.environ.get('OUTLIER_INBOX', '1') != '0'
@@ -25,26 +25,95 @@ def patch(bundle, name): return _patch(bundle, 'Messages, ' + name) if ON else (
 
 
 # ---------------------------------------------------------------- what every message shares
-@patch(GAMEWORLD, 'the page: text and boxes at one left edge, lines no longer than can be read')
+@patch(GAMEWORLD, 'the page: one frame, a flat header, the text and all under it at one left edge')
 def page(ctx):
-    """FM puts its text 25 from the panel's edge, a grid it centres at 42 and a grid it doesn't at 12 (measured in the owner's pictures; the grid is
-    18 columns = 1461 wide in a room of 1534). The room measured in 0.60.1 (census) is
-    1518 - what is taken off here: 12.4 and 48 left 1458, one column fell away and the boxes stood 65 in. 7 and 32 leave 1479, so 18 columns fit
-    and the grids start at 28 and 19, beside the text's 25. At 16:9 the grid's columns haven't been measured: its room stays as it is"""
+    """The drawing overhaul-v2 (2 Jan 2027, "Build as drawn"): a header 76 high with the subject over the sender, no club's picture behind it, the club's
+    colour as a line under it; text of 18, no wider than can be read, 28 from the left, and FM's grid under it at the same edge. Colours: messages.uss.
+    FM puts its text 25 from the panel's edge and the grid, where nothing is taken off, at 12 (measured in the owner's pictures). The room measured in 0.60.1 (census) is 1518
+    and the grid is 18 columns = 1461 wide: 16 and 32 leave 1470, and 1134 beside the plugin's column of 336, where 14 columns need 1133. At 16:9 the
+    grid's columns haven't been measured: its room stays as it is"""
     t = _open(ctx, 'PortalMessageView'); ink = Inline(ctx, t)
-    ink.put(_only(t.named('MessageBodyText'), 'text'), max_width=1100.0)
-    if ctx.aspect == '21:9': ink.put(_only(t.named('MessagesDynamicRemapper'), 'grid'), margin_left=7.0, margin_right=32.0)
-    ink.save(); t.save(); return 'one edge' if ctx.aspect == '21:9' else 'the text only'
+    head = _only(t.named('SenderArea'), 'header'); ink.put(head, min_height=76.0, padding_top=0.0, padding_bottom=0.0, padding_left=28.0, padding_right=24.0, border_bottom_width=0.0)
+    t.refs[head]['data']['m_Classes'].remove('entity-background-header'); t.add_class(head, 'olr-msg-head')
+    for n in ('Club', 'Nation', 'GradientsAdditional'):
+        for r in [r for r in t.children(head) if r in t.named(n)]: ink.put(r, display='none')
+    title, sender = _only(t.named('MessageTitle'), 'subject'), _only(t.named('SenderName'), 'sender'); words = _parent(t, title)
+    if words != _parent(t, sender): raise Unexpected('subject and sender apart')
+    kids = t.refs[words]['data']['m_Children']; kids.remove({'rid': sender}); kids.insert(kids.index({'rid': title}) + 1, {'rid': sender})
+    row = _parent(t, words); ink.put(row, padding_bottom=0.0, align_items='center'); ink.put(words, **ROOM); ink.put(title, margin_bottom=2.0)
+    t.add_class(title, 'olr-msg-title'); t.add_class(sender, 'olr-msg-from')
+    # the plugin's Archive button stands at the left of the time (ArchivePage.cs): a long subject ends before it
+    time = _only(t.with_class('messages-header-time-stamp'), 'time'); ink.put(time, flex_shrink=0, margin_left=208.0, background_color=(0.0, 0.0, 0.0, 0.0)); t.add_class(time, 'olr-msg-from')
+    text = _only(t.named('MessageBodyText'), 'text'); ink.put(text, max_width=860.0, margin_left=16.0, margin_top=20.0, margin_bottom=24.0); t.add_class(text, 'olr-msg-text')
+    if ctx.aspect == '21:9': ink.put(_only(t.named('MessagesDynamicRemapper'), 'grid'), margin_left=16.0, margin_right=32.0)
+    for r in t.with_class('opacity-075'): t.refs[r]['data']['m_Classes'].remove('opacity-075')
+    ink.save(); t.save(); return 'one frame'
 
 
-@patch(GAMEWORLD, 'bottom bar: a thin line and a heading like the others')
+@patch(GAMEWORLD, 'the foot: 72 high, what is asked at the left, the buttons at the right')
 def bar(ctx):
-    """four units of blue or red across the page, and a heading larger than the message's own"""
-    t = _open(ctx, 'PortalMessagesToolActionBar'); ink = Inline(ctx, t)
-    ink.put(_only(t.named('ActionBar'), 'bar'), border_top_width=1.0)
+    """FM has four units of blue or red across the page, and a heading larger than the message's own"""
+    t = _open(ctx, 'PortalMessagesToolActionBar'); ink = Inline(ctx, t); foot = _only(t.named('ActionBar'), 'bar')
+    ink.put(foot, border_top_width=1.0, min_height=72.0, padding_left=28.0, padding_right=24.0, padding_top=8.0, padding_bottom=8.0); t.add_class(foot, 'olr-msg-foot')
     head = _only((r for r in t.refs if 'action-header' in ((t.refs[r].get('data') or {}).get('m_Classes') or [])), 'heading')
     _dress(t, head, ['margin-right-global-gap-small', 'action-header', HEADING[1], 'flex-no-shrink-class']); _set(t, head, TextCase=1)      # its colour says what FM wants: action-header's
-    ink.save(); t.save(); return 'one unit'
+    ink.save(); t.save()
+    for n in ('MessagesActionButton', 'NewsStoryBlockRelatedLinkButton'):
+        b = _open(ctx, n); k = Inline(ctx, b); mine = [r for r in b.refs if _kind(b, r) in ('SIButton', 'SIDropdown')]
+        if not mine: raise Unexpected(f'no button in {n}')
+        for r in mine: k.put(r, height=40.0, max_height=40.0, padding_left=18.0, padding_right=18.0); b.add_class(r, 'olr-msg-button')
+        k.save(); b.save()
+    return '72 high'
+
+
+# FM's blocks that have their edge written into them, where messages.uss can't take it away: (template, element)
+BOXES = (('AwardNewsStoryBlock', 'Border'), ('SquadFirstTeamHomeGrownStatusBlock', 'Content'),
+         ('SeasonPreview_TeamOverviewNewsBlock', 'Border'), ('VacantJobsBlock', 'job-advert-container'))
+BOXES_SHARED = (('ContractAddOnActivatedNewsTableBlock', 'TableBlock'), ('CustomPortalMinimumFeeReleaseClauseRoundupTableBlock', 'FrameCustomPortalMinimumFeeReleaseClauseRoundupTableBlock'),)
+LINE = (227 / 255, 232 / 255, 238 / 255, 0.10)        # --olr-line
+
+
+def _boxes(ctx, names):
+    for template, name in names:
+        t = _open(ctx, template); ink = Inline(ctx, t)
+        mine = t.named(name); edge = lambda r: any(p['m_Id'] == PROPS['border-left-color'] for p in ink.st['m_Rules'][t.refs[r]['data'].get('m_RuleIndex', -1)]['m_Properties'])
+        box = _only(mine if len(mine) == 1 else filter(edge, mine), f"{template}'s box")
+        ink.put(box, border_left_width=0.0, border_right_width=0.0, border_bottom_width=0.0, border_top_width=1.0, border_top_color=LINE,
+                **{k: 0.0 for k in ROUND}); ink.save(); t.save()
+    return f'{len(names)} blocks'
+
+
+@patch(GAMEWORLD, 'no boxes: blocks with an edge of their own')
+def boxes(ctx): return _boxes(ctx, BOXES)
+@patch(GLOBAL, 'no boxes: shared blocks with an edge of their own')
+def boxes_shared(ctx): return _boxes(ctx, BOXES_SHARED)
+
+
+# what the plugin's column at the right says too: gone while the column is there (messages.uss), and how the plugin knows a message about a match
+MATCH_HEADER, PLAYER_HEADER = ('CustomPortalPostMatchFindingsBlock_MatchResultHeader', 'olr-msg-match'), ('PortalPlayerHeader', 'olr-msg-who')
+MATCHES = ('CustomPortalPostMatchFindingsBlock', 'CustomPortalPreMatchAnalysisBlock', 'CustomPortalUpcomingMatchExpectationsBlock')
+PLAYERS = ('CustomPortalPlayerTransferOfferInfoBlock', 'CustomPortalPlayerTransferContractOfferInfoBlock', 'CustomPortalPlayerInterestExpectationsInfoBlock', 'CustomPortalPlayerInterestTransferExpectationsInfoBlock')
+
+
+def _told(ctx, blocks, header):
+    of, name = header
+    for n in blocks: t = _open(ctx, n); t.add_class(_only(_instances(t, of), n), name); t.save()
+    return f'{len(blocks)} blocks'
+
+
+@patch(GAMEWORLD, 'who it is about: the header the column at the right takes over, of a match')
+def about_match(ctx): return _told(ctx, MATCHES, MATCH_HEADER)
+@patch(GLOBAL, 'who it is about: the header the column at the right takes over, of a player')
+def about_player(ctx): return _told(ctx, PLAYERS, PLAYER_HEADER)
+
+
+@patch(GAMEWORLD, "key findings: what the plugin's graphs are read from, out of sight")
+def findings_read(ctx):
+    """MatchNowPast.cs reads a finished match off FM's own elements, as in its report (matchdata.past): FM calls the match `fixture` here too"""
+    from matchdata import Page, _gap, _read; t = 'CustomPortalPostMatchFindingsBlock'; p = Page(ctx, t, start=1795100000); s = 'xGStoryTile_4x4'
+    at = _parent(p.t, _only(p.t.named('DataPointsList'), 'list')); read = _read(p, p.box(at, 'OlrPast', position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden'), 'fixture', False)
+    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='fixture.AnalysisData.XgStoryVisual', team='fixture.HomeTeam', TeamRequestingReport='fixture.HomeTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1); p.save(); return 'four elements to be read'
 
 
 @patch(GAMEWORLD, '"Related Information": a heading close to its cards, no line')
@@ -152,23 +221,26 @@ def advice(ctx):
     button for all of them, at the top, does: "Acknowledge All Advice")"""
     t = _open(ctx, 'PersonImageDescriptionCell'); ink = Inline(ctx, t)
     cell = _only((r for r in t.named('data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell')), 'cell')
-    ink.put(cell, height=None, min_height=50.0); frame = _only(t.named('frame'), 'words')
+    ink.put(cell, height=None, min_height=56.0); frame = _only(t.named('frame'), 'words')
     for k in t.children(frame): ink.put(k, flex_shrink=0)
+    face = _only(t.named('thumbnails-alt-person-picture'), 'face'); ink.put(face, width=56.0, height=56.0, min_width=56.0, min_height=56.0, max_width=56.0, max_height=56.0, margin_right=16.0)
     ink.put(t.children(frame)[1], margin_top=2.0); ink.save()
     c = _open(ctx, 'StaffMeetingActionCell'); b = Build(ctx, c); ik = Inline(ctx, c); wide = ctx.aspect == '21:9'
     for n in ('SuggestionActionButtonServerProcess', 'SuggestionActionButtonNewCard'):
         ik.put(_only(c.named(n), n), justify_content='center', **(dict(min_width=180.0) if wide else {}))
-    thumb = _only(c.named('AcknowledgeSuggestionButton'), 'thumb')
+    thumb = _only(c.named('AcknowledgeSuggestionButton'), 'thumb'); c.add_class(thumb, 'olr-msg-quiet')
     if wide:
         ik.put(thumb, flex_shrink=0, width=132.0, justify_content='center')
         ink_word = b.words(thumb, 'Acknowledge', 'label-md', 'global-text-primary', 'sitext-hover-cursor', 'content-no-wrap'); ik.put(ink_word, flex_shrink=0)
     ik.save(); t.save(); c.save(); return 'name cell, buttons'
 
 
-@patch(GAMEWORLD, 'advice: its topics a line apart, not three')
+@patch(GAMEWORLD, 'advice: each topic under its heading, its rows a line apart')
 def topics(ctx):
-    t = _open(ctx, 'StaffMeetingTopicWidget'); ink = Inline(ctx, t); ink.put(_only(_shown(t, 'Topic title'), 'topic'), margin_top=14.0, margin_bottom=2.0)
-    ink.save(); t.save(); return 'closer'
+    """the columns' names (subject, reason, action) go: the rows say it themselves. Rows and lines: messages.uss"""
+    t = _open(ctx, 'StaffMeetingTopicWidget'); ink = Inline(ctx, t); ink.put(_only(_shown(t, 'Topic title'), 'topic'), margin_top=20.0, margin_bottom=8.0)
+    t.add_class(_only((r for r in t.refs if _kind(t, r) == 'StreamedTable'), 'rows'), 'olr-msg-rows')
+    ink.save(); t.save(); return 'a line apart'
 
 
 @patch(GAMEWORLD, 'key findings: the open buttons under each other')

@@ -224,7 +224,7 @@ internal static class ArchivePage
 
     private static bool Cards(Shot s)
     {
-        var parent = _view.Scroll.hierarchy.parent; var ours = parent?.Q("olr-nxgn", (string)null);
+        var parent = _view.Scroll.hierarchy.parent; var ours = parent?.Q("olr-nxgn", (string)null) ?? parent?.Q("olr-frame-main", (string)null);
         if (ours != null && ClubStage.Showing(ours)) { s.Cards = ours; s.Scroll = null; var o = ours.worldBound; if (!Good(o)) return false; s.Parts = new() { (0, 0, o.height) }; s.Wide = o.width; return true; }
         if (s.Scroll == null || s.Scroll.contentContainer.Q("MessagesDynamicRemapper", (string)null) is not { } cards || !ClubStage.Showing(cards)) return false; var c = cards.worldBound; if (!Good(c) || c.height < 24) return false;
         s.Cards = cards; s.Wide = c.width; float end = Math.Max(0, s.Scroll.verticalScroller?.highValue ?? 0); s.Parts = SliceRule.Of(c.yMin - s.Scroll.contentContainer.worldBound.yMin, c.height, s.Scroll.contentViewport.worldBound.height, float.IsFinite(end) ? end : 0); return s.Parts.Count > 0;

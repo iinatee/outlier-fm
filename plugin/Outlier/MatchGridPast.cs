@@ -102,6 +102,14 @@ internal static partial class MatchGrid
     }
     private static void Pressed(Bx t, float x, float y, float w, float h, string s, string act) { var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = act, Lit = true }); T(b, 0, h / 2 - 1 - 13.5f * 0.7f, w - 2, s, 13.5f, White, false, 0); }
 
+    // One of its graphs on another page (a message's Key Findings): without the panel round it and the bar over it, w wide and h high as it is drawn
+    internal static Bx Finding(PastFacts p, string key, float w, float h)
+    {
+        var page = new Bx { W = w, H = h, Clip = true }; var f = p.Report.Stage; float all = h + GraphH + 2;
+        switch (key) { case "mom": Momentum(page, f, 0, 0, w + 2, all, f.Now.Extra ? 120 : 90, "Full time", ""); break; case "race": Added(page, p.Report, 0, 0, w + 2, all); break; default: Net(page, f, key, key == "hnet", 0, 0, w + 2, all); break; }
+        var t = page.Kids[0]; page.Kids.Clear(); t.Key = null; t.Fill = t.Edge = null; t.Kids.RemoveAll(b => b.Y + b.H <= GraphH + 1); t.Y = -GraphH; page.Add(t); return page;
+    }
+
     // Where on the pitch it was played
     private static void Thirds(Bx page, PastFacts p, float x, float y, float w, float h)
     {

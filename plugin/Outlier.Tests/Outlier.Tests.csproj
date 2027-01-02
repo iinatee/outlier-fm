@@ -185,7 +185,7 @@
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../../tools/club-preview/Finds.cs" Link="Plugin/Finds.cs" />
-    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnMaking.cs;../Outlier/NxgnRule.cs;../Outlier/PortalPick.cs;../Outlier/NxgnPlan.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs;../Outlier/CrewFacts.cs;../Outlier/RowRest.cs;../Outlier/CrewPlan.cs;../Outlier/CrewTeamPlan.cs;../Outlier/NxgnMaking.cs;../Outlier/NxgnRule.cs;../Outlier/PortalPick.cs;../Outlier/NxgnPlan.cs;../Outlier/MessageFrameRule.cs;../Outlier/MessageFramePlan.cs" />
     <Compile Include="../Outlier/ColumnRule.cs;../Outlier/PlayerCols.cs;../Outlier/ColumnMenu.cs;../Outlier/ColumnSets.cs;../Outlier/BxMend.cs;../Outlier/OwnCols.cs;../Outlier/DataCols.cs;../Outlier/TrainingFacts.cs;../Outlier/TrainingFiles.cs;../Outlier/TrainingRule.cs;../Outlier/TraitRule.cs;../Outlier/TrainAdviceRule.cs;../Outlier/OopRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs;../Outlier/MentorRule.cs;../Outlier/TrainingGraph.cs;../Outlier/PlannerRule.cs;../Outlier/PlannerPlan.cs;../Outlier/PlannerList.cs" />
     <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
     <Compile Include="../../tools/club-preview/Planners.cs" Link="Preview/Planners.cs" />
