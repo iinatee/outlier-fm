@@ -14,6 +14,48 @@ The owner: "Can you look at implementing an ability to archive messages? Current
 - NOT PROVEN, least sure first: that FM's list takes the shorter one without losing its place (it is told once which message to stand at, by a number in the whole list); that the list holds all messages whichever of its tabs is chosen; how FM writes the day; the picture of cards higher than the page; names as links after FM was closed; where the switch and the button stand in both shapes; "Open in inbox". Log: "archive:".
 - Hook: `MessagesStreamedObjectList.SetList` (hook-check: ok). [Views] `MessageArchive`. Tests: `MessageBookTests`, `ArchivePlanTests`, `test_archive.py`.
 
+## 2 Jan 2027: ready-made column sets fit their list (NOT YET SEEN IN GAME)
+
+The owner: "Can column preset options be contextually relevant to the list they're displaying?", and on Individual Training "none of the pre-sets were suitable because they changed the function of the list". Plugin only, no new hook. The code before it: 8a9a443.
+
+- **What a list is there for always stays** (`ColumnSets.Core`). On Individual Training: player, position, rating, praise and criticise, individual focus and both roles. A set only changes what stands beside them, and the menu says how many columns it adds and, under the mouse, which. Taking a column away by hand works as before.
+- **Each list has sets of its own**: training lists have progress, fitness, workload, potential, character and matches played; contracts and wages have terms, keep or sell and worth the wage; transfers have the deal and how the players do; the Squad Planner has years ahead, contract, season and fitness; each tab of a competition's teams has sets of its own subject. Before, all lists of players had the same twelve.
+- **Sets for a position come with the position**: attributes of a position and goalkeeping only while the Player Database is set to it, and the statistics that suit it there and in Find Players. Players nobody has watched have no sets of attributes.
+- **No set holds what FM has no figures for** there (xG in some cups, the advised wage without advice), and none is offered that there is no room for.
+- FM's own view menus already differ by list and stay as they are; saved views aren't touched.
+
+## 2 Jan 2027: Inbox: every kind of message tidied (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0, of a training report: "Can these messages be tidied - can you start a new thread working on as many as possible through the code without actually seeing them; there's too many variations for me to reasonably check", and 21 more pictures. Skin only (`builder/inbox.py`); OUTLIER_INBOX=0 when building leaves all of it out.
+
+- **How it was done unseen.** FM has 79 layouts for messages. 77 were drawn offline from the built files and looked at, with the blocks' own heights; the cells of tables can't be drawn that way. Causes were found from the pictures, and the same fault was then put right wherever a template has it.
+- **Every message:** text and boxes start at one left edge (21:9; at 16:9 the grid hasn't been measured and stays), lines of text at most 1100 wide, one heading (condensed capitals; green or red where FM says good or bad) in 59 blocks that had four fonts and five sizes, no line over "Related Information" and the heading close to its cards, a thin line over the bottom bar, boxes as high as what is in them (25 tiles).
+- **One kind at a time:** training report whole without scrolling; advice (name and age no longer over each other, buttons of one width, the thumb says "Acknowledge"); key findings (buttons under each other); promises (a gap before the days); scout report (the recommendation once); match preparation (session names inside their buttons); staff report card ("Age 48", the job whole); mentoring (two players of a group whole); loans card (players' names whole, the club's column gone); loan round-up; forwarded article; matches round-up; offers (figures in reach of their names); GOAL50 (long names); focus update (dates and clubs whole, 21:9).
+- **Left as FM has it:** Agent Feedback and the work permit's box (they fill the height they get), everything that is in FM's own words ("|#Palace", an empty first line in the mentoring message, a finding named twice).
+- `loans.narrower` looks a template up in FM's other bundle too. Tests: `tests/test_inbox.py`.
+
+## 2 Jan 2027: Edit Search: attribute groups for staff, and a list behind it that follows them (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0, with a picture: "The last attachment is staff attribute searching not working as designed in the player database."
+
+- **Why staff had no groups.** They were only made for the search for players. FM makes one of two blocks of attributes, by whom the search is for, and the groups left where the players' wasn't there (log: "groups: not the search for players").
+- **Now** the search of staff has the same: "Must" and "Any" on each row, "Any 1 to 9 of these", "+ Another group", the line at the foot, and the groups come back with the search. Each attribute is asked for as the Staff pages do it (`AttributeGroups.Ask`).
+- **One name for one attribute.** FM ticks "Attacking" at the top and lists "Attack Coaching" below. The row and the line at the foot have the name of the tick now.
+- **The list behind Edit Search never followed the groups, for players either.** FM has one number ("Match"), which Outlier sets right; whoever has enough attributes but not the ones that are a must was to be taken out of the list (`SearchGroups`). That never began: the table was waited for among FM's switches, and it isn't one. In all logs since 0.57.0 there is no line of it. The table is now known as FM fills it, and as it is first seen (no new hook). A second fault would have come next: FM doesn't answer for a player's attribute unless the ask has your name beside it.
+- **A check before anybody is taken out**: of those who would go, 30 are read whole. Each must have as many attributes as FM was asked for, or FM wouldn't have found them. Where more than a fifth don't, all stay and the log says so.
+- "Any" in Reputation (staff) while nothing is picked, as in the other fields.
+- At 16:9 with "Is Between" a long attribute ran out of its column; it is made smaller, then shorter, and the whole name is at the mouse.
+- NOT PROVEN in FM: all of it. Log: "editsearch: groups:", "searchgroups: ... people FM found stay" or "... players FM found stay". Switch: [Views] `AttributeGroups`. Tests: `AttributeGroupsTests`, `EditSearchRuleTests`, tests/test_editsearch.py.
+
+## 2 Jan 2027: the graph in an analyst's message is Outlier's (NOT YET SEEN IN GAME)
+
+"Best Performing Attacking Player Analysis" and "... Team Analysis" still had FM's wheel, with "Premier League Average" in its key. Plugin only, `MessageGraph.cs`; way back: [Views] MessageGraphs = false.
+
+- **The graph** is the Data Hub's: a club on the scale of the league's clubs, a player by percentile among the league's players of the same position, with the median dotted, each figure at its name and the rest under the mouse. The player's figures are Outlier's own, of all competitions, as everywhere outside FM's graphs.
+- **The sentence** under Summary compared with FM's average. Where the graph is on our scale ours stands there. FM's stays where it isn't: another league, or a player who isn't in our league's list.
+- A message of some days ago has figures no club has any more: they are placed among the clubs as they are today (`ClubScaleRule.Fit`, `any`), only where the message names your own league.
+- NOT PROVEN: that FM's key names the player as in the owner's picture ("Tottenham - Omar Marmoush"), and the graph's size in a message. Log: "messagegraph:".
+
 ## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
 
 The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.

@@ -360,6 +360,7 @@ internal static class Census
         var te = e.TryCast<TextElement>();
         string txt = te?.text;
         if (HubBlocks.Wants(nm)) HubBlocks.Notice(e);   // 0.9.9
+        if (SearchGroups.Wants(nm)) SearchGroups.Found(e);   // after 0.60; RecruitData wants the players' table too
         if (HiddenView.Wants(nm) && Settings.On("HiddenAttributes")) HiddenView.Notice(e);   // 0.49; the others want the same elements
         if (nm is "FirstTeam" or "ClubScreenOverviewBlock") { if (Settings.On("ClubOverview")) ClubPage.Notice(e); }   // 0.8.0: outlier.cfg; 0.10.15 Outlier's page
         else if (nm == "ClubHistoryCard") { if (Settings.On("ClubHistory")) ClubHistory.Notice(e); }   // 0.10.15

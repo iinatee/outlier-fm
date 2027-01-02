@@ -177,7 +177,7 @@ internal static class ClubScale
     // ---- for the graphs ------------------------------------------------------------------------------------------------------------------
 
     // Where a graph's figures stand among the clubs, all of them or null. The same graph gets the same answer for as long as it is on show
-    private static ClubScaleRule.Place[] Fit(List<ClubScaleRule.Figure> all)
+    private static ClubScaleRule.Place[] Fit(List<ClubScaleRule.Figure> all, bool any = false)
     {
         if (!On || all.Count == 0) return null;
         float now = Time.realtimeSinceStartup;
@@ -189,6 +189,7 @@ internal static class ClubScale
         }
         if (Drawn.Count > 60) Drawn.Clear();
         string why = Tables.Count == 0 ? "nothing read yet" : "";
+        if (any && Tables.Find(t => t.Ours)?.Rule is { } ours && ours.Fit(all, out _) == null && ours.Fit(all, out _, true) is { } near) return near;      // a message of some days ago: no club has just these any more
         foreach (var t in Tables)
         {
             if (t.Rule == null) { why = "the clubs could not be read"; continue; }
@@ -201,10 +202,11 @@ internal static class ClubScale
     }
 
     // A pizza of the team's (Key Findings, Team Analytics, the opened graph). lists: drawn together, so on one scale together
-    internal static bool Put(params List<KeyFindings.Stat>[] lists)
+    internal static bool Put(params List<KeyFindings.Stat>[] lists) => Put(lists.Where(l => l != null).SelectMany(l => l).ToList(), false);
+    // any: known to be of a club in your own league, also where the figures are of an earlier day
+    internal static bool Put(List<KeyFindings.Stat> all, bool any)
     {
-        var all = lists.Where(l => l != null).SelectMany(l => l).ToList();
-        if (Fit(all.ConvertAll(s => new ClubScaleRule.Figure(s.Name, s.Subj, s.Neg))) is not { } at) return false;
+        if (all == null || Fit(all.ConvertAll(s => new ClubScaleRule.Figure(s.Name, s.Subj, s.Neg)), any) is not { } at) return false;
         for (int i = 0; i < at.Length; i++)
         {
             var s = all[i]; var p = at[i];

@@ -185,13 +185,13 @@ internal static class Projection
     // Charts' labels hook (FM created or refilled the labels = new data).
     public static void Spider(FMSpiderChart ch)
     {
-        try { See(ch, null, ch, "labels", true); } catch { }
+        try { if (MessageGraph.Seen(ch, true)) return; See(ch, null, ch, "labels", true); } catch { }
     }
 
     // From Charts' draw hook: false = FM must not draw this spider (the frame Outlier first hears of it there).
     public static bool SpiderMayDraw(FMSpiderChart ch)
     {
-        try { return FmMayDraw(ch, null, ch); } catch { return true; }
+        try { return !MessageGraph.Seen(ch, false) && FmMayDraw(ch, null, ch); } catch { return true; }
     }
 
     private static bool FmMayDraw(VisualElement ch, FMScatterChart sc, FMSpiderChart sp)

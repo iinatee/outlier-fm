@@ -328,14 +328,14 @@ def page(ctx):
     ours = p['default-rules-right-block-visible']; p.to(room, ours); _dress(t, ours, []); p.put(ours, align_self='stretch')
     pair(ours, p['contract-status'], p['min-scouting-grade']); transfer, loan = p['transfer-status'], p['loan-status']
     pair(ours, transfer, loan); p.drop(side, p['transfer-loan-status'])
-    # FM leaves these two empty while nothing is picked, as if they were broken; the others say "Any". The plugin shows ours then
-    for r in (transfer, loan):
+    # the search of staff
+    staff = p['non-player-default-rules']; _dress(t, staff, []); p.put(staff, flex_direction='column', align_items='stretch', margin_bottom=0.0); fame = p['world-reputation-role']
+    pair(staff, p['staff-role'], p['employed']); pair(staff, fame)
+
+    # FM leaves these empty while nothing is picked, as if they were broken; the others say "Any". The plugin shows ours then
+    for r in (transfer, loan, fame):
         a = p.says(r, 'Any', PLAIN, position='absolute', left=17.0, bottom=0.0, height=32.0, text_align='middle-left', visibility='hidden')
         _set(t, a, name='OlrAny', pickingMode=1)
-
-    # the search of staff
-    staff = p['non-player-default-rules']; _dress(t, staff, []); p.put(staff, flex_direction='column', align_items='stretch', margin_bottom=0.0)
-    pair(staff, p['staff-role'], p['employed']); pair(staff, p['world-reputation-role'])
 
     # the foot: the gear with a name
     foot = p['rules-options']; gear = _only(_instances_under(t, foot, 'inputs-combobox-default-default-base-icon'), 'gear')

@@ -76,14 +76,15 @@ internal static class ColumnMenu
         var all = list.All.Where(c => c.Group == group && c.Key != list.First).ToList(); float lw = iw - GroupW - 9; var can = all.Select(c => on.Contains(c) || ColumnRule.Fits(on.Append(c), room, gap)).ToList();
         if (group == ColumnSets.Group)
         {
-            var sets = ColumnSets.Of(list).Select(q => (q.Name, Keys: ColumnSets.Fitting(list, q.Keys, room, gap))).ToList(); string now = string.Join(",", on.Select(c => c.Key));
+            var sets = ColumnSets.Offered(list, room, gap); var core = ColumnSets.Core(list); string now = string.Join(",", on.Select(c => c.Key));
+            if (sets.Count == 0) T(b, GroupW + 15, topH + 14, lw - 20, "No room here beside the columns this list needs", 13, Mute);
             b.Add(new Bx
             {
                 X = GroupW + 5, Y = topH + 4, W = lw, H = bh - 8, Scrolls = true, Sig = "cols " + group, Rows = sets.Count, RowH = RowH, Holds = TrainingPeople.Said(sets.Select(q => q.Name + string.Join(",", q.Keys) + (string.Join(",", q.Keys) == now))),
                 Row = i =>
                 {
-                    var (name, keys) = sets[i]; bool here = string.Join(",", keys) == now; var r = new Bx { Y = i * RowH, W = lw - 10, H = RowH, Round = 4, Do = here ? "cols:stay" : $"cols:set:{i}:{string.Join(",", keys)}", Lit = !here, Fill = here ? Olr.Picked : null, TipTitle = name, Tip = new() { ("", string.Join(", ", keys.Where(k => k != list.First).Select(k => list.Of(k).Name))) } };
-                    string n = $"{keys.Count - 1} columns"; float nw = Wide(n, 13) + 4; T(r, 10, 5, lw - 10 - 28 - nw, name, 14, here ? White : Txt, here); T(r, lw - 18 - nw, 5.5f, nw, n, 13, Mute, false, 1); return r;
+                    var (name, keys) = sets[i]; bool here = string.Join(",", keys) == now; var r = new Bx { Y = i * RowH, W = lw - 10, H = RowH, Round = 4, Do = here ? "cols:stay" : $"cols:set:{i}:{string.Join(",", keys)}", Lit = !here, Fill = here ? Olr.Picked : null, TipTitle = name, Tip = new() { ("", string.Join(", ", keys.Where(k => !core.Contains(k)).Select(k => list.Of(k).Name))), ("", "Beside the columns this list always keeps") } };
+                    string n = $"adds {keys.Count(k => !core.Contains(k))}"; float nw = Wide(n, 13) + 4; T(r, 10, 5, lw - 10 - 28 - nw, name, 14, here ? White : Txt, here); T(r, lw - 18 - nw, 5.5f, nw, n, 13, Mute, false, 1); return r;
                 },
             });
         }

@@ -32,6 +32,7 @@ internal static class CompStatsPlan
         float a = table ? (float)Math.Round(wide * 0.6348f) : 0, x = table ? Left + a + Gap : Left;
         if (table) Compared(page, f, v, Left, Top, a, high);
         Players(page, f, v, x, Top, w - Right - x, high, table ? 2 : 3);
+        if (v.Menu.Open) Sets(f);
         if (Chooses(f, v) && ColumnMenu.Draw(w, h, v.Cols, ListOfTab(TabOf(f, v)), v.Menu, ColRoom(a), 0, where: (ax, ay) => ax > Left + NameEnd && ax < Left + a && ay > Top + HeadH && ay < Top + high) is { } menu) page.Add(menu);
         return page;
     }

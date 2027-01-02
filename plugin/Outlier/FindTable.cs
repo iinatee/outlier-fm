@@ -47,8 +47,8 @@ internal static partial class FindPlan
     // The set that goes by the role which is looked for (ColumnSets): its seven attributes, each a column
     private static void RoleSet(FindRule.Seek s)
     {
-        ColumnSets.Before[OfFind.Id] = ("What the role needs", new[] { "name", "age", "side" }.Concat(s.Keys.Take(KeysShown).Select(KeyOf)).Concat(new[] { "role", "club", "ability", "value", "joins", "wage" }).ToList());
-        ColumnSets.Before[OfReports.Id] = ("What the role needs", new() { "name", "position", "age", "side", "role", "scouts", "ability", "score", "club" });
+        ColumnSets.Before[OfFind.Id] = ("What the role needs", s.Keys.Take(KeysShown).Select(KeyOf).Concat(new[] { "club", "score", "value" }).ToList());
+        ColumnSets.Places[OfFind.Id] = ColumnSets.Places[OfUnseen.Id] = s.N.At == null ? new() : new() { s.N.At.Group };
     }
     private static string KeyOf(string attribute) => "a:" + attribute.Replace(" ", "").ToLowerInvariant();
 

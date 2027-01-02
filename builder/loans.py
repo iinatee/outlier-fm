@@ -17,7 +17,7 @@ def narrower(ctx, t, rid, *path):
     """the name in this instance of a template is drawn narrower where it has no room (FM's SquashToFit), instead of cut: FM's own way to
     give an element deep in a template another value (PlayerRecommendationsSingleReportBlock does it two templates down). path: the
     template and those in it, down to the one with the text"""
-    gl = ctx.other(GLOBAL); trees = [Tree(gl[n]) for n in path]; inner = trees[-1]
+    gl = ctx.other(GLOBAL); trees = [Tree(gl[n] if n in gl else ctx.other(GAMEWORLD)[n]) for n in path]; inner = trees[-1]
     ids = [o.refs[_only(_instances(o, n), n)]['data']['m_Id'] for o, n in zip(trees, path[1:])] + [inner.refs[_only((r for r in inner.refs if _kind(inner, r) == 'SIText'), 'name')]['data']['m_Id']]
     like, cell = Tree(ctx.objs['PlayingTimeBlock']), Tree(gl['text-cell-medium']); text = _only((r for r in cell.refs if _kind(cell, r) == 'SIText'), 'text')
     told = _only((o for x in _instances(like, 'text-cell-medium') for o in like.refs[x]['data']['m_SerializedDataOverride'] if o['m_ElementId'] == cell.refs[text]['data']['m_Id']), 'value for a name')
