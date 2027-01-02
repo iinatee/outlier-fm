@@ -9,7 +9,7 @@ number, and so does the app's build (app/build.sh), which runs
 import os
 import sys
 
-VERSION = '0.58.3'
+VERSION = '0.58.4'
 LINE = f'Football Manager 27 · skin version {VERSION}'
 SCREENS = {'LoadingScreen': 'global', 'PhotosensitivityWarning_SplashScreen': 'init'}      # the templates with the line, and their bundle
 
