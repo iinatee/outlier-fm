@@ -76,6 +76,8 @@ internal static partial class MessageFrame
     private static void Hide() { if (_hid) return; _hid = true; _scroll.style.opacity = 0f; }
     private static void Reveal() { if (!_hid) return; _hid = false; _scroll.style.opacity = StyleKeyword.Null; }
 
+    // Waited for: a picture of it taken now would be empty (ArchivePage)
+    internal static bool Unseen => _hid && _o != null;
     private static void Leave()
     {
         End(); foreach (var h in new[] { _side, _main, _foot }) Drop(h); _side = _main = _foot = null;

@@ -62,3 +62,14 @@ def test_fms_page_is_seen_without_waiting_for_what_stands_in_the_column():
     assert wait.count('return') == 1 and wait.index('MsgKind.Advice') < wait.index('return')
     show = PAGE[PAGE.index('private static void Show('):PAGE.index('private static void Narrow(')]
     assert 'o.A.AllIn' not in show.replace('{o.A?.AllIn}', '')
+
+
+def test_the_nxgn_page_the_archive_and_the_frame_share_fms_page():
+    """All three use FM's one scroll: what the NXGN page has hidden stays so, neither looks for the page anew while the other stands in it, and no picture is taken of a message out of sight"""
+    nxgn = read('plugin', 'Outlier', 'NxgnPage.cs')
+    leave = PAGE[PAGE.index('private static void Leave()'):PAGE.index('private static void Above(')]
+    assert leave.index('NxgnPage.Hides(_scroll)') < leave.index('if (!nxgn) _scroll.style.display = StyleKeyword.Null')
+    assert leave.index('if (_under) Above(false)') < leave.index('if (nxgn) _scroll.style.opacity = 0f')
+    for page in (PAGE, nxgn): assert 'ClubStage.Showing(_scroll))' not in page[page.index('private static bool Find('):][:900]
+    shoot = read('plugin', 'Outlier', 'ArchivePage.cs'); shoot = shoot[shoot.index('private static void Shooting('):]
+    assert shoot.index('if (MessageFrame.Unseen) return;') < shoot.index('Cards(s)') < shoot.index('Grab(s)')

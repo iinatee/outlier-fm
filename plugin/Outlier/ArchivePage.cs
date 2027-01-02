@@ -214,6 +214,7 @@ internal static class ArchivePage
             if (!s.Saving.IsCompleted) return; _shot = null; var (name, part) = s.Saving.IsFaulted ? ("", 0f) : s.Saving.Result; if (s.Saving.IsFaulted) MessageKeep.Note("its picture could not be kept: " + Hover.FirstLine(s.Saving.Exception?.InnerException?.Message));
             MessageKeep.Archive(s.M.Key, name, s.Wide * part); MessageKeep.Note($"archived by hand{(name == "" ? ", without a picture" : $" with a picture of {s.W} x {s.H} in {s.Got.Count} parts")}, {(now - s.From) * 1000:0} ms, {s.Longest * 1000:0.0} ms at most in one frame"); return;
         }
+        if (MessageFrame.Unseen) return;      // FM's message is out of sight for a moment: the picture waits
         if (s.Parts == null) { if (!Cards(s)) { Kept(s, now); return; } s.Was = s.Scroll?.scrollOffset.y ?? 0; }
         // each part: scrolled to, drawn by FM for a few frames, then copied
         if (s.At >= 0 && s.Buf == null && --s.Wait > 0) return;
