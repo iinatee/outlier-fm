@@ -79,6 +79,7 @@ internal sealed class Bx
     public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
     public bool Pop;                           // with Fade: it grows to its size as it comes, a little past it and back
     public bool Counts; public float[] Steps;  // with Fade: a tile whose number (the text with Steps) goes up by one at each of these times (seconds) until it is what the text says
+    public bool Moves;                                 // somebody else puts it where it is, frame by frame (MatchNowLive): Unity is told before it is on a panel, and refuses it after
     public float[] Way; public float Takes, Ahead;      // it goes along these points (x and y by turns, in the box it stands in) in Takes seconds, again and again, Ahead of it by so much of the way (WayRule)
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public float? Flush;                       // a layer within a tile (0: of a page of its own): what is in it lands on the very dot it would land on as the tile's own, outline and rounding included (Zoom)

@@ -100,6 +100,8 @@ internal sealed partial class ClubView
 
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
     public bool Renew(Bx b) { b.Key ??= "piece"; int n = _making.Count; Take(b); return _making.Count > n; }
+    // A tile's own element, for what moves it about itself (MatchNowLive)
+    internal VisualElement At(string key) => _shown.TryGetValue(key, out var t) ? t.El : null;
     public bool Has(string key) => _shown.ContainsKey(key);
     // Where a tile stands on the screen; null: it isn't there, or FM hasn't laid it out yet
     public Rect? Where(string key) => _shown.TryGetValue(key, out var t) && t.El.worldBound is { width: > 1 } r ? r : null;
@@ -423,6 +425,7 @@ internal sealed partial class ClubView
             Mark(b.Pick, e, bar, b.PickLine);
         }
         if (b.Lit) Lit(t, e, b);
+        if (b.Moves) e.usageHints = UsageHints.DynamicTransform;
         if (b.Way != null) { e.usageHints = UsageHints.DynamicTransform; s.left = -b.W / 2; s.top = -b.H / 2; s.opacity = 0; _going.Add((t, e, b)); }
         if (b.Kids == null && b.Row == null) return;
         var home = e;

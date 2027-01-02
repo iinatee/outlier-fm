@@ -184,7 +184,7 @@ internal static class Probe
 
     private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(), BHover = t => Hover.Between(),
         BDay = t => MatchDay.Between(), BTip = t => Tip.Between(), BStart = t => StartScreen.Between(), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen(),
-        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between(), BGlide = Glide.Between, BGlideOpen = Glide.Go, BRows = RowPace.Tick;
+        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BLive = _ => MatchNow.Lived(Beat.Step), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between(), BGlide = Glide.Between, BGlideOpen = Glide.Go, BRows = RowPace.Tick;
 
     // What moves whatever its page does: in every frame, a beat or not. A page that lies under a pop-up isn't looked at in each beat, and its tiles
     // stood still in every third frame for it.
@@ -196,6 +196,7 @@ internal static class Probe
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);
         if (ClubView.Moving) Run("pages", BPages, t);
         if (MatchNow.Turning) Run("matchnow", BTurns, t);
+        if (MatchNow.Living) Run("matchlive", BLive, t);
         if (MatchGround.Moving) Run("matchnow", BGround, t);
         if (MatchDay.Moving) Run("matchday", BDay, t);      // after 0.54: until then only between two beats, and at 60 frames a second there are none: a talk that had left stayed on the screen
         if (PrefHelp.Moving) Run("prefs", BLit, t);

@@ -216,6 +216,8 @@
     <Compile Include="../Outlier/MatchStage.cs" Link="Plugin/MatchStage.cs" />
     <Compile Include="../Outlier/MatchGrid.cs" Link="Plugin/MatchGrid.cs" />
     <Compile Include="../Outlier/MatchGridMid.cs" Link="Plugin/MatchGridMid.cs" />
+    <Compile Include="../Outlier/MatchGridLive.cs" Link="Plugin/MatchGridLive.cs" />
+    <Compile Include="../Outlier/LiveRule.cs" Link="Plugin/LiveRule.cs" />
     <Compile Include="../Outlier/MatchGridStrip.cs" Link="Plugin/MatchGridStrip.cs" />
     <Compile Include="../Outlier/MatchDeeds.cs" Link="Plugin/MatchDeeds.cs" />
     <Compile Include="../Outlier/MatchSharp.cs" Link="Plugin/MatchSharp.cs" />
