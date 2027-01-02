@@ -140,4 +140,12 @@ public class PlannerTests
         Assert.True(PlannerRule.Same(P("a", "b", "c", "d"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), cut))); Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("b", "a", "c", "d"), cut)));
         Assert.True(PlannerRule.Same(P("a", "b", "c"), PlannerRule.Beyond(P("a", "b", "c"), P("a", "b", "c", "d"), new HashSet<(int, int)>()))); Assert.True(PlannerRule.Same(P("a"), PlannerRule.Beyond(P("a"), null, cut)));
     }
+
+    // 0.58.2: FM's page came back with the tactic in use, and the plan made in another one looked lost
+    [Fact]
+    public void The_tactic_looked_at_stays()
+    {
+        var l = new List<(string, int, object)> { ("4-3-3", 0, null), ("Diamond", 1, null) }; Assert.Equal(0, PlannerRule.Still("4-3-3", 0, l)); Assert.Equal(1, PlannerRule.Still("Diamond", 2, l)); Assert.Equal(1, PlannerRule.Still("Diamond", 0, l)); Assert.Equal(-1, PlannerRule.Still("5-2-3", 0, l)); Assert.Equal(1, PlannerRule.Still("", 1, l));
+        Assert.Equal(0, PlannerRule.Next(new[] { 0, 1 }, new[] { 1 })); Assert.Equal(-1, PlannerRule.Next(new[] { 0, 1 }, new[] { 1, 0 }));
+    }
 }

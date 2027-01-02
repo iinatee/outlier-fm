@@ -39,6 +39,13 @@ internal static class PlannerRule
     internal static List<string>[][] Copy(List<string>[][] p) => p.Select(s => s.Select(l => l.ToList()).ToArray()).ToArray();
     internal static bool Same(List<string>[][] a, List<string>[][] b) => a.Length == b.Length && a.Zip(b).All(q => q.First.Length == q.Second.Length && q.First.Zip(q.Second).All(l => l.First.SequenceEqual(l.Second)));
 
+    // ---- which tactic's plan --------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // FM's page comes back with the tactic in use each time. The one whose plan was looked at stays on ours, by its name: a number is only its place among the tactics. -1: it is gone
+    internal static int Still(string name, int no, IReadOnlyList<(string Name, int No, object Row)> now) { foreach (var t in now) if (t.No == no && (name == "" || t.Name == name)) return no; foreach (var t in now) if (name != "" && t.Name == name) return t.No; return -1; }
+    // The first look in a career: where nobody is down for anything in this tactic, the next one that hasn't been looked at. -1: all were
+    internal static int Next(IEnumerable<int> tactics, ICollection<int> bare) { foreach (int t in tactics) if (!bare.Contains(t)) return t; return -1; }
+
     // ---- the places -------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     // Which place of the tactic in use this is, for Find Players: FM's number of it (-1: not known) and its position with FM's finer marks
