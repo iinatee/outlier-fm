@@ -81,5 +81,19 @@ internal static class TunnelArt
     }
 
     // The stadium's picture is taken with a taller view than the opening's (a camera's is the screen's shape): the part that is kept of one w by h
+    // Is the way to the pitch free? In what is seen from the tunnel the lower part is grass, or snow: not the back of a pitchside monitor, a man, or the grey there is without a pitch.
+    // rgba: the lowest row first, as the game has it
+    internal static bool Clear(byte[] rgba, int w, int h)
+    {
+        const int across = 16, up = 6; const float part = 0.3f; if (w < across || h * part < up || rgba.Length != w * h * 4) return false; int good = 0;
+        for (int cx = 0; cx < across; cx++)
+            for (int cy = 0; cy < up; cy++)
+            {
+                int x0 = cx * w / across, x1 = (cx + 1) * w / across, y0 = (int)(cy * h * part / up), y1 = (int)((cy + 1) * h * part / up), sx = Math.Max(1, (x1 - x0) / 12), sy = Math.Max(1, (y1 - y0) / 12); long r = 0, g = 0, b = 0, n = 0;
+                for (int y = y0; y < y1; y += sy) for (int x = x0; x < x1; x += sx) { int at = (y * w + x) * 4; r += rgba[at]; g += rgba[at + 1]; b += rgba[at + 2]; n++; }
+                bool grass = g > 30 * n && g > r * 1.08 && g > b * 1.08, snow = Math.Min(r, Math.Min(g, b)) > 140 * n; if (grass || snow) good++;
+            }
+        return good >= across * up * 0.95;
+    }
     internal static (float X, float Y, float W, float H) Part(float w, float h) { float want = (X1 - X0) * W / ((Y1 - Y0) * H); return w / h > want ? ((1 - want * h / w) / 2, 0, want * h / w, 1) : (0, (1 - w / want / h) / 2, 1, w / want / h); }
 }

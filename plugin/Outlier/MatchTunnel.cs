@@ -12,8 +12,8 @@ namespace Outlier;
 // pitch/stadium in the background", "It should be the real stadium at the angle of 4"): the tunnel in the home club's colours (MatchTunnelArt.cs), and at its end FM's own stadium, seen
 // from the tunnel's mouth.
 //
-//  * The stadium is taken in a highlight, when FM's camera is on (MatchGround.Take), and kept in a file for each ground (outlier-probe/grounds): so it is there after the match, and before
-//    the next one at the same ground. Where there is none yet the tunnel has the stadium that was drawn with it.
+//  * The stadium is taken as the teams come out (MatchGroundTunnel.cs) and kept in a file for each ground (outlier-probe/grounds): so it is there after the match, and before the next one at
+//    the same ground. Where there is none yet one is taken behind Team News; until then, and where that fails, the tunnel has the stadium that was drawn with it.
 //  * Everything that takes time is done beside the game: reading, adding up the colours, writing. The game's thread hands over finished pictures, one a beat, from Team News on.
 internal static class MatchTunnel
 {
@@ -37,7 +37,7 @@ internal static class MatchTunnel
             if (_team != home.Team.Name) { _team = home.Team.Name; _from = now; } foreach (var s in _stands) if (s.Team != _team) { s.Team = _team; Shows(s); } if ((home.One == null || home.Two == null) && now - _from < 1) return;
             string of = StartNotes.Slug(ground != "" ? ground : home.Team.Name); if (!after) _live = false;
             if (of != "" && of != _ground) { _ground = of; _asked = false; }
-            if (!_asked && !_live) { _asked = true; if (_stadiumOf != _ground) { Gone(); string file = Path.Combine(Dir, _ground + ".png"), club = Path.Combine(Dir, StartNotes.Slug(_team) + ".png"); _reading = Task.Run(() => File.Exists(file) ? PngOut.Read(File.ReadAllBytes(file)) : File.Exists(club) ? PngOut.Read(File.ReadAllBytes(club)) : (null, 0, 0)); } }
+            if (!_asked && !_live) { _asked = true; if (_stadiumOf != _ground) { Gone(); string file = Path.Combine(Dir, _ground + ".png"), club = Path.Combine(Dir, StartNotes.Slug(_team) + ".png"); _reading = Task.Run(() => Good(file) ?? Good(club) ?? (null, 0, 0)); } }
             if (TunnelArt.Late(time) is { } late) _late = late; if (_reading != null) return;
             var want = (home.One ?? Olr.EdgeStrong, home.Two ?? Olr.Text, _late, _stadium != null); if (want == _wallOf && _wallFor != _team) { _wallFor = _team; foreach (var s in _stands) Shows(s); }
             if (want == _wallOf || want == _makes || _making != null) return;
@@ -45,6 +45,16 @@ internal static class MatchTunnel
         }
         catch (Exception e) { Fault("asked", e); }
     }
+
+    // One that was kept, if it can be used: a replay's black one (0.58.3's test) or another program's file is as good as none, and the next one taken here takes its place
+    private static (byte[] Rgba, int W, int H)? Good(string file)
+    {
+        if (!File.Exists(file)) return null; string name = Path.GetFileName(file);
+        try { var p = PngOut.Read(File.ReadAllBytes(file)); if (TunnelArt.Clear(p.Rgba, p.W, p.H)) return p; Note($"{name} has something before the pitch: not used"); } catch (Exception e) { Note($"{name} not read: {Hover.FirstLine(e.Message)}"); }
+        return null;
+    }
+    // The ground is known and there is no picture of it
+    internal static bool Lacks => !_off && _ground != "" && _asked && _reading == null && _stadium == null;
 
     private static float _used; private static string _makesFor = "", _wallFor = "";
     private static void Mixes((uint, uint, bool, bool) want) { _makes = want; _makesFor = _team; _making = Task.Run(() => TunnelArt.Mix(ClubArt.File(want.Item3 ? "tunnel-night.bin" : "tunnel-day.bin"), want.Item1, want.Item2, want.Item4)); }
@@ -83,19 +93,25 @@ internal static class MatchTunnel
     }
     private static void Gone() { foreach (var s in _stands) { s.Stadium.style.display = DisplayStyle.None; s.Stadium.style.backgroundImage = StyleKeyword.None; } if (_stadium is RenderTexture r) r.Release(); if (_stadium != null) UnityEngine.Object.Destroy(_stadium); _stadium = null; _stadiumOf = ""; _row = -1; }
 
-    // ---- taken in a highlight, and written once the page is back (never while FM shows the match)
+    // ---- taken before the kick-off, and written once the match page is there (never while FM shows the match)
     private static int _row = -1, _calm; private static byte[] _dots; private static Texture2D _strip;
-    // large: what FM's camera saw from the mouth of the tunnel, as large as the screen. It stays the caller's
-    // team: who plays at home in it. Where that isn't the one the last page before a match was about, its ground isn't known, and the picture goes by the club's name. "": a page of this match is open
-    internal static void Take(RenderTexture large, string team)
+    // large: what FM's camera saw from the mouth of the tunnel, as large as the screen. It stays the caller's. keep: into the file too. False: it is none to show
+    internal static bool Take(RenderTexture large, bool keep)
     {
-        if (_off) return;
+        if (_off || _ground == "") return false; RenderTexture t = null;
         try
         {
-            var (x, y, w, h) = TunnelArt.Part(large.width, large.height); var t = new RenderTexture(Wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-tunnel-stadium", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            Graphics.Blit(large, t, new Vector2(w, h), new Vector2(x, y)); Gone(); _stadium = t; _live = true; if (team != "" && (_ground == "" || team != _team)) { Note($"taken at {team}, whose ground no page before the match has named"); _ground = StartNotes.Slug(team); _team = team; } _stadiumOf = _ground; _row = _ground == "" ? -1 : 0; _calm = 0; foreach (var s in _stands) Shows(s);
+            var (x, y, w, h) = TunnelArt.Part(large.width, large.height); t = new RenderTexture(Wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-tunnel-stadium", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Graphics.Blit(large, t, new Vector2(w, h), new Vector2(x, y)); if (!Free(t)) { t.Release(); UnityEngine.Object.Destroy(t); return false; }
+            Gone(); _stadium = t; _live = true; _stadiumOf = _ground; _row = keep ? 0 : -1; _calm = 0; foreach (var s in _stands) Shows(s); return true;
         }
-        catch (Exception e) { Fault("the stadium", e); }
+        catch (Exception e) { if (t != null && _stadium != t) UnityEngine.Object.Destroy(t); Fault("the stadium", e); return false; }
+    }
+    private static bool Free(RenderTexture of)
+    {
+        const int w = 96, h = 54; var small = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var before = RenderTexture.active; Texture2D t = null;
+        try { Graphics.Blit(of, small); RenderTexture.active = small; t = new Texture2D(w, h, TextureFormat.RGBA32, false, false) { hideFlags = HideFlags.HideAndDontSave }; t.ReadPixels(new Rect(0, 0, w, h), 0, 0, false); var dots = new byte[w * h * 4]; StartKeep.Copy(t, dots, 0); return TunnelArt.Clear(dots, w, h); }
+        finally { RenderTexture.active = before; RenderTexture.ReleaseTemporary(small); if (t != null) UnityEngine.Object.Destroy(t); }
     }
     private static void Writes()
     {

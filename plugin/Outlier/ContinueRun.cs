@@ -96,6 +96,7 @@ internal static partial class ContinueCard
         bool there = _at == At.Going;                               // still going from the last one: on from where it is
         // what came with the last Continue is not new any more
         _own.F.Notes.Clear(); _own.F.NotesN = 0; _own.F.Scores.Clear();
+        Unveil(); _bare0 = Beneath.Page == null;
         _opened = ""; _byHand = false; _home = false; _runs++; _longest = 0; _inCall = 0; _calledAt = 0;
         long at = System.Diagnostics.Stopwatch.GetTimestamp(); int was = _view.Made;
         _up = true; _closeAt = 0; _upAt = Time.realtimeSinceStartup; _own.F.Unread = Menus.Ours?.Unread ?? -1;
@@ -130,6 +131,7 @@ internal static partial class ContinueCard
     {
         float dt = Math.Min(Time.unscaledDeltaTime, 0.034f);      // the panel's fade goes on in the frames between two beats too (Between)
         _spent += Math.Min(Beat.Delta, 0.034f);
+        Veiling();
         if (_host?.panel == null && _at != At.Off) { HandOn(); Off(); return; }
         switch (_at)
         {
@@ -187,7 +189,7 @@ internal static partial class ContinueCard
     private static void Told(string how)
     {
         if (_calledAt <= 0 || _runs > 12) return;
-        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; FM worked {_inCall:0} ms on it ({_had}; {Fm.MemoryMb} MB after it), its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
+        Note($"FM had the press {(_calledAt - _inCall / 1000 - _pressAt) * 1000:0} ms after it came, with the panel up; FM worked {_inCall:0} ms on it ({_had}; {Fm.MemoryMb} MB after it, {GC.GetTotalMemory(false) >> 20} MB of Outlier's own), its longest frame after that {_longest * 1000:0} ms; {how} {(Time.realtimeSinceStartup - _calledAt) * 1000:0} ms later");
         _calledAt = 0;
     }
 
@@ -216,6 +218,46 @@ internal static partial class ContinueCard
     // ProcTime: the card is gone
     internal static void Hidden() { try { if (_at == At.Card) Ended(); Bare(); } catch (Exception e) { Fault(e); } }
 
+    // After 0.58.2 (its run: "News page lies behind the low strip for a moment when FM opens it at the end of a Continue"): FM opens News, a competition's news or
+    // Messages to be read while it is still at work, and Outlier goes back to Home once the game has stopped (ContinueRule.Home), so for some seconds a page came up
+    // behind the pop-up only to go again. Its layer is out of sight until it is known where to go; the main screen under it is what is seen, and the bar and the list
+    // stay with that. FM's page itself is not touched
+    private static VisualElement _veil, _behind; private static bool _bare0; private static int _renamed, _veils;
+    internal static bool Veiled => _veil != null;
+    private static void Veil(VisualElement panel, string name)
+    {
+        if (_veil != null) { _behind = panel; _renamed = 0; return; }
+        if (!Settings.On("ContinueHome") || Beneath.Main() is not { } main || !ContinueRule.Veils(name, main.name == "PortalScreen", _bare0)) return;
+        VisualElement layer = null; int up = 0;
+        for (var e = panel.hierarchy.parent; e != null && up < 20 && layer == null; e = e.hierarchy.parent, up++) if (e.name is "ReportBody" or "Report") layer = e;
+        if (layer == null || layer.style.opacity.keyword != StyleKeyword.Null) return;
+        layer.style.opacity = 0f; _veil = layer; _behind = panel; _renamed = 0;
+        if (_veils++ < 12) Note($"#{name} stays out of sight behind the panel, #{main.name} is seen");
+    }
+    private static void Veiling()
+    {
+        if (_veil == null) return;
+        if (Beneath.Covered) Beneath.Uncover();
+        if (_renamed < 4 && _behind != null && Name(_behind, Beneath.Main())) _renamed++;
+    }
+    // FM names the bar and lights the list for one page: if that is from, for the other one. As FM does it when a page has closed (HomeTurn.Told)
+    private static bool Name(VisualElement from, VisualElement to)
+    {
+        try
+        {
+            if (Marks.Module is not { } m || m.m_currentOpenPanel?.m_value is not { } named || named.Pointer != from.Pointer || to?.TryCast<SI.Bindable.Panel>() is not { } p) return false;
+            m.OnNewHighestPanelAfterClosing(p); return true;
+        }
+        catch (Exception e) { _renamed = 99; Note("the bar was not told: " + Hover.FirstLine(e.Message)); return false; }
+    }
+    private static void Unveil()
+    {
+        if (_veil == null) return;
+        var (layer, page) = (_veil, _behind); _veil = _behind = null;
+        try { layer.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
+        try { if (page?.panel != null && ClubStage.Showing(page) && Beneath.Page is { } top && top.Pointer == page.Pointer && Beneath.Main() is { } main) Name(main, page); } catch { }
+    }
+
     private static void Ended() { if (_byHand) Go(At.Going); else Go(At.After); }
 
     // Fade's hook for every screen FM opens
@@ -227,6 +269,7 @@ internal static partial class ContinueCard
         if (_home && name != "PortalScreen" && _runs <= 12) Note($"FM opened {name} after Home");
         if (_home || _at is At.Coming or At.Going || ContinueRule.Passing(name)) return;
         _opened = name;
+        if (!ContinueRule.Reads(name)) Unveil(); else if (_at is At.Called or At.Card or At.After) Veil(panel, name);
     }
 
     // The game has stopped: Home, or what FM asks for
@@ -238,7 +281,7 @@ internal static partial class ContinueCard
             if (!Settings.On("ContinueHome")) { Go(At.Going); return; }
             bool go = ContinueRule.Home(State, _opened, out string why);
             if (_runs <= 12) Note($"the game has stopped: state {State}, FM opened {(_opened == "" ? "nothing" : _opened)}: {(go ? "to Home" : "left there, " + why)}");
-            if (!go || !(_opened == "" && HomeSite.InView) && !Rail.Press("PortalButton")) { if (go) Note("no Home in the page list"); Go(At.Going); return; }
+            if (!go || !(_opened == "" && HomeSite.InView) && !Rail.Press("PortalButton")) { if (go) Note("no Home in the page list"); Unveil(); Go(At.Going); return; }
             _home = true; _spent = 0;
             return;
         }
@@ -259,7 +302,7 @@ internal static partial class ContinueCard
 
     private static void Off()
     {
-        Go(At.Off); _home = false;
+        Go(At.Off); _home = false; Unveil();
         Down(); Bare();
         if (_host != null) { _host.style.display = DisplayStyle.None; _host.pickingMode = PickingMode.Ignore; _alpha = 0; }
         if (_look != Layouts.Continue || !Wanted) Leave();

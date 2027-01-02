@@ -56,4 +56,16 @@ public class MatchTunnelTests
         foreach (var (w, h) in new[] { (3408f, 1440f), (1888f, 1080f), (1000f, 1000f) }) { var (x, y, a, b) = TunnelArt.Part(w, h); Assert.InRange(a * w / (b * h), want - 0.001, want + 0.001); Assert.True(x >= 0 && y >= 0 && x + a <= 1.0001f && y + b <= 1.0001f); Assert.InRange(2 * x + a, 0.999, 1.001); Assert.InRange(2 * y + b, 0.999, 1.001); }
         Assert.InRange(want, 1366 / 720f - 0.02f, 1366 / 720f + 0.02f);
     }
+
+    // What is kept of the stadium has the way to the pitch free (the run of 2 Jan 2027: the back of a monitor in a replay, and grey where the grass should be)
+    [Fact]
+    public void A_stadium_with_something_before_it_isnt_used()
+    {
+        byte[] Seen(Func<int, int, (byte, byte, byte)> at) { var d = new byte[96 * 54 * 4]; for (int y = 0; y < 54; y++) for (int x = 0; x < 96; x++) { var (r, g, b) = at(x, y); int i = (y * 96 + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; } return d; }
+        (byte, byte, byte) Ground(int x, int y) => y > 24 ? ((byte)110, (byte)100, (byte)105) : x is 47 or 48 ? ((byte)210, (byte)215, (byte)205) : ((byte)70, (byte)110, (byte)50);
+        Assert.True(TunnelArt.Clear(Seen(Ground), 96, 54)); Assert.True(TunnelArt.Clear(Seen((x, y) => y > 24 ? Ground(x, y) : ((byte)225, (byte)228, (byte)235)), 96, 54));
+        Assert.True(TunnelArt.Clear(Seen((x, y) => { var (r, g, b) = Ground(x, y); return ((byte)(r / 2), (byte)(g / 2), (byte)(b / 2)); }), 96, 54));
+        Assert.False(TunnelArt.Clear(Seen((_, _) => (12, 12, 13)), 96, 54)); Assert.False(TunnelArt.Clear(Seen((x, y) => y > 24 ? Ground(x, y) : ((byte)122, (byte)119, (byte)121)), 96, 54));
+        Assert.False(TunnelArt.Clear(Seen((x, y) => x is > 40 and < 54 ? ((byte)14, (byte)14, (byte)16) : Ground(x, y)), 96, 54)); Assert.False(TunnelArt.Clear(new byte[10], 96, 54));
+    }
 }

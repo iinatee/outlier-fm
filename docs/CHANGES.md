@@ -2,15 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: The stadium from the tunnel, second test (PARTLY OFF UNLESS SET, NOT YET SEEN IN GAME)
+## 2 Jan 2027: The stadium at the tunnel's end is right and stays right; a goal's pop-up is read (THE STADIUM SEEN IN A TEST, THE REST NOT YET SEEN IN GAME)
 
-The first run in FM didn't close it, but before the kick-off there was plain grey where the grass should be, and in the match no picture came at all. Plugin only, no new hook.
+Two tests in FM (2 Jan, no fault) showed FM's own stadium with fans and grass at the end of the tunnel. Plugin only, no new hook. The tests themselves (`[Views] TunnelTrial`) are out again.
 
-- **Replays give the stadium's pictures too**, the one behind the match page and the one from the tunnel. On Key highlights FM shows goals only as replays, and those were left out, so a whole match brought none. Not part of the test: it always holds.
-- **The tunnel is always on the same side** (`MatchGroundPlan.Mouth`): FM builds it and the dugouts on the low side whatever its cameras do. It went by the camera, which stood over the middle before the match and on the other side in a highlight.
-- **The test** (`[Views] TunnelTrial = true`) writes down what FM has done with its pitch whenever that changes, and on the first page before the match tries one cure after the other, each for one picture and put back at once: a second drawing, every layer, FM's own limits to what is drawn, what is switched off of the pitch. Then one picture on each further page, and up to four of FM's own view before the kick-off. A picture with enough green in it goes to the tunnel interview.
-- The name pop-up after a goal: FM's own isn't known to come in a replay. The log says when one comes, its kind, and whether a replay was on.
-- Files: `MatchGround`, `MatchGroundTrial`, `MatchGroundPitch` (new), `MatchGroundPlan`, `GoalName`. Test: `MatchGridTests`. Log: "matchground: trial:", "goalname: FM's pop-up". The code before it: 3a39793b.
+- **Taken as the teams come out**, after the last page before the match: nobody stands before the tunnel then. Never in a highlight or a replay any more: a pitchside monitor stood there in one, and its black back took the place of the good picture, in the file too.
+- **The first match at a ground has it before the kick-off as well** (not seen yet): where no picture of the ground is kept, one is taken behind Team News. The grass was missing there because FM's camera looks straight down and without perspective until the teams come out, so a picture at eye level was from under the pitch; it gets a perspective for that one picture. It isn't kept in a file.
+- **A black or blocked picture is never used** (`TunnelArt.Clear`): the lower part has to be grass, or snow. This goes for the kept files too.
+- The tunnel is always on FM's low side, whatever its cameras do.
+- **Replays give the picture behind the match page too**: on Key highlights goals come only as replays, and those were left out.
+- **The scorer on FM's pop-up after a goal**: the look whether one is open read a piece of an address instead of FM's answer, so the correction of 1 Jan never ran. It reads FM's memory itself now (`GoalName.Value`). Log: "goalname: FM's pop-up of kind 2" is a goal's, with "in a replay" where one is on.
+- Files: `MatchGroundTunnel` (new), `MatchGround`, `MatchGroundPlan`, `MatchTunnel`, `MatchTunnelArt`, `GoalName`. Tests: `MatchTunnelTests`, `MatchGridTests`. Log: "matchground: the stadium from the tunnel". The code before it: 24b81472.
 
 ## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (NOT YET SEEN IN GAME)
 
@@ -18,20 +20,75 @@ The owner, on 0.58.1: "This could be higher quality... looks like a child made i
 
 - **The tunnel is a model of Outlier's own**, lit and worked out in Blender by daylight and under floodlights (kick-off from five in the afternoon). It was lines and boxes drawn in code.
 - **In the home club's colours**, whoever you manage: the first on the walls, the second along the lower half where it is a colour. White, grey and black leave that half dark; a club in black has its light colour above. Worked out beside the game in about a third of a second, from Team News on (`TunnelArt`).
-- **FM's own stadium at its end**, from eye level on the touchline. It is taken in the first highlight, as the picture behind the match page is, and kept for each ground (`outlier-probe/grounds`, the latest 40). So it is there after the match, and before the next one at the same ground. Before the first match at a ground a drawn stadium stands there.
+- **FM's own stadium at its end**, from eye level on the touchline. When it is taken: the entry above. Kept for each ground (`outlier-probe/grounds`, the latest 40). Where none can be had a drawn stadium stands there.
 - **The two faces** stand in frames beside the answers, as large as FM's pictures are sharp. They were cut out at twice that size.
 - Both shapes of the screen. What it holds in memory (about 14 MB) is given back ten minutes after the last match.
 - Files: `MatchTunnel`, `MatchTunnelArt` (`TunnelArt`), `MatchGridTunnel`, `MatchGround`, `art/tunnel-day.bin`, `art/tunnel-night.bin` (made by `tools/tunnel`). Tests: `MatchTunnelTests`, `MatchDayPlanTests`, `MatchBreakTests`. Log: "tunnel:". The code before it: b116ba42.
 
-## 2 Jan 2027: A test for the tunnel interview: the stadium from the mouth of the tunnel (OFF UNLESS SET, NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
 
-The owner, on a drawing of the tunnel interview: "It should be the real stadium at the angle of 4", which is at eye level from the tunnel's mouth. Plugin only, no new hook.
+Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
 
-- `[Views] TunnelTrial = true` switches it on; without it nothing is other than before. It isn't meant to stay.
-- **Before the match**, behind Team News, Team Talk or the tunnel interview: FM's own switch turns its match camera on, FM draws eight frames by itself, three pictures are taken and the camera is switched off again. Once in a match, three seconds at most. FM may close over it: each step is in `outlier-probe/tunnel/steps.txt` before it is done.
-- **In the first highlight** the same three pictures, with the camera FM has on by itself, as the picture behind the match page has been taken since 0.24.
-- Files: `MatchGroundTrial`, `MatchGround`, `MatchGroundPlan.Mouth`, `MatchDay`. Test: `MatchGridTests`.
+- Cause: neither page is made ready before its row was pressed unless FM says that the club has a tactic, and FM never said so. Outlier asked by the tactic's path alone. FM doesn't send such an ask without "boolean" beside it, nor one for a formation without "inpossession", so there was never an answer (log: "FM didn't say whether there is a tactic"). FM being busy with other leagues had no part in it.
+- It is asked of the team now, with both beside it, the way the recruitment pages and Training have asked for the tactic all along. Without an answer it is asked anew every eighth quiet second, and nothing of it stays open with FM.
+- Log, as before: "#TeamSquadReport can be made ready before its row was pressed (...)", then "is ready beforehand". Files: `PageAhead`. Tests: `PageAheadRuleTests`, and `tests/test_contexts.py` refuses an ask for a tactic by its path alone in any file. The code before it: 14b92640.
 
+## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu".
+
+- Escape is FM's Cancel too, which shuts a window of FM's. So while the menu of a bookmark, a category or the + is up, FM's keys are off, the way FM has them off while somebody types. It gets them back as the menu goes, after Escape once the key is up again. Space and the arrow keys don't reach FM either in that time.
+- Escape never went back a page: FM's Back has keys of its own (left arrow, the mouse's back button), and in the run of 0.58.3 the page stayed.
+- The menu and the box a name is typed in share one hold, as FM doesn't count them: "Rename" from the menu keeps the keys off all through.
+- Files: `Marks`. Tests: `tools/marks-bench`, `FrameRuleTests`. The code before it: e4e56fcd.
+
+## 2 Jan 2027: Mentoring: the assistant isn't credited with your own group (NOT YET SEEN IN GAME)
+
+After "Ask Assistant" had made no groups, the next group made by hand was taken for the assistant's: a wrong line in the log, and one Undo too many. What is pressed on the page now ends the wait for the assistant. Why FM's assistant makes no groups in the showcase save is still open: the press reaches FM, the assistant is there, and the one step that could tell (a player's training unit) can't be read. Preferences > Outlier, "Outlier screens", Team, Training off shows FM's own page, whose button settles it. The code before it: e4e56fc.
+
+## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
+
+Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
+
+- **Open places.** A job is never cut: the list is written a little smaller where one needs it, and the longest names ("Head of Youth Development") stand in two lines.
+- **Ability against the league** keeps 18 a row: with many places open, fewer of them are seen at once and the others by scrolling. The strip over it counts the jobs there is no room for ("and 2 more").
+- **Staff pop-up.** The column Info is wider (182, was 152), so "Continental Pro Licence" fits; anything longer is written smaller.
+- Files: `CrewPlan`, `StaffCardPlan`. Tests: `CrewTests`.
+
+## 2 Jan 2027: After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu (NOT YET SEEN IN GAME)
+
+Both found in the run of 0.58.2. Plugin only, no new hook.
+
+- **Squad and Tactics weren't ready after the first Continue that followed a load.** Cause: a page was only made ready once its row had been pressed since the save was loaded, as what the row asks FM for it with, and FM's description of the page, were learnt from that. In the run nobody had opened either yet. Now neither waits for a press (`PageAhead.First`): what the rows ask with is the same in every log from 0.52.0 to 0.58.2 but for the team, and the description is loaded in a quiet moment, as FM does it. So both can also be there at once on the very first visit after a load. Should a row ask for something else after all, FM makes the page, as before.
+- Not where the club has no tactic yet: FM's Tactics page would begin on a new one that nobody asked for. Ten days on the game without a visit end it, as before. Only with `[Views] PagesAhead` on.
+- If this part fails, only this part is off for the session: pages are still made ready once their row was pressed.
+- **Escape puts the menu of a bookmark, a category or the + away**, and does nothing else. It is heard in every frame: on a fast screen Outlier works in every second or third one only, and Unity says a press in just one.
+- Log: "pagekeep: #TeamSquadReport can be made ready before its row was pressed (1381513472 team=24:480)", then "is ready beforehand" as before. Not good: "not made ready before the row was pressed: ..." and "no page is made ready before its row was pressed, in this session". Files: `PageAhead`, `PageAheadRule`, `MarkPages`, `Marks`, `Probe`. Tests: `PageAheadRuleTests`, `tools/marks-bench`. The code before it: 19264b86.
+
+## 2 Jan 2027: Squad Planner: the tactic stays (NOT YET SEEN IN GAME)
+
+Seen in 0.58.2. Plugin only, no new hook.
+
+- **Coming back showed another tactic.** FM's page starts with the tactic in use each time, and mine followed it, so the plan looked lost. Now the tactic looked at stays until another is chosen, and FM's page under mine is put to it. It is known by its name, as its number changes when tactics are added or deleted.
+- **The first look after loading.** Where the plan of the tactic FM's page is at is empty, the first tactic with somebody in its plan is shown.
+- **Choosing another tactic brought up FM's page.** The page gives FM six seconds to name a plan, and they were counted from when the page was opened, not from the choice.
+- On coming back the tactics and the plans are read again.
+- Log: "tactic N chosen", "the tactic FM's page is at has an empty plan: N has one".
+- Files: `PlannerPages`, `PlannerRead`, `PlannerRule`. Tests: `PlannerTests`. The code before it: 19264b86.
+
+## 2 Jan 2027: Find Players lights the first of the list (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.58.2: at three places (ST, D (L), the left D (C)) the second row was lit, not the first. Plugin only.
+
+- The first of the list is beside it as soon as there is a list. Once everybody at its top has been read the list is put in order again, and whoever was first could be second by then, still lit.
+- Nobody was pressed, so the first is lit again when the list is put in another order. Whoever was pressed stays, wherever the row goes, and so does whoever was beside the list when the page was left.
+- Files: `FindPlan`, `FindFacts`, `FindPress`, `RecruitPages`. Test: `FindPlanTests` (The first stays the one beside the list).
+
+## 2 Jan 2027: Mentoring after the run of 0.58.2: one press does one thing, and the assistant is heard (NOT YET SEEN IN GAME)
+
+- **A press on a name in "Choose a player" opened the player's page as well.** The name was a link within a row that has a press of its own. There, and on the players in the groups, it is now plain words; where the list is only looked at, it stays a link. The icon still shows FM's card.
+- **"Ask Assistant to assign groups" did nothing to be seen** with no groups there. FM's own code says nothing either when it makes none (read in 27.2.1: in each part of the team it takes the most influential player, who must be 21 or over, with two under 26 and three years younger). The page now says "Asking your assistant", then that no groups were made, or shows them. FM is given the manager by name with it, as for praise. Why it made none for that squad is NOT known: the log now says whether FM's assistant was there and where its rule would have found a group.
+- Tests: `MentorTests`. The code before it: 19264b8.
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.
@@ -2963,3 +3020,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | A holiday's news and messages on the Continue pop-up, and Home behind it (the owner on 0.55.0, 1 Jan 2027: "News doesn't update on the continue pop up or in background, continue pop up message count is wrong"). NOT YET SEEN IN GAME. The row above about this did not work in 0.55. **Messages:** "12 new messages" stood beside 93 unread in the page list. FM's own card, out of sight, holds the list of what came since the last stop open, and FM works a value out anew only once nobody has it open. The pop-up now says the page list's own number ("93 unread messages") and asks for the newest unread message by itself each time that number changes: let go, three frames, asked again. **News:** each of FM's lists read there stood still for the whole holiday. Two others that nothing on the screen holds open are tried as well, and the log gives the age of the first story of each. While FM has nothing of the last two days, your own results are the news ("Roda JC Kerkrade beat PSV Eindhoven 2 - 1"). **Home:** it was read before the holiday and again only after it. Now it is read again for each day the game moves on, a millisecond a frame, and FM's news tile, which stands still too, has the pop-up's news over it until the card is gone | `ContinueCard.cs`, `ContinuePlan.cs`, `ContinueMore.cs`, `HomeSite.cs`, `HomePlan.cs`, `Mail.cs` | `ContinuePlanTests`, `HomePlanTests`; log "continue: 2 days on ..., news top .., competition .., HumanTeamStories .., OtherStories ..", "continue: n unread: the newest is another one", "home: read n times while the game went on" |
 | A competition's colour can be seen on the days of the Continue pop-up (the owner on 0.55.0, 1 Jan 2027: "Competition colours are a little unclear"). NOT YET SEEN IN GAME. It was an edge four points wide in the competition's second colour, which for the Eredivisie was a dark purple on dark blue. Now the one of its two colours that is seen best is taken and made brighter where it has to be; the card is in a shade of it, the edge stands out on the card and the competition's name is in a light tone of it. The same in every look that shows matches | `ContinuePlan.cs`, `ContinueMore.cs`, `ClubInk.cs` | `ContinuePlanTests` |
 | The Continue pop-up you chose comes up from the first Continue after a load (the owner on 0.58.1, 1 Jan 2027, FM's large card in front: "I have low strip selected?"). NOT YET SEEN IN GAME. In one career it came at seven Continues, in the next at none. The panel needs one reading of the club, which waited for a moment when no page had been opened for 2.5 s and shared a millisecond a frame with the league's reading; with a Continue or a page every few seconds that moment never came in two minutes. Now the first reading after a load starts at once and isn't put off. Is Continue pressed before it is in, the panel comes up with what Home knows (date, club, matches, table, form), says nothing is missing, and is filled while it is up. FM's card is left only where your club isn't known, the screen is too small, or on a fault, and the log says which each time | `ContinueCard.cs` (`Begin`, `Quiet`, `Onward`), `ContinueRun.cs`, `ContinuePlan.cs` (`FromHome`, `Fill`, `None`), `HomeSite.cs` (`Told`) | `ContinuePlanTests`; log "continue: nothing read yet: up with ...", "continue: filled with the panel up, ... ms" |
+| No other page comes up behind the Continue pop-up (run of 0.58.2, 2 Jan 2027: News stood behind the low strip for 2.7 s, then Home). NOT YET SEEN IN GAME. While it is still at work FM opens News, a competition's news or Messages to be read; Outlier goes back to Home once the game has stopped. Such a page now stays out of sight until it is known where to go, and Home, or the main screen you pressed Continue on, is what is seen; the bar and the lit row in the page list stay with it. If FM wants an answer there, or the pop-up is closed, the page shows at once. Where a page lay over another main screen than Home, all is as it was | `ContinueRun.cs` (`Veil`, `Unveil`), `ContinueRule.cs` (`Veils`), `Beneath.cs` | `ContinueRuleTests`; log "continue: #NewsHomeSite stays out of sight behind the panel, #PortalScreen is seen" |
+| The log says when FM's memory grows, and with which page open (run of 0.58.2: FM's own work at a Continue rose from 214 to 431 ms in 18 minutes). It follows what FM holds: 783 to 857 MB after the first three Continues, 1,269 to 1,309 after the four that came after a quarter of an hour on some thirty pages. Neither the pieces Outlier makes (34,463 all through) nor the number of its asks goes with it. Whose the 400 MB are the log couldn't say; nothing is changed in what is held | `MemoryNote.cs`, `ContinueRun.cs` (`Told`) | log "memory: FM holds n MB, +n, Outlier's own side n MB; #page is open" |

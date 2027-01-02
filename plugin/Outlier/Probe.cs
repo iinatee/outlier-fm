@@ -20,7 +20,7 @@ internal static class Probe
     // collection tipped by them landed outside every part's time: 0.7.78's 20.6 ms frame with no part over 2 ms).
     // Each is a lambda, not the method itself: a lambda's body is compiled when its part first runs, inside Run's try,
     // so a module that fails to load (an FM update changing a type it uses) still stops only its own part.
-    private static readonly Action<float> PMatch = t => MatchMode.Tick(t), PGc = t => GcPace.Tick(t), PData = t => Data.Tick(t),
+    private static readonly Action<float> PMatch = t => MatchMode.Tick(t), PGc = t => { GcPace.Tick(t); MemoryNote.Tick(t); }, PData = t => Data.Tick(t),
         PTeam = t => KeyFindings.AskTeam(), PKeyFindings = t => KeyFindings.Tick(t), PPerfTable = t => PerfTable.Tick(),
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { HubKeep.Frame(); HubHeader.Frame(); TileRows.Frame(); Picker.Frame(); }, PSlots = t => { Slots.Tick(t); TacticCheck.Tick(t); },
@@ -241,6 +241,7 @@ internal static class Probe
         if (Loader.Moving) Run("loader", PLoader, t);
         if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
         if (StaffDuties.Listens) Run("staffduties", BDuties, t);
+        Marks.Hears();
         if (MatchMode.Live) MatchMode.Frame(Time.unscaledDeltaTime, _lastPluginMs, _frameMs, TopNow);
         _lastPluginMs = _frameMs;
         PrevParts.Clear(); PrevParts.AddRange(FrameParts);

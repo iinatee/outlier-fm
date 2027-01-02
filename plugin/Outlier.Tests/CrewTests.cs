@@ -140,6 +140,27 @@ public class CrewTests
         Assert.Equal(280, RowRest.To(279.8f, 28, 280, true)); Assert.Equal(700f / 25, RowRest.High(700, 28)); Assert.Equal(710f / 25, RowRest.High(710, 28));
     }
 
+    // The run of 0.58.2: "Performance Anal..." under Open places, "Continental B Lice..." in the pop-up
+    [Theory]
+    [InlineData(1980, 960)]
+    [InlineData(2087, 851)]
+    public void Open_places_say_the_whole_job(float w, float h)
+    {
+        var f = Crews.Club(); foreach (var (d, j) in new[] { (0, "Performance Analyst"), (0, "Head of Youth Development"), (0, "Coaches"), (1, "Technical Director"), (1, "Scout"), (2, "Head of Sports Science") }) { var job = f.Depts[d].Jobs.First(q => q.Title == j); job.Limit = job.Count + 1; }
+        var tile = Every(CrewPlan.Build(f, new(), Crew.Tab.Overview, w, h)).Single(b => b.Key == "places"); var words = Words(tile).ToList(); Assert.DoesNotContain(words, s => s.Contains('\u2026')); Assert.Contains("Performance Analyst", words); Assert.Contains("Technical Director", words); Assert.Contains("Head of Youth", words); Assert.Contains("Development", words);
+        // the strip over it: as many as there is room for, and the others counted; nothing reaches the buttons
+        foreach (var d in f.Depts) foreach (var job in d.Jobs) job.Limit = job.Count + 3;
+        var strip = Every(CrewPlan.Build(f, new(), Crew.Tab.Overview, w, h)).Single(b => b.Key == "facts"); Assert.DoesNotContain(Words(strip), s => s.Contains('\u2026')); Assert.Contains(Words(strip), s => s.EndsWith(" more")); Assert.Contains("No concerns in any department", Words(strip));
+    }
+
+    [Theory]
+    [InlineData("Continental B Licence")]
+    [InlineData("Continental Pro Licence")]
+    public void The_pop_up_says_the_whole_licence(string badge)
+    {
+        var said = Words(StaffCardPlan.Card(new StaffFacts { Own = new() { new ManagerPlan.Attr { Name = "Attacking", Text = "12", Value = 12 } }, Badge = badge })).ToList(); Assert.Contains(badge, said);
+    }
+
     [Fact]
     public void Before_fm_has_said_which_department_it_is_none_of_its_buttons_stand_there()
     {

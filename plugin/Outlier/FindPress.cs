@@ -21,7 +21,7 @@ internal static class FindPress
             case "pos":
                 if (v.Pos == of && q.Tab == "find" && q.Open == "") return Did.None; v.Pos = of; q.Tab = "find"; q.Open = ""; v.Pick.Open = false; if (of == "" || q.Last == of) return Did.Changed;
                 q.Last = of; v.Sel = ""; q.Fresh(); return Did.Changed;
-            case "sel": if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
+            case "sel": q.Auto = ""; if (v.Sel == of) return Did.None; v.Sel = of; return Did.Changed;
             case "sort": if (q.Sort == of) return Did.None; q.Sort = of; return Did.Changed;
             case "open": if (q.Open == of) { if (of == "") return Did.None; q.Open = ""; } else q.Open = of; v.Pick.Open = false; return Did.Changed;
             case "want": if (n is < 0 or > 2) return Did.None; q.Want = (Want)n; q.W = FindRule.Weights(q.Want); q.Open = ""; return kept;
@@ -43,7 +43,7 @@ internal static class FindPress
             case "no":
                 if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
                 // the next one in the list takes the place
-                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { int at = q.Seen.IndexOf(of); v.Sel = at < 0 ? "" : at + 1 < q.Seen.Count ? q.Seen[at + 1] : at > 0 ? q.Seen[at - 1] : ""; }
+                if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { q.Auto = ""; int at = q.Seen.IndexOf(of); v.Sel = at < 0 ? "" : at + 1 < q.Seen.Count ? q.Seen[at + 1] : at > 0 ? q.Seen[at - 1] : ""; }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;
             case "league": return Did.Changed | Did.League; case "quick": return Did.Changed | Did.Quick;
         }

@@ -30,7 +30,7 @@ internal static class MentorWrite
     internal static bool Refused;      // FM didn't save what was pressed last: the page says so until something else is pressed, with the way to FM's own editor
     private static void Note(string s) { if (_notes++ < 90) Out.Line("mentoring: " + s); }
 
-    internal static void NewSave() { Stop(); Undone.Clear(); Is.Clear(); Made.Clear(); Failed = 0; Refused = false; _anew.Clear(); _before = null; _drafts = new(); _draftsWas = new(); _order = null; Real = new(); }
+    internal static void NewSave() { Stop(); Undone.Clear(); Is.Clear(); Made.Clear(); Failed = 0; Refused = false; Said = ""; _anew.Clear(); _before = null; _drafts = new(); _draftsWas = new(); _order = null; Real = new(); }
     internal static void DayWent() { Undone.Clear(); }
     private static void Quiet() { _gen++; Steps.Clear(); Line.Clear(); _makes = _fills = _ticks = null; _group = null; _offer = null; _men = null; Let(); _looks?.End(); _looks = null; _sentAt = -1f; }
     private static void Stop() { Quiet(); _wants = _target = _start = null; _putsBack = false; _need = -1f; _rounds = 0; }
@@ -45,7 +45,7 @@ internal static class MentorWrite
     internal static void Want(List<MentorSet> wants, bool back = false)
     {
         var f = TrainingRead.F; if (MatchMode.Live || !f.GroupsIn || _putsBack) return; var was = Now(f); wants = Known(wants); if (MentorRule.Same(was, wants)) return;
-        Refused = false; if (!Busy) { _depth = Undone.Count; _backTo = back ? wants : null; _start = Has(); _draftsWas = _drafts; } if (!back) Undone.Push(was); _order = wants.Select(g => g.Id).ToList();
+        Refused = false; Said = ""; _before = null; _anew.Clear(); if (!Busy) { _depth = Undone.Count; _backTo = back ? wants : null; _start = Has(); _draftsWas = _drafts; } if (!back) Undone.Push(was); _order = wants.Select(g => g.Id).ToList();
         // nothing in it for FM yet: it is on the page, and that is all
         if (!Busy && MentorRule.Steps(Has(), MentorRule.ForFm(Has(), wants)).Count == 0) { _drafts = MentorRule.Drafts(Has(), wants); _start = null; Show(f); return; }
         _wants = wants; f.Groups = MentorRule.As(wants, f); TrainingRead.Mentored();
@@ -65,12 +65,18 @@ internal static class MentorWrite
 
     // The assistant's own choice, by FM's button: heard, looked at a few times (FM may ask first), and can be taken back as a whole
     private static readonly List<float> _anew = new(); private static List<MentorSet> _before;
-    internal static void Assistant(float now) { Note("FM's assistant is asked to assign the groups"); _before = Now(TrainingRead.F); _anew.Clear(); _anew.AddRange(new[] { now + 0.8f, now + 2f, now + 5f, now + 10f }); }
+    // 0.58.2 in FM: the assistant made no groups, and nothing was said of it. FM's own code for this says nothing either where it finds none, so the page does
+    internal static string Said = ""; private const string Asking = "Asking your assistant\u2026"; private static float _askedAt;
+    internal static void Assistant(float now) { Note("FM's assistant is asked to assign the groups"); Refused = false; Said = Asking; _askedAt = now; TrainingRead.Version++; _before = Now(TrainingRead.F); _anew.Clear(); _anew.AddRange(new[] { now + 0.8f, now + 2f, now + 5f, now + 10f }); }
 
     internal static void Step(float now)
     {
         if (_anew.Count > 0 && now >= _anew[0]) { _anew.RemoveAt(0); if (!Busy) TrainingRead.Again("groups"); }
-        if (_before != null && !Busy && !TrainingRead.Reading("groups") && !TrainingRead.IsOld("groups") && !MentorRule.Same(_before, Now(TrainingRead.F))) { Undone.Push(_before); _before = null; TrainingRead.Version++; }
+        if (_before != null && !Busy && !TrainingRead.Reading("groups") && !TrainingRead.IsOld("groups") && !MentorRule.Same(_before, Now(TrainingRead.F))) { Undone.Push(_before); _before = null; Said = ""; Note($"the assistant's groups are there, {(now - _askedAt) * 1000:0} ms after the press: {Says(Has())}"); TrainingRead.Version++; }
+        else if (Said == Asking && !Busy && TrainingRead.When("groups") >= _askedAt + 2f && !TrainingRead.Reading("groups") && !TrainingRead.IsOld("groups"))
+        {
+            Said = MentorRule.NoneMade(Has().Count); TrainingRead.Version++; Note($"the assistant made no other groups; FM's {(TrainingPeople.ClubJudge == null ? "assistant isn't known here" : "assistant is there")}; by FM's rule there is one to make among: {(MentorRule.Fits(TrainingRead.F) is { Count: > 0 } s ? string.Join(", ", s) : "nobody")}");
+        }
         if (_wants == null || MatchMode.Live) return;
         try
         {

@@ -28,6 +28,8 @@ def faults(name, text):
             out.append(f'{name}:{n} FM has 256 names for these and then none: use Fm.Child')
         elif re.search(r'\bPlaceOf\(.*\)\.Key\b', line):
             out.append(f'{name}:{n} keeps the key of a place alone: it goes when nobody holds the place')
+        elif re.search(r'\bFm\.Once\(\s*\$?"[^"]*\.Tactic\b', line):
+            out.append(f'{name}:{n} asks for a team\'s tactic with nothing beside it: never sent without "boolean" (0.58.3), ask from a ClubAsk.PlaceOf that has it')
         elif (m := re.search(r'\bB\.Set\(ref (\w+)', line)):
             # the node set on was made by Fm.Child, a few lines up in the same method
             before = '\n'.join(lines[max(0, n - 45):n])
@@ -51,6 +53,7 @@ def test_names_are_never_set_on_fms_object(name):
     'var k = Fm.Key(row); Fm.B.Set(ref k, ref span, v);',
     'var k = BindingUtils.CreateUniqueChild(B, Bindings.RootKey, Span("olrplace"));',          # 0.10.17 to 0.13.0: no asks with names after 256 of them
     'Fm.Request(club, "Name", sink, ClubAsk.PlaceOf(club, null, null).Key);',
+    'Fm.Once("game.GameCurrentManager.Team.Tactic.HasTactic", sink);',                        # 0.58.3: 24 times, and never an answer
 ])
 def test_the_fault_is_seen(line):
     assert faults('X.cs', line)

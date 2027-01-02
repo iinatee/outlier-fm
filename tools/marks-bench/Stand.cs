@@ -32,7 +32,7 @@ namespace UnityEngine
     public class Object { }
     public static class Resources { public static object[] Has = Array.Empty<object>(); public static T[] FindObjectsOfTypeAll<T>() => Has.OfType<T>().ToArray(); }
 }
-namespace UnityEngine.InputSystem { public class Mouse { public static Mouse current = new(); public Button leftButton = new(); public class Button { public bool isPressed; } } }
+namespace UnityEngine.InputSystem { public class Keyboard { public static Keyboard current = new(); public Key escapeKey = new(); public class Key { public bool wasPressedThisFrame, isPressed; } } public class Mouse { public static Mouse current = new(); public Button leftButton = new(); public class Button { public bool isPressed; } } }
 
 namespace UnityEngine.UIElements
 {
@@ -159,7 +159,8 @@ namespace Il2CppInterop.Runtime { public static class DelegateSupport {
     } }
 namespace BepInEx { public static class Paths { public static string ConfigPath; } }
 namespace SI.Core { public static class ManualSingleton<T> where T : class, new() { public static T Instance = new(); } }
-namespace SI.Input { public class InputManager { public static int Held; public void OnExclusiveInputBegin() => Held++; public void OnExclusiveInputEnd() => Held--; } }
+// FM has one hold for everybody and doesn't count
+namespace SI.Input { public class InputManager { public static int Held; public bool IsExclusiveInputActive => Held > 0; public void OnExclusiveInputBegin() => Held = 1; public void OnExclusiveInputEnd() => Held = 0; } }
 namespace SI.Bindable
 {
     public class List_<T> : List<T> { public int _version; public IntPtr Pointer => (IntPtr)7; }

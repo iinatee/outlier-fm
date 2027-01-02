@@ -457,7 +457,7 @@ internal static class RecruitPages
         _selSeen = _sel.Version;
     }
     private static Prospect _chosenOf;
-    private static void Unchosen() { if (_sel == null && _chosenOf == null) return; _sel?.End(); _sel = null; _chosenOf = _selP = null; _selSeen = 0; }
+    private static void Unchosen() { if (_sel == null && _chosenOf == null) return; _sel?.End(); _sel = null; _chosenOf = _selP = null; _selSeen = 0; FindPlan.Gone(V); }
 
     // The data scores of everyone found, whatever league they play in (RecruitScores). The order of the list doesn't change under the
     // mouse, nor while the page of one of its players is looked at: it is made anew once the page has been away for a while.

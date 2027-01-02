@@ -257,12 +257,12 @@ internal static class Sheet
     }
 
     // picture, hover icon, name: what every row of a player begins with. Returns where the name ends.
-    internal static void Player(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt, float lead = 0)      // lead: room kept before the name
+    internal static void Player(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt, float lead = 0, bool link = true)      // lead: room kept before the name; link: a press on the name opens the page of its own, never so where the row has a press of its own
     {
         if (p == null || !p.Is) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
-        T(row, x + FaceIcon + 5 + lead, mid - size * 0.7f, w - FaceIcon - 5 - lead, Fitted(p.Name, w - FaceIcon - 5 - lead, size, bold, true), size, ink, bold, -1, p);
+        T(row, x + FaceIcon + 5 + lead, mid - size * 0.7f, w - FaceIcon - 5 - lead, Fitted(p.Name, w - FaceIcon - 5 - lead, size, bold, link), size, ink, bold, -1, link ? p : null);
     }
     // A player's name as it fits: whole, else with an initial, never cut in the middle (owner 13 Dec, 23 Dec 00:32)
     // linked: drawn as FM's link (Drawn)

@@ -156,4 +156,54 @@ public class PageAheadRuleTests
         string s = Source("PageAhead.cs");
         foreach (string told in new[] { "m_onPanelOpening", "m_onPanelOpened", "m_onPanelReady", "OnPanelOpened", "OnBeforePanelIsAttached", "BlockAllInput(", "CloseInternal", ".Show(" }) Assert.DoesNotContain(told, s.Replace("UnblockAllInput(", ""));
     }
+
+    // ---- before its row was ever pressed (run of 0.58.2, 2 Jan 2027: nothing was ready after the first Continue that followed a load) ----
+
+    // Word for word what the log says the rows asked with ("stays standing (..)", 0.52.0 to 0.58.2): were it anything else, the page would be made and thrown away as the row is pressed
+    [Theory]
+    [InlineData("TeamSquadReport", "24:480", "1381513472 team=24:480")]
+    [InlineData("TacticalPlannerTool", "24:480", "195478016 boolean=b1 speakto~human.team.Tactic.SpeakTo tactic~human.team.Tactic team=24:480")]
+    public void A_row_asks_for_its_page_with_the_same_each_time(string page, string team, string logged)
+    {
+        var of = Assert.Single(PageKeepRule.Pages, p => p.Name == page); Assert.True(of.Ahead);
+        Assert.Equal(logged, PageKeepRule.Asked(of.Uid, PageAheadRule.First(page, team)));
+    }
+
+    [Fact]
+    public void Nothing_is_laid_down_where_it_is_not_known_what_to_ask()
+    {
+        foreach (string team in new[] { null, "", "3:648", "9:12" }) Assert.Null(PageAheadRule.First(Squad, team));
+        foreach (var p in PageKeepRule.Pages) Assert.Equal(p.Ahead, PageAheadRule.First(p.Name, "24:480") != null);
+    }
+
+    // FM closes some time later if its loader is asked for a file that isn't there yet, in the form that doesn't ask whether there is anybody to call
+    [Fact]
+    public void A_file_that_is_not_there_yet_is_asked_for_in_the_form_that_needs_nobody()
+    {
+        string s = Source("PageAhead.cs"); string fetch = s[s.IndexOf("private static bool Fetch(", StringComparison.Ordinal)..]; fetch = fetch[..fetch.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        int asks = fetch.IndexOf("LoadAssetAsync<PanelID, Panel.TransitionCompleteCallback>(ref handle, c.From, null, null)", StringComparison.Ordinal), there = fetch.IndexOf("if (c.Info.PanelID is not { } id) return false;", StringComparison.Ordinal),
+            holds = fetch.IndexOf("= Loads(c.From)", StringComparison.Ordinal), lets = fetch.IndexOf("Unregister(c.Info)", StringComparison.Ordinal);
+        Assert.True(asks > 0 && asks < there && there < holds && holds < lets);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(s, @"(?<!> )\bLoads\(").Count);      // once it is through, as a page is open, and for the page that is made
+    }
+
+    // FM's Tactics page begins on a new tactic where a club has none. And a fault here leaves the pages that are made after a visit alone
+    [Fact]
+    public void Only_for_a_club_with_a_tactic_and_by_itself()
+    {
+        string s = Source("PageAhead.cs"); string first = s[s.IndexOf("private static bool First(", StringComparison.Ordinal)..s.IndexOf("private static AssetReferenceT<PanelID> From(", StringComparison.Ordinal)];
+        Assert.Contains("if (_has == false) { _tries = Tries;", first); Assert.Contains("if (!has || ours is not { } team", first); Assert.Contains("catch (Exception x) { _noFirst = true;", first); Assert.DoesNotContain("NotAhead(", first);
+        Assert.Contains("!Restful(now) || First(now)) return;", s);
+    }
+
+    // Run of 0.58.3, 2 Jan 2027: asked by its path alone, FM never said whether there is a tactic. An ask for a team's tactic is only sent with "boolean" beside it, and one for its formation with
+    // "inpossession" (PlaceOf's fourth). What FM leaves unanswered is asked anew, and nothing of it stays open with FM
+    [Fact]
+    public void The_tactic_is_asked_for_with_what_FM_needs_beside_it()
+    {
+        string s = Source("PageAhead.cs"), ask = s[s.IndexOf("private static void AskTactic(", StringComparison.Ordinal)..]; ask = ask[..ask.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("ClubAsk.PlaceOf(ClubOurs.Club, team, null, true, null, (\"boolean\", TypedValue.Create(true)))", ask); Assert.Contains("a.Ask(team, \"Tactic.HasTactic\",", ask); Assert.Contains("a.Pump(long.MaxValue);", ask);
+        string first = s[s.IndexOf("private static bool First(", StringComparison.Ordinal)..]; Assert.Contains("if (!has && ours is { } us) AskTactic(us.Value);", first);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(s, @"(?<!void )\bNoAsks\(\);").Count);      // before each new ask, both pages known, no tactic, given up, another save
+    }
 }

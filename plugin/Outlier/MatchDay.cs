@@ -216,7 +216,7 @@ internal static partial class MatchDay
     {
         MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now); Away(now);
         if (_p is { Room: false, Meet: null, Which: News or Talk or Interview } w && _r is { } t) MatchTunnel.Want(t.F.Home.H, t.F.Ground, t.F.Time, w.After, now); MatchTunnel.Tick(now);
-        MatchGround.Trial(_p is { Shown: true, After: false, Room: false, Meet: null, Host: not null, FadeFrom: < 0, Which: News or Talk or Interview } o && _r is { Over: false } ? o.Panel.panel?.visualTree : null, _p == null ? "" : Name(_p), now);
+        MatchGround.FromTunnel(_p is { Shown: true, After: false, Room: false, Meet: null, Host: not null, FadeFrom: < 0, Which: News or Talk or Interview } o && _r is { Over: false } ? o.Panel.panel?.visualTree : null, now);
         if (_p == null && _r == null) return;
         try
         {
