@@ -59,8 +59,8 @@ static void Html(StringBuilder o, Bx b, string pics)
 {
     var s = new StringBuilder($"left:{b.X}px;top:{b.Y}px;width:{b.W}px;height:{b.H}px;");
     bool chosen = b != Look.Page && b.Pick != null && Look.Pick?.Contains(b.Pick) == true;
-    if (chosen) s.Append("background:#2B3D52;box-shadow:inset 3px 0 #9DB9DA;");
-    else if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
+    if (chosen) s.Append((b.PickLine ? "" : "background:#2B3D52;") + "box-shadow:inset 3px 0 #9DB9DA;");
+    if ((!chosen || b.PickLine) && b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
     if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
     if (b.Text != null || b.Scrolls || b.Clip) s.Append("overflow:hidden;");

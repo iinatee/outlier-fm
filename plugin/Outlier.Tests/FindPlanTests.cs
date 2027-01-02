@@ -21,7 +21,7 @@ public class FindPlanTests
         foreach (var (name, page) in Finds.Pages().Where(q => !q.Item1.StartsWith("reports-")))
             foreach (string what in Deep(page).SelectMany(b => new[] { b.Do, b.Act?.Along }).Where(s => !string.IsNullOrEmpty(s)).Distinct())
             {
-                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "sort" or "go" or "rule" or "undo" or "tick" or "tickall" or "untick" or "cmp") continue; all++;      // the menu of columns, what RecruitPages does itself, and what ReportRuleTests has
+                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "sort" or "go" or "rule" or "undo" or "tick" or "tickall" or "mark" or "into" or "off" or "cmp") continue; all++;      // the menu of columns, what RecruitPages does itself, and what ReportRuleTests has
                 var v = Finds.View("none"); v.Find.Open = v.Find.Sort = v.Find.Tab = "x"; v.Find.Show = 9; if (Press(v, what) == Did.None) bad.Add($"{name}: {what}");
             }
         Assert.True(all > 100); Assert.True(bad.Count == 0, string.Join("\n", bad));

@@ -41,6 +41,29 @@ public class OrderRuleTests
         l = L(Leaf("Main"), Leaf("Youth")); Assert.Equal("Youth", OrderRule.Pick(l, "Youth").Text); Assert.Equal("Main", OrderRule.Pick(l, "").Text); Assert.True(OrderRule.Asks(l));
     }
 
+    // A shortlist that was chosen by name: its own entry, wherever it stands in FM's list. Without one it is never another list's (FmOrder opens the chosen one first)
+    [Fact]
+    public void A_chosen_shortlist_is_taken_by_its_name_or_not_at_all()
+    {
+        var l = L(Opens("Add To Shortlist", Opens("Main", Lengths()), Opens("Loan Targets", Lengths().Skip(1).ToArray()))); Assert.Equal("1 Month", OrderRule.Named(l, " loan targets").Text); Assert.Null(OrderRule.Named(l, "Gone")); Assert.Null(OrderRule.Named(l, ""));
+        Assert.Null(OrderRule.Named(L(Opens("Add To Shortlist", Lengths())), "Loan Targets")); Assert.Equal("Youth", OrderRule.Named(L(Leaf("Main"), Leaf("Youth")), "Youth").Text); Assert.Null(OrderRule.Named(L(Leaf("Main"), Leaf("Youth", 7, true)), "Youth"));
+    }
+
+    // FM's entries without a shortlist's name are for the one that is open: they are only for the chosen one once that is open. Several, and none of that name: never the first of them
+    [Fact]
+    public void Nothing_is_sent_for_another_shortlist_than_the_chosen_one()
+    {
+        var lengths = L(Opens("Add To Shortlist", Lengths())); Assert.Null(OrderRule.Chosen(lengths, "Loan Targets", false)); Assert.Equal("Indefinitely", OrderRule.Chosen(lengths, "Loan Targets", true).Text); Assert.Equal("Remove From Shortlist", OrderRule.Chosen(L(Leaf("Remove From Shortlist")), "Loan Targets", true).Text);
+        var named = L(Opens("Add To Shortlist", Opens("Main", Lengths()), Opens("Loan Targets (3)", Lengths()))); Assert.Null(OrderRule.Chosen(named, "Loan Targets", true)); Assert.Null(OrderRule.Chosen(L(Leaf("Main"), Leaf("Youth")), "Loan Targets", true)); Assert.Equal("Indefinitely", OrderRule.Chosen(named, "Main", false).Text);
+    }
+
+    // Did they get there: by how many there are on the list, which FM says of every list
+    [Fact]
+    public void A_list_that_has_grown_has_taken_them()
+    {
+        Assert.Equal(3, OrderRule.Moved(24, 27, false)); Assert.Equal(0, OrderRule.Moved(24, 24, false)); Assert.Equal(2, OrderRule.Moved(24, 22, true)); Assert.Equal(-1, OrderRule.Moved(-1, 22, true)); Assert.Equal(-1, OrderRule.Moved(3, -1, false)); Assert.Equal(0, OrderRule.Moved(3, 2, false));
+    }
+
     // FM tells an entry bit by bit: until its words, and what it does or opens, are there it isn't pressed
     [Fact]
     public void It_waits_until_all_of_it_has_been_told()
