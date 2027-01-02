@@ -56,19 +56,6 @@ Plugin only, no new hook. Squad and Tactics ready after the first Continue works
 
 A group of three made by hand took three presses on Undo (run of 0.58.4). Its players now go back together, at any point while it is being made and after FM has it. Someone taken out, someone changed in a full group, or one more in a group that was there already is still a step of its own (`MentorRule.Making`). In the same run FM's own button on FM's own page made no mentoring groups either: the page's "Your assistant made no groups" is right. The code before it: 8f0710f.
 
-## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
-
-Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.
-
-- Cause, as far as the log and the pictures show: FM works out the word for a comparison when somebody asks for it, and hands the same one on for as long as anybody has it. A choice in a drop-down goes to the game, and whoever has the word isn't told. FM alone leaves the row that was chosen in as it is. In my lists (the conditions without the attributes, the attributes under their groups) the rows change places with every change, so that row was told the old word again.
-- What is chosen is kept by Outlier, by FM's number of the condition, and written into its box again in the same frame, while the rows still stand still. The line under the attributes and the groups go by it too ("Pace 17 to 20").
-- It counts until the condition is taken away, another search is loaded, everything is cleared, FM names a comparison it hadn't named before, or the row's values say otherwise ("Is Between" has two, every other has one).
-- A new condition no longer shows the word of the one that was in its row before. "Wage" came up as "Is At Most" like that, next to "Transfer Value".
-- FM's box itself isn't set to anything: FM writes down what a box is set to. In FM's open list the line from before can therefore be the lit one. Choosing just that line does nothing in FM, so Outlier sends it then.
-- Not solved: changed by a gamepad within 0.6 seconds of another change, a box can say "Is At Least" for "Is At Most" until Edit Search is opened again. The search is right then too.
-- Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
-- Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
-
 ## 2 Jan 2027: Edit Search: a new condition says what it is, and an amount is whole (NOT YET SEEN IN GAME)
 
 Both found in the run of 0.58.4. Plugin only, no new hook.
