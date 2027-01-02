@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Mentoring: the assistant isn't credited with your own group (NOT YET SEEN IN GAME)
+
+After "Ask Assistant" had made no groups, the next group made by hand was taken for the assistant's: a wrong line in the log, and one Undo too many. What is pressed on the page now ends the wait for the assistant. Why FM's assistant makes no groups in the showcase save is still open: the press reaches FM, the assistant is there, and the one step that could tell (a player's training unit) can't be read. Preferences > Outlier, "Outlier screens", Team, Training off shows FM's own page, whose button settles it. The code before it: e4e56fc.
+
 ## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
 
 Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
