@@ -26,8 +26,8 @@ internal static partial class MatchNow
     private sealed class One { public Piece Man, Way, Name, On; public float U = float.NaN, V, Turn; public bool Here; public NowMan Who; }
     private sealed class LiveHost : Layer
     {
-        public float On; public bool Dims, Ready, Dead, Is, Told; public FMMatchSimulationWidget Widget; public MatchSimulationData Data; public readonly List<PlayerEntityData> All = new(); public readonly List<LiveMan> Men = new(); public One[] Ones = Array.Empty<One>();
-        public LiveMap Map; public string Sig = "", Made = ""; public int[] Up = Array.Empty<int>(); public float NextFind, NextLook, NextBall, NextFoot, NextNames, LostAt = -1, GoalTill, U = float.NaN, V, High; public int Foot = -1, Move = -1; public List<int> Named = new(); public NowEvent Goal; public readonly HashSet<string> Goals = new();
+        public float On; public bool Dims, Ready, Dead, Is; public FMMatchSimulationWidget Widget; public MatchSimulationData Data; public readonly List<PlayerEntityData> All = new(); public readonly List<LiveMan> Men = new(); public One[] Ones = Array.Empty<One>();
+        public LiveMap Map; public string Sig = "", Made = ""; public int[] Up = Array.Empty<int>(); public bool[] Plays = Array.Empty<bool>(); public int Says; public string Last = ""; public float NextFind, NextLook, NextBall, NextFoot, NextNames, LostAt = -1, GoalTill, U = float.NaN, V, High; public int Foot = -1, Move = -1; public List<int> Named = new(); public NowEvent Goal; public readonly HashSet<string> Goals = new();
         public readonly Piece Ball = new("ball"), Shade = new("bs"); public readonly Piece[] Trail = Enumerable.Range(0, MatchGrid.Trail).Select(i => new Piece("t" + i)).ToArray(); public readonly List<(float U, float V, float H)> Been = new(); public float BeenAt;
         // those who are on the pitch now: what is asked of LivePlay
         public readonly List<LiveMan> There = new(); public readonly List<int> Which = new();
@@ -50,7 +50,7 @@ internal static partial class MatchNow
     {
         l.There.Clear(); l.Which.Clear(); for (int i = 0; i < l.Men.Count; i++)
         {
-            var q = l.All[i].Position; var (u, v) = l.Map.At(q.x, q.y); bool here = u is > -0.08f and < 1.08f && v is > -0.1f and < 1.1f; if (i < l.Ones.Length) l.Ones[i].Here = here; l.Men[i] = l.Men[i] with { U = u, V = v }; if (here) { l.There.Add(l.Men[i]); l.Which.Add(i); }
+            var q = l.All[i].Position; var (u, v) = l.Map.At(q.x, q.y); bool here = i < l.Plays.Length && l.Plays[i] && u is > -0.08f and < 1.08f && v is > -0.1f and < 1.1f; if (i < l.Ones.Length) l.Ones[i].Here = here; l.Men[i] = l.Men[i] with { U = u, V = v }; if (here) { l.There.Add(l.Men[i]); l.Which.Add(i); }
         }
     }
     // Twice a second: who they are, how FM's pitch lies, and whether what is read can be true
@@ -63,11 +63,14 @@ internal static partial class MatchNow
         if (l.Men.Count != n) { l.Men.Clear(); for (int i = 0; i < n; i++) l.Men.Add(default); } for (int i = 0; i < n; i++) l.Men[i] = l.Men[i] with { Home = sides[i] ?? true, No = said[i].Item1, Back = said[i].Item2, Ink = ink[i], Keeper = false };
         if (sig != l.Sig || l.Ones.Length != n) { l.Sig = sig; l.New = true; l.At = 0; l.Made = ""; l.Ones = Enumerable.Range(0, n).Select(i => new One { Man = new Piece("m" + i), Way = new Piece("w" + i), Name = new Piece("n" + i), On = new Piece("on" + i) }).ToArray(); l.Named.Clear(); }
         for (int i = 0; i < n; i++) { var s = m.F.Of(l.Men[i].Home); int no = l.Men[i].No; l.Ones[i].Who = s.Men.Find(q => q.No == no) ?? s.Rest.Find(q => q.No == no); }
-        // those on the bench are given too, maybe: a tile is made for who is on the pitch
+        // those on the bench are given too: a tile is made for who is playing. By the two elevens as we know them, else as FM's own small pitch shows them, else as FM calls them
+        bool[] shown = null; var marks = w.m_playerInstances; if (marks != null && marks.Count == n) { shown = new bool[n]; for (int i = 0; i < n; i++) shown[i] = marks[i] is { } e && e.resolvedStyle.display != DisplayStyle.None && e.resolvedStyle.visibility == Visibility.Visible && e.resolvedStyle.opacity > 0.05f; }
+        var known = new bool[n]; var first = new bool[n]; for (int i = 0; i < n; i++) { known[i] = l.Ones[i].Who is { } who && m.F.Of(l.Men[i].Home).Men.Contains(who); first[i] = !l.All[i].IsSubstitute; }
+        int by; (l.Plays, by) = LivePlay.Playing(sides, known, shown, first);
         Places(l); string made = string.Join(" ", l.Which); if (made != l.Made) { l.Made = made; l.Up = l.Which.ToArray(); l.New = true; l.At = 0; } if (l.There.Count is < 14 or > 24 || sides.Count(q => q != null) < 14 || l.There.Max(q => q.U) - l.There.Min(q => q.U) < 0.04f) { Say("its places make no match"); return; }
         foreach (bool home in new[] { true, false }) { int k = LivePlay.Keeper(l.There, home); if (k < 0) continue; int i = l.Which[k]; l.Men[i] = l.Men[i] with { Keeper = true }; if (home) m.Live.HomeLeft = l.Men[i].U < 0.5f; }
         l.Is = true; Say("read");
-        void Say(string what) { if (l.Told) return; l.Told = true; var q = l.Data.Ball.Position; var (u, v) = l.Map.At(q.x, q.y); Note($"the live match's men: {what}; {n} given, {l.There.Count} on the pitch, {sides.Count(s => s == true)} and {sides.Count(s => s == false)} of a side, ball {q.x:0.00} {q.y:0.00} = {u:0.00} {v:0.00}, height {l.Data.Ball.Height:0.00}, FM's corners {o.x:0} {o.y:0}, {a.x:0} {a.y:0}, {b.x:0} {b.y:0}"); }
+        void Say(string what) { if (what + by == l.Last || l.Says++ >= 8) return; l.Last = what + by; var q = l.Data.Ball.Position; var (u, v) = l.Map.At(q.x, q.y); Note($"the live match's men: {what}; {n} given, {(shown == null ? "-" : shown.Count(q => q))} shown by FM ({(shown == null ? 0 : Enumerable.Range(0, n).Count(i => shown[i] != known[i]))} not as in the elevens), {known.Count(q => q)} in the elevens, {first.Count(q => q)} no substitutes, by {by}, {l.There.Count} on the pitch, {sides.Count(s => s == true)} and {sides.Count(s => s == false)} of a side, ball {q.x:0.00} {q.y:0.00} = {u:0.00} {v:0.00}, height {l.Data.Ball.Height:0.00}, FM's corners {o.x:0} {o.y:0}, {a.x:0} {a.y:0}, {b.x:0} {b.y:0}"); }
     }
     private static uint Rgb(Color c) => Seen(new Color(c.r, c.g, c.b, 1)) & 0xFFFFFF;
 
