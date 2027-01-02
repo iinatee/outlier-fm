@@ -21,6 +21,17 @@ public class ContinueRuleTests
         Assert.Equal(home, why == "");
     }
 
+    // 0.58.2's run: News came up behind the low strip for some seconds, only to go again for Home
+    [Theory]
+    [InlineData("NewsHomeSite", true, false, true)] [InlineData("PortalMessagesTool", true, true, true)] [InlineData("NewsCompetitionHubSite", false, true, true)]
+    [InlineData("NewsHomeSite", false, false, false)]                                                         // a main screen nobody had open would come up instead
+    [InlineData("PortalScreen", true, true, false)] [InlineData("TeamSelectionScreen", true, true, false)] [InlineData("", true, true, false)] [InlineData(null, true, true, false)]
+    public void A_page_that_is_closed_again_for_Home_stays_out_of_sight(string panel, bool home, bool bare, bool veiled)
+    {
+        Assert.Equal(veiled, ContinueRule.Veils(panel, home, bare));
+        if (veiled) Assert.True(ContinueRule.Home(0, panel, out _));                                          // never one that is left open
+    }
+
     [Fact]
     public void A_question_of_FMs_is_never_covered()
     {
