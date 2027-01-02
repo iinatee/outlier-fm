@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Find Players lights the first of the list (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.58.2: at three places (ST, D (L), the left D (C)) the second row was lit, not the first. Plugin only.
+
+- The first of the list is beside it as soon as there is a list. Once everybody at its top has been read the list is put in order again, and whoever was first could be second by then, still lit.
+- Nobody was pressed, so the first is lit again when the list is put in another order. Whoever was pressed stays, wherever the row goes, and so does whoever was beside the list when the page was left.
+- Files: `FindPlan`, `FindFacts`, `FindPress`, `RecruitPages`. Test: `FindPlanTests` (The first stays the one beside the list).
+
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.
