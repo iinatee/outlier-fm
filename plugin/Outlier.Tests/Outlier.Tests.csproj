@@ -224,6 +224,8 @@
     <Compile Include="../Outlier/MatchGridV8.cs" Link="Plugin/MatchGridV8.cs" />
     <Compile Include="../Outlier/MatchWide.cs" Link="Plugin/MatchWide.cs" />
     <Compile Include="../Outlier/ShotMemory.cs" Link="Plugin/ShotMemory.cs" />
+    <Compile Include="../Outlier/ShotFit.cs" Link="Plugin/ShotFit.cs" />
+    <Compile Include="../Outlier/ShotMap.cs" Link="Plugin/ShotMap.cs" />
     <Compile Include="../Outlier/MatchShots.cs" Link="Plugin/MatchShots.cs" />
     <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
     <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />

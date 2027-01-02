@@ -86,6 +86,13 @@ public class LastMatchMenTests
         var bare = new Bx().With(new Bx()).With(new Bx { Key = "a" }).With(new Bx()); Assert.Equal(2, bare.Called()); Assert.Equal(3, bare.Kids.Select(b => b.Key).Distinct().Count()); Assert.Equal(0, bare.Called());
         string cs = System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "plugin", "Outlier", "SquadArea.cs")); Assert.DoesNotContain("Show(SquadAreaPlan.ManBar", cs); Assert.DoesNotContain("Show(SquadAreaPlan.Heads", cs);
     }
+    [Fact]
+    public void GoalkeepersAreFirstWithTheirOwnNamesOverThemAndNoEmptyColumn()
+    {
+        var f = SquadAreas.Facts(); var t = SquadAreaPlan.Table(f, 1300); string Words(string key) => string.Join(" ", t.Kids.Find(b => b.Key == key).Kids.Where(b => b.Text != null).Select(b => b.Text)); Assert.Contains("Shot stopping", Words("heads")); Assert.DoesNotContain("Finishing", Words("heads")); Assert.Contains("Finishing", Words("partDEF")); Assert.DoesNotContain("Finishing", Words("partMID"));
+        Assert.Equal(t.Kids.Find(b => b.Key == "partDEF").Y, SquadAreaPlan.Turn(f, t)); foreach (var m in f.Men.Where(m => m.Part == "GK" && m.Areas != null)) m.Areas = m.Areas.Select(a => a.Area == ScoreRule.Area.Handling ? (a.Area, a.Share, -1) : a).ToList(); t = SquadAreaPlan.Table(f, 1300); Assert.DoesNotContain("Handling", Words("heads")); Assert.Contains("Sweeping", Words("heads"));
+        f.Men.RemoveAll(m => m.Part == "GK"); t = SquadAreaPlan.Table(f, 1300); Assert.Contains("Finishing", Words("heads")); Assert.DoesNotContain("Finishing", Words("partDEF")); Assert.Equal(-1, SquadAreaPlan.Turn(f, t));
+    }
     private static string Root() { var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory); while (d != null && !System.IO.Directory.Exists(System.IO.Path.Combine(d.FullName, "builder"))) d = d.Parent; return d.FullName; }
     [Fact]
     public void TheListStopsWhereNoPlayerIsCutInHalf()
@@ -108,6 +115,6 @@ public class LastMatchMenTests
     public void AreasAreThoseOfThePositionAmongThePartOfTheTeam()
     {
         var f = SquadAreas.Facts(); var back = f.Men.Find(m => m.P.Name == "Gilberto"); Assert.Equal(-1, back.At(ScoreRule.Area.Crossing)); Assert.InRange(back.At(ScoreRule.Area.Air), 1, 99);
-        Assert.Null(f.Men.Find(m => m.Mins < 300).Areas); Assert.NotEqual("Aleksandar Spasojevi\u0107", SquadAreaPlan.Chosen(f).P.Name); Assert.Equal(new[] { "DEF", "MID", "ATT", "GK" }, SquadAreaPlan.Parts(f).Select(p => p.Part));
+        Assert.Null(f.Men.Find(m => m.Mins < 300).Areas); Assert.NotEqual("Aleksandar Spasojevi\u0107", SquadAreaPlan.Chosen(f).P.Name); Assert.Equal(new[] { "GK", "DEF", "MID", "ATT" }, SquadAreaPlan.Parts(f).Select(p => p.Part));
     }
 }

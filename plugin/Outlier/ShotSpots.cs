@@ -5,8 +5,8 @@ using static System.Globalization.CultureInfo;
 
 namespace Outlier;
 
-// The exact spot of every shot, from the match engine's own notes (ShotMemory.cs). Nothing is drawn with it yet: this only writes down what it finds, beside FM's own
-// counts by area, so that a played match proves whether the spots are right. FM's memory is read, never written, and no code of FM's is touched. Every two seconds of a
+// The exact spot of every shot, from the match engine's own notes (ShotMemory.cs), for the two maps of shots (ShotMap.cs). A spot is only used where it agrees with FM's
+// own counts by area (ShotFit.cs); what was found is written down beside those, so that a played match shows whether the spots are right. FM's memory is read, never written, and no code of FM's is touched. Every two seconds of a
 // match. [Views] ShotSpots = false leaves it out. Log: "shotspots:", without a name.
 internal static class ShotSpots
 {
@@ -15,7 +15,7 @@ internal static class ShotSpots
     // Windows reads for us: an address with nothing at it is an answer, not a crash
     private static bool Look(long at, byte[] into) => ReadProcessMemory(new IntPtr(-1), new IntPtr(at), into, new IntPtr(into.Length), out var n) && n.ToInt64() == into.Length;
 
-    private static MatchNow.Match _m; private static ShotMemory _mem; private static bool _off, _asked; private static float _next; private static int _notes, _told, _ended, _sum = -1; private static string _why = ""; private static long _which; private static double _most;
+    private static readonly ShotFit Fit = new(); private static string _fit = ""; private static MatchNow.Match _m; private static ShotMemory _mem; private static bool _off, _asked; private static float _next; private static int _notes, _told, _ended, _sum = -1; private static string _why = ""; private static long _which; private static double _most;
     private static void Note(string s) { if (_notes++ < 160) Out.Line("shotspots: " + s); }
     private static string N(float v) => float.IsNaN(v) ? "-" : v.ToString("0.0", InvariantCulture);
 
@@ -39,9 +39,23 @@ internal static class ShotSpots
             if (_mem.Shots.Count < _told) _told = _ended = 0;
             for (; _told < _mem.Shots.Count; _told++) { var s = _mem.Shots[_told]; Note($"shot {s.Key} at {s.Minute}:{s.Second:00} (slice {s.Slice}, engine {_mem.Slice}, page {m.F.Minute}'), kind {s.Kind}/{s.Under}, side {s.Side}, man {s.Man}, spot {N(s.X)} {N(s.Y)}, to {N(s.ToX)} {N(s.ToY)}, way {N(s.Far)}, flags {s.Flags:x}, xg {string.Join(" ", s.Xg.Select(v => v.ToString("0.###", InvariantCulture)))}"); }
             int ended = _mem.Shots.Count(s => s.End > 0); if (ended != _ended) { _ended = ended; Note("ends: " + string.Join(", ", _mem.Shots.Where(s => s.End > 0).TakeLast(6).Select(s => $"{s.Key} {End(s.End)} at slice {s.EndSlice} (tied {s.Tied})"))); }
-            Compare(m);
+            Compare(m); Fit.Take(_mem.Which, _mem.Wide, _mem.Long, _mem.Shots); if (Put(m.F, 1)) m.Mark("shots");
         }
         catch (Exception e) { _off = true; Note("off for this session: " + Hover.FirstLine(e.Message)); }
+    }
+
+    // FM has counted another one: its spot with it, not two seconds later
+    internal static void At(MatchNow.Match m, float now) { _next = 0; Tick(m, now); }
+
+    // The report of a match that is over, or at a break: the spots seen while it was played. Six shots that all lie right are no other match's
+    internal static bool Past(NowFacts f)
+    {
+        if (_off || Fit.Which == 0) return false; try { return Put(f, 6); } catch (Exception e) { _off = true; Note("off for this session: " + Hover.FirstLine(e.Message)); return false; }
+    }
+    private static bool Put(NowFacts f, int least)
+    {
+        var h = f.Home.Log.All; var a = f.Away.Log.All; bool any = Fit.Place(h, a, least); string say = $"{h.Count(q => q.Exact)} of {h.Count} and {a.Count(q => q.Exact)} of {a.Count} with their spot, {Fit.Ways} ways fit" + (Fit.Sure is { } w ? $", home is side {w.Home}, {(w.Turned ? "turned" : "as it lies")}{(w.Kicks ? ", penalties apart" : "")}" : "");
+        if (say != _fit && h.Count + a.Count > 0) { _fit = say; Note("maps: " + say); } return any;
     }
 
     internal static string End(int e) => e switch { 1 => "goal", 2 => "off target", 3 => "woodwork", 4 => "saved", 5 => "blocked", _ => "not known" };

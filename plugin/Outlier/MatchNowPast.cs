@@ -184,6 +184,7 @@ internal static partial class MatchNow
                 if (one.Seen != one.Areas) { one.Seen = one.Areas; one.Looks = 0; d.Log = new ShotLog(); } one.Looks++;
                 try { if (d.Log.Look(M.F.Minute, d.Shots, d.Told, d.Men.Concat(d.Rest).ToList(), x => M.F.Events.Where(e => e.Home == (i == 0) && e.Kind is NowKind.Goal or NowKind.Pen && e.Who == x.Says).Select(e => e.Minute).ToList())) Other("shots"); } catch (Exception e) { _noShots = true; Note("shots: " + Hover.FirstLine(e.Message)); return; }
             }
+            if (ShotSpots.Past(M.F)) Other("shots");
         }
 
         // What stands on FM's own elements
