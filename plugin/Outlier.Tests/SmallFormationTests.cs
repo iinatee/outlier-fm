@@ -1,37 +1,41 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using Outlier;
 using Xunit;
 
-// The small formation (owner 1 Jan 2027, of 0.55.0: "Small formations need to be cleaner when positions are tight."): straight lines, one size, no plates. Plates = the ground the letters take
+namespace Outlier.Tests;
+
+// The small formation on the match page has everyone where the large one has him (owner 2 Jan 2027, of 0.59.1: "This small formation is just incorrect.")
 public class SmallFormationTests
 {
-    private static readonly Dictionary<string, string> All = new()
+    private static int At(string s) => s switch { "DCL" => 16 | Spots.LeftOf, "DCR" => 16 | Spots.RightOf, "DML" => 128 | Spots.LeftOf, "DMR" => 128 | Spots.RightOf, "MCL" => 1024 | Spots.LeftOf, "MCR" => 1024 | Spots.RightOf, "AMCL" => 8192 | Spots.LeftOf, "AMCR" => 8192 | Spots.RightOf, "STL" => 65536, "STR" => 32768, _ => Spots.Mask(s) };
+    private static Bx[] Faces(string eleven, bool home, out Bx lawn)
     {
-        ["4-2-3-1"] = "GK DR DCR DCL DL DMR DML AMR AMC AML ST", ["4-3-3"] = "GK DR DCR DCL DL DM MCR MCL AMR AML ST", ["3-4-2-1"] = "GK DCR DC DCL WBR DMR DML WBL AMCR AMCL ST",
-        ["5-3-2"] = "GK DR DCR DC DCL DL MCR MC MCL STR STL", ["4-4-2"] = "GK DR DCR DCL DL MR MCR MCL ML STR STL", ["3-5-2"] = "GK DCR DC DCL WBR MCR DM MCL WBL STR STL", ["4-1-2-1-2"] = "GK DR DCR DCL DL DM MCR MCL AMC STR STL", ["4-2-2-2"] = "GK DR DCR DCL DL DMR DML AMCR AMCL STR STL"
-    };
-    public static IEnumerable<object[]> Every() => from k in All.Keys from w in new[] { (2258f, 786f), (2258f, 750f), (2100f, 700f) } select new object[] { k, w.Item1, w.Item2 };
+        var f = MatchStages.Start(); var s = f.Now.Of(home); s.Men.Clear(); int no = 1; foreach (string p in eleven.Split(' ')) { var q = p.Split('='); s.Men.Add(new NowMan { No = no++, Pos = At(q[0]), Home = home, Shirt = q.Length > 1 ? q[1] : "Jansen", P = new Named { Name = "A" } }); }
+        var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, home ? "hshape" : "ashape", home, 0, 0, 312, 178); lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); return lawn.Kids.Where(k => k.Do?.StartsWith("man:") == true).ToArray();
+    }
+    private const string Palace = "GK=Keller WBL=Chilwell DML=Massengo DMR=Timber DCL=Ahanor DC=Chaloupek DCR=Mingueza MR=Osorio AMCL=Mora AMCR=Kamada ST=Larsen";
 
-    internal static (List<Bx> Plates, List<Bx> Faces) Drawn(string shape, float w, float h)
+    [Theory, InlineData(true), InlineData(false)]
+    public void The_owners_lopsided_eleven_stands_as_on_the_large_one(bool home)
     {
-        var f = MatchStages.Late(); var p = All[shape].Split(' '); for (int i = 0; i < 11; i++) f.Now.Away.Men[i].Pos = MatchStages.Pos(p[i]);
-        var t = MatchGrid.Part(f, "ashape", w, h); var lawns = new List<Bx>(); void Go(Bx b) { if (b.Kids == null) return; if (b.Sig == "lawn") lawns.Add(b); foreach (var k in b.Kids) Go(k); } Go(t); var l = lawns.Single().Kids;
-        return (l.Where(b => b.Text is { Length: > 1 } && b.Narrow && b.Bold).Select(b => new Bx { X = b.X, Y = b.Y + b.H / 2 - b.Size * 0.48f, W = b.W, H = b.Size * 0.96f, Size = b.Size, Text = b.Text }).ToList(), l.Where(b => b.W == b.H && b.W is >= 16 and <= 30 && b.Round == b.W / 2).Aggregate(new List<Bx>(), (o, b) => { if (!o.Any(q => Math.Abs(q.X - b.X) < 3 && Math.Abs(q.Y - b.Y) < 3)) o.Add(b); return o; }));
+        var m = Faces(Palace, home, out var b); float X(int i) => m[i].X + m[i].W / 2; float Y(int i) => m[i].Y + 20;
+        Assert.True(Y(7) > b.H * 0.8f, "Osorio is wide on the right"); Assert.True(X(7) > X(3) && X(7) < X(8)); Assert.True(Y(1) < b.H * 0.2f, "Chilwell is wide on the left"); Assert.True(X(1) < X(2) - 2 && X(1) > X(4) + 2, "and deeper than the two beside him");
+        Assert.Equal(X(2), X(3), 1f); Assert.True(Y(1) < Y(2) && Y(2) < Y(3)); Assert.Equal(X(8), X(9), 1f); Assert.All(b.Kids.Where(k => k.Narrow && k.Text != null), k => Assert.False(int.TryParse(k.Text, out _), k.Text));
     }
 
-    [Theory, MemberData(nameof(Every))]
-    public void No_name_touches_another_or_a_face(string shape, float w, float h)
+    // Across exactly as on the large one, but for the edge; along in the same order, and not far off
+    [Theory, InlineData(Palace), InlineData("GK DR DCL DCR DL MR MCL MCR ML STL STR"), InlineData("GK DR DCL DCR DL DM MCL MCR AMR AML ST"), InlineData("GK WBR DCL DC DCR WBL MCL MC MCR STL STR"), InlineData("GK DR DCL DC DCR DL DM AMCL AMC AMCR ST"), InlineData("GK DR DCL DCR DL DM ML MCR AMR AMC ST"), InlineData("GK DCL DC DCR WBR DM MCL MCR AML STL STR"), InlineData("GK DR DCL DCR DL DML DMR MR AMC AML ST")]
+    public void Every_formation_has_the_large_ones_places(string eleven)
     {
-        var (plates, faces) = Drawn(shape, w, h); Assert.True(plates.Count == 11 && faces.Count == 11, $"{shape} {w}: {plates.Count} names, {faces.Count} faces");
-        Assert.True(plates.Max(p => p.Size) - plates.Min(p => p.Size) < 0.6f, $"{shape}: names of {plates.Min(p => p.Size)} and {plates.Max(p => p.Size)}"); Assert.Single(faces.Select(q => q.W).Distinct());
-        Assert.All(MatchStages.Late().Now.Away.Men.Take(11), m => Assert.Contains(plates, p => m.Says.EndsWith(p.Text)));
-        for (int i = 0; i < 11; i++) for (int j = 0; j < 11; j++)
+        var m = Faces(eleven, true, out var b); var f = MatchStages.Start(); var large = MatchWide.Places(eleven.Split(' ').Select(p => new NowMan { Pos = At(p.Split('=')[0]) }).ToList());
+        for (int i = 0; i < 11; i++)
         {
-            if (i == j) continue; var a = plates[i]; var b = plates[j];
-            float gx = Math.Max(a.X, b.X) - Math.Min(a.X + a.W, b.X + b.W), gy = Math.Max(a.Y, b.Y) - Math.Min(a.Y + a.H, b.Y + b.H); Assert.True(gx >= 2.9f || gy >= 1, $"{shape}: names {i} and {j}: {gx:0.0} across, {gy:0.0} down");
-            var q = faces[j]; float fx = Math.Max(a.X, q.X) - Math.Min(a.X + a.W, q.X + q.W), fy = Math.Max(a.Y, q.Y) - Math.Min(a.Y + a.H, q.Y + q.H); Assert.True(fx >= 1 || fy >= 0, $"{shape}: name {i} and face {j}: {fx:0.0} across, {fy:0.0} down");
+            float y = (m[i].Y + (m[i].H + 14) / 2) / b.H, x = (m[i].X + m[i].W / 2) / b.W; Assert.True(Math.Abs(y - large[i].Across) < 0.045f, $"{i} across: {y:0.00}, {large[i].Across:0.00}"); Assert.True(Math.Abs(x - large[i].Along) < 0.13f, $"{i} along: {x:0.00}, {large[i].Along:0.00}");
+            for (int j = 0; j < 11; j++) if (large[i].Along < large[j].Along - 0.001f) Assert.True(m[i].X <= m[j].X, $"{i} behind {j}");
         }
     }
+
+    // FM's numbers for body language, as its logs have them
+    [Theory, InlineData(2, 4), InlineData(3, 4), InlineData(12, 2), InlineData(13, 2), InlineData(14, 3), InlineData(18, 1), InlineData(19, 1), InlineData(21, 0), InlineData(22, 0), InlineData(-1, 2)]
+    public void Body_language_is_one_of_five(int level, int way) => Assert.Equal(way, MatchGrid.Felt(level));
 }

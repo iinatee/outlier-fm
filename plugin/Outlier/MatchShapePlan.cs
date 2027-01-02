@@ -153,7 +153,7 @@ internal static class MatchShapePlan
         return char.ToUpperInvariant(l[i][0]) + l[i][1..].TrimEnd(',', '.');
     }
     // FM's words for how he looks, in its colours: from good to bad its numbers go down (matchdata.py; 12 and 13 are Normal and Calm)
-    internal static uint MoodInk(int level) => level < 0 || level is 12 or 13 ? MatchNowPlan.Soft : Scale.Attributes.At(level > 13 ? 6 : level >= 8 ? 3 : 0);
+    internal static uint MoodInk(int level) => MatchGrid.Felt(level) is var way && way == 2 ? MatchNowPlan.Soft : Scale.Attributes.At(way < 2 ? 6 : way == 3 ? 3 : 0);
 
     // The names that have the room at a size to be read, and how many are left over
     internal static (string Text, int More) Listed(IReadOnlyList<string> l, float w, float size)

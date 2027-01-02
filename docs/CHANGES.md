@@ -24,17 +24,6 @@ The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Manager
 - **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
 - The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
 
-## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
-
-From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
-
-- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
-- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
-- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
-- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
-- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
-- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
-
 ## 2 Jan 2027: After 0.59.1: rows selected as in FM, goals and assists by themselves, and any shortlist (NOT YET SEEN IN GAME)
 
 The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows. G/A should be listed clearer - I don't like the comma at all." And: "You should be able to add the selected player(s) to any given shortlist, not just FM's own." Scout Reports as a list, and the lists of Find Players. Plugin only.
@@ -89,6 +78,26 @@ Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box cha
 - Left over, without that number: a search loaded with "Save or load" can have "Is At Least" for a "Wage" that is "Is At Most". And on a gamepad a comparison changed without opening its list can go unnoticed, as before.
 - Log: "editsearch: compare: "Wage" is "Is At Most", and FM has of it: Operator ...; FilterValue ...; MinValue ...", once for each condition and after each choice; ""Wage": its box says "Is At Least" with its list open: "Is At Most" stays"; ""Wage": FM says "Is At Least" now, and nobody has chosen that"; "editsearch: Escape: FM's list is shut". Off: `[Views] SteadyComparisons` (all but Escape).
 - Files: `ComparePicks`, `EditSearchCompare`, `EditSearchKeys`, `SearchRules`, `EditSearch`. Tests: `ComparePicksTests`. The code before it: 4d3b631f.
+
+## 2 Jan 2027: Match day after 0.59.1: small formations, hover icons in a highlight, the edge of the live match (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1. Plugin only, no new hook.
+
+- **Small formation** ("This small formation is just incorrect."): each line was shared out evenly over the width, and a wing-back stood in one line with the defensive midfielders, so a formation that isn't the same on both sides came out wrong. Everyone now stands where the large formation has him (`MatchWide.Places`, used by both). Lines only move apart along the pitch, in their order, where names would touch. Opposition Instructions' pitch had the same fault and is mended too (`MatchStageTools.Standing`). Tests: `SmallFormationTests`.
+- **Hover icons on the squad bar** ("Player hover icons break mid highlight until you click on the player"): with a highlight running, `Probe` served icons and tips only while a player's card was open, so a hover began and nothing made its card. They are served now while the squad's bar or a panel beside the play is there; what lies under the mouse is looked for only while the mouse is on one of them (`MatchNow.Bars`, `MouseOnBars`).
+- **"Uninterested" in green**: FM's number for body language doesn't run from bad to good, and 14 is "Uninterested". It is orange now, on the squad bar, on Tactics and on the player's card (`MatchGrid.Felt`).
+- **The live match's edge**: the ball and a goalkeeper on his line were cut off. The pitch is a little smaller than its place, with grass round the lines, and nothing of FM's between that place and the ball cuts anything off (`MatchGrid.Edge`, `MatchNow.Whole`). Log: "the live pitch: ball and men may stand over its edge".
+
+## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
+
+From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
+
+- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
+- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
+- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
+- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
+- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
+- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
 
 ## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (SEEN IN GAME, 0.59.0, WITHOUT A SHORTLIST REACHING FM: SEE THE TOP)
 
