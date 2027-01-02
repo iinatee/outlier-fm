@@ -31,14 +31,14 @@ internal static class ArchivePage
     internal static bool Up { get; private set; }       // Messages is open: what is missing is read without waiting for a quiet moment
 
     // FM's parts
-    private static MessagesStreamedObjectList _list; private static VisualElement _listCard, _title, _msgCard, _base, _time; private static PortalPage.View _view; private static float _find, _findMsg;
-    private static TypedValue _item; private static int _uid; private static bool? _priority, _answered; private static float _askAt, _itemAt; private static ClubAsk _ask;
+    private static MessagesStreamedObjectList _list; private static VisualElement _listCard, _head, _tabs, _acts, _msgCard, _base, _time; private static PortalPage.View _view; private static float _find, _findMsg;
+    private static TypedValue _item; private static int _uid; private static bool? _priority, _answered; private static float _askAt, _itemAt, _openAt; private static ClubAsk _ask;
 
     // what floats
     private sealed class Part_ { public VisualElement Host; public ClubView View; public string Sig = ""; public bool Shown; }
     private static Part_ _switch, _button, _page;
 
-    internal static void NewSave() { try { Leave(); } catch { } _list = null; _listCard = _title = _msgCard = _base = _time = null; _view = null; _uid = 0; _item = null; Up = false; _season = null; }
+    internal static void NewSave() { try { Leave(); } catch { } _list = null; _listCard = _head = _tabs = _acts = _msgCard = _base = _time = null; _view = null; _uid = 0; _item = null; Up = false; _season = null; }
 
     internal static void Tick(float now)
     {
@@ -67,23 +67,35 @@ internal static class ArchivePage
         if (_list?.panel == null || _base?.panel == null || !ClubStage.Showing(_list))
         {
             _list = null; if (now < _find) return false; _find = now + 0.15f; if (Rail.Holder?.panel?.visualTree is not { } root) return false;
-            var all = root.Query<VisualElement>("ElementBindingRoot", (string)null).ToList(); _base = null;
-            for (int i = 0; i < all.Count && _list == null; i++) { var e = all[i]; if (e.Q("PortalMessagesFlipView", (string)null) == null || !ClubStage.Showing(e)) continue; if (ListIn(e, 0) is { } l) { _list = l; _base = e; } }
-            if (_list == null) return false;
-            _listCard = _title = null; VisualElement a = _list.hierarchy.parent; for (int n = 0; a != null && a.Pointer != _base.Pointer && n < 20; n++, a = a.hierarchy.parent) if (a.Q("NotificationText", (string)null) is { } t) { _listCard = a; _title = t; break; }
-            if (_listCard == null && _told++ < 3) MessageKeep.Note("the title of FM's list wasn't found: no switch");
+            // FM's list stands in the tab that is up (HasMessagesSwitch), some forty elements under the page's own (ElementBindingRoot), and the message beside it (PortalMessagesFlipView) under the same
+            var all = root.Query<VisualElement>("HasMessagesSwitch", (string)null).ToList(); _base = _listCard = _head = _tabs = _acts = null; int shown = 0; var flips = root.Query<VisualElement>("PortalMessagesFlipView", (string)null).ToList();
+            for (int i = 0; i < all.Count && _list == null; i++)
+            {
+                var e = all[i]; if (!ClubStage.Showing(e)) continue; shown++; if (ListIn(e, 0) is not { } l || !ClubStage.Showing(l) || !Good(l.worldBound)) continue; VisualElement named = null, near = null;
+                for (var a = e.hierarchy.parent; a != null && named == null; a = a.hierarchy.parent)
+                {
+                    if (_listCard == null && a.ClassListContains("messages-tile-background")) _listCard = a;
+                    for (int j = 0; j < flips.Count && near == null; j++) if (a.Contains(flips[j])) near = a; if (near != null && a.name == "ElementBindingRoot") named = a;
+                }
+                _base = named ?? near; if (_base == null) { Why("FM's list is there without a message beside it"); _listCard = null; continue; } _list = l; if (named == null) Why("the page's own element has another name: " + near.name);
+            }
+            if (_list == null) { if (all.Count > 0) Why($"FM's list isn't up: {shown} of {all.Count} tabs are shown"); return false; }
+            if (_listCard == null) { Why("the card of FM's list wasn't found: no switch"); _listCard = _list; }
+            _head = _listCard.Q((string)null, "headingportal_messages"); _tabs = _listCard.Q("TabButtons", (string)null); _acts = _listCard.Q("Actions", (string)null);
+            if (!_met) { _met = true; MessageKeep.Note($"FM's list and the message beside it are found; title {(_head != null ? "there" : "not there")}"); }
         }
         if (!PortalPage.Still(_view) || _msgCard?.panel == null)
         {
             if (now < _findMsg) return true; _findMsg = now + 0.1f; _view = PortalPage.Find(_base); _msgCard = _time = null; if (_view == null) { _uid = 0; _item = null; return true; }
-            for (var a = _view.Scroll; a != null; a = a.hierarchy.parent) if (a.name == "PortalMessageBindingRoot") { _msgCard = a; break; } _time = _msgCard?.Q((string)null, "messages-header-time-stamp"); _itemAt = 0;
+            for (var a = _view.Scroll; a != null; a = a.hierarchy.parent) if (a.name == "PortalMessageBindingRoot") { _msgCard = a; break; } _time = _msgCard?.Q((string)null, "messages-header-time-stamp"); _itemAt = 0; if (_msgCard == null || _time == null) Why($"the sender's header wasn't found ({(_msgCard == null ? "the message" : "its time")})");
         }
         return true;
     }
-    private static int _told;
+    private static bool _met, _formed; private static readonly HashSet<string> Said = new();
+    private static void Why(string s) { if (Said.Count < 20 && Said.Add(s)) MessageKeep.Note(s); }      // what keeps something of ours away, once each
     private static MessagesStreamedObjectList ListIn(VisualElement e, int depth)
     {
-        if (e == null || depth > 40) return null; if (e.TryCast<MessagesStreamedObjectList>() is { } l) return l; if (e.name == "PortalMessagesFlipView") return null;
+        if (e == null || depth > 12) return null; if (e.TryCast<MessagesStreamedObjectList>() is { } l) return l; if (e.name == "PortalMessagesFlipView") return null;
         for (int i = 0; i < e.hierarchy.childCount; i++) if (ListIn(e.hierarchy[i], depth + 1) is { } x) return x; return null;
     }
 
@@ -94,19 +106,19 @@ internal static class ArchivePage
         if (now >= _itemAt)
         {
             _itemAt = now + 0.1f; var v = Fm.Context(_view.Scroll, "newsitem", out _); int uid = MessageKeep.Uid(v?.Get());
-            if (uid != _uid) { _uid = uid; _item = v == null ? null : Fm.Rewrap(v); _priority = _answered = null; _askAt = 0; _failed = 0; if (_noItem++ < 1 && uid == 0) MessageKeep.Note("FM doesn't say which message is open"); if (_page != null && _going == null) Close(); }
+            if (uid != _uid) { _uid = uid; _openAt = now; _item = v == null ? null : Fm.Rewrap(v); _priority = _answered = null; _askAt = 0; _failed = 0; if (_page != null && _going == null) Close(); }
         }
+        if (_uid == 0) Why("FM doesn't say which message is open"); else if (!_formed) { _formed = true; MessageKeep.Note($"the open message is {MessageKeep.Form(_item)}"); }
         _ask?.Pump(Idle.ForPage(1)); if (_item == null || _uid == 0 || now < _askAt) return;
         _askAt = now + (_priority == true && _answered != true ? 1.5f : 1000f); if (_priority == null || _answered == null) _askAt = now + 1.5f; _ask?.End(); int of = _uid;
         _ask = new ClubAsk(MessageKeep.Part) { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null) };
         _ask.Ask(_item, "NewsItemIsPriority", v => { if (of == _uid) _priority = ClubAsk.Yes(v); }); _ask.Ask(_item, "NewsHasResponded", v => { if (of == _uid) _answered = ClubAsk.Yes(v); });
     }
-    private static int _noItem;
 
     private static ArchiveAt State()
     {
-        if (_uid == 0 || _item == null || MessageKeep.Book == null) return ArchiveAt.No; if (_shot != null) return ArchiveAt.Working; if (_failed == _uid) return ArchiveAt.Failed;
-        if (MessageKeep.Away(_uid)) return ArchiveAt.Done; if (_priority == null || _answered == null) return ArchiveAt.No; return _priority == true && _answered == false ? ArchiveAt.Must : ArchiveAt.Can;
+        if (_uid != 0 && _item != null && MessageKeep.Book == null && Time.realtimeSinceStartup - _openAt > 4f) Why("the career's own file isn't read yet: no button"); if (_uid == 0 || _item == null || MessageKeep.Book == null) return ArchiveAt.No; if (_shot != null) return ArchiveAt.Working; if (_failed == _uid) return ArchiveAt.Failed;
+        if (MessageKeep.Away(_uid)) return ArchiveAt.Done; if (_priority == null || _answered == null) { if (_openAt > 0 && Time.realtimeSinceStartup - _openAt > 4f) Why("FM doesn't say whether a message waits for an answer: no button"); return ArchiveAt.No; } return _priority == true && _answered == false ? ArchiveAt.Must : ArchiveAt.Can;
     }
 
     // ---- the switch and the button -------------------------------------------------------------------------------------------------------------------------------------
@@ -126,18 +138,33 @@ internal static class ArchivePage
     }
     private static bool Good(Rect r) => r.width > 1 && r.height > 1 && !float.IsNaN(r.x) && !float.IsNaN(r.y);
 
+    // In the title row of FM's list, at its right end; where FM's list has no title (its small one), between its tabs and its buttons
     private static void Switch()
     {
-        if (_listCard?.panel == null || _title?.panel == null || !Good(_listCard.worldBound) || !Good(_title.worldBound)) { Gone(ref _switch); return; }
-        var c = _listCard.worldBound; var t = _title.worldBound; float w = ArchivePlan.SwitchW, x = c.xMax - 15 - w; if (x < t.xMax + 4 || c.width < ArchivePlan.MinList) { Gone(ref _switch); return; }
-        _switch ??= Made("olr-archive-switch", a => { if (a == "archive") Open(); }); Put(_switch, x, t.center.y - ArchivePlan.SwitchH / 2, w, ArchivePlan.SwitchH); Draw(_switch, "inbox" + Theme.Version, () => ArchivePlan.Switch(false));
+        if (_listCard?.panel == null || !Good(_listCard.worldBound)) { Gone(ref _switch); return; }
+        var c = _listCard.worldBound; float w = ArchivePlan.SwitchW; var title = Row(_head); var tabs = Row(_tabs); var acts = Row(_acts);
+        var at = ArchivePlan.SwitchAt((c.x, c.width), Good(title) ? (title.xMax, title.center.y) : null, Good(tabs) ? tabs.xMax : null, Good(acts) ? (acts.xMin, acts.center.y) : null);
+        if (at is not { } p) { Gone(ref _switch); Why($"no room for the switch: the list is {c.width:0} wide, its title ends at {title.xMax - c.x:0}, its tabs at {tabs.xMax - c.x:0}, its buttons begin at {acts.xMin - c.x:0}"); return; }
+        _switch ??= Made("olr-archive-switch", a => { if (a == "archive") Open(); }); Put(_switch, p.X, p.Y - ArchivePlan.SwitchH / 2, w, ArchivePlan.SwitchH); bool was = _switch.Shown; Draw(_switch, "inbox" + Theme.Version, () => ArchivePlan.Switch(false));
+        if (!was && _switch.Shown) Why($"the switch is shown, {p.X - c.x:0} from the left of a list {c.width:0} wide");
+    }
+    // What is to be seen in a row of FM's: the row itself may go on to the card's edge
+    private static Rect Row(VisualElement e)
+    {
+        if (e?.panel == null || !ClubStage.Showing(e)) return default; Rect all = default;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var k = e.hierarchy[i]; if (k.resolvedStyle.display == DisplayStyle.None || (k.name ?? "").StartsWith("Temporary", StringComparison.Ordinal)) continue; var r = k.worldBound; if (!Good(r)) continue;
+            all = !Good(all) ? r : Rect.MinMaxRect(Math.Min(all.xMin, r.xMin), Math.Min(all.yMin, r.yMin), Math.Max(all.xMax, r.xMax), Math.Max(all.yMax, r.yMax));
+        }
+        return all;
     }
 
     private static void Button(float now)
     {
         var at = State(); if (at == ArchiveAt.No || _time?.panel == null || _msgCard?.panel == null || !PortalPage.Still(_view) || !Good(_time.worldBound) || !Good(_msgCard.worldBound)) { if (_button is { Shown: true }) { _button.Shown = false; _button.Host.style.display = DisplayStyle.None; } return; }
-        var t = _time.worldBound; var c = _msgCard.worldBound; float w = ArchivePlan.ButtonW(at), x = t.xMin - 18 - w; if (x < c.center.x || t.xMax > c.xMax + 2) return;
-        _button ??= Made("olr-archive-button", _ => Press()); Put(_button, x, t.center.y - ArchivePlan.ButtonH / 2, w, ArchivePlan.ButtonH); Draw(_button, at + "|" + Theme.Version, () => ArchivePlan.Button(at));
+        var t = _time.worldBound; var c = _msgCard.worldBound; float w = ArchivePlan.ButtonW(at), x = t.xMin - 18 - w; if (x < c.center.x || t.xMax > c.xMax + 2) { Why($"no room for the button: the header is {c.width:0} wide, its time begins at {t.xMin - c.x:0}"); return; }
+        _button ??= Made("olr-archive-button", _ => Press()); Put(_button, x, t.center.y - ArchivePlan.ButtonH / 2, w, ArchivePlan.ButtonH); Draw(_button, at + "|" + Theme.Version, () => ArchivePlan.Button(at)); if (_button.Shown) Why("the button is shown");
     }
 
     private static void Press()

@@ -28,6 +28,20 @@ public class NxgnTests
         if (it) Assert.Equal(list, NxgnRule.Name(title));
     }
 
+    // What FM's text element holds: the award's name is a link, as tags once FM has made them and as data before. 0.60.1 looked at it as it stood and knew none of them
+    [Theory]
+    [InlineData("<link=\"0\"><style=\"Norml\">NXGN</style></link> 2027: The 50 best wonderkids in football", "NXGN 2027: The 50 best wonderkids in football", "NXGN 2027")]
+    [InlineData("<link=\"0\"><style=\"Embed\">NXGN 2027</style></link>: The 50 best wonderkids in football", "NXGN 2027: The 50 best wonderkids in football", "NXGN 2027")]
+    [InlineData("\u0001BAAAAGxpbms=\u0002NXGN\u0001 2027: The 50 best wonderkids in football", "NXGN 2027: The 50 best wonderkids in football", "NXGN 2027")]
+    [InlineData("<cspace=1><b>NXGN 2027</b>: The 50 best", "NXGN 2027: The 50 best", "NXGN 2027")]
+    public void The_title_is_read_without_fms_links(string shown, string reads, string list)
+    {
+        Assert.False(NxgnRule.Is(shown)); string t = NxgnRule.Title(shown); Assert.Equal(reads, t); Assert.True(NxgnRule.Is(t)); Assert.Equal(list, NxgnRule.Name(t));
+    }
+
+    [Fact]
+    public void A_title_that_isnt_known_is_told_by_its_form_alone() { Assert.Equal("_<aaaa=\"9\">aa", NxgnRule.Form("\u0001<link=\"0\">Jo")); Assert.Equal("", NxgnRule.Form(null)); Assert.Equal("", NxgnRule.Title(null)); }
+
     [Fact]
     public void Ours_are_neither_scouted_nor_shortlisted_and_nobody_is_scouted_twice()
     {

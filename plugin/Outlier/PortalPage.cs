@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SI.Bindable;
 using SI.UI;
 using UnityEngine.UIElements;
 
@@ -38,6 +39,13 @@ internal static class PortalPage
         var page = v.Scroll.hierarchy.parent; return page != null && Sight(page, page.panel.visualTree).Seen;
     }
 
+    // What the title says; until FM has made its links, what it was given
+    internal static string TitleOf(TextElement t)
+    {
+        string s = NxgnRule.Title(t.text); if (s != "") return s;
+        try { return NxgnRule.Title(t.TryCast<SIText>()?.m_preStyledText); } catch { return ""; }
+    }
+
     private static FlipView FlipOf(VisualElement e)
     {
         for (var a = e; a != null; a = a.hierarchy.parent) if (a.name == "PortalMessagesFlipView") return a.TryCast<FlipView>();
@@ -72,7 +80,7 @@ internal static class PortalPage
     private static void Tell(List<PortalSight> seen, List<View> views, int at)
     {
         if (_told >= 60) return;
-        string s = ""; for (int i = 0; i < seen.Count; i++) s += $"{(i > 0 ? "; " : "")}{(i == at ? "this: " : "")}{(NxgnRule.Is(Fm.Text(views[i].Title.text ?? "")) ? "NXGN, " : "")}{seen[i]}";
+        string s = ""; for (int i = 0; i < seen.Count; i++) s += $"{(i > 0 ? "; " : "")}{(i == at ? "this: " : "")}{(NxgnRule.Is(TitleOf(views[i].Title)) ? "NXGN, " : "")}{seen[i]}";
         s = $"{seen.Count} message views: {(s == "" ? "none" : s)}"; if (s == _said || _told >= 12 && !s.Contains("NXGN")) return;
         _said = s; _told++; Out.Line("portal: " + s);
     }

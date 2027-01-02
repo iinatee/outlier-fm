@@ -41,6 +41,14 @@ internal sealed class NxgnItem
 // intuitive/cool."): which message it is, who is to be scouted and shortlisted, and which of FM's entries adds to the new shortlist. No FM types (NxgnTests).
 internal static class NxgnRule
 {
+    private static readonly System.Text.RegularExpressions.Regex Tags = new("<[^>]*>");
+    // The title as it reads. FM makes a link of the award's name, so what its text element holds begins with the link's tags ("<link=..><style=..>NXGN</style></link> 2037: ..") or, before
+    // they are made, with the link's data: looked at as it stands, no title was ever known (0.60.0 and 0.60.1, 2 Jan 2027)
+    internal static string Title(string shown) => Tags.Replace(ManagerPlan.Prose(shown), "").Trim();
+
+    // What a title that isn't known looks like, without what it says
+    internal static string Form(string shown) => new((shown ?? "").Take(70).Select(c => char.IsDigit(c) ? '9' : char.IsLetter(c) ? 'a' : c < ' ' ? '_' : c).ToArray());
+
     // "NXGN 2037: The 50 best wonderkids in football". The award keeps its name in every language; GOAL50 comes on the same card and isn't one of these.
     internal static bool Is(string title) => title != null && title.TrimStart().StartsWith("NXGN", StringComparison.OrdinalIgnoreCase);
 
