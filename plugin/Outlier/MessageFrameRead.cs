@@ -49,9 +49,10 @@ internal static partial class MessageFrame
         o.A.Pump(Idle.ForPage(o.Put ? 2 : 6)); float age = now - o.At;
         // with what FM has under the text, which comes a few frames after it: once it is the same twice running. Only a job offer, which would be a page of ours, waits to be sure that there is nothing:
         // any other text is seen as it stands, and is looked at anew should boxes come after all (Again)
+        // Settle: the boxes come 4 to 11 ms after the text, and until then those of the message before can stand there, the same twice running too
         if (!o.Decided)
         {
-            string seen = Sign(); bool same = seen == o.Seen; o.Seen = seen; if ((o.Body == null || !same) && age < 0.5f) return; if (seen == "" && age < Nothing && MessageFrameRule.Offer(MessageRule.Plain(o.Body ?? "").Replace("\n", " ")).Is) return;
+            string seen = Sign(); bool same = seen == o.Seen; o.Seen = seen; if (age < Settle || (o.Body == null || !same) && age < 0.5f) return; if (seen == "" && age < Nothing && MessageFrameRule.Offer(MessageRule.Plain(o.Body ?? "").Replace("\n", " ")).Is) return;
             o.Was = seen; Decide(o, now);
         }
         if (o.Past is { } p) { p.Tick(now, Idle.ForPage(3), ""); _news.Clear(); p.News(_news); if (_news.Count > 0) o.Change++; }

@@ -25,7 +25,7 @@ internal static partial class MessageFrame
 {
     private const string Part = "messageframe";
     private const uint Messages = 3199626752;           // PortalMessagesTool
-    private const float Wait = 0.7f, Longest = 1.6f, Last = 3f, Nothing = 0.12f;    // for what stands in the column, for a page of ours, before FM's page is shown whatever happens, and before no boxes means none
+    private const float Wait = 0.7f, Longest = 1.6f, Last = 3f, Nothing = 0.12f, Settle = 0.04f;    // for what stands in the column, for a page of ours, before FM's page is shown whatever happens, before no boxes means none, and before what FM has in its page counts
 
     private static bool _broken; private static int _faults, _notes;
     private static void Note(string s) { if (_notes++ < 200) Out.Line("frame: " + s); }
@@ -204,7 +204,7 @@ internal static partial class MessageFrame
         if (_main.Built != o.Change && !_main.V.Busy) { _main.Built = o.Change; _main.V.Show(MessageFramePlan.Main(o.F, _main.W, _main.H)); }
         if (!_main.V.Pump(10)) return;
         if (!_main.Ready) { _main.Ready = true; Above(true); _main.E.style.display = DisplayStyle.Flex; return; }
-        if (o.F.Kind != MsgKind.None) Side(now); o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, seen {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
+        if (o.F.Kind != MsgKind.None) { Side(now); if (_side == null) return; } o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, seen {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
     }
     // FM's page beside the column after all
     private static void NotOwn(string why) { if (why != "") Note("FM's page, not ours: " + why); var o = _o; var f = o.F; o.Findings_ = o.News_ = false; o.Offer = new(); o.Past?.End(); o.Past = null; f.Staff = null; f.Findings = null; f.Voices = null; }
