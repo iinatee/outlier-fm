@@ -136,7 +136,7 @@ internal static partial class ContinueCard
         switch (_at)
         {
             case At.Coming:
-                CrewPages.DayGoes(); SeasonKeep.DayGoes();
+                CrewPages.DayGoes(); SeasonKeep.DayGoes(); MessageKeep.DayGoes();
                 if (_alpha < 1) Alpha(Math.Min(1f, _alpha + dt / InDur)); else _whole++;
                 // two frames whole, so the last of them is on the screen while FM works
                 if (_whole < 2 && now - _holdFrom < HoldMost) return;

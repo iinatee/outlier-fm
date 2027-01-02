@@ -102,6 +102,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("MessageArchive")) try { MessageKeep.Install(h); } catch (Exception e) { Out.Line("archive: FM's list could not be reached, archived messages stay in it: " + Hover.FirstLine(e.Message)); }   // after 0.60.1
         if (Settings.On("PickedRowsStay")) try { PickStays.Install(h); }   // after 0.59.2
         catch (Exception e) { Out.Line("pickstays: not installed, a row goes to its new place at once: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("RolePlaces")) try { PitchPlaces.Install(h); }   // 0.32

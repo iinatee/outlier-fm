@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: an archive, and every message kept past FM's limit (NOT YET SEEN IN GAME)
+
+The owner: "Can you look at implementing an ability to archive messages? Currently the game only seems to hold 150", and on the drawing: "Build it as drawn". Plugin only.
+
+- **FM's limits**, read in its code: the inbox gives the newest 150 messages and every older one that still waits for an answer; a save holds the newest 75 and those. Neither is changed.
+- **Kept by itself** (`MessageKeep.cs`, `MessageBook.cs`): every message as text with its links, sender, day, time and kinds, in `BepInEx/config/outlier-messages/`, one file a career (told apart as the bookmarks are, `CareerName`). Lines are only added to its end. FM's save is never touched and FM is told of nothing. What had gone from FM before this was installed can't be had back.
+- **Archive** in the sender's header puts a message aside by hand: its text, a picture of its cards (copied out of the picture FM draws its screens into, part by part where they are higher than the page), and it leaves FM's list, also on Home. One that waits for a decision can't be archived. "Back to inbox" undoes it.
+- **The archive** (`ArchivePage.cs`, `ArchivePlan.cs`), behind the switch in the list's title row: all or only those put aside, by kind and by season, and a search through sender, title and text. Its buttons and cards are a record; a name in the text is a link only where FM's record under it still has that name. "Open in inbox" opens FM's own message while FM has it. "Delete from archive" asks for a second press.
+- **Out of FM's list**: `MessagesStreamedObjectList.SetList` is given a list without those put aside, and only for those whose title and day are the same as what was kept.
+- NOT PROVEN, least sure first: that FM's list takes the shorter one without losing its place (it is told once which message to stand at, by a number in the whole list); that the list holds all messages whichever of its tabs is chosen; how FM writes the day; the picture of cards higher than the page; names as links after FM was closed; where the switch and the button stand in both shapes; "Open in inbox". Log: "archive:".
+- Hook: `MessagesStreamedObjectList.SetList` (hook-check: ok). [Views] `MessageArchive`. Tests: `MessageBookTests`, `ArchivePlanTests`, `test_archive.py`.
+
 ## 2 Jan 2027: ready-made column sets fit their list (NOT YET SEEN IN GAME)
 
 The owner: "Can column preset options be contextually relevant to the list they're displaying?", and on Individual Training "none of the pre-sets were suitable because they changed the function of the list". Plugin only, no new hook. The code before it: 8a9a443.
