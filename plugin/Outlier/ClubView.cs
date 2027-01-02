@@ -375,7 +375,7 @@ internal sealed partial class ClubView
         if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink, Edge = b.Edge, EdgeA = b.EdgeA, Sig = b.Sig, Draw = b.Draw };
         if (b.Pic is { } dots) Dotted(t, e, dots);
         if (b.Plate && b.Text != null) Plate(e, b);
-        if (b.Art != null) Picture(e, ClubArt.Get(b.Art));
+        if (b.Art != null) { if (b.Art.StartsWith(MatchRooms.Prefix, StringComparison.Ordinal)) MatchRooms.Hang(e, b.Art); else Picture(e, ClubArt.Get(b.Art)); }
         if (b.Shirt is { Pic: not null } own) FmShirt(e, own);
         else if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
         if (b.Style != null) e.AddToClassList(b.Style);

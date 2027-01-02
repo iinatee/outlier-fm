@@ -32,11 +32,13 @@ internal static partial class MatchGrid
         switch (way) { case 0: p.Area(Of(new[] { 4f, 9, 12, 9, 11, 11.6f, 9.2f, 12.8f, 6.8f, 12.8f, 5, 11.6f }), ink, a); break; case 1: L(4.6f, 9.6f, 6, 11.1f, 8, 11.7f, 10, 11.1f, 11.4f, 9.6f); break; case 2: L(5, 10.8f, 11, 10.8f); break; case 3: L(4.8f, 11.2f, 6.4f, 10, 8, 11.2f, 9.6f, 10, 11.2f, 11.2f); break; default: L(4.6f, 12, 6, 10.5f, 8, 9.9f, 10, 10.5f, 11.4f, 12); break; }
     }
     // the same place, the same width and the same five answers for everybody
-    private static void WayPill(Bx page, string key, float x, float y, float w, float h, DayMan m, int turn, bool brisk)
+    private static void WayPill(Bx page, string key, float x, float y, float w, float h, DayMan m, int turn, bool brisk) => Pill(page, key, x, y, w, h, Way(m), m.Shirt != "" ? m.Shirt : m.P.Name, new() { ("Reaction", m.Took) }, Math.Max(0, turn) * (brisk ? PopBrisk : PopStep));
+    // where it is too narrow for the words the face stands alone in it
+    private static void Pill(Bx page, string key, float x, float y, float w, float h, int way, string who, List<(string, string)> tip, float late)
     {
-        int way = Way(m); uint ink = WayInk(way); bool none = way == 2; float d = h - 8, lx = d + 11, lw = w - lx - 8, z = h > 26 ? 15 : 13.5f; while (z > 9.5f && Ways.Max(s => Wide(s, z, true)) * 1.02f > lw) z -= 0.5f;
-        var b = page.Add(new Bx { Key = key, X = R(x), Y = R(y), W = R(w), H = h, Fill = Theme.Blend(Olr.Tile, ink, none ? 0.1 : 0.26), Edge = none ? null : ink, EdgeA = 0.7f, Round = h / 2, TipTitle = m.Shirt != "" ? m.Shirt : m.P.Name, Tip = new() { ("Reaction", m.Took) }, Pop = true, Slow = PopFor, Late = Math.Max(0, turn) * (brisk ? PopBrisk : PopStep) });
-        float e = none ? 0 : 1; b.Add(new Bx { X = 5 - e, Y = 4 - e, W = d, H = d, Sig = "way" + way, Draw = p => WayFace(p, way, d / 2) }); T(b, lx - e, h / 2 - e - z * 0.7f, lw, Ways[way], z, none ? Soft : White, !none, 0);
+        uint ink = WayInk(way); bool none = way == 2, tight = w < 120; float d = h - 8, lx = d + (tight ? 8 : 11), lw = w - lx - (tight ? 5 : 8), z = h > 26 ? 15 : 13.5f; while (z > 9.5f && Ways.Max(s => Wide(s, z, true)) * 1.02f > lw) z -= 0.5f; bool bare = tight && Ways.Max(s => Wide(s, z, true)) / 1.04f > lw;
+        var b = page.Add(new Bx { Key = key, X = R(x), Y = R(y), W = R(w), H = h, Fill = Theme.Blend(Olr.Tile, ink, none ? 0.1 : 0.26), Edge = none ? null : ink, EdgeA = 0.7f, Round = h / 2, TipTitle = who, Tip = tip, Pop = true, Slow = PopFor, Late = late });
+        float e = none ? 0 : 1; b.Add(new Bx { X = (bare ? R((w - d) / 2) : 5) - e, Y = 4 - e, W = d, H = d, Sig = "way" + way, Draw = p => WayFace(p, way, d / 2) }); if (!bare) T(b, lx - e, h / 2 - e - z * 0.7f, lw, Ways[way], z, none ? Soft : White, !none, 0);
     }
     // the club's colour as a ground for white words
     private static uint ClubGround(uint one, double a) { while (a > 0.14 && ClubInk.Contrast(Theme.Blend(Olr.Well, one, a), White) < 4.2) a -= 0.04; return Theme.Blend(Olr.Well, one, a); }

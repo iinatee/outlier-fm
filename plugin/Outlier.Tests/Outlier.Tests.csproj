@@ -247,6 +247,7 @@
     <Compile Include="../Outlier/MatchGridDressing.cs" Link="Plugin/MatchGridDressing.cs" />
     <Compile Include="../Outlier/MatchRoomArt.cs" Link="Plugin/MatchRoomArt.cs" />
     <Compile Include="../Outlier/MatchGridTunnel.cs" Link="Plugin/MatchGridTunnel.cs" />
+    <Compile Include="../Outlier/MatchGridRooms.cs" Link="Plugin/MatchGridRooms.cs" />
     <Compile Include="../Outlier/MatchTunnelArt.cs" Link="Plugin/MatchTunnelArt.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />

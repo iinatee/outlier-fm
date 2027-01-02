@@ -9,10 +9,10 @@ namespace Outlier;
 // also use some work."; 04:50: "Build all as drawn", Fm Skin/screens/player-interactions/v1). Since 14:43 of that day in the room (MatchGridStage.cs):
 //
 //  * One player, with or without his agent: who he is, his contract, statistics and happiness at the left; under the wall who is there, all that was said and his rivals.
-//  * Several players or the whole squad: each as a face with his body language, how they take it summed up beside the answers, the league and your matches at the left.
+//  * Several players or the whole squad: in the dressing room since 2 Jan 2027 (MatchGridRooms.cs).
 //  * The window of an agent, or of a short talk with one of your players: the same wall, and beside the answers what he wants (or how he feels) and who the player is.
 //  * Over, the middle says what came of it: FM's four pages (highlights, promises, targets, actions) one under the other.
-//  * A line FM has no answer for is left out. Without the room for all (16:9): no statistics and rivals, no league and matches.
+//  * A line FM has no answer for is left out. Without the room for all (16:9): no statistics and rivals.
 // MatchDayMeet.cs asks FM. No Unity or FM types (tests: MeetingTests.cs; pictures: tools/club-preview/Meetings.cs, "meeting-").
 
 // Somebody in the meeting. Sort: what he is besides a player ("Agent"); Glad: how happy he is with his playing time
@@ -139,27 +139,17 @@ internal static partial class MatchGrid
 
     internal static Bx Meeting(MeetFacts r, float w, float h, bool still = false)
     {
-        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(w); bool all = w >= LeastW, team = r.Kind == MeetKind.Team; float left = all ? t.Mx : team ? Side : Side + t.Col + Gap; var m = Cell(t with { Col = w - Side - left }, left, h, 0, 0, 1, 5);
+        if (r.Kind == MeetKind.Team) return TeamRoom(r, w, h, still);       // in the dressing room (MatchGridRooms.cs)
+        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(w); bool all = w >= LeastW; float left = all ? t.Mx : Side + t.Col + Gap; var m = Cell(t with { Col = w - Side - left }, left, h, 0, 0, 1, 5);
         void Put(int col, int row, int cols, int rows, Action<Bx, MeetFacts, float, float, float, float> draw) { var (px, py, a, b) = Cell(t, t.Fx, h, col, row, cols, rows); draw(page, r, px, py, a, b); }
-        if (team && all)
-        {
-            var (tx, ty, ta, _) = Cell(t, t.Fx, h, 0, 0, 1, 1); League(page, r.Room, tx, ty, ta, m.H); bool played = f.Last.Count > 0; float half = R((m.H - Gap) / 2), nx = tx + ta + Gap, na = m.X - Gap - nx;
-            Coming(page, r.Room, nx, ty, na, played ? half : m.H); if (played) Lately(page, f, nx, ty + half + Gap, na, m.H - half - Gap);
-        }
-        else if (!team && all) { Put(0, 0, 1, 2, Profile); Put(1, 0, 1, 2, Deal); Put(0, 2, 2, 1, Seasons); Put(0, 3, 2, 2, Feels); }
-        else if (!team) { float ph = R(m.H * 0.34f), dh = R(m.H * 0.33f); Profile(page, r, Side, m.Y, t.Col, ph); Deal(page, r, Side, m.Y + ph + Gap, t.Col, dh); Mind(Panel, page, r, Side, m.Y + ph + dh + 2 * Gap, t.Col, m.H - ph - dh - 2 * Gap); }
+        if (all) { Put(0, 0, 1, 2, Profile); Put(1, 0, 1, 2, Deal); Put(0, 2, 2, 1, Seasons); Put(0, 3, 2, 2, Feels); }
+        else { float ph = R(m.H * 0.34f), dh = R(m.H * 0.33f); Profile(page, r, Side, m.Y, t.Col, ph); Deal(page, r, Side, m.Y + ph + Gap, t.Col, dh); Mind(Panel, page, r, Side, m.Y + ph + dh + 2 * Gap, t.Col, m.H - ph - dh - 2 * Gap); }
 
-        float x = m.X + 1, y = m.Y + 1, iw = m.W - 2, ih = m.H - 2, wall = 236, fh = team ? FacesH(Math.Max(1, r.In.Count), iw) : 0; bool sums = f.Done && r.Ended.Count > 0; Panel(page, "ground", m.X, m.Y, m.W, m.H);
+        float x = m.X + 1, y = m.Y + 1, iw = m.W - 2, ih = m.H - 2, wall = 236; bool sums = f.Done && r.Ended.Count > 0; Panel(page, "ground", m.X, m.Y, m.W, m.H);
         Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = r.Room.Boss, H = wall, Cut = 206, Mine = 142, At = 38, Said = all ? 400 : 340, Under = f.Paper, Air = r.Room.Mood, Words = Asks(f), Yours = Yours(r), Before = Lines(r) }, x, y, iw);
-        if (team) Crowd(page, r.In.Select(Face).ToList(), x, y + wall, iw, fh);
-        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh, team ? 0.29f : all ? 0.33f : 0.36f); if (f.Acts) Action(page, f, x + iw - In, y + ih - 14 - ActH);
+        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall, iw, ih - wall, all ? 0.33f : 0.36f); if (f.Acts) Action(page, f, x + iw - In, y + ih - 14 - ActH);
         float under = ah - LeaveH; if (sums) under = Outcome(page, r, ax, ay, aw, ah - LeaveRoom) + 10; else { Questioned(page, f, ax, ay, aw, ah - Left(f), true); if (f.Says.Count == 0) under = Alone(ah); } Leaves(page, f, "Leave Meeting", ax, ay + under, aw); float at = ay - 4, low = ay + ah - (f.Acts ? ActH + 10 : 0);
-        if (team)
-        {
-            var took = Reactions(r); if (took.Us.Eleven.Count > 0) at += Tally(page, took.Us.Eleven, sx, at, sw);
-            var moved = StageRule.Changes(r.In.Select(q => (q.P.Name, q.From, q.Mood))); if (moved.Count > 0 && low - at > 90) at += Since(page, moved, sx, at, sw, Math.Min(140, low - at));
-        }
-        else { float who = HeadH + 26 + Math.Max(1, r.In.Count) * 46 + 6; Around(page, r, sx, at, sw, who); at += who + 4; float rivals = low - at > 330 ? HeadH + 26 + Math.Max(1, Math.Min(4, MeetRule.Rivals(r.Squad, r.Man, 4).Count)) * 38 + 6 : 0; if (rivals > 0) Rivals(page, r, sx, low - rivals, sw, rivals); low -= rivals; }
+        float who = HeadH + 26 + Math.Max(1, r.In.Count) * 46 + 6; Around(page, r, sx, at, sw, who); at += who + 4; float rivals = low - at > 330 ? HeadH + 26 + Math.Max(1, Math.Min(4, MeetRule.Rivals(r.Squad, r.Man, 4).Count)) * 38 + 6 : 0; if (rivals > 0) Rivals(page, r, sx, low - rivals, sw, rivals); low -= rivals;
         if (low - at > 70) Told(page, "heard", sx, at, sw, low - at, "Conversation so far", r.Past.Count > 1 ? "Latest first" : null, f.Settled ? "Nothing said yet" : "", Lines(r).Select(q => (q.Item1, q.Item2)).ToList());
         Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
     }
@@ -167,23 +157,6 @@ internal static partial class MatchGrid
     private static string Yours(MeetFacts r) => r.Past.FindLastIndex(q => q.Mine) is >= 0 and var i ? r.Room.Yours(r.Past[i].Said) : r.Room.Yours(null);
     // All that was said, the latest first
     private static List<(string, string)> Lines(MeetFacts r) => r.Past.AsEnumerable().Reverse().Where(q => !string.IsNullOrEmpty(q.Said)).Select(q => (q.Mine ? "You" : q.By.Name ?? "", q.Said)).ToList();
-    private static Seen Face(Sat q) => new() { P = q.P, Under = q.Sort, Mood = q.Mood, From = q.From, Tone = MeetRule.Tone(q.Mood, q.Level), Speaks = q.Speaks, Tip = q.P.Name, Of = Known(("Position", q.Plays), ("Role", q.Sort), ("Influence", q.Standing), ("Playing time", DayRule.Mood(q.Glad)), ("Body language", q.Mood), ("Before your answer", StageRule.Moved(q.From, q.Mood) ? q.From : "")) };
-
-    // How many take it which way, the most first of the best
-    private static float Tally(Bx page, List<DayMan> men, float x, float y, float w)
-    {
-        const float rh = 26; var l = Kinds(men, (_, _) => 0, w, 0, 5); float h = HeadH + 4 + l.Count * rh + 6, most = l.Max(g => g.N), name = Math.Min(w * 0.46f, l.Max(g => Room(g.Said, 14)) + 6), bar = w - 24 - name - 44; var t = Plain(page, "taken", x, y, w, h, "Player reactions", DayRule.Sum(men));
-        for (int i = 0; i < l.Count; i++) { float at = HeadH + 4 + i * rh; ReportPlan.Fit(t, 12, at + 3, name, l[i].Said, 14, Ink); t.Add(new Bx { X = 12 + name + 6, Y = at + 9, W = Math.Max(6, bar * l[i].N / most), H = 8, Fill = Toned(l[i].Said, l[i].Tone), Round = 4 }); T(t, w - 12 - 32, at + 3, 32, l[i].N.ToString(Inv), 14, White, true, 1); }
-        return h;
-    }
-    private static float Since(Bx page, List<string> l, float x, float y, float w, float most)
-    {
-        float room = w - 24, at = HeadH + 2; var t = Plain(page, "since", x, y, w, 10, "Since your last answer");
-        foreach (string s in l) { float sh = ReportPlan.High(ReportPlan.Lines(s, 14, room * 0.96f), 14); if (at + sh > most) break; t.Add(new Bx { X = 12, Y = at, W = room, H = sh, Text = s, Size = 14, Wrap = true, Ink = Ink }); at += sh + 3; }
-        t.H = at + 6; if (at < HeadH + 5) page.Kids.Remove(t); return at < HeadH + 5 ? 0 : t.H;
-    }
-    // FM's words for those who have shown something, for the bar under the answers
-    private static DayFacts Reactions(MeetFacts r) { var f = new DayFacts(); foreach (var q in r.In.Where(q => q.Mood != "")) f.Us.Eleven.Add(new DayMan { P = q.P, Took = q.Mood, TookLevel = q.Level, Doubts = MeetRule.Tone(q.Mood, q.Level) == -2 }); return f; }
     // Your club and what kind of talk it is, before FM's own line about it
     internal static Bx MeetBar(string club, string title)
     {

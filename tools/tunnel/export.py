@@ -23,7 +23,7 @@ def told(p):
     return ((p - np.maximum(np.minimum(a, b), np.minimum(np.maximum(a, b), a + b - c))) & 255).astype(np.uint8)
 
 def export(src, mode, bright, to):
-    load = lambda k: np.load(os.path.join(src, f'{mode}-{k}.npy')).astype(np.float32); base = load('0,0'); out = b''
+    load = lambda k: np.load(os.path.join(src, f'{mode}-{k}.npy'))[..., :3].astype(np.float32); base = load('0,0'); out = b''
     for x in (base, np.maximum(load('0.8,0') - base, 0) / .8, np.maximum(load('0,0.8') - base, 0) / .8):
         e = (np.clip(lens(x, bright) / MOST, 0, 1) ** (1 / GAMMA) * 255 + .5).astype(np.int16); e = e[:e.shape[0] & ~1]; r, g, b = e[..., 0], e[..., 1], e[..., 2]; h, w = g.shape
         half = lambda c: np.clip(np.rint(c.reshape(h // 2, 2, w // 2, 2).mean((1, 3))) + 128, 0, 255).astype(np.uint8)

@@ -14,6 +14,18 @@ The owner: "Can you look at implementing an ability to archive messages? Current
 - NOT PROVEN, least sure first: that FM's list takes the shorter one without losing its place (it is told once which message to stand at, by a number in the whole list); that the list holds all messages whichever of its tabs is chosen; how FM writes the day; the picture of cards higher than the page; names as links after FM was closed; where the switch and the button stand in both shapes; "Open in inbox". Log: "archive:".
 - Hook: `MessagesStreamedObjectList.SetList` (hook-check: ok). [Views] `MessageArchive`. Tests: `MessageBookTests`, `ArchivePlanTests`, `test_archive.py`.
 
+## 2 Jan 2027: team meetings and press conferences stand in their rooms (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0, with a picture of a finished team meeting: "Can these feel more personal, like the dressing room meetings. Do something similar with press conferences." Drawing v10, "Build both as drawn". Plugin only, no new hook.
+
+- **Team meeting: the dressing room.** Every player has a locker of his own in the club's colours, with his face, his name and his reaction on it: one of the team talk's five, always in the same place. They come on one by one and are counted in a row at the foot. Long squads get more, lower rows (up to four).
+- **Press conference: the press room.** Every journalist sits at a desk, with name and paper; the one who asks is framed. Same five reactions, same count.
+- **In the middle of both**: who speaks large on the left, you on the right, what is said in a bubble that points at its speaker, the answers under it, and what you said last. At the end the outcome and the leave button in the middle, as before.
+- **Table and matches, and the conversation so far**, stood round the page until now. They are behind two buttons at the foot of the panel and open over the room.
+- **The rooms** are Outlier's own models, rendered in Blender (`tools/rooms`), kept so that they take any two club colours (`TunnelArt.Mix`) and mixed beside the game's thread. The first time in a session a room comes on a moment after its page, over a third of a second; then it is there with the page. Ten minutes without either page give the memory back. Where anything of it fails the page stands on its plain ground and works.
+- Short talks, agents and interviews are as they were. Whether an answer can be pressed, what FM demands, and the way back are the same code as before.
+- Files: `MatchGridRooms.cs` (both pages), `MatchRooms.cs` (the pictures), `MeetingPlan.cs`, `PressRoomPlan.cs`, `MatchGridStage.cs`, `MatchDay.cs`, `ClubView.cs`, art `room-*.bin` and `seat.png`. [Views] `TeamMeetings` and `PressConference` put FM's own back. Log: "rooms:". Tests: `MatchRoomsTests`, `MeetingTests`, `PressRoomTests`, `MatchDayPlanTests`.
+
 ## 2 Jan 2027: ready-made column sets fit their list (NOT YET SEEN IN GAME)
 
 The owner: "Can column preset options be contextually relevant to the list they're displaying?", and on Individual Training "none of the pre-sets were suitable because they changed the function of the list". Plugin only, no new hook. The code before it: 8a9a443.

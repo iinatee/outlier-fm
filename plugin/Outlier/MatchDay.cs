@@ -173,7 +173,7 @@ internal static partial class MatchDay
 
     // The match is on: nothing is asked from here on
     private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; _heard = null; Did.Clear(); MatchBreak.Drop(); TeamGaps.Forget(); }
-    public static void NewSave() { Kickoff(); Gone(); Left(); Shown(); _left = null; }
+    public static void NewSave() { MatchRooms.NewSave(); Kickoff(); Gone(); Left(); Shown(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
     private static void Hide(Page p)
@@ -216,6 +216,7 @@ internal static partial class MatchDay
     {
         MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now); Away(now);
         if (_p is { Room: false, Meet: null, Which: News or Talk or Interview } w && _r is { } t) MatchTunnel.Want(t.F.Home.H, t.F.Ground, t.F.Time, w.After, now); MatchTunnel.Tick(now);
+        if (_p is { } hall && Hall(hall) && _r is { } of) MatchRooms.Want(hall.Meet != null, of.F.Us.H, now); MatchRooms.Tick(now);
         MatchGround.FromTunnel(_p is { Shown: true, After: false, Room: false, Meet: null, Host: not null, FadeFrom: < 0, Which: News or Talk or Interview } o && _r is { Over: false } ? o.Panel.panel?.visualTree : null, now);
         if (_p == null && _r == null) return;
         try
@@ -324,6 +325,8 @@ internal static partial class MatchDay
 
     // The interview before and after a match is in the tunnel; press conferences and other talks aren't
     private static bool Tunnel(Page p) => p is { Which: Interview, Room: false, Meet: null };
+    // A press conference and a team meeting are in rooms of their own
+    private static bool Hall(Page p) => p is { Room: true, Meet: null or MeetKind.Team };
 
     private static bool Mount(Page p, float now)
     {
@@ -345,7 +348,7 @@ internal static partial class MatchDay
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
         if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) Loosed(p); else p.Panel.hierarchy.Add(p.Host); }
-        if (Tunnel(p)) MatchTunnel.Stand(p.Host, _r is { Over: false } q ? q.F.Home.H.Team.Name : "", w * k, h * k); else if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
+        if (Hall(p)) MatchRooms.Stand(p.Host, p.Meet != null, w * k, h * k); else if (Tunnel(p)) MatchTunnel.Stand(p.Host, _r is { Over: false } q ? q.F.Home.H.Team.Name : "", w * k, h * k); else if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
 
@@ -356,7 +359,7 @@ internal static partial class MatchDay
         if (Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f && Math.Abs(k - p.K) < 0.002f) return true;
         if (!Fits(p, w, h)) { Leave($"the page became {w:0} x {h:0}"); return false; }
         p.W = w; p.H = h; p.Top = top; p.K = p.View.Zoom = k; p.Built = -1; p.At = new(float.MinValue, 0); p.Framed = false;
-        var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; if (p.Took || p.Loose) Centred(p);
+        var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; if (p.Took || p.Loose) Centred(p); if (Hall(p)) MatchRooms.Fits(p.Host, w * k, h * k);
         return true;
     }
 

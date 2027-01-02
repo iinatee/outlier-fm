@@ -88,10 +88,28 @@ public class MeetingTests
     [Fact]
     public void WithoutTheRoomOnlyStatisticsRivalsLeagueAndMatchesAreLeftOut()
     {
-        foreach (var (page, most) in new[] { ("meeting-player", 2), ("meeting-team", 3) })
+        var wide = Page("meeting-player").Kids.Select(k => k.Key).ToHashSet(); var slim = Page("meeting-player-169", 1680).Kids.Select(k => k.Key).ToHashSet(); Assert.InRange(wide.Except(slim).Count(), 1, 2); Assert.Empty(slim.Except(wide));
+        Assert.Equal(Page("meeting-team").Kids.Select(k => k.Key).OrderBy(k => k), Page("meeting-team-169", 1680).Kids.Select(k => k.Key).OrderBy(k => k));
+    }
+
+    // However many are in the meeting each has a locker, and the middle stands where it did
+    [Theory] [InlineData(0)] [InlineData(1)] [InlineData(7)] [InlineData(13)] [InlineData(14)] [InlineData(28)] [InlineData(36)] [InlineData(50)] [InlineData(68)]
+    public void EverybodyHasALocker(int n)
+    {
+        float say = -1; foreach (float w in new[] { 2258f, 1680 })
         {
-            var wide = Page(page).Kids.Select(k => k.Key).ToHashSet(); var slim = Page(page + "-169", 1680).Kids.Select(k => k.Key).ToHashSet(); Assert.InRange(wide.Except(slim).Count(), 1, most); Assert.Empty(slim.Except(wide));
+            var r = new MeetFacts { Kind = MeetKind.Team }; r.Day.Ready = r.Day.Settled = true; for (int i = 0; i < n; i++) r.In.Add(new Sat { P = N("Player " + i), Plays = "GK", Mood = "Pleased", Level = 7 }); var page = MatchGrid.Meeting(r, w, 856, true); var at = page.Kids.Where(k => k.Key[0] == 'm' && char.IsDigit(k.Key[1])).ToList(); Assert.Equal(n, at.Count); Assert.Equal(n, page.Kids.Count(k => k.Pop));
+            float top = page.Kids.Single(k => k.Key == "say").Y; if (say >= 0) Assert.Equal(say, top); say = top; Assert.Equal(400, top); Assert.All(at, k => Assert.True(k.X >= 0 && k.X + k.W <= w && k.W >= 90 && k.Y + k.H <= top, $"{k.Key} {k.X} {k.Y} {k.W} {k.H}")); foreach (var a in at) Assert.DoesNotContain(at, b => a != b && a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H);
         }
+    }
+
+    // An answer makes no locker again: only what is said, the reactions that are other ones and the count
+    [Fact]
+    public void AnAnswerMakesNoLockerAgain()
+    {
+        MeetFacts R(string mood, int level) { var r = new MeetFacts { Kind = MeetKind.Team }; r.Day.Ready = r.Day.Settled = true; r.Room.Boss = N("You"); for (int i = 0; i < 20; i++) r.In.Add(new Sat { P = N("Player " + i), Plays = "GK", Standing = "Influential", Mood = i == 3 ? mood : mood == "" ? "" : "Neutral", Level = i == 3 ? level : 4, Speaks = i == level }); return r; }
+        Dictionary<string, string> Of(MeetFacts r) => MatchGrid.Meeting(r, 2258, 856, true).Kids.ToDictionary(k => k.Key, BxMend.Sign); var none = Of(R("", -1)); var a = Of(R("Pleased", 7)); var b = Of(R("Annoyed", 1));
+        foreach (string key in a.Keys.Where(k => k[0] == 'm' || k is "say" or "you" or "sum")) { Assert.Equal(none[key], a[key]); Assert.Equal(a[key], b[key]); } Assert.Equal(new[] { "r3" }, a.Keys.Where(k => k[0] == 'r' && a[k] != b[k]));
     }
 
     [Fact]

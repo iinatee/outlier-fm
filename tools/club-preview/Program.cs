@@ -16,6 +16,8 @@ using Outlier;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // "wall": the tunnel behind the interview as a picture: wall <file.png> <day|night> <first colour> <second colour> [open]
 if (args.Length > 4 && args[0] == "wall") { var at = System.Diagnostics.Stopwatch.StartNew(); var d = TunnelArt.Mix(System.IO.File.ReadAllBytes($"../../plugin/Outlier/art/tunnel-{args[2]}.bin"), Convert.ToUInt32(args[3], 16), Convert.ToUInt32(args[4], 16), args.Length > 5); Console.WriteLine($"{args[1]}: {at.ElapsedMilliseconds} ms"); using var f = System.IO.File.Create(args[1]); PngOut.Write(f, d.Rgba, d.W, d.H, true); return; }
+// "rooms": the rooms and lockers of a team meeting and a press conference in two colours, where the pages look for them: rooms <OUTDIR> <first colour> <second colour>
+if (args.Length > 3 && args[0] == "rooms") { Directory.CreateDirectory(Path.Combine(args[1], "art")); foreach (string q in new[] { "room-locker0", "room-locker1", "room-dress", "room-press" }) if (File.Exists($"plugin/Outlier/art/{q}.bin")) { var d = TunnelArt.Mix(File.ReadAllBytes($"plugin/Outlier/art/{q}.bin"), Convert.ToUInt32(args[2], 16), Convert.ToUInt32(args[3], 16), false); using var f = File.Create(Path.Combine(args[1], "art", q + ".png")); PngOut.Write(f, d.Rgba, d.W, d.H, true); } File.Copy("plugin/Outlier/art/seat.png", Path.Combine(args[1], "art", "seat.png"), true); return; }
 string to = args[0], pics = args.Length > 1 && args[1] != "" ? args[1] : null;
 Directory.CreateDirectory(to);
 Theme.LearnOwn(); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
@@ -35,6 +37,7 @@ foreach (var (name, page) in room != null ? Smaller() : only == "hd-board" ? Clu
     if (only != null && only != "talk" && only != "tunnel" && !only.Split(',').Any(o => name.StartsWith(o))) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
     var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px;background:#" + Theme.Map(Olr.Bar).ToString("X6") + "'>");
+    if (name.StartsWith("meeting-team") || name.StartsWith("meeting-many") || name.StartsWith("meeting-more") || name.StartsWith("meeting-end") || name.StartsWith("meeting-empty-team") || name.StartsWith("press-room")) { float rw = Math.Max(page.W, page.H * 2.55f); html.Append($"<div style='left:0;top:0;width:{page.W}px;height:{page.H}px;overflow:hidden'><img style='position:absolute;left:{(page.W - rw) / 2}px;top:0;width:{rw}px;height:{rw / 2.55f}px' src='art/room-{(name[0] == 'm' ? "dress" : "press")}.png'></div>"); }
     Html(html, page, pics);
     File.WriteAllText(Path.Combine(to, name + ".html"), html + "</body>");
     var tree = new StringBuilder(); var boxes = new StringBuilder();
