@@ -72,7 +72,7 @@ internal static class PlannerPages
             {
                 _openedHere = true; if (ClubOurs.Now(now) || ClubOurs.Team != null && ClubOurs.Club != null)
                 {
-                    if (now > _tacticAt) { _tacticAt = now + 0.5f; _tactic = now - _pickedAt > 2f && !PlannerWrite.Busy ? Number("tacticindex") : double.NaN; } PlannerRead.Want(V, now, double.IsNaN(_tactic) ? -1 : (int)_tactic, _change);
+                    if (now > _tacticAt) { _tacticAt = now + 0.5f; Theirs(now); } PlannerRead.Want(V, now, double.IsNaN(_tactic) ? -1 : (int)_tactic, _change);
                     long until = Idle.ForPage(_shown ? 3 : 8); PlannerRead.Step(now, until); PlannerWrite.Step(now, until); Columns(now); _mostOpen = Math.Max(_mostOpen, PlannerRead.OpenNow + PlannerWrite.OpenNow);
                 }
             }
@@ -81,7 +81,18 @@ internal static class PlannerPages
         }
         catch (Exception e) { Fail(e); }
     }
-    private static double _tactic = double.NaN;
+    private static double _tactic = double.NaN; private static int _told;
+    // Which tactic FM's page is at. Ours follows it until it has been seen here, and while FM's own page is used; from then on it is FM's page that is put to ours: it comes back with the tactic in
+    // use each time (0.58.2: the plan looked lost)
+    private static void Theirs(float now)
+    {
+        _tactic = double.NaN; if (now - _pickedAt < 2f || PlannerWrite.Busy) return; double t = Number("tacticindex"); var f = PlannerRead.F; if (Stage.Away || !PlannerRead.Kept) { _tactic = t; if (_shown && !Stage.Away && f.PlansIn && now - _at > 1.5f) PlannerRead.Kept = true; return; }
+        if (!double.IsNaN(t) && t != f.Tactic && _shown && _told < 3) { _told++; Tell(f.Tactic); }
+    }
+    private static bool Tell(int no)
+    {
+        if (PlannerRead.F.Tactics.Find(t => t.No == no).Row is not TypedValue row || Stage.Card == null || Fm.Context(Stage.Card, "tacticdropdownselected", out _, true) == null || !Fm.Found.IsValid()) return false; var key = Fm.Found; Fm.B.Set(ref key, row, Bindings.SetFlags.Default); return true;
+    }
     // What FM's own page says it looks at
     private static double Number(string name) { var card = Stage.Card ?? _page?.Q("Card-frame", (string)null); return card == null ? double.NaN : Fm.Context(card, name, out _, true) is { } v ? ClubAsk.Number(v) : double.NaN; }
 
@@ -97,19 +108,20 @@ internal static class PlannerPages
         float since = now - _at; if (_page.panel == null) { if (since > 2f) Drop(); return; } var card = _page.Q("Card-frame", (string)null); if (card == null) { if (since > FindCard) ToFm("FM's page is not made as expected: left as it is"); return; }
         if (!ClubStage.Room(card, PlannerPlan.MinW, PlannerPlan.MinH, out float w, out float h, out float k)) { if (since > 3f) Drop(); return; } if (w < PlannerPlan.MinW - 1 || h < PlannerPlan.MinH - 1) { ToFm($"the page is {w:0} x {h:0}, Outlier's needs {PlannerPlan.MinW:0} x {PlannerPlan.MinH:0}: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm("you manage no club: FM's shown"); return; } var team = Fm.Rewrap(Fm.Context(card, "team", out _)); if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm("another team's: FM's shown"); return; }
-        var page = _page; if (!Stage.Mount(page, card, w, h, k)) { ToFm("FM's page is empty: left as it is"); return; } _on = page; _page = null; _built = -1; _seen = false; _goneAt = -1f; _lookAt = 0f; _spent = 0; Carries();
+        var page = _page; if (!Stage.Mount(page, card, w, h, k)) { ToFm("FM's page is empty: left as it is"); return; } _on = page; _page = null; _built = -1; _seen = false; _goneAt = -1f; _lookAt = 0f; _spent = 0; _told = 0; Back(now); Carries();
     }
 
+    private static void Back(float now) { if (now - PlannerRead.When("base") > 3) PlannerRead.Again("base"); if (now - PlannerRead.When("plans") > 3) PlannerRead.Again("plans"); }
     private static void Live(float now)
     {
         if (now >= _lookAt || now < _movedUntil)
         {
-            _lookAt = now + 0.1f; bool seen = ClubStage.Showing(Stage.Card); if (seen && !_seen && _goneAt >= 0) { _at = now; _goneAt = -1f; if (now - PlannerRead.When("plans") > 3) PlannerRead.Again("plans"); if (now - PlannerRead.When("men") > 15) { PlannerRead.Again("men"); PlannerRead.Again("eleven"); PlannerRead.Again("short"); PlannerRead.Again("form"); } }
+            _lookAt = now + 0.1f; bool seen = ClubStage.Showing(Stage.Card); if (seen && !_seen && _goneAt >= 0) { _at = now; _goneAt = -1f; _told = 0; Back(now); if (now - PlannerRead.When("men") > 15) { PlannerRead.Again("men"); PlannerRead.Again("eleven"); PlannerRead.Again("short"); PlannerRead.Again("form"); } }
             else if (!seen && _seen) { _goneAt = now; if (Stage.Away) Stage.Return(); Shut(); Lifted(); _change++; } _seen = seen; if (!seen && _goneAt >= 0 && now - _goneAt > 20f) { Drop(); return; }
             if (seen && !Stage.Away && ClubStage.Room(Stage.Card, PlannerPlan.MinW, PlannerPlan.MinH, out float w, out float h, out float k) && Stage.Other(w, h, k, 2)) { if (w < PlannerPlan.MinW - 1 || h < PlannerPlan.MinH - 1) { ToFm($"the page became {w:0} x {h:0}: FM's shown"); return; } Stage.W = w; Stage.H = h; Stage.K = k; _built = -1; _stood.Clear(); }
             if (_away && !Stage.Away && seen) { _away = false; PlannerWrite.Failed = 0; PlannerRead.Again("plans"); }
         }
-        if (Stage.Away || FmButton.Going(now) || !_seen) return; var f = PlannerRead.F; if (!f.PlansIn && now - _at > NoPlan && PlannerRead.Has("base")) { ToFm("FM gave no plan to show: its page"); return; }
+        if (Stage.Away || FmButton.Going(now) || !_seen) return; var f = PlannerRead.F; if (!f.PlansIn && now - Math.Max(_at, _pickedAt) > NoPlan && PlannerRead.Has("base")) { ToFm("FM gave no plan to show: its page"); return; }
         if (!_shown && now - _at < Enough && !(f.PlansIn && f.MenIn && !PlannerRead.Reading("stars") && PlannerRead.Has("stars"))) return;
         int stamp = HashCode.Combine(PlannerRead.Version, Cols.Version, _change, PlannerWrite.Version, PlannerWrite.Undos, PlannerWrite.Busy, Scale.Version, Display.Version); bool pressed = _built != -1 && _pressed > _drawnAt;
         if (_built != stamp && (!_shown || !Stage.View.Busy) && (_built == -1 || pressed || !PlannerRead.Busy && !Cols.Busy || now - _drawnAt > 0.25f))
@@ -229,7 +241,7 @@ internal static class PlannerPages
     // Another tactic: FM's own page under ours is told, as its drop-down tells it, and all is read for it
     private static void Tactic(int no)
     {
-        var f = PlannerRead.F; if (no == f.Tactic || f.Tactics.Find(t => t.No == no).Row is not TypedValue row) return; if (Stage.Card == null || Fm.Context(Stage.Card, "tacticdropdownselected", out _, true) == null || !Fm.Found.IsValid()) { Note("FM's page has no tactic to change"); return; }
-        var key = Fm.Found; Fm.B.Set(ref key, row, Bindings.SetFlags.Default); _pickedAt = Time.realtimeSinceStartup; _tactic = double.NaN; PlannerWrite.Others(); f.Tactic = no; f.PlansIn = false; f.Lists.Clear(); f.Seats.Clear(); f.Stars.Clear(); f.Plans = PlannerRule.None(0); PlannerRead.Again("plans"); V.Seat = -1; Note($"tactic {no} chosen");
+        var f = PlannerRead.F; if (no == f.Tactic || !f.Tactics.Exists(t => t.No == no)) return; if (!Tell(no)) Note("FM's page has no tactic to change: only ours is at another");
+        _pickedAt = Time.realtimeSinceStartup; _tactic = double.NaN; _told = 0; PlannerWrite.Others(); PlannerRead.Keep(no); f.PlansIn = false; f.Lists.Clear(); f.Seats.Clear(); f.Stars.Clear(); f.Plans = PlannerRule.None(0); V.Seat = -1; Note($"tactic {no} chosen");
     }
 }
