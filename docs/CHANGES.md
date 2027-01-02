@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
+
+Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
+
+- **Open places.** A job is never cut: the list is written a little smaller where one needs it, and the longest names ("Head of Youth Development") stand in two lines.
+- **Ability against the league** keeps 18 a row: with many places open, fewer of them are seen at once and the others by scrolling. The strip over it counts the jobs there is no room for ("and 2 more").
+- **Staff pop-up.** The column Info is wider (182, was 152), so "Continental Pro Licence" fits; anything longer is written smaller.
+- Files: `CrewPlan`, `StaffCardPlan`. Tests: `CrewTests`.
+
 ## 2 Jan 2027: Squad Planner: the tactic stays (NOT YET SEEN IN GAME)
 
 Seen in 0.58.2. Plugin only, no new hook.

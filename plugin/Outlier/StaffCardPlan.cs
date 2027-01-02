@@ -28,7 +28,7 @@ internal sealed class StaffSpell { public string Club = "", Job = "", Years = ""
 // The pop-up of one of the staff, in the style of a player's (drawing screens/staff-responsibilities/popup-v1). No Unity or FM types here (StaffCardTests.cs)
 internal static class StaffCardPlan
 {
-    internal const float Pad = 14, Gap = 12, OwnW = 242, MindW = 224, KnowW = 252, InfoW = 152, SideW = 250, BannerH = 118, RowH = 26, HeadH = 36, In = 14;
+    internal const float Pad = 14, Gap = 12, OwnW = 242, MindW = 224, KnowW = 252, InfoW = 182, SideW = 250, BannerH = 118, RowH = 26, HeadH = 36, In = 14;
     internal const float Left = OwnW + MindW + KnowW + InfoW + In;
     private const uint Ground = Olr.Bar, Panel = Olr.Lifted, Dark = Olr.Bar, Lit = Olr.Picked;
 
@@ -73,7 +73,7 @@ internal static class StaffCardPlan
         Attributes(t, f, mx, MindW, more, "Analysis and medical", under); Heading(t, kx, KnowW - 18, "Tendencies", under); float y = under + HeadH;
         if (tends.Count == 0) Sheet.T(t, kx, y, KnowW - 18, "None known", 14, Sheet.Soft); foreach (string s in tends) { Sheet.T(t, kx, y, KnowW - 18, Fit(s, KnowW - 18, 13.5f), 13.5f); y += 24; }
         foreach (float at in new[] { mx, kx, ix }) t.Add(new Bx { X = at - 9, Y = 12, W = 1, H = rows - 26, Fill = Olr.Edge });
-        Heading(t, ix, iw, "Info"); y = HeadH; foreach (var (what, said) in info) { Sheet.T(t, ix, y, iw, what, 12, Sheet.Soft); Sheet.T(t, ix, y + 17, iw, Fit(said, iw, 14), 14, said is "None" or "Not known" ? Sheet.Soft : Sheet.Txt); y += 45; }
+        Heading(t, ix, iw, "Info"); y = HeadH; foreach (var (what, said) in info) { Sheet.T(t, ix, y, iw, what, 12, Sheet.Soft); float z = 14; while (z > 11 && Sheet.Wide(said, z) > iw * 1.08f) z -= 0.5f; Sheet.T(t, ix, y + 17 + (14 - z) * 0.7f, iw, Fit(said, iw, z), z, said is "None" or "Not known" ? Sheet.Soft : Sheet.Txt); y += 45; }
         float sx = Pad + Left + Gap, sy = Pad; if (jobsH > 0) { Jobs(c, f, jobs, kinds, sx, sy, jobsH); sy += jobsH + Gap; }
         if (f.Whole) Career(c, f, sx, sy, Pad + high - sy); else Duties(c, f, areas, sx, sy, Pad + high - sy, CareerW); return c;
     }
