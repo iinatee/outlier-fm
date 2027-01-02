@@ -65,7 +65,7 @@ internal static class TrainingGroups
 
     private static void Card(Bx c, TrainFacts f, TrainGroup g, int k, float w, float h, bool lit)
     {
-        string id = g.Ids[k]; var p = g.Who[k]; f.Kin.TryGetValue(id, out var m); var man = f.Men.Find(q => q.Id == id); const float face = 50; float x = 12 + face + 10, tw = w - x - 8; c.Add(new Bx { X = 12, Y = 9, W = face, H = face, Face = p }); Player(c, x, 18, tw, p, 0, 14, true);
+        string id = g.Ids[k]; var p = g.Who[k]; f.Kin.TryGetValue(id, out var m); var man = f.Men.Find(q => q.Id == id); const float face = 50; float x = 12 + face + 10, tw = w - x - 8; c.Add(new Bx { X = 12, Y = 9, W = face, H = face, Face = p }); Player(c, x, 18, tw, p, 0, 14, true, link: false);
         double age = man?.Age ?? m?.Age ?? double.NaN; string at = man?.Position is { Length: > 0 } s0 ? s0 : m?.Position ?? "", about = string.Join(", ", new[] { at, double.IsNaN(age) ? "" : age.ToString("0", Inv) }.Where(s => s != ""));
         About(c, x, 28, tw - 4, about, m, false); T(c, x, 45, tw, TrainingPlan.Fitted(m?.Nature is { Length: > 0 } s1 ? s1 : "-", tw, 12), 12, Txt); float y = 68; Hair(c, 12, y, w - 24, 0.12f); const string by = "Influenced by"; float bx = 12 + Wide(by, 12) + 10; T(c, 12, y + 8, bx - 12, by, 12, Mute);
         float each = (float)Math.Floor((w - bx - 6) / 2); int i = 0; for (int q = 0; q < 3; q++) if (q != k && g.Ids[q] != "")
@@ -90,7 +90,7 @@ internal static class TrainingGroups
         Rows(t, f, men, HeadH + head, iw, h, 49, "sway" + l.Place + l.Only, "into:", m =>
         string.Join(",", others.Select(o => MentorRule.Sway(f, m.Id, o) + "/" + MentorRule.Sway(f, o, m.Id))), (m, r) =>
         {
-            r.Add(new Bx { X = 16, Y = 8, W = 32, H = 32, Face = m.P }); Player(r, 58, 15, ax - 62, m.P, 0, 13.5f, true); string g = MentorRule.Group(f, m.Id) is { } q ? MentorRule.Short(q.Name, f.Groups.IndexOf(q)) : "No group"; T(r, 58 + FaceIcon + 5, 26, ax - 84, TrainingPlan.Fitted(m.Position == "" ? g : $"{g}, {m.Position}", ax - 86, 12), 12, Mute);
+            r.Add(new Bx { X = 16, Y = 8, W = 32, H = 32, Face = m.P }); Player(r, 58, 15, ax - 62, m.P, 0, 13.5f, true, link: false); string g = MentorRule.Group(f, m.Id) is { } q ? MentorRule.Short(q.Name, f.Groups.IndexOf(q)) : "No group"; T(r, 58 + FaceIcon + 5, 26, ax - 84, TrainingPlan.Fitted(m.Position == "" ? g : $"{g}, {m.Position}", ax - 86, 12), 12, Mute);
             T(r, ax, 15, 40, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); string nature = f.Kin.TryGetValue(m.Id, out var kin) ? kin.Nature : ""; T(r, px, 15, sx - px - 4, nature == "" ? "-" : TrainingPlan.Fitted(nature, sx - px - 6), 13);
             for (int i = 0; i < others.Count; i++) { float bx = R(i * each + (each - BarsW) / 2); Bars(r, half[0] + bx, 22, MentorRule.Sway(f, m.Id, others[i])); Bars(r, half[1] + bx, 22, MentorRule.Sway(f, others[i], m.Id)); }
         });
@@ -104,7 +104,7 @@ internal static class TrainingGroups
         if (men.Count == 0) T(t, 16, HeadH + 52, 500, read ? "No players here" : "Reading your players\u2026", 14, Mute);
         Rows(t, f, men, HeadH + 38, w, h, 43, key, press, _ => "", (m, r) =>
         {
-            f.Kin.TryGetValue(m.Id, out var k); r.Add(new Bx { X = 16, Y = 5, W = 32, H = 32, Face = m.P }); float pw = m.Position == "" ? 0 : Math.Min(Math.Clamp(ax - 62 - FaceIcon - 5 - 10 - Full(OfferFigures.Surname(m.P.Name), 13.5f, true), 40, 92), Wide(m.Position, 12) + 2), nw = ax - 62 - pw - 8; Player(r, 58, 21, nw, m.P, 0, 13.5f, true); string name = Fitted(m.P.Name, nw - FaceIcon - 5, 13.5f, true, true);
+            f.Kin.TryGetValue(m.Id, out var k); r.Add(new Bx { X = 16, Y = 5, W = 32, H = 32, Face = m.P }); float pw = m.Position == "" ? 0 : Math.Min(Math.Clamp(ax - 62 - FaceIcon - 5 - 10 - Full(OfferFigures.Surname(m.P.Name), 13.5f, true), 40, 92), Wide(m.Position, 12) + 2), nw = ax - 62 - pw - 8; Player(r, 58, 21, nw, m.P, 0, 13.5f, true, link: string.IsNullOrEmpty(press)); string name = Fitted(m.P.Name, nw - FaceIcon - 5, 13.5f, true, true);
             if (pw > 0) T(r, 58 + FaceIcon + 5 + Math.Min(nw - FaceIcon - 5, Full(name, 13.5f, true)) + 6, 13, pw, TrainingPlan.Fitted(m.Position, pw, 12), 12, Mute); T(r, ax, 12, 40, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); void Say(float x, float room, string s, uint ink) => T(r, x, 12, room, s == "" ? "-" : TrainingPlan.Fitted(s, room), 13, ink);
             Say(px, hx - px - 6, k?.Nature ?? "", Txt); Say(hx, gx - hx - 6, MentorRule.TierWord(k?.Standing ?? ""), k == null ? Soft : MentorRule.TierInk(MentorRule.Tier(k.Standing, k.Weight))); if (MentorRule.Group(f, m.Id) is not { } g) { Say(gx, 90, f.GroupsIn ? "None" : "", Soft); return; }
             string s = TrainingPlan.Fitted(MentorRule.Short(g.Name, f.Groups.IndexOf(g)), 74, 12); var tag = r.Add(new Bx { X = gx, Y = 10, W = Wide(s, 12) + 16, H = 22, Edge = Olr.EdgeStrong, Round = 4 }); T(tag, 0, 1.5f, tag.W - 2, s, 12, Olr.Second, false, 0);
@@ -130,7 +130,7 @@ internal static class TrainingGroups
         return x + all + 2;
     }
     // One of FM's actions on the team: its own button under ours, with FM's word on whether it can be pressed and FM's question, where it has one
-    private static void Ask(Bx t, float x, float y, float w, float h, string text, uint id, object team, string told = "") { if (team == null) RecruitDraw.Button(t, x, y, w, text, "menu:stay", h: h); else t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = team, Text = text, Told = told, Key = told } }); }
+    private static void Ask(Bx t, float x, float y, float w, float h, string text, uint id, object team, string told = "") { if (team == null) RecruitDraw.Button(t, x, y, w, text, "menu:stay", h: h); else t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = team, Text = text, Told = told, Key = told, With = told == "" ? null : new[] { ("human", TrainingPeople.ClubHuman) } } }); }
     internal static float SegmentsW(IReadOnlyList<string> names, float size = 12.5f) => names.Sum(s => Wide(s, size, true) + 22) + 2;
 
     internal static int ConditionOf(double c) => double.IsNaN(c) ? -1 : c >= 95 ? 4 : c >= 85 ? 3 : c >= 75 ? 2 : c >= 65 ? 1 : 0;        // where FM changes its own mark of a condition
