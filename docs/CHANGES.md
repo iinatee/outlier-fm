@@ -10,6 +10,26 @@ In 0.60.0 it opened as FM's own pitch made large, in both matches the owner play
 - **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
 - PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
 
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **What was wrong.** The right click is FM's own: it takes the player out of the eleven, or picks one who isn't in it. FM's box still has it, and the log of 0.59.2 has the order reach the game with the click. But the table is sorted by Pkd. FM sorts it again right after, so the player's row goes to the end, mostly out of sight, and the next player's row comes up under the mouse, with a position in its box too. It looks as if nothing had happened, and a second click takes out the next player or puts the first one back. That FM took him out at once is read from its code, not seen; the log line below will tell.
+- **Now** (`PickStays.cs`, `PickStaysRule.cs`) the rows stay where they are while the mouse is on the table, and the box changes in its place; another right click picks the player again. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed (a swap, Undo, Quick Pick), never while a mouse button is held. Sorting by a heading goes through at once. Left clicks, the other columns and matches are as before.
+- **How.** FM's list isn't told of a row's new place until then, and is then asked to sort as it does by itself (`ApplySorting`). In between it is whole, so scrolling, choosing and dragging work on the rows as they stand.
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Log: "pickstays:", with how long FM took to answer. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box, second try (NOT YET SEEN IN GAME)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **Why 0.60.0 changed nothing.** It held back a change in what a row is sorted by. FM stops asking for those figures as soon as a table is sorted (`ClearSortingState`), so there never was such a change: the log has nine right clicks and not one held.
+- **What is wrong,** from FM's code and that log. The right click works: the pitch is laid out again 30 to 40 ms after it. But FM sends the whole table anew after each change (`StreamedListView.SetList`) and sorts it from the start. The player's row goes to the end and every row below moves up, so the next player is under the mouse; while it sorts, the mouse does nothing on the table; and each row that has another player than before is unbound and bound anew, which is one frame of 89 to 161 ms after most of the clicks on Team Selection, with some 60 MB more memory in use now and then.
+- **Now** (`PickStays.cs`) the new table is taken, but each player in the row they had (`PickStaysRule.Places`), without sorting. FM finds the same player in a row and leaves it alone, the mouse works all the time, and the box changes in its place. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed, never while a mouse button is held. That sorting still costs the one long frame, once and not with every click.
+- Left alone: left clicks, the other columns, sorting by a heading, matches, and a new table with more than two others in it (a filter).
+- NOT PROVEN: that the table is sent anew is read from FM's code (nothing else can move a row of a sorted table) and fits the log, which doesn't name it. Nor that FM's players in the new table are the same to it (`TypedValue.Equals`). If not, the rows still keep their places, but are filled anew as before. The log tells: "pickstays: ... longest frame N ms; the table came N times (N of N rows with the same player)".
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.SetList`, `StreamedListView.ApplySorting` in place of `OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Tests: `PickStaysTests`.
+
 ## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
 
 The owner: "You should be able to drag a player from the pitch to the bench in order to sub them off when mid match." Plugin only.
@@ -22,7 +42,7 @@ The owner: "You should be able to drag a player from the pitch to the bench in o
 - FM's own table lies unseen under our bench; it can't be dropped on during such a drag.
 - NOT PROVEN: that FM lets go of its drag on `CancelDrag` with the button held, and that no second one starts. Log: "from FM's pitch over the bench:". Tests: `TheBenchTakesAManFromThePitch`.
 
-## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (0.60.0: NEVER TOOK HOLD, see the entry above)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
 
