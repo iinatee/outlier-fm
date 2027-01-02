@@ -206,4 +206,12 @@ public class PageAheadRuleTests
         string first = s[s.IndexOf("private static bool First(", StringComparison.Ordinal)..]; Assert.Contains("if (!has && ours is { } us) AskTactic(us.Value);", first);
         Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(s, @"(?<!void )\bNoAsks\(\);").Count);      // before each new ask, both pages known, no tactic, given up, another save
     }
+
+    // Run of 0.58.4, 2 Jan 2027: Squad and Tactics were made three times while a search was put together in FM's window, and thrown away with each condition
+    [Fact]
+    public void Nothing_is_begun_while_a_window_of_FM_s_is_open()
+    {
+        string s = Source("PageAhead.cs"), each = s[s.IndexOf("private static void Ahead(float now)", StringComparison.Ordinal)..]; int asks = each.IndexOf("if (PagePicture.Windows(Beneath.Root)) return;", StringComparison.Ordinal);
+        Assert.InRange(asks, each.IndexOf("|| First(now)) return;", StringComparison.Ordinal), each.IndexOf("_making = new Making", StringComparison.Ordinal));
+    }
 }
