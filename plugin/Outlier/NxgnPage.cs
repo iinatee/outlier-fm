@@ -29,6 +29,7 @@ internal static class NxgnPage
     private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("Wonderkids") && !Settings.PartOff(Part);
 
     // FM's: the message, its title, what lies between title and foot
+    private static PortalPage.View _page;
     private static VisualElement _scroll;
     private static TextElement _title;
     private static string _raw = "", _left = "";         // the title as it stands; the one that was left to FM
@@ -44,7 +45,7 @@ internal static class NxgnPage
     private static float _nowAt, _stateAt, _tryAt; private static string _set = "";
     private static NxgnShortlist _making;
 
-    internal static void NewSave() { try { Leave(); } catch { } _scroll = null; _title = null; _raw = _left = ""; }
+    internal static void NewSave() { try { Leave(); } catch { } _page = null; _scroll = null; _title = null; _raw = _left = ""; }
 
     internal static void Tick(float now)
     {
@@ -67,23 +68,16 @@ internal static class NxgnPage
         }
     }
 
-    // The message on the screen. FM may keep one it has put away
+    // The message on the screen (PortalPage)
     private static bool Find(float now)
     {
-        if (_scroll?.panel != null && _title?.panel != null && (_hid && _shown ? _host?.panel != null && ClubStage.Showing(_host) : ClubStage.Showing(_scroll))) { _lost = now; return true; }
+        if (PortalPage.Still(_page) && (_hid && _shown ? _host?.panel != null && ClubStage.Showing(_host) : ClubStage.Showing(_scroll))) { _lost = now; return true; }
         if (_f != null) { Leave(); _raw = ""; }
-        _scroll = null; _title = null;
+        _page = null; _scroll = null; _title = null;
         if (now < _find) return false;
         _find = now - _lost < 1f ? now : now + 0.2f;      // in every frame just after one went
-        if (Rail.Holder?.panel?.visualTree is not { } root) return false;
-        var all = root.Query<VisualElement>("PortalMessageContentScrollView", (string)null).ToList();
-        for (int i = 0; i < all.Count; i++)
-        {
-            var e = all[i]; if (!ClubStage.Showing(e)) continue;
-            var t = e.hierarchy.parent?.Q("MessageTitle", (string)null)?.TryCast<TextElement>(); if (t == null) continue;
-            _scroll = e; _title = t; _raw = ""; _lost = now; return true;
-        }
-        return false;
+        if (Rail.Holder?.panel?.visualTree is not { } root || PortalPage.Find(root) is not { } page) return false;
+        _page = page; _scroll = page.Scroll; _title = page.Title; _raw = ""; _lost = now; return true;
     }
 
     private static void Begin(string title, float now)

@@ -134,7 +134,7 @@ internal static partial class MatchGrid
     {
         var t = Panel(page, "worth", x, y, w, h, picked != null ? "Change" : "Suggested changes"); float iw = w - 2; void Say(string text, uint c) => t.Add(new Bx { X = 12, Y = HeadH + 2, W = iw - 24, H = h - HeadH - 10, Text = text, Size = 13, Ink = c, Wrap = true });
         if (picked != null) { Say(picked.On ? $"Select who comes on for {picked.M.Says}, in the list above" : $"Select who goes off for {picked.M.Says}, in your team's table", White); return; } var l = ShapeRule.Worth(s, 2);
-        if (l.Count == 0) { Say(!s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions. Drag a bench player onto the pitch to substitute", Soft); return; }
+        if (l.Count == 0) { Say(!s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions. Drag a player onto the bench, or from it, to substitute", Soft); return; }
         float ry = HeadH; foreach (var q in l) { foreach (var (m, how, c, o, why) in new[] { (q.On, "On", Good, 0f, ShapeRule.Offer(q.On, q.Off)), (q.Off, "Off", Olr.BadText, 20f, ShapeRule.Why(q.Off)) }) { T(t, 12, ry + o, 26, how, 12.5f, c); var b = Called(t, 40, ry + o + 9.5f, iw - 40 - 76, m.M.Says, 13.5f, White); if (why != "") { b.TipTitle = m.M.Says; b.Tip = new() { ("", why) }; } } if (q.Waits) T(t, iw - 74, ry + 11, 62, "Waiting", 13, Good, false, 0); else Press(t, iw - 66, ry + 7, "Swap", $"swap:{q.Off.No}:{q.On.No}", true, 28, 54); ry += 45; }
     }
     // The heat map or the shots, in one place

@@ -75,6 +75,11 @@ internal static partial class MatchGrid
         }
         return g;
     }
+    // Whether the two can change places: one who is on for one who can come on, as long as a change is left. One that waits for FM's Confirm can still be turned round
+    internal static bool Leaves(ShapeFacts s, ShapeMan off) => off is { On: true } && !off.M.Red && (s.Subs != 0 || s.Waits);
+    internal static bool Swaps(ShapeFacts s, ShapeMan sub, ShapeMan off) => Leaves(s, off) && sub is { On: false, Out: false, Went: false } && !sub.M.Red;
+    // Anywhere on the bench, over somebody or not
+    internal static bool OnSeats(ShapeFacts s, float x, float y, float w, float h) => ShapeAt(s, "seats", w, h) is { } b && x >= b.X && x < b.X + b.W && y >= b.Y && y < b.Y + b.H;
     // Where his card is: its middle at the mouse, all of it on the screen
     internal static (float Left, float Top) GhostAt(float x, float y, float w, float h, float allW, float allH) =>
         (Math.Clamp(x - w / 2, 4, Math.Max(4, allW - w - 4)), Math.Clamp(y - h / 2, 4, Math.Max(4, allH - h - 4)));
@@ -84,6 +89,8 @@ internal static partial class MatchGrid
         var l = new List<Target>(); var men = f.Now.Of(s.Home).Men;
         if (ShapeAt(s, "own", w, h) is { } o) { float rh = TeamRow(o.H); for (int i = 0; i < men.Count && i < 11; i++) if (s.Of(men[i].No) is { } q && (bench || q == man)) l.Add(new Target(q.No, o.X + 1, o.Y + 1 + TeamTop + i * rh, o.W - 2, rh, ShapeRule.Fits(man, q), false)); }
         if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } b) { var seats = Seating(s); float rh = SeatH(seats.Count, b.H); for (int i = 0; i < seats.Count; i++) if (!bench || seats[i] == man) l.Add(new Target(seats[i].No, b.X + 1, b.Y + 1 + HeadH + LeftH + i * rh, b.W - 2, rh, !seats[i].Out && ShapeRule.Fits(seats[i], man), false)); }
+        // beside the eleven on a 16:9 screen the bench stands along the foot
+        else if (ShapeAt(s, "seats", w, h) is { } low) { var seats = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(seats.Count, low.W - 2, low.H - 2); for (int i = 0; i < seats.Count && i < cols * rows; i++) if (!bench || seats[i] == man) l.Add(new Target(seats[i].No, low.X + 1 + BenchLab + i % cols * cw, low.Y + 1 + i / cols * rh, cw, rh, !seats[i].Out && ShapeRule.Fits(seats[i], man), false)); }
         return l;
     }
 }

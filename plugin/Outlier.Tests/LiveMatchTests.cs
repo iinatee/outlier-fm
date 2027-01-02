@@ -79,4 +79,16 @@ public class LiveMatchTests
     }
     [Fact]
     public void A_press_opens_the_stand_only_where_FM_can_be_read() { var g = new GridState { Scene = true, Large = true }; g.Begins(); Assert.False(g.Scene || g.Large); }
+
+    // As FM gave them on 2 Jan 2027: both squads with their benches, 22 and 23, every one of them with a place on the pitch
+    [Fact]
+    public void Of_two_squads_only_the_elevens_play()
+    {
+        var sides = Enumerable.Range(0, 45).Select(i => (bool?)(i < 22)).ToList(); bool Eleven(int i) => i < 11 || i is >= 22 and < 33; var all = Enumerable.Repeat(true, 45).ToArray(); var eleven = Enumerable.Range(0, 45).Select(Eleven).ToArray();
+        var (on, by) = LivePlay.Playing(sides, eleven, all, all); Assert.Equal((22, 0), (on.Count(q => q), by)); Assert.Equal(eleven, on);
+        // the elevens aren't known yet, FM's pitch shows everybody: what FM calls them
+        (on, by) = LivePlay.Playing(sides, new bool[45], all, eleven); Assert.Equal(2, by); Assert.Equal(eleven, on); (on, by) = LivePlay.Playing(sides, null, eleven, all); Assert.Equal(1, by);
+        // a man sent off is still a match; two sides of everybody are not, nor is a list of another length
+        var ten = eleven.ToArray(); ten[4] = false; Assert.Equal(21, LivePlay.Playing(sides, ten).On.Count(q => q)); (on, by) = LivePlay.Playing(sides, all, new bool[3]); Assert.Equal(-1, by); Assert.DoesNotContain(true, on);
+    }
 }

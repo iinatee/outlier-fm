@@ -57,6 +57,17 @@ internal sealed class LivePlay
         }
         return o;
     }
+    // Who of them is playing: FM gives the benches too, each man with a place on the pitch (0.60.0: 45 given, 45 on the pitch). Each way of telling that there is, the surest first; one
+    // that leaves too few men or more than eleven of a side says nothing. by: which it was, -1 none
+    internal static (bool[] On, int By) Playing(IReadOnlyList<bool?> sides, params bool[][] ways)
+    {
+        for (int k = 0; k < ways.Length; k++)
+        {
+            if (ways[k] is not { } on || on.Length != sides.Count) continue; int Of(bool side) => Enumerable.Range(0, on.Length).Count(i => on[i] && sides[i] == side); int h = Of(true), a = Of(false);
+            if (h is >= 7 and <= 11 && a is >= 7 and <= 11) return (Enumerable.Range(0, on.Length).Select(i => on[i] && sides[i] != null).ToArray(), k);
+        }
+        return (new bool[sides.Count], -1);
+    }
     // The goalkeeper of a side is the one in a colour of his own; where all wear the same, the one nearest to a goal line
     internal static int Keeper(IReadOnlyList<LiveMan> men, bool home)
     {

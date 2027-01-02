@@ -17,6 +17,10 @@ internal sealed class ShotMemory
     internal const uint Stamp = 0x6b1bd38e, Size = 0x188ff000;                // the match engine's file, as its own head says
     internal const long Watched = 0x58c9890, Viewer = 0x5101b58, Match = 0x4ff0078, GameMatch = 0x4e58a48, Measured = 0x4ff0a68;      // from where the file lies: the list of matches being watched; then what each of them, a match (two kinds) and a measured shot begin with
     internal const int First = 0x10, Last = 0x18, Held = 0xf8, Notes = 0x14a78 + 0xf0, Clock = 0x15474, Now = 0x154fc, Pitch = 0x15408, HalfWide = 0x278, HalfLong = 0x27c;
+    // The match being watched is a copy for the page: it never gets a note, and its clock stands still (log of 0.60.0). The one that is played hangs on the list of fixtures to play:
+    // that list, and what it and a fixture played in full begin with; its three lists; in each fixture to play the fixture itself and the match. The page's copy says which fixture it is of
+    internal const long Playing = 0x58c9720, Manager = 0x4e67d58, InFull = 0x4e67df8; internal const int Fixture = 0x08, Played = 0x50, Shown = 0x140, Other = 0x4c, MostFixtures = 600;
+    internal static readonly int[] Lists = { 0x08, 0x20, 0x38 };
     internal const int AtATime = 256;                                         // notes of the list read in one piece: the whole of it, thousands every two seconds, would be much for .NET to clear away again
     internal const int Most = 60000, AtOnce = 250;                            // notes of a match; new ones at one look, so that none takes long
     internal const int Shot = 0x15, Chance = 0x17, Kick = 0x0b;               // a shot; the same one again when it is a good chance; a penalty
@@ -47,11 +51,38 @@ internal sealed class ShotMemory
         long list = Long8(_file + Watched); if (!Place(list)) { Why = "no list of matches"; return false; } long from = Long8(list + First), to = Long8(list + Last); int n = Place(from) && to > from && to - from <= 16 * 16 ? (int)((to - from) / 16) : 0;
         for (int i = 0; i < n; i++)
         {
-            long viewer = Long8(from + i * 16); if (!Place(viewer) || Long8(viewer) != _file + Viewer) continue; long m = Long8(viewer + Held); if (!Place(m) || Long8(m) - _file is not (Match or GameMatch)) continue;
-            if (m != Which) { Which = m; Clear(); } Slot = i; return Read(m);
+            long viewer = Long8(from + i * 16); if (!Place(viewer) || Long8(viewer) != _file + Viewer) continue; long copy = Long8(viewer + Held); if (!Place(copy) || !IsMatch(copy)) continue;
+            long of = Long8(viewer + Shown); if (of != _of) { _of = of; _played = false; } Slot = i; long m = Real(of);
+            if (m != 0) _played = true;
+            // the match is over and put away: what was noted of it stays, the copy has nothing to add
+            else if (_played) { Why = "the match played is gone"; return false; } else { m = copy; How = "the page's copy"; }
+            if (m != Which) { Which = m; Clear(); } return Read(m);
         }
         Why = "no match"; return false;
     }
+    private long _of; private bool _played;
+    internal string How = "", Found = "";      // how the match was told from others, and what was there, for the log
+    private bool IsMatch(long m) => Long8(m) - _file is Match or GameMatch;
+
+    // The match that is played for this fixture, 0 without one: the fixture itself, else one with the same two numbers, else the only one there is (its spots must agree with FM's counts anyway: ShotFit)
+    private long Real(long fixture)
+    {
+        long all = Long8(_file + Playing); if (!Place(all) || Long8(all) != _file + Manager) { Found = "no fixtures to play"; return 0; }
+        var found = new List<(long Fixture, long Match)>(); var sizes = new int[Lists.Length]; int full = 0;
+        for (int l = 0; l < Lists.Length; l++)
+        {
+            long from = Long8(all + Lists[l]), to = Long8(all + Lists[l] + 8), n = (to - from) / 8; if (!Place(from) || to <= from || (to - from) % 8 != 0 || n > 100000) continue; sizes[l] = (int)n;
+            for (int i = 0; i < Math.Min(n, MostFixtures); i++)
+            {
+                long e = Long8(from + i * 8L); if (!Place(e) || Long8(e) != _file + InFull) continue; full++; long m = Long8(e + Played), f = Long8(e + Fixture); if (!Place(m) || !IsMatch(m) || found.Exists(q => q.Match == m)) continue; found.Add((f, m));
+            }
+        }
+        long at = 0; How = "";
+        if (Place(fixture)) { at = found.Find(q => q.Fixture == fixture).Match; How = "the same fixture"; if (at == 0) { var id = Numbers(fixture); at = id == null ? 0 : found.Find(q => Numbers(q.Fixture) == id).Match; How = "the fixture's numbers"; } }
+        if (at == 0 && found.Count == 1) { at = found[0].Match; How = "the only one"; }
+        Found = $"{string.Join("/", sizes)} fixtures to play, {full} in full, {found.Count} with a match"; return at;
+    }
+    private (int, int)? Numbers(long fixture) { if (!Place(fixture)) return null; long p = Long8(fixture + 8); if (!Place(p)) return null; int a = Int(p + 8), b = Int(fixture + Other); return a == int.MinValue || b == int.MinValue ? null : (a, b); }
 
     private void Clear() { _seen.Clear(); Shots.Clear(); Count = 0; Left = 0; Wide = Long = 0; }
 

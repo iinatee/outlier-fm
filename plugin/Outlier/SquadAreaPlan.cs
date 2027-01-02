@@ -15,6 +15,7 @@ internal sealed class AreaMan
     public string Own = ""; public int Mask; public List<PlayAsRule.Choice> As = new(); public bool Can => As.Count > 1; public bool Chosen => Own != "";
     public float[] Row; public int[] Ranks; public List<(ScoreRule.Area Area, int Share, int Score)> Areas;                    // none: too few minutes, or the league isn't read
     public int At(ScoreRule.Area a) { if (Areas != null) foreach (var q in Areas) if (q.Area == a) return q.Score; return -1; }
+    public readonly Dictionary<ScoreRule.Area, int> Beside = new();      // where they stand in the areas their data score leaves out
 }
 
 internal sealed class AreaFacts { public PeerPool Pool; public readonly List<AreaMan> Men = new(); public string Man = ""; public uint Ink = Olr.Gold; public int Least = 300; }
@@ -30,6 +31,12 @@ internal static class SquadAreaPlan
     {
         (ScoreRule.Area.Stopping, "Shot stopping"), (ScoreRule.Area.WithBall, "Distribution"), (ScoreRule.Area.Reliable, "Reliability"), (ScoreRule.Area.Handling, "Handling"), (ScoreRule.Area.Out, "Preventing goals"), (ScoreRule.Area.Line, "Sweeping"),
     };
+    // Where they stand in the areas that don't count for their position, for the list: an empty place read as a figure that was missing (the owner, 2 Jan 2027: "Why are attributes missing?")
+    internal static void Rest(PeerPool pool, AreaMan m)
+    {
+        m.Beside.Clear(); if (m.Areas == null || m.Part == "GK") return; foreach (var (a, _) in Outfield) if (!m.Areas.Exists(q => q.Area == a) && pool.In(m.Part, m.Ranks, m.Mins, a) is >= 0 and var v) m.Beside[a] = v;
+    }
+    internal const string KeyScore = "Player score (0 = lowest, 50 = median, 100 = best)", KeyFaded = "Faded: doesn't count towards the data score";
     internal static string Called(ScoreRule.Area a) { foreach (var q in Outfield) if (q.A == a) return q.Name; foreach (var q in Keeper) if (q.A == a) return q.Name; return ScoreRule.Names[(int)a]; }
     internal static readonly string[] Order = { "GK", "DEF", "MID", "ATT" };      // as FM has them (owner 2 Jan 2027, on 0.59.2: "Why are goalkeepers at the end?")
 
@@ -62,7 +69,7 @@ internal static class SquadAreaPlan
 
     // ---- where things stand ---------------------------------------------------------------------------------------------------
 
-    internal const float HeadRow = 34; private const float PartH = 34, RowH = 38, FootH = 30; internal const float LineH = RowH;
+    internal const float HeadRow = 34; private const float PartH = 34, RowH = 38, FootH = 10; internal const float LineH = RowH;
     // Where a player's position stands in the list, for the menu under it
     internal static float PlaceAt(AreaMan m, float w) { var c = new Cols_(w); float pw = Wide(m.Place, 12) + 6 + (w >= 1180 ? 12 : 0), room = c.Name - 12 - pw; return 2 + 26 + 8 + FaceIcon + 5 + Math.Min(room - 55, Full(Fitted(m.P.Name, room - 55, 13, true, true), 13, true)) + 2; }
     internal static (float Table, float Man) Widths(float w) { float man = Math.Clamp((float)Math.Floor(w * 0.3f), 400, 600); return (w - man - 52, man); }
@@ -87,7 +94,7 @@ internal static class SquadAreaPlan
     private static void Names(Bx t, Cols_ c, (ScoreRule.Area A, string Name)[] areas) { for (int i = 0; i < areas.Length; i++) Top(t, c.From + i * c.Each, c.Bar, areas[i].Name); }
     internal static Bx Heads(float w, string key = "heads", (ScoreRule.Area A, string Name)[] areas = null)
     {
-        var c = new Cols_(w); var t = new Bx { Key = key, W = w, H = HeadRow }; Top(t, 0, 120, "Player"); Top(t, c.Name, c.Score - 8, "Data score");
+        var c = new Cols_(w); var t = new Bx { Key = key, W = w, H = HeadRow }; Top(t, 0, 120, "Player"); bool by = c.Score >= Wide("by position", 11) + 12; T(t, c.Name, by ? 1 : 14, c.Score, "Data score", 11, Mute); if (by) T(t, c.Name, 14, c.Score, "by position", 11, Mute);
         Names(t, c, areas ?? Outfield); Hair(t, 0, HeadRow - 1, w, 0.14f); return t;
     }
 
@@ -102,8 +109,7 @@ internal static class SquadAreaPlan
             y += PartH;
             foreach (var m in men) { Line_(page, m, part == "GK" ? theirs : Outfield, c, y, w); y += RowH; }
         }
-        var foot = page.Add(new Bx { Key = "foot", Y = y, W = w, H = FootH }); Hair(foot, 0, 0, w, 0.14f); foot.Add(new Bx { X = 0, Y = 10, W = 2, H = 11, Fill = Soft }); T(foot, 10, 7, 60, "Median", 12, Mute); T(foot, 80, 7, 200, "-  not part of the position", 12, Mute);
-        T(foot, 300, 7, w - 300, "The data score is by exact position", 12, Mute, false, 1); page.H = y + FootH; return page;
+        var foot = page.Add(new Bx { Key = "foot", Y = y, W = w, H = FootH }); Hair(foot, 0, 0, w, 0.14f); page.H = y + FootH; return page;
     }
 
     // A player's position, and where there is a choice what a press on it opens: a small arrow beside it, and in the heading's colour once it isn't FM's
@@ -136,17 +142,19 @@ internal static class SquadAreaPlan
         return page;
     }
 
+    private const double Fade = 0.6;      // of a figure that doesn't count: still to be read
     private static void Line_(Bx page, AreaMan m, (ScoreRule.Area A, string Name)[] areas, Cols_ c, float y, float w)
     {
         bool can = m.Areas != null; var r = page.Add(new Bx { Key = "man" + m.Id, Y = y, W = w, H = RowH, Pick = "man:" + m.Id, Do = can ? "man:" + m.Id : null, Lit = can }); float mid = RowH / 2; Hair(r, 0, 0, w);
         bool arrow = m.Can && w >= 1180; float pw = m.Place == "" ? 0 : Wide(m.Place, 12) + 6 + (arrow ? 12 : 0), room = c.Name - 12 - pw; Player(r, 2, mid, room, m.P, 26, 13, true); float used = 2 + 26 + 8 + FaceIcon + 5 + Math.Min(room - 55, Full(Fitted(m.P.Name, room - 55, 13, true, true), 13, true));
         Spot(r, used + 6, mid, pw, RowH, m, 12, arrow, "as:" + m.Id, Mute);
         if (!can) { T(r, c.Name, mid - 8.4f, w - c.Name, float.IsNaN(m.Mins) || m.Mins < 1 ? "No minutes this season" : $"{m.Mins:0} minutes: not rated", 12, Olr.Dim); return; }
-        T(r, c.Name, mid - 10.5f, c.Score - 8, m.Score?.ToString(Inv) ?? "-", 15, m.Score is { } s ? Scale.Band(s) : Mute, true); var bars = new List<(float X, float On, uint Ink)>();
+        var sc = r.Add(new Bx { X = c.Name - 6, W = 44, H = RowH, Do = "man:" + m.Id, Lit = true }); T(sc, 6, mid - 10.5f, 38, m.Score?.ToString(Inv) ?? "-", 15, m.Score is { } s ? Scale.Band(s) : Mute, true);
+        if (m.Score is { } beat) { sc.TipTitle = "Data score"; sc.Tip = new() { ($"Beats, of the league's {Guards.Group(m.Set)}", "about " + beat + "%") }; } var bars = new List<(float X, float On, uint Ink)>();
         for (int i = 0; i < areas.Length; i++)
         {
-            float x = c.From + i * c.Each; int v = m.At(areas[i].A); if (v < 0) { T(r, x, mid - 9.1f, 20, "-", 13, Olr.Dim); continue; }
-            uint ink = Scale.Band(v); T(r, x, mid - 16, c.Bar, v.ToString(Inv), 13, ink, true); bars.Add((x, v / 100f, ink));
+            float x = c.From + i * c.Each; int v = m.At(areas[i].A); bool counts = v >= 0; if (!counts) v = m.Beside.GetValueOrDefault(areas[i].A, -1); if (v < 0) { T(r, x, mid - 9.1f, 20, "-", 13, Olr.Dim); continue; }
+            uint ink = counts ? Scale.Band(v) : Theme.Mix(Scale.Band(v), Olr.Dim, Fade); T(r, x, mid - 16, c.Bar, v.ToString(Inv), 13, ink, counts); bars.Add((x, v / 100f, ink));
         }
         float bw = c.Bar; r.Add(new Bx { W = w, H = RowH, Sig = bw.ToString("0", Inv) + "|" + string.Join("|", bars.Select(b => $"{b.X:0}/{b.On:0.00}/{b.Ink:X}")), Draw = p =>
         {

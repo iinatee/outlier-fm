@@ -14,7 +14,27 @@ The owner on 0.60.0, with a picture of a finished team meeting: "Can these feel 
 - Short talks, agents and interviews are as they were. Whether an answer can be pressed, what FM demands, and the way back are the same code as before.
 - Files: `MatchGridRooms.cs` (both pages), `MatchRooms.cs` (the pictures), `MeetingPlan.cs`, `PressRoomPlan.cs`, `MatchGridStage.cs`, `MatchDay.cs`, `ClubView.cs`, art `room-*.bin` and `seat.png`. [Views] `TeamMeetings` and `PressConference` put FM's own back. Log: "rooms:". Tests: `MatchRoomsTests`, `MeetingTests`, `PressRoomTests`, `MatchDayPlanTests`.
 
-## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
+## 2 Jan 2027: graph scales, faded figures in the squad by area, shots from the match that is played (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0: "Tackle success going up to 120%... can any issues like this be fixed throughout the new graphs." and "Why are attributes missing?" Plugin only.
+
+- **Scales** (`GraphScale.cs`): one rule for the large statistic graphs and FM's enlarged scatters. A share ends at 100% and never starts below 0, a count has whole steps, nothing that can't be negative starts below 0, a rating stays within 0 to 10. Cause of the 120%: FM gives some shares as 0 to 100, which were treated as plain numbers. `GraphScaleTests` runs it over every statistic. The other graphs with a scale of their own (funnels, a match's xG, money) were read and were right.
+- **Squad by area**: a dash was an area that isn't part of the position's data score. The figure now stands there too, faded, against the same part of the team (`SquadAreaPlan.Rest`, `PeerPool.In`). A dash is left only where FM has no figure. The data score itself is unchanged; its heading says it is by position, and pointing at it says whom it is against.
+- **The key** is in the page's top line and changes with what is in view: clubs at the graphs, players at their list. Until now it said "Team score" over the players.
+- **Shots on their exact spot**: 0.60.0 found none. It read the match FM keeps for the page, which never gets the engine's notes. Now `ShotMemory` goes to the match that is played, through FM's list of fixtures to play, and takes the one with the page's fixture. Still only read, and a spot is still only drawn where it agrees with FM's counts by area. NOT PROVEN: that both sides hold the same fixture. Log: "shotspots: a match in place ..." says how it was found.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box, second try (NOT YET SEEN IN GAME)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **Why 0.60.0 changed nothing.** It held back a change in what a row is sorted by. FM stops asking for those figures as soon as a table is sorted (`ClearSortingState`), so there never was such a change: the log has nine right clicks and not one held.
+- **What is wrong,** from FM's code and that log. The right click works: the pitch is laid out again 30 to 40 ms after it. But FM sends the whole table anew after each change (`StreamedListView.SetList`) and sorts it from the start. The player's row goes to the end and every row below moves up, so the next player is under the mouse; while it sorts, the mouse does nothing on the table; and each row that has another player than before is unbound and bound anew, which is one frame of 89 to 161 ms after most of the clicks on Team Selection, with some 60 MB more memory in use now and then.
+- **Now** (`PickStays.cs`) the new table is taken, but each player in the row they had (`PickStaysRule.Places`), without sorting. FM finds the same player in a row and leaves it alone, the mouse works all the time, and the box changes in its place. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed, never while a mouse button is held. That sorting still costs the one long frame, once and not with every click.
+- Left alone: left clicks, the other columns, sorting by a heading, matches, and a new table with more than two others in it (a filter).
+- NOT PROVEN: that the table is sent anew is read from FM's code (nothing else can move a row of a sorted table) and fits the log, which doesn't name it. Nor that FM's players in the new table are the same to it (`TypedValue.Equals`). If not, the rows still keep their places, but are filled anew as before. The log tells: "pickstays: ... longest frame N ms; the table came N times (N of N rows with the same player)".
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.SetList`, `StreamedListView.ApplySorting` in place of `OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (0.60.0: NEVER TOOK HOLD, see the entry above)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
 
@@ -22,6 +42,33 @@ The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tact
 - **Now** (`PickStays.cs`, `PickStaysRule.cs`) the rows stay where they are while the mouse is on the table, and the box changes in its place; another right click picks the player again. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed (a swap, Undo, Quick Pick), never while a mouse button is held. Sorting by a heading goes through at once. Left clicks, the other columns and matches are as before.
 - **How.** FM's list isn't told of a row's new place until then, and is then asked to sort as it does by itself (`ApplySorting`). In between it is whole, so scrolling, choosing and dragging work on the rows as they stand.
 - Hooks: `GamePlugin.SendEvent`, `StreamedListView.OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Log: "pickstays:", with how long FM took to answer. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: The NXGN page comes up, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 2 Jan, on 0.60.0 with "NXGN 2027: The 50 best wonderkids in football" open: "No scout all". Plugin only.
+
+- FM's own cards stood there and the log had no word about it: the page built on 29 Dec never noticed the message. FM keeps its messages in a page turner, one beside the other, and leaves the message before in its place, out of sight but laid out. The plugin took the first one it found and held on to it, so it read the title of a message that was no longer on the screen.
+- It now asks FM which page is turned to (`FlipView.ActivePage`), in every frame. Where FM doesn't say, the one that can be seen counts: `PortalPage.cs`, `PortalPick.cs`. Log: "portal: 2 message views: not up ...; this: up ...", without titles. Tests: `PortalPickTests`.
+
+## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
+
+In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
+
+- **Cause**, from the log: FM gives its small pitch both squads with their benches, 45 in all, each with a place on the pitch. Outlier took at most 24 for a match.
+- **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
+- PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
+
+## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
+
+The owner: "You should be able to drag a player from the pitch to the bench in order to sub them off when mid match." Plugin only.
+
+- **Until now** it went from the bench to the pitch, and between the bench and the team's table. On the pitch a drag is FM's own, as it also changes places there, and our bench meant nothing to it.
+- **Now** (`MatchShapeCarry.cs`) the bench shows whom the player can be changed with as soon as FM's drag begins. Over the bench FM's drag is called off and ours goes on, with the same On/Off card, the same change and FM's own Confirm after it. Moving players about on the pitch stays FM's.
+- **Dropped on the bench beside everybody**, the player is chosen to go off, and a press on the bench says for whom. That goes for a drag from the team's table too.
+- **Who can't come on** doesn't take the drop, nor does anybody once no change is left, unless one is waiting for Confirm (`MatchGrid.Swaps`). Until now such a drop was tried, and ended on FM's own page.
+- On 16:9 the places on the bench are lit while a player is dragged, as on 21:9.
+- FM's own table lies unseen under our bench; it can't be dropped on during such a drag.
+- NOT PROVEN: that FM lets go of its drag on `CancelDrag` with the button held, and that no second one starts. Log: "from FM's pitch over the bench:". Tests: `TheBenchTakesAManFromThePitch`.
 
 ## 2 Jan 2027: the squad bar's reactions on the faces, the live match from the side of the stand (NOT YET SEEN IN GAME)
 

@@ -136,12 +136,9 @@ internal static class StatGraphPlan
 
     // ---- the graph ----------------------------------------------------------------------------------------------------------------------------------------------------
 
-    internal static (float Lo, float Hi, float Step) Axis(float lo, float hi, bool share)
-    {
-        if (!(hi - lo > 1e-6f)) { lo -= 0.5f; hi += 0.5f; } float pad = (hi - lo) * 0.06f, was = lo; lo -= pad; hi += pad; if (was >= 0 && lo < 0) lo = 0; if (share && hi > 1 && hi < 1.2f) hi = 1;
-        float raw = (hi - lo) / 6, mag = MathF.Pow(10, MathF.Floor(MathF.Log10(raw))), k = raw / mag, step = (k < 1.5f ? 1 : k < 2.25f ? 2 : k < 3.5f ? 2.5f : k < 7.5f ? 5 : 10) * mag; return (MathF.Floor(lo / step + 1e-3f) * step, MathF.Ceiling(hi / step - 1e-3f) * step, step);
-    }
-    private static string Mark(float v, float step, char how) => how == 'p' ? (v * 100).ToString("0", Inv) + "%" : (Math.Abs(v) < step / 100 ? 0 : v).ToString(step >= 0.999f ? "0" : step >= 0.0999f && Math.Abs(step * 10 - MathF.Round(step * 10)) < 0.01f ? "0.0" : "0.00", Inv) + (how == '%' ? "%" : "");
+    // what the axis of a statistic may go to: a share of 1 or of 100, as FM gives it
+    internal static GraphScale.Kind Held(char how, bool of100) => how == 'p' ? of100 ? GraphScale.Kind.Percent : GraphScale.Kind.Share : GraphScale.Kind.Plain;
+    private static string Mark(float v, float step, char how, bool of100) { bool share = how == 'p'; if (share && !of100) { v *= 100; step *= 100; } return v.ToString("F" + GraphScale.Places(step), Inv) + (share || how == '%' ? "%" : ""); }
 
     private static Bx Plot(GraphFacts f, Pair p, List<GraphDot> dots, float x0, float y0, float w, float h)
     {
@@ -150,12 +147,12 @@ internal static class StatGraphPlan
         void Key(string s, string sig, Action<IPen> draw) { float kw = Wide(s, 12) + 4; kx -= kw; T(t, kx, 1, kw, s, 12, Mute); kx -= 20; t.Add(new Bx { X = kx, Y = 2, W = 16, H = 16, Sig = sig, Draw = draw }); kx -= 14; }
         Key("25% and 75%", "k25", q => { for (int i = 0; i < 4; i++) q.Rect(7, 1 + i * 4, 1.5f, 1.5f, Olr.Dim, 1); }); Key("Median", "k50", q => { for (int i = 0; i < 4; i++) q.Rect(7, 1 + i * 4, 2, 2, Olr.Second, 1); });
         Key("The league", "kall", q => q.Disc(8, 8, 4, Olr.Mute, 1)); Key(ours, "kus" + ink.ToString("X"), q => q.Disc(8, 8, 5, ink, 1));
-        const float left = 54, top = 30, foot = 50; float pw = w - left - 12, ph = h - top - foot; if (dots.Count == 0 || pw < 100 || ph < 80) return t; static char Of(char how, IEnumerable<float> v) => how == 'p' && v.Max() > 1.001f ? '%' : how;
-        yh = Of(yh, dots.Select(d => d.Y)); xh = Of(xh, dots.Select(d => d.X)); bool lx = ScoreRule.Figs[p.X].Low, ly = ScoreRule.Figs[p.Y].Low;
-        var (xa, xb, xs) = Axis(dots.Min(d => d.X), dots.Max(d => d.X), xh == 'p'); var (ya, yb, ys) = Axis(dots.Min(d => d.Y), dots.Max(d => d.Y), yh == 'p'); var mx = Guards.Middle(dots.Select(d => d.X)); var my = Guards.Middle(dots.Select(d => d.Y));
+        const float left = 54, top = 30, foot = 50; float pw = w - left - 12, ph = h - top - foot; if (dots.Count == 0 || pw < 100 || ph < 80) return t;
+        bool y100 = dots.Max(d => d.Y) > 1.001f, x100 = dots.Max(d => d.X) > 1.001f; bool lx = ScoreRule.Figs[p.X].Low, ly = ScoreRule.Figs[p.Y].Low;
+        var xr = GraphScale.Range(dots.Select(d => d.X), Held(xh, x100), 0.06f); var yr = GraphScale.Range(dots.Select(d => d.Y), Held(yh, y100), 0.06f); var (xa, xb, xs) = xr; var (ya, yb, ys) = yr; var mx = Guards.Middle(dots.Select(d => d.X)); var my = Guards.Middle(dots.Select(d => d.Y));
         // the better end is always right and up
         float X(double v) { float k = (float)((v - xa) / (xb - xa)); return left + pw * (lx ? 1 - k : k); } float Y(double v) { float k = (float)((v - ya) / (yb - ya)); return top + ph * (ly ? k : 1 - k); }
-        var at = dots.Select(d => (D: d, X: X(d.X), Y: Y(d.Y))).OrderBy(q => q.D.Him ? 2 : q.D.Ours ? 1 : 0).ToArray(); var gx = Marks(xa, xb, xs); var gy = Marks(ya, yb, ys);
+        var at = dots.Select(d => (D: d, X: X(d.X), Y: Y(d.Y))).OrderBy(q => q.D.Him ? 2 : q.D.Ours ? 1 : 0).ToArray(); var gx = GraphScale.Marks(xr); var gy = GraphScale.Marks(yr);
         t.Add(new Bx { W = w, H = h, Sig = $"{p.Y}/{p.X}/{dots.Count}/{f.Man.Id}/{ink:X}/{dots.Sum(d => d.X + d.Y):0.000}", Draw = q =>
         {
             q.Rect(left, top, pw, ph, Olr.Well, 1); foreach (float v in gx) q.Rect(X(v), top, 1, ph, Line, 0.06f); foreach (float v in gy) q.Rect(left, Y(v), pw, 1, Line, 0.06f);
@@ -163,11 +160,10 @@ internal static class StatGraphPlan
             if (mx is { } a) { Up(a.Low, Olr.Dim, 1.5f); Up(a.High, Olr.Dim, 1.5f); Up(a.Mid, Olr.Second, 2); } if (my is { } b) { Across(b.Low, Olr.Dim, 1.5f); Across(b.High, Olr.Dim, 1.5f); Across(b.Mid, Olr.Second, 2); }
             foreach (var (d, dx, dy) in at) { float r = d.Him ? 9 : d.Ours ? 7 : 5; q.Disc(dx, dy, r + 1.5f, Olr.Deep, 1); q.Disc(dx, dy, r, d.Ours ? ink : Olr.Mute, 1); if (d.Him) q.Ring(dx, dy, r + 3, White, 1, 2); }
         } });
-        foreach (float v in gx) T(t, X(v) - 30, top + ph + 5, 60, Mark(v, xs, xh), 12, Mute, false, 0); foreach (float v in gy) T(t, 0, Y(v) - 8.4f, left - 8, Mark(v, ys, yh), 12, Mute, false, 1); T(t, left, h - 24, pw, xn, 14, Head, true, 1);
+        foreach (float v in gx) T(t, X(v) - 30, top + ph + 5, 60, Mark(v, xs, xh, x100), 12, Mute, false, 0); foreach (float v in gy) T(t, 0, Y(v) - 8.4f, left - 8, Mark(v, ys, yh, y100), 12, Mute, false, 1); T(t, left, h - 24, pw, xn, 14, Head, true, 1);
         foreach (var (d, bx, name, size) in Names(at.Select(q => (q.D, q.X, q.Y)).ToList(), left, top, pw, ph)) { var l = T(t, bx.X, bx.Y, bx.W, name, size, d.Him ? White : d.Ours ? Txt : Soft, d.Ours); if (d.Ours) { l.H = bx.H; l.Plate = bx.Over; } }
         t.Add(new Bx { X = 0, Y = 0, W = w, H = h, Spots = at.Reverse().Select(q => new TipSpot { X = q.X, Y = q.Y, Title = q.D.P.Is ? q.D.P.Name : "Player", Rows = Tip(f, p, q.D, dots.Count, mx, my) }).ToList() }); return t;
     }
-    private static float[] Marks(float a, float b, float step) { var l = new List<float>(); for (int i = 0; i < 40 && a + i * step <= b + step * 0.01f; i++) l.Add(a + i * step); return l.ToArray(); }
     private static List<(string, string)> Tip(GraphFacts f, Pair p, GraphDot d, int n, Guards.Mids? mx, Guards.Mids? my)
     {
         var l = new List<(string, string)>(); if (d.Club != "") l.Add(("Club", d.Club)); l.Add((Said(p.Y).Name, $"{Num(p.Y, d.Y)}, {d.RankY} of {n}")); l.Add((Said(p.X).Name, $"{Num(p.X, d.X)}, {d.RankX} of {n}"));
