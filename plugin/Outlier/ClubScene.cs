@@ -162,6 +162,7 @@ internal sealed class Named
     public object Ref;
     public string Brief = "";                  // a shorter name of theirs, for where the whole one has no room (the competition pages)
     public byte Kind;                          // whose badge: 0 a team's, 1 a club's, 2 a competition's, 3 a nation's flag
+    public bool Many;                          // a paragraph with several links in it: each keeps the look FM gives a link
     public bool Is => !string.IsNullOrEmpty(Name);
     public Named() { }
     public Named(string name) { Raw = Name = name; }

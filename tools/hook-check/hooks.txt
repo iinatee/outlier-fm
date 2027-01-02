@@ -46,6 +46,7 @@ MatchPlaybackController.LeaveMatch	ok
 MatchPlaybackController.OnDestroy	ok
 MatchPlaybackController.Shutdown	ok
 MatchPlaybackController.Start	ok
+MessagesStreamedObjectList.SetList	ok
 Metric.Update	ok
 Panel.Hide	ok
 Panel.OnForcedActivation	je at its beginning leads +4 bytes off

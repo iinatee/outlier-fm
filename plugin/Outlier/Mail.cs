@@ -83,7 +83,7 @@ internal static class Mail
         _waiting = false; _unsaid = 0;
         if (Menus.Ours is not { } c || c.Unread == (int)n) return;
         int was = c.Unread; c.Unread = (int)n;
-        Rail.Mailed(); RailRead.Mailed(); ContinueCard.Mailed(); if (was >= 0 && c.Unread > was) HomeMail.Came();
+        Rail.Mailed(); RailRead.Mailed(); ContinueCard.Mailed(); if (was >= 0 && c.Unread > was) { HomeMail.Came(); MessageKeep.Came(); }
         float now = Time.realtimeSinceStartup;
         if (_changes++ < 16) Note($"{(was < 0 ? "not known" : was)} -> {c.Unread} unread, {(self ? "sent by FM itself" : $"{(now - _askedAt) * 1000:0} ms after it was asked for")}{(_stirredAt < 0f ? "" : $", {(now - _stirredAt) * 1000:0} ms after {_stirred}")}{(_card ? ", the Continue card up" : "")}{(_open ? ", the messages open" : "")}; {_asks} asks so far");
     }
