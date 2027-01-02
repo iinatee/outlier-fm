@@ -215,7 +215,7 @@ internal static class TrainingPages
             long t0 = Stopwatch.GetTimestamp(); L.Undo = s == Mentoring ? MentorWrite.Undos : TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = TrainingWrite.Said; L.Refused = MentorWrite.Refused; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
             s.Stage.View.Show(s.Build(f, L, s.Stage.W, s.Stage.H)); s.Built = stamp == -1 ? 0 : stamp; s.DrawnAt = now; s.Spent += Us(t0);
         }
-        long t1 = Stopwatch.GetTimestamp(); bool done = s.Stage.View.Pump(!s.Shown || pressed ? 12 : 2.5); if (!s.Shown) s.Spent += Us(t1); if (!done || s.Shown) return; s.Shown = true; _faults = 0;
+        long t1 = Stopwatch.GetTimestamp(); bool done = s.Stage.View.Pump(!s.Shown || pressed ? 12 : s == Mentoring && now - _pressed < 0.4f ? 8 : 2.5); if (!s.Shown) s.Spent += Us(t1); if (!done || s.Shown) return; s.Shown = true; _faults = 0;
         if (_pages++ < 14) Note($"{s.Key} shown {(now - s.At) * 1000:0} ms after FM's page ({s.Stage.View.Made} elements in {s.Spent / 1000f:0.0} ms, {s.Stage.W:0} x {s.Stage.H:0} at {s.Stage.K:0.00}{(s.Held ? "" : ", in view")})");
         static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
     }

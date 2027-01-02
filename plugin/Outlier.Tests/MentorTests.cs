@@ -22,7 +22,7 @@ public class MentorTests
         Assert.Equal("1:ac 2:de", Says(MentorRule.Out(Two(), 0, 1))); Assert.Equal("2:de", Says(MentorRule.Drop(Two(), "1"))); Assert.Equal("1:abc", Says(MentorRule.Out(MentorRule.Out(Two(), 1, 0), 1, 0)));
         // one that FM has without players stays, is counted, and is filled like any other
         var left = new List<MentorSet> { G("1", "a", "b", "c"), G("2") }; Assert.Equal("1:axc 2:", Says(MentorRule.Put(left, 0, 1, "x", "n"))); Assert.Equal("1:abc 2:x", Says(MentorRule.Put(left, 1, 0, "x", "n"))); Assert.Equal("Mentoring Group 3", MentorRule.Put(left, 2, 0, "x", "n")[2].Name); Assert.False(MentorRule.Same(left, MentorRule.Drop(left, "2")));
-        var five = Enumerable.Range(1, 5).Select(i => G(i.ToString(), "p" + i)).ToList(); Assert.Equal(5, MentorRule.Put(five, 5, 0, "x", "new:1").Count);
+        var five = Enumerable.Range(1, 5).Select(i => G(i.ToString(), "p" + i)).ToList(); Assert.Equal(6, MentorRule.Put(five, 5, 0, "x", "new:1").Count);      // (FM has no limit)
         Assert.Equal("1:abc 2:de", Says(Two()));
     }
 
@@ -42,6 +42,27 @@ public class MentorTests
         Assert.Equal("3:axy 1:c", Says(MentorRule.With(new() { G("3", "a", "x", "y") }, drafts, null)));
     }
 
+    // The owner on 0.58.1: "You should be able to add more than 5 groups; FM allows for more"
+    [Theory]
+    [InlineData(2030, 867)] [InlineData(1980, 800)]
+    public void There_is_always_room_for_another_group(float w, float h)
+    {
+        var all = new List<MentorSet>(); for (int i = 0; i < 24; i++) all = MentorRule.Put(all, i / 3, i % 3, "p" + i, "new:" + i / 3); Assert.Equal(8, all.Count); Assert.All(all, g => Assert.True(MentorRule.Full(g))); Assert.Equal((8, 0), MentorRule.At("8:0")); Assert.Equal(8, MentorRule.With(new(), all, null).Count);
+        foreach (int n in new[] { 4, 5, 9 })
+        {
+            var f = Trainings.Facts(); while (f.Groups.Count < n) f.Groups.Add(new TrainGroup { Id = "x" + f.Groups.Count, Name = "Mentoring Group " + (f.Groups.Count + 1) }); while (f.Groups.Count > n) f.Groups.RemoveAt(n);
+            var page = TrainingGroups.Mentoring(f, new TrainLook(), w, h); static IEnumerable<Bx> Under(Bx b) => (b.Kids ?? new()).SelectMany(k => Under(k).Prepend(k)); var every = Under(page).ToList(); Assert.Contains(every, b => b.Do == $"place:{n}:0"); Assert.Equal(n >= 5, every.Any(b => b.Scrolls && b.Sig == "groups")); Assert.Contains(every, b => b.Text == $"{n} groups");
+        }
+    }
+
+    // "Can you colour the hierarchy based on their tier"
+    [Fact]
+    public void Every_tier_of_the_squad_has_a_colour_that_is_none_of_influence()
+    {
+        Assert.Equal(new[] { 3, 2, 1, 0, 2 }, new[] { MentorRule.Tier("Team Leader", 0), MentorRule.Tier("Highly Influential Player", 0), MentorRule.Tier("Influential Player", 0), MentorRule.Tier("Others", 0), MentorRule.Tier("Chef d'\u00e9quipe", 2) });
+        var inks = Enumerable.Range(0, 4).Select(MentorRule.TierInk).ToList(); Assert.Equal(4, inks.Distinct().Count()); Assert.DoesNotContain(inks, i => Enumerable.Range(1, 3).Any(k => TrainingRule.PullInk(k) == i)); Assert.Equal("Highly Influential", MentorRule.TierWord("Highly Influential Player"));
+    }
+
     // FM has nobody in two groups: whoever goes to another one has left the first before
     [Fact]
     public void FM_is_told_in_an_order_in_which_nobody_is_in_two_groups()
@@ -54,7 +75,7 @@ public class MentorTests
             foreach (var s in MentorRule.Steps(has, target))
             {
                 if (s.What == MentorRule.Do.Drop) Assert.True(now.Remove(s.To.Id)); else { Assert.Equal(3, s.To.Who.Count); Assert.Equal(s.What == MentorRule.Do.Make, !now.ContainsKey(s.To.Id)); now[s.To.Id] = s.To.Who.ToList(); }
-                var who = now.Values.SelectMany(w => w).ToList(); Assert.True(who.Count == who.Distinct().Count(), $"{Says(has)} to {Says(wants)}"); Assert.InRange(now.Count, 0, MentorRule.Most);
+                var who = now.Values.SelectMany(w => w).ToList(); Assert.True(who.Count == who.Distinct().Count(), $"{Says(has)} to {Says(wants)}"); Assert.InRange(now.Count, 0, has.Count + wants.Count);
             }
             var done = now.Select(g => new MentorSet { Id = g.Key, Who = g.Value }).ToList(); Assert.True(MentorRule.Same(target, done)); Assert.Empty(MentorRule.Steps(done, MentorRule.ForFm(done, wants)));
             // and the page shows just what was wanted, with FM's empty ones
