@@ -178,7 +178,7 @@ public class ReportRuleTests
     {
         var f = Five(); var v = View(); Press(f, v, "list:1"); Assert.True(v.Find.Rep.List); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Press(f, v, "tick:e"); Press(f, v, "tick:c"); Assert.Equal(new[] { "a", "e" }, v.Find.Rep.Marks.On);
         Of(f, "a").Scouted = true; Assert.Equal(new[] { "e" }, ReportRule.ToDo(f, Fate.Watch, v.Find.Rep.Marks.On).Select(p => p.Id)); Press(f, v, "rule:w:*"); Assert.Equal("b c d", Ids(f, v)); Assert.Equal("2 players", v.Find.Rep.Marks.Last.Name); Assert.Empty(v.Find.Rep.Marks.On);
-        Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "tickall"); Assert.Equal(5, v.Find.Rep.Marks.On.Count); Press(f, v, "tickall"); Assert.Empty(v.Find.Rep.Marks.On); Assert.Equal(Did.None, Press(f, v, "untick")); Assert.Equal(Did.None, Press(f, v, "rule:s:*"));
+        Press(f, v, "undo"); Assert.Equal("b c e a d", Ids(f, v)); Press(f, v, "tickall"); Assert.Equal(5, v.Find.Rep.Marks.On.Count); Press(f, v, "tickall"); Assert.Empty(v.Find.Rep.Marks.On); Assert.Equal(Did.None, Press(f, v, "rule:s:*")); Press(f, v, "mark:b"); Press(f, v, "tickall"); Assert.Equal(5, v.Find.Rep.Marks.On.Count);
     }
 
     // The page is left and opened again between the decision and Undo: the order is made anew without that player, who still goes back to the old place and not to the end (run of 0.59.0: 22 of 22)
@@ -191,6 +191,117 @@ public class ReportRuleTests
         if (how == "n") return; Press(f, v, "tick:b"); Press(f, v, $"rule:{how}:*"); r = v.Find.Rep.Marks.Last; v.Find.Rep.Round++; Ids(f, v); ReportRule.Refused(f, v.Find, v.Find.Rep.Marks, r, new[] { "b" }); Assert.Equal("b c e a d", Ids(f, v));
         // somebody new while the page is open still comes at the end
         Of(f, "e").Listed = true; v.Find.Rep.Round++; Ids(f, v); Of(f, "e").Listed = false; Assert.Equal("b c a d e", Ids(f, v));
+    }
+
+    // The owner 2 Jan 2027, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows."
+    [Fact]
+    public void A_click_takes_one_row_Ctrl_adds_to_it_and_Shift_takes_those_between()
+    {
+        Assert.Equal(new[] { "mark", "add", "upto", "addto" }, new[] { ReportRule.Way(false, false), ReportRule.Way(true, false), ReportRule.Way(false, true), ReportRule.Way(true, true) });
+        var f = Five(); var v = View(); Press(f, v, "list:1"); Assert.Equal("b c e a d", Ids(f, v)); string On(string press) { Press(f, v, press); return string.Join(" ", v.Find.Rep.Marks.On); }
+        Assert.Equal("c", On("mark:c")); Assert.Equal("a", On("mark:a")); Assert.Equal("a b", On("add:b")); Assert.Equal("b", On("add:a"));
+        // from the row that was pressed last, also one that was taken off with Ctrl; the next Shift begins at the same row, to either side
+        Assert.Equal("c e a", On("upto:c")); Assert.Equal("a d", On("upto:d")); Assert.Equal("a", On("upto:a")); Assert.Equal("e", On("mark:e")); Assert.Equal("b c e", On("upto:b"));
+        // with both what is between is added to what there is
+        On("mark:b"); On("add:a"); Assert.Equal("b a d", On("addto:d")); Assert.Equal("d", On("mark:d"));
+        // the tick box is the same as Ctrl, and a place to begin at
+        Assert.Equal("d b", On("tick:b")); Assert.Equal("b c e", On("upto:e"));
+        Assert.Equal(Did.None, Press(f, v, "mark:x")); Assert.Equal(Did.None, Press(f, v, "upto:x")); Assert.Equal("b c e", string.Join(" ", v.Find.Rep.Marks.On));
+    }
+
+    // In another order those between are the ones that stand there now; where the row it began at has gone, and before the first press, Shift is a click
+    [Fact]
+    public void Shift_goes_by_the_list_as_it_stands()
+    {
+        var f = Five(); var v = View(); Press(f, v, "list:1"); var m = v.Find.Rep.Marks; Press(f, v, "upto:a"); Assert.Equal(new[] { "a" }, m.On);
+        Press(f, v, "sort:value"); Assert.Equal("c a e b d", Ids(f, v)); Assert.Equal(new[] { "a" }, m.On); Press(f, v, "upto:b"); Assert.Equal(new[] { "a", "e", "b" }, m.On);
+        Press(f, v, "mark:e"); Press(f, v, "rule:n:*"); Assert.Empty(m.On); Press(f, v, "upto:d"); Assert.Equal(new[] { "d" }, m.On);
+        // the other page is another list, and so is another position
+        Press(f, v, "list:0"); Assert.Empty(m.On); Press(f, v, "list:1"); Press(f, v, "upto:a"); Assert.Equal(new[] { "a" }, m.On);
+    }
+
+    // A click no longer leaves the list. Twice on the same row, or the button for the one that is selected, opens its report
+    [Fact]
+    public void Twice_on_a_row_opens_the_report()
+    {
+        var m = new Ticked(); Assert.False(ReportRule.Twice(m, "a", 10f)); Assert.True(ReportRule.Twice(m, "a", 10.3f)); Assert.False(ReportRule.Twice(m, "a", 10.5f)); Assert.False(ReportRule.Twice(m, "b", 10.6f)); Assert.False(ReportRule.Twice(m, "b", 11.3f)); Assert.True(ReportRule.Twice(m, "b", 11.5f));
+        var f = Five(); var v = View(); Press(f, v, "list:1"); Press(f, v, "mark:e"); Assert.True(v.Find.Rep.List); IEnumerable<Bx> All() => Deep(FindPlan.Reports(f, v, 2061, 889));
+        Assert.Contains(All(), b => b.Do == "row:e" && b.Kids.Exists(k => k.Text == "Open Report")); Press(f, v, "add:a"); Assert.DoesNotContain(All(), b => b.Do?.StartsWith("row:") == true);
+        Press(f, v, "mark:a"); Press(f, v, "list:0"); Assert.Equal("a", Sel(f, v));      // one at a time begins with the one that was selected
+    }
+
+    // What is selected is lit as a row, and who stands beside the list has a line at the left: two things, each to be seen without the other
+    [Fact]
+    public void A_selected_row_is_lit()
+    {
+        foreach (bool front in new[] { true, false })
+        {
+            var f = front ? Five() : Finds.Full(); var v = front ? View() : Finds.View(); v.Find.Rep.List = true; var m = front ? v.Find.Rep.Marks : v.Find.Marks; Bx Page() => front ? FindPlan.Reports(f, v, 2061, 889) : FindPlan.Build(f, v, 2061, 889); Page(); string id = m.Seen[1]; Bx Row() => Deep(Page()).First(b => b.Do == "mark:" + id);
+            Assert.Null(Row().Fill); ReportPress.Common(f, v.Find, m, "mark", id, out _); Assert.Equal(Olr.Picked, Row().Fill); Assert.True(Row().Pick == null || Row().PickLine);
+        }
+    }
+
+    // Who is beside Find Players' list is the one pressed last, whatever else is selected
+    [Fact]
+    public void A_click_shows_the_player_beside_the_list()
+    {
+        var f = Finds.Full(); var v = Finds.View(); FindPlan.Chosen(f, v); var s = v.Find.Marks.Seen.ToList(); Did P(string what) { int c = what.IndexOf(':'); var d = FindPress.Do(v, what.Substring(0, c), what.Substring(c + 1), f); FindPlan.Chosen(f, v); return d; }
+        Assert.Equal(Did.Changed, P("mark:" + s[3])); Assert.Equal(s[3], v.Sel); Assert.Equal(Did.None, P("mark:" + s[3])); P("upto:" + s[1]); Assert.Equal(s[1], v.Sel); Assert.Equal(new[] { s[1], s[2], s[3] }, v.Find.Marks.On); P("add:" + s[5]); Assert.Equal(s[5], v.Sel); P("add:" + s[2]); Assert.Equal(s[5], v.Sel); Assert.Equal(new[] { s[1], s[3], s[5] }, v.Find.Marks.On);
+    }
+
+    // With clicks somebody is nearly always selected: what was decided last, its way back and what FM didn't take are still said
+    [Theory] [InlineData(2061f, true)] [InlineData(1483f, true)] [InlineData(2061f, false)] [InlineData(1483f, false)]
+    public void The_last_decision_stays_in_sight_with_others_selected(float w, bool front)
+    {
+        var f = front ? Five() : Finds.Full(); var v = front ? View() : Finds.View(); v.Find.Rep.List = true; var m = front ? v.Find.Rep.Marks : v.Find.Marks; List<Bx> Foot() => Deep((front ? FindPlan.Reports(f, v, w, 889) : FindPlan.Build(f, v, w, 889)).Kids.Find(k => k.Key == "foot")).ToList(); Assert.Contains(Foot(), b => b.Text == "None selected");
+        string a = m.Seen[0], c = m.Seen[2]; ReportPress.Common(f, v.Find, m, "rule", "s:" + a, out _); ReportPress.Common(f, v.Find, m, "mark", c, out _); var l = Foot(); Assert.Contains(l, b => b.Text == "1 selected"); Assert.Contains(l, b => b.Do == "undo:"); Assert.Contains(l, b => b.Text?.Contains("hortlisted") == true);
+        ReportRule.Refused(f, v.Find, m, m.Last, new[] { a }); l = Foot(); Assert.Contains(l, b => b.Text == "1 selected"); Assert.Contains(l, b => b.Text?.StartsWith("FM didn\u2019t take") == true && b.Ink == Olr.Amber); Assert.DoesNotContain(l, b => b.Do == "undo:");
+    }
+
+    // ---- any shortlist ------------------------------------------------------------------------------------------------------------------------
+
+    private static void Lists(RecruitView v) => v.Find.Lists = new() { new Listing { Name = "Main Shortlist", Count = 24, Open = true }, new Listing { Name = "Loan Targets", Count = 3 }, new Listing { Name = "Free: summer", Count = 0 } };
+
+    // The owner 2 Jan 2027, on 0.59.1: "You should be able to add the selected player(s) to any given shortlist, not just FM's own."
+    [Fact]
+    public void Those_selected_go_onto_the_shortlist_that_is_chosen()
+    {
+        var f = Five(); var v = View(); Lists(v); Press(f, v, "list:1"); Press(f, v, "mark:b"); Press(f, v, "add:e"); var m = v.Find.Rep.Marks; Press(f, v, "open:to:*"); Assert.Equal("to:*", v.Find.Rep.Open);
+        List<Bx> Menu() => Deep(FindPlan.Reports(f, v, 2061, 889).Kids.Find(k => k.Key == "menu")).ToList(); Assert.Equal(new[] { "into:*|Main Shortlist", "into:*|Loan Targets", "into:*|Free: summer", "go:Lists" }, Menu().Select(b => b.Do).Where(d => d != null && d != "open:" && d != "stay")); Assert.Contains(Menu(), b => b.Text == "Add 2 players to");
+        Assert.Equal(Did.Changed | Did.Turned | Did.Ruled, Press(f, v, "into:*|Free: summer")); Assert.Equal("", v.Find.Rep.Open); Assert.Equal(("Free: summer", "2 players"), (m.Last.To, m.Last.Name)); Assert.Equal(new[] { "b", "e" }, m.Last.New); Assert.True(Of(f, "b").Listed); Assert.Equal("c a d", Ids(f, v)); Assert.Equal("Shortlisted in Free: summer", ReportRule.Fared(m.Last));
+        Press(f, v, "undo"); Assert.False(Of(f, "b").Listed); Assert.Equal("b c e a d", Ids(f, v));
+        // the button beside it is the one that is open in FM, as before
+        Press(f, v, "rule:s:b"); Assert.Equal("", m.Last.To); Assert.Equal("Shortlisted", ReportRule.Fared(m.Last));
+    }
+
+    // Somebody who is on a shortlist can go onto another one. Taken back, or not taken by FM, they are still on the first
+    [Fact]
+    public void Who_is_on_a_shortlist_can_go_onto_another()
+    {
+        var f = Finds.Full(); var v = Finds.View(); Lists(v); FindPlan.Chosen(f, v); var m = v.Find.Marks; string id = m.Seen[1]; var p = Of(f, id); p.Listed = true; v.Sel = id; var page = FindPlan.Build(f, v, 2061, 889); Assert.Contains(Deep(page), b => b.Do == "off:s:" + id); Assert.Contains(Deep(page), b => b.Do == "open:to:" + id);
+        FindPress.Do(v, "open", "to:" + id, f); Assert.Contains(Deep(FindPlan.Build(f, v, 2061, 889)), b => b.Do == $"into:{id}|Loan Targets"); FindPress.Do(v, "into", id + "|Loan Targets", f); Assert.Equal("", v.Find.Open); Assert.Equal(new[] { id }, m.Last.New); Assert.True(p.Listed); Assert.Equal(("Loan Targets", true), v.Find.Put[id]);
+        FindPress.Do(v, "undo", "", f); Assert.True(p.Listed); Assert.Empty(v.Find.Put); FindPress.Do(v, "into", id + "|Loan Targets", f); ReportRule.Refused(f, v.Find, m, m.Last, new[] { id }); Assert.True(p.Listed); Assert.Empty(v.Find.Put); Assert.Equal("FM added nobody to Loan Targets", ReportRule.Fared(m.Last));
+        // off it again: off the one we put them on, which needn't be the one that is open
+        FindPress.Do(v, "into", id + "|Loan Targets", f); Assert.Equal("Loan Targets", ReportRule.On(v.Find, id)); FindPress.Do(v, "off", "s:" + id, f); Assert.False(p.Listed); Assert.Equal("", ReportRule.On(v.Find, id));
+    }
+
+    // FM tells how many are on the list, not who was on it before: some of them new is said as that
+    [Fact]
+    public void Some_of_them_were_on_it_already()
+    {
+        var r = new Ruling { Fate = Fate.Short, To = "Loan Targets", Ids = { "a", "b", "c" }, Rose = 2 }; Assert.Equal("Shortlisted in Loan Targets, 2 new", ReportRule.Fared(r)); r.Rose = 3; Assert.Equal("Shortlisted in Loan Targets", ReportRule.Fared(r));
+    }
+
+    // FM hasn't said yet which there are: the menu says so, and the way to FM's own page is there
+    [Theory] [InlineData(2061f)] [InlineData(1483f)]
+    public void The_menu_of_shortlists_stands_over_its_button(float w)
+    {
+        foreach (bool front in new[] { true, false }) foreach (bool list in new[] { true, false }) foreach (bool known in new[] { true, false })
+        {
+            var f = front ? Five() : Finds.Full(); var v = front ? View() : Finds.View(); v.Find.Rep.List = list; if (known) Lists(v); Bx Page() => front ? FindPlan.Reports(f, v, w, 889) : FindPlan.Build(f, v, w, 889); Page(); var m = front ? v.Find.Rep.Marks : v.Find.Marks; bool many = front == list; if (!front && list) continue;
+            if (many || !front) ReportPress.Common(f, v.Find, m, "mark", m.Seen[0], out _); string open = Deep(Page()).Select(b => b.Do).First(d => d?.StartsWith("open:to:") == true && (d == "open:to:*") == (front && list || !front)); if (front) v.Find.Rep.Open = open.Substring(5); else v.Find.Open = open.Substring(5);
+            var page = Page(); var menu = page.Kids.Find(k => k.Key == "menu"); var box = menu.Kids.Single(); Assert.True(box.Y >= 8 && box.Y + box.H <= 889 - 50 && box.X + box.W <= w, $"{front} {list} {known}: {box.X} {box.Y} {box.W} {box.H}"); Assert.Contains(Deep(menu), b => b.Do == "go:Lists"); Assert.Equal(!known, Deep(menu).Any(b => b.Text?.StartsWith("Reading") == true));
+        }
     }
 
     // FM keeps a list of its own of those you aren't interested in. Where it doesn't take somebody, the page keeps the decision all the same and says that it is only here
@@ -251,7 +362,7 @@ public class ReportRuleTests
     [Theory] [InlineData(2061f)] [InlineData(1483f)]
     public void The_name_in_the_list_leaves_the_list_a_list(float w)
     {
-        var f = Five(); var v = View(); Press(f, v, "list:1"); var row = Deep(FindPlan.Reports(f, v, w, 889)).First(b => b.Do == "row:a"); var name = Deep(row).Single(b => b.Text == "Player A"); var over = Deep(row).Single(b => b.Do == "sel:a"); Assert.Contains(name, Deep(over)); Assert.Contains(Deep(over), b => b.Icon != null); Assert.True(over.W < 260);
+        var f = Five(); var v = View(); Press(f, v, "list:1"); var row = Deep(FindPlan.Reports(f, v, w, 889)).First(b => b.Do == "mark:a"); var name = Deep(row).Single(b => b.Text == "Player A"); var over = Deep(row).Single(b => b.Do == "sel:a"); Assert.Contains(name, Deep(over)); Assert.Contains(Deep(over), b => b.Icon != null); Assert.True(over.W < 260);
         Press(f, v, "sel:a"); Assert.True(v.Find.Rep.List); Assert.Equal("a", Sel(f, v)); v.Find.Rep.Round++; Assert.Equal("a", Sel(f, v)); Assert.True(v.Find.Rep.List);
     }
 
@@ -272,7 +383,7 @@ public class ReportRuleTests
         string Places()
         {
             var foot = Page().Kids.Find(k => k.Key == "foot"); foreach (var b in foot.Kids.Where(b => b.Text != null)) Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) <= b.W + 1, $"{b.Text} in {b.W}");
-            return string.Join(" | ", new[] { "Shortlist", "Keep Watching", "Send a Scout", "Not Interested", "Compare" }.Select(s => s + string.Concat(foot.Kids.Where(b => b.Act?.Text == s || b.Kids?.Exists(k => k.Text == s) == true).Select(b => $" {b.X:0.0} {b.W:0.0}"))));
+            return string.Join(" | ", new[] { "Shortlist", "Keep Watching", "Send a Scout", "Not Interested", "Compare" }.Select(s => s + string.Concat(foot.Kids.Where(b => b.Act?.Text == s || b.Kids != null && Deep(b).Any(k => k.Text == s)).Select(b => $" {b.X:0.0} {b.W:0.0}"))));
         }
         string none = Places(); Assert.Matches(@"Shortlist \d", none); void Same() => Assert.Equal(none, Places()); foreach (string id in m.Seen.Take(3).ToList()) { ReportPress.Common(f, v.Find, m, "tick", id, out _); Same(); } m.On.Clear();
         foreach (string what in new[] { "s:", "w:", "n:" }) { ReportPress.Common(f, v.Find, m, "rule", what + who, out _); Same(); ReportRule.Refused(f, v.Find, m, m.Last, new[] { who }); Same(); m.Last = null; m.Missed.Add(who); Same(); m.Still = true; Same(); m.Missed.Clear(); m.Still = false; v.Find.Turned.Clear(); }
@@ -309,6 +420,16 @@ public class ReportRuleTests
         Press(f, v, "rule:s:b"); Assert.True(Own("undo:")); Press(f, v, "undo"); Press(f, v, "list:1"); Press(f, v, "tick:a"); Press(f, v, "tick:c"); Assert.True(Own("rule:s:*")); Assert.Equal(("rule:w:*", "a+c"), (A("Keep Watching").Along, A("Keep Watching").On));
     }
 
+    // The owner 2 Jan 2027, on 0.59.1: "G/A should be listed clearer - I don't like the comma at all."
+    [Theory] [InlineData(2061f, 889f)] [InlineData(1483f, 889f)] [InlineData(1483f, 760f)]
+    public void Goals_and_assists_have_a_line_each(float w, float h)
+    {
+        var f = Five(); var v = View(); var p = Of(f, "b"); p.More.In = true; p.More.Rep = new PlayerReport { Scout = "Ilse Brandt", Apps = "18", Goals = 7, Assists = 4, Av = 7.1 }; var report = FindPlan.Reports(f, v, w, h).Kids.Find(k => k.Key == "report"); var l = Deep(report).ToList();
+        string Beside(string what) { var a = l.Single(b => b.Text == what); return l.Single(b => b.Text != null && b != a && Math.Abs(b.Y + b.H / 2 - a.Y - a.H / 2) < 4 && b.X > a.X && b.X < a.X + 300).Text; } Assert.Equal("7", Beside("Goals")); Assert.Equal("4", Beside("Assists")); Assert.DoesNotContain(l, b => b.Text != null && System.Text.RegularExpressions.Regex.IsMatch(b.Text, @"^[\d-]+(\s*\(\d+\))?, [\d-]+$"));
+        // the lines end above the buttons
+        Assert.True(l.Where(b => b.Text is "Known" or "Last report").Max(b => b.Y + b.H) <= report.H - 2 - 72, "the last line is under the buttons");
+    }
+
     // A decision leaves FM's buttons where they are, and the facts that come in don't make them again
     [Fact]
     public void Figures_that_come_in_leave_the_buttons_alone()
@@ -331,7 +452,7 @@ public class ReportRuleTests
         foreach (var (name, f, was) in Finds.All().Where(q => q.Item3.Find.Front)) foreach (float w in new[] { 2061f, 1483f })
             foreach (string what in Deep(FindPlan.Reports(f, was, w, 889)).SelectMany(b => new[] { b.Do, b.Act?.Along }).Where(s => !string.IsNullOrEmpty(s)).Distinct())
             {
-                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "go") continue; all++; if (verb is "rule" or "undo" or "tick" or "tickall" or "untick") { Assert.Contains(verb, new[] { "rule", "undo", "tick", "tickall", "untick" }); continue; }
+                string verb = what.Split(':')[0]; if (verb is "cols" or "stay" or "act" or "go") continue; all++; if (verb is "rule" or "undo" or "tick" or "tickall" or "mark" or "into") continue;
                 var v = Finds.Front(); var r = v.Find.Rep; r.Open = r.Sel = "x"; r.List = what == "list:0"; r.Marks.Seen = new() { "y", "x", "z" }; if (ReportPress.Do(f, v, verb, what.Substring(verb.Length + (what.Length > verb.Length ? 1 : 0))) == Did.None) bad.Add($"{name}: {what}");
             }
         Assert.True(all > 100); Assert.True(bad.Count == 0, string.Join("\n", bad));

@@ -25,7 +25,7 @@ internal sealed partial class ClubView
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
         public readonly List<FmButton> Buttons = new();        // FM's own
         public readonly List<VisualElement> Icons = new(), Tips = new();     // told when the tile goes: a page may be put away for long and come back
-        public readonly List<(string Pick, VisualElement El, VisualElement Bar)> Picks = new();
+        public readonly List<(string Pick, VisualElement El, VisualElement Bar, bool Line)> Picks = new();
         public ScrollView Scroll;
         public readonly List<Later> Lazy = new();
         public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
@@ -92,7 +92,7 @@ internal sealed partial class ClubView
         if (_making.Count == 0) Clear();
         // another row chosen: nothing is made again for it
         _picked = new HashSet<string>((page.Pick ?? "").Split('\n'));
-        foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
+        foreach (var t in _shown.Values) foreach (var (key, el, bar, line) in t.Picks) Mark(key, el, bar, line);
     }
 
     private int _unnamed;
@@ -164,10 +164,10 @@ internal sealed partial class ClubView
     }
 
     private const uint PickFill = Olr.Picked, PickBar = Olr.Accent;
-    private void Mark(string key, VisualElement el, VisualElement bar)
+    private void Mark(string key, VisualElement el, VisualElement bar, bool line)
     {
         bool on = _picked.Contains(key);
-        el.style.backgroundColor = on ? Hex(PickFill) : new Color(0, 0, 0, 0);
+        if (!line) el.style.backgroundColor = on ? Hex(PickFill) : new Color(0, 0, 0, 0);
         bar.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
@@ -419,8 +419,8 @@ internal sealed partial class ClubView
             var bar = new VisualElement { pickingMode = PickingMode.Ignore };
             var bs = bar.style; bs.position = Position.Absolute; bs.left = 0; bs.top = 0; bs.bottom = 0; bs.width = 3; bs.backgroundColor = Hex(PickBar);
             e.Add(bar);
-            t.Picks.Add((b.Pick, e, bar));
-            Mark(b.Pick, e, bar);
+            t.Picks.Add((b.Pick, e, bar, b.PickLine));
+            Mark(b.Pick, e, bar, b.PickLine);
         }
         if (b.Lit) Lit(t, e, b);
         if (b.Way != null) { e.usageHints = UsageHints.DynamicTransform; s.left = -b.W / 2; s.top = -b.H / 2; s.opacity = 0; _going.Add((t, e, b)); }
@@ -596,7 +596,7 @@ internal sealed partial class ClubView
     {
         bool words = b.Text != null;
         Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(Olr.White, 0.08f);
-        string pick = b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
+        string pick = b.PickLine ? null : b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
         // what is live in it may have another colour by the time the mouse leaves
         void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) { uint? own = live != null ? live.Edge : b.Edge; Border(e, on || own != null ? 1 : 0, Hex(on ? line : own ?? line, on ? 1 : live?.EdgeA ?? b.EdgeA)); } if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);

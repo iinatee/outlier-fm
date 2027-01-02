@@ -2,7 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
+## 2 Jan 2027: After 0.59.1: rows selected as in FM, goals and assists by themselves, and any shortlist (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1: "Rows should interact like FM lists, where you can click a row to highlight it, shift+click to highlight between clicks, and ctrl+click to highlight multiple rows. G/A should be listed clearer - I don't like the comma at all." And: "You should be able to add the selected player(s) to any given shortlist, not just FM's own." Scout Reports as a list, and the lists of Find Players. Plugin only.
+
+- **A click selects the row**, and only that one. Shift and a click select everybody from the last click to this one, Ctrl and a click add one or take one away, both together add a stretch. The row is lit over its whole width. The box at the left still adds one or takes one away, and the one in the headings selects everybody or nobody. It shows a dash while some are selected.
+- **The buttons under the list go for everybody lit.** A double click on a row of Scout Reports, or Open Report with one selected, opens the report. In Find Players the player clicked last is beside the list, with a line at the left edge of the row.
+- **What was decided last stands under how many are selected**, with Undo at a place of its own. It was hidden as soon as somebody was selected.
+- **Goals and Assists are two lines** in a report, without the comma.
+- **Any shortlist.** The arrow on Shortlist opens a small menu with every shortlist you have in FM, how many are on each and which one is open, and "Manage Shortlists in FM". Shortlist itself still means the one that is open. It is there for several players and for one, on all three pages.
+  - Where FM names the chosen list for that player, it is sent for that list. Where FM only offers the open one, the chosen list is opened in FM first, the players are added, and the list that was open before is opened again. Nothing is sent for a list that isn't the chosen one. The pages read nothing of the shortlist while another one is open.
+  - Afterwards FM is asked how many are on it. The page says "Shortlisted in" and the list, how many were new, or that FM added nobody. Undo and Off Shortlist take them off that same list.
+- Code: `ReportRule.cs` (which rows), `OrderRule.cs` (which entry, by how many it grew), `FmShortlists.cs` (new: the lists in FM, and opening one), `FmOrder.cs`, `FindTable.cs`, `ReportPage.cs`. Log: `recruit: FM offers ... has N`, `is opened first`, `is open in FM after`, `is opened again`, `had N and has M more`. Tests: `ReportRuleTests`, `OrderRuleTests`, `FindPlanTests`, `test_find_presses.py`.
+
+## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (IN 0.59.1, SHORTLIST AND NOT INTERESTED SEEN REACHING FM, THE REST NOT YET)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
 

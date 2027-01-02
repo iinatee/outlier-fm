@@ -37,11 +37,11 @@ def test_every_choice_of_find_players_is_one_of_its_presses():
 def test_every_choice_of_scout_reports_is_one_of_its_presses():
     """FindTable.cs is the table of both pages: what it presses, both know"""
     own = verbs((PLUGIN / "ReportRule.cs").read_text(encoding="utf-8"))
-    words = r'"(list|open|pos|focus|order|all|sel|row|step|sort|tick|tickall|untick|rule|undo|off)(?::|")'
+    words = r'"(list|open|pos|focus|order|all|sel|mark|row|step|sort|tick|tickall|into|rule|undo|off)(?::|")'
     used = set()
     for name in ("ReportPage.cs", "FindTable.cs"):
         used |= set(re.findall(words, (PLUGIN / name).read_text(encoding="utf-8")))
-    assert {"list", "pos", "focus", "order", "step", "row", "tickall", "untick"} <= used <= own
+    assert {"list", "pos", "focus", "order", "step", "row", "mark", "tickall", "into"} <= used <= own
 
 
 def test_a_second_press_of_a_double_click_is_no_second_decision():
@@ -77,3 +77,20 @@ def test_escape_is_heard_in_every_frame_and_every_menu_can_be_put_away():
         for line in f.read_text(encoding="utf-8").splitlines():
             if re.search(r'new Bx \{ Key = "menu"|new\(\) \{ Key = "menu"', line):
                 assert re.search(r'Key = "menu", W = [\w.]+, H = [\w.]+, Do = "', line), f"{f.name}: {line.strip()[:120]}"
+
+
+def test_a_row_is_pressed_as_in_fms_lists():
+    """Ctrl and Shift are looked up at the press, and both pages know all four ways it can go; a double click is judged before the press reaches the page"""
+    pages = (PLUGIN / "RecruitReports.cs").read_text(encoding="utf-8")
+    press = pages[pages.index("FindPress.Did Press("):]
+    assert press.index("ReportRule.Way(keys?.ctrlKey.isPressed == true, keys?.shiftKey.isPressed == true)") < press.index("ReportRule.Twice(") < press.index("ReportPress.Do(")
+    for name in ("FindPress.cs", "ReportRule.cs"):
+        assert 'case "mark": case "add": case "upto": case "addto":' in (PLUGIN / name).read_text(encoding="utf-8")
+
+
+def test_a_chosen_shortlist_never_gets_another_lists_entry():
+    """FmOrder takes the entry by OrderRule.Chosen alone where a shortlist was chosen, and opens the one from before again however it ends"""
+    order = (PLUGIN / "FmOrder.cs").read_text(encoding="utf-8")
+    chosen = order[order.index("private bool Chosen("):order.index("private void Ask(")]
+    assert "OrderRule.Pick" not in chosen and "OrderRule.Named" not in chosen and chosen.count("OrderRule.Chosen(") == 2
+    assert re.search(r"internal void End\(\) \{ Return\(\);", order) and "_over = true; Return();" in order

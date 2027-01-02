@@ -41,7 +41,7 @@ internal static partial class FindPlan
         float mw = Btn(more); var m = Button(t, cx, by, mw, more, "open:more", h: bh, ink: off > 0 ? Olr.Accent : null, size: size - 1); if (q.Open is "more" or "out") m.Fill = Olr.Action; at["more"] = (Left + 1 + cx, Top + 1 + by + bh, mw);
         float zw = Btn(beside); Button(t, iw - px - zw, by, zw, beside, "tab:compare", h: bh, size: size - 1); Funds(t, iw - px - zw - 20, 10, money, 22);
     }
-    private static void Arrow(Bx b, float x, float mid, bool open) => b.Add(new Bx { X = x, Y = mid - 4, W = 12, H = 8, Sig = open ? "up" : "down", Draw = q => q.Area(open ? new[] { 1f, 7f, 6, 1, 11, 7 } : new[] { 1f, 1f, 6, 7, 11, 1 }, Olr.Second, 1) });
+    private static void Arrow(Bx b, float x, float mid, bool open, uint ink = Olr.Second) => b.Add(new Bx { X = x, Y = mid - 4, W = 12, H = 8, Sig = (open ? "up " : "down ") + ink, Draw = q => q.Area(open ? new[] { 1f, 7f, 6, 1, 11, 7 } : new[] { 1f, 1f, 6, 7, 11, 1 }, ink, 1) });
 
     // ---- the list -------------------------------------------------------------------------------------------------------------------------
 

@@ -207,7 +207,7 @@ internal static partial class FindPlan
 
     private static void Hanging(Bx page, Recruiting f, RecruitView v, FindRule.Seek s, float w, float h, Dictionary<string, (float X, float Y, float W)> at)
     {
-        var q = v.Find; if (q.Open != "leagues" && s == null) return; if (q.Open != "leagues" && !at.ContainsKey(q.Open == "out" ? "more" : q.Open)) return;
+        var q = v.Find; if (q.Open.StartsWith("to:", StringComparison.Ordinal)) { if (s != null) Onto(page, f, v, q.Marks, q.Open, w, h); return; } if (q.Open != "leagues" && s == null) return; if (q.Open != "leagues" && !at.ContainsKey(q.Open == "out" ? "more" : q.Open)) return;
         var back = page.Add(new Bx { Key = "menu", W = w, H = h, Do = "open:" });
         if (q.Open == "leagues") { Leagues(back, q, w - Left, h); return; }
         if (q.Open is "more" or "out") { More(back, f, v, s, at); if (q.Open == "more") return; }
@@ -226,13 +226,15 @@ internal static partial class FindPlan
         }
         Choices(back, o, w, h, rows, two);
     }
-    // What there is to choose from, under what was pressed, else over it. two: what is said of each stands under it
-    private static void Choices(Bx back, (float X, float Y, float W) o, float w, float h, List<(string Text, string Note, string Act, bool On)> rows, bool two = false)
+    // What there is to choose from, under what was pressed (high: how high that is), else over it. two: what is said of each stands under it; head: what it is for, on top; line: what comes
+    // from there on stands apart. One that does nothing is only said
+    private static void Choices(Bx back, (float X, float Y, float W) o, float w, float h, List<(string Text, string Note, string Act, bool On)> rows, bool two = false, string head = "", int line = -1, float high = 38)
     {
-        float rh = two ? 58 : 38, bw = Math.Max(Math.Max(o.W, 210), rows.Max(r => two ? Math.Max(Wide(r.Text, 15, true), Wide(r.Note, 13.5f)) : Wide(r.Text, 15, r.On) + (r.Note == "" ? 0 : Wide(r.Note, 13) + 26)) + 44), all = rows.Count * rh + 10, most = h - 24, bh = Math.Min(all, most), y = o.Y + 5 + bh <= h - 8 ? o.Y + 5 : o.Y - 38 - 5 - bh >= 8 ? o.Y - 38 - 5 - bh : Math.Max(8, h - 8 - bh);
-        var b = back.Add(new Bx { X = Math.Min(o.X, w - 8 - bw), Y = y, W = bw, H = bh, Fill = Olr.Bar, Edge = Olr.MainEdge, Round = 6, Do = "stay", Solid = true }); var into = all > bh ? b.Add(new Bx { X = 0, Y = 4, W = bw - 2, H = bh - 10, Scrolls = true }) : b; float ry = all > bh ? 0 : 4;
+        float rh = two ? 58 : 38, top = head == "" ? 4 : 36, bw = Math.Max(Math.Max(Math.Max(o.W, 210), Wide(head, 13.5f) + 44), rows.Max(r => two ? Math.Max(Wide(r.Text, 15, true), Wide(r.Note, 13.5f)) : Wide(r.Text, 15, r.On) + (r.Note == "" ? 0 : Wide(r.Note, 13) + 26)) + 44), all = rows.Count * rh + top + 6 + (line < 0 ? 0 : 9), most = h - 24, bh = Math.Min(all, most), y = o.Y + 5 + bh <= h - 8 ? o.Y + 5 : o.Y - high - 5 - bh >= 8 ? o.Y - high - 5 - bh : Math.Max(8, h - 8 - bh);
+        var b = back.Add(new Bx { X = Math.Min(o.X, w - 8 - bw), Y = y, W = bw, H = bh, Fill = Olr.Bar, Edge = Olr.MainEdge, Round = 6, Do = "stay", Solid = true }); if (head != "") T(b, 16, 9, bw - 34, head, 13.5f, Soft); var into = all > bh ? b.Add(new Bx { X = 0, Y = top, W = bw - 2, H = bh - top - 6, Scrolls = true }) : b; float ry = all > bh ? 0 : top; int i = 0;
         foreach (var r in rows)
         {
+            if (i++ == line) { into.Add(new Bx { X = 4, Y = ry + 4, W = bw - 10, H = 1, Fill = Olr.Edge }); ry += 9; } if (r.Act == "") { T(into, 16, ry + rh / 2 - 10.5f, bw - 34, r.Text, 15, Soft); ry += rh; continue; }
             var k = into.Add(new Bx { X = 4, Y = ry, W = bw - 10, H = rh, Round = 4, Fill = r.On ? Olr.Picked : null, Do = r.Act, Lit = !r.On }); float nw = two || r.Note == "" ? 0 : Wide(r.Note, 13) + 4;
             T(k, 12, two ? 8 : rh / 2 - 10.5f, bw - 34 - nw, r.Text, 15, r.On ? White : Txt, two || r.On); if (two) T(k, 12, 31, bw - 34, r.Note, 13.5f, Soft); else if (nw > 0) T(k, bw - 22 - nw, rh / 2 - 9.5f, nw, r.Note, 13, Soft, false, 1); ry += rh;
         }
