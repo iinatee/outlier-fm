@@ -125,6 +125,12 @@ internal static class PageKeepRule
     internal static bool Hurries(bool more, in State s) => Ends(more ? s with { Room = true, Goes = false } : s) != null;
     // The game goes on: Outlier's panel is up and FM at work, so they go at once, but a step a frame
     internal static bool Steps(bool more, in State s) => more && s.Goes;
+    // But not in the frame in which FM had the press, nor in the ones it still works in. On 0.58.2 to 0.59.1 the first of them always went in that very frame, and made it longer by 26 to 56 ms,
+    // once by 112. The second came a few frames later and was none the worse for it, whichever page it was. beats: since FM had the press. last: how long the last frame was, in seconds.
+    // Where no frame is that short (30 a second) they go after Patience beats
+    internal const int Settled = 3, Patience = 30;
+    internal const float Brief = 0.025f;
+    internal static bool Eases(int beats, float last) => beats >= Settled && last <= Brief || beats >= Patience;
 
     // ---- may it stay as it is left ---------------------------------------------------------------------------------------------------------------
 

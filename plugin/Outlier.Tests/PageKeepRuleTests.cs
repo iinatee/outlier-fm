@@ -275,6 +275,42 @@ public class PageKeepRuleTests
         Assert.True(press > 0 && run.IndexOf("PageKeep.DayGoes()", StringComparison.Ordinal) > press);
     }
 
+    // On 0.59.1 FM worked 402 ms on a press, and Tactics was taken apart in the same frame: 112 ms more, and the longest frame was 606
+    [Fact]
+    public void None_goes_in_the_frame_in_which_FM_had_the_press()
+    {
+        for (int beats = 0; beats < PageKeepRule.Settled; beats++) foreach (float last in new[] { 0.004f, 0.6f }) Assert.False(PageKeepRule.Eases(beats, last));      // the frame before the press was a short one
+        Assert.True(PageKeepRule.Eases(PageKeepRule.Settled, 0.008f));
+        Assert.False(PageKeepRule.Eases(PageKeepRule.Settled, 0.112f));            // FM is still at it, or the page before this one was just taken apart
+        Assert.True(PageKeepRule.Eases(PageKeepRule.Patience, 0.112f));            // but not for ever
+        Assert.True(PageKeepRule.Eases(PageKeepRule.Settled, 1f / 60f)); Assert.False(PageKeepRule.Eases(PageKeepRule.Settled, 1f / 30f));
+        // FM's card stays for three seconds at least: two pages of three steps each are long gone by then, at 30 a second too
+        Assert.True((PageKeepRule.Patience + 6) / 30f < 3f);
+        string keep = Source("PageKeep.cs"); int had = keep.IndexOf("_hadAt = Beat.Count;", StringComparison.Ordinal), go = keep.IndexOf("Drop(\"the game goes on\", true)", StringComparison.Ordinal);
+        Assert.True(had > keep.IndexOf("internal static void DayGoes()", StringComparison.Ordinal) && had < go);
+        string tick = Assert.Single(keep.Split('\n'), l => l.Contains("PageKeepRule.Steps(_more, State())"));
+        Assert.Contains("if (PageKeepRule.Eases(Beat.Count - _hadAt, Time.unscaledDeltaTime)) Step(Going[0]);", tick);
+        // and the press goes in the beat in which it is noted
+        string probe = Source("Probe.cs"); Assert.True(probe.IndexOf("Run(\"continue\", PContinue, t)", StringComparison.Ordinal) < probe.IndexOf("Run(\"pagekeep\", PPageKeep, t)", StringComparison.Ordinal));
+    }
+
+    // FM's long frame, then FM's short ones: each page has a frame of its own, and the one after it is a short one again
+    [Theory]
+    [InlineData(112, 33)] [InlineData(26, 35)] [InlineData(56, 31)]
+    public void Each_page_has_a_frame_of_its_own_after_FMs(int first, int second)
+    {
+        var frames = new List<double>(); int[] costs = { first, 1, 1, second, 1, 1 }; int at = 0; float last = 0.008f;
+        for (int beat = 0; beat < 60; beat++)
+        {
+            double ms = beat == 0 ? 490 : beat == 1 ? 38 : 8;
+            if (at < costs.Length && PageKeepRule.Eases(beat, last)) ms += costs[at++];
+            frames.Add(ms); last = (float)(ms / 1000);
+        }
+        Assert.Equal(costs.Length, at);
+        Assert.Equal(490, frames.Max());
+        Assert.Equal(new[] { first + 8.0, second + 8.0 }.OrderBy(x => x), frames.Skip(2).Where(x => x > 20).OrderBy(x => x));
+    }
+
     // On 0.54.0 News was never kept: Squad came back in its place and News was put out of sight for that, so that FM's own "is it to be seen", which looks at where a page stands, said no
     [Fact]
     public void How_a_page_was_is_noted_before_it_is_put_out_of_sight()

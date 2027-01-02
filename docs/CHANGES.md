@@ -12,6 +12,18 @@ The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Manager
 - **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
 - The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
 
+## 2 Jan 2027: Continue: a kept page is no longer put away in FM's own long frame (NOT YET SEEN IN GAME)
+
+From the log of 0.59.1, not something that was reported. Plugin only, no new hook, no style rule. Only with MorePagesKept on.
+
+- **Cause.** FM does most of a Continue in one frame, 250 to 440 ms, under Outlier's panel. Pages that stood ready (Squad, Tactics) are put away after that, a step in each frame, and the first step of the first page was taken in that very frame. It is one call of FM's own, 26 to 56 ms in the logs of 0.58.2 to 0.59.1, and once 112: FM's 402 ms became a frame of 606.
+- **Now it waits** until FM's long frame is over: three beats at least, and then for a frame after a short one, so that two pages never follow each other straight on either. Where no frame is that short it waits half a second to a second and goes on as before. A match, a save being loaded or FM closing still puts everything away at once.
+- **Why that is safe.** The second of the two pages has always stood for some frames after FM had the press, Squad in most of the logs and Tactics in one, without trouble. FM's own open page stands all through a Continue too. None of them can be shown again from the press on, as before.
+- Left over: FM's own work in that frame, and the step itself, which is a frame of its own now.
+- Log: "pagekeep: #... is let go after n s: the game goes on (... at most in one go, n beats after FM had the press, ...)": n is 3 or more. "perf: Outlier frame ...: continue ..., pagekeep ..." no longer has both with large numbers, and "its longest frame after that" is close to what "FM worked" says.
+- Files: `PageKeepRule` (Eases), `PageKeep` (DayGoes, Tick). Tests: `PageKeepRuleTests`. The code before it: b9b8d148.
+
+
 ## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
