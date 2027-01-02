@@ -106,3 +106,29 @@ public class NxgnTests
         foreach (int n in new[] { 1, 4, 5, 6, 7, 25, 100 }) Assert.Equal(n, All(NxgnPlan.Build(F(n), 1539, 731)).Count(b => b.Face != null));
     }
 }
+
+// Which of FM's message views is on the screen (PortalPick). FM leaves the page of the message before in its place
+public class PortalPickTests
+{
+    private static PortalSight S(bool? up, bool shown = true, bool visible = true, bool inside = true, float opacity = 1) => new() { Up = up, Shown = shown, Visible = visible, Inside = inside, Opacity = opacity };
+    private static int Of(params PortalSight[] s) => PortalPick.Of(new List<PortalSight>(s));
+
+    [Fact]
+    public void The_page_fm_has_turned_to_is_it_wherever_it_stands()
+    {
+        Assert.Equal(1, Of(S(false), S(true))); Assert.Equal(0, Of(S(true), S(false)));
+        Assert.Equal(1, Of(S(false), S(true, opacity: 0)));                 // it is just coming in
+        Assert.Equal(-1, Of());
+        Assert.Equal(1, Of(S(false, opacity: 0), S(false)));                // none is said to be up: what can be seen
+        Assert.Equal(-1, Of(S(true, shown: false)));                        // Messages has been put away
+    }
+
+    [Fact]
+    public void Where_fm_does_not_say_what_can_be_seen_decides()
+    {
+        Assert.Equal(1, Of(S(null, visible: false), S(null))); Assert.Equal(1, Of(S(null, opacity: 0), S(null))); Assert.Equal(1, Of(S(null, inside: false), S(null)));
+        Assert.Equal(0, Of(S(null), S(null, inside: false))); Assert.Equal(-1, Of(S(null, opacity: 0)));
+        Assert.Equal(1, Of(S(true, inside: false), S(true)));               // two tools, each with a page turned to
+        Assert.Equal(1, Of(S(true, inside: false), S(null)));
+    }
+}

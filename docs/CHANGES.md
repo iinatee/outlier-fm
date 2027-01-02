@@ -11,14 +11,6 @@ The owner on 0.60.0: "Tackle success going up to 120%... can any issues like thi
 - **The key** is in the page's top line and changes with what is in view: clubs at the graphs, players at their list. Until now it said "Team score" over the players.
 - **Shots on their exact spot**: 0.60.0 found none. It read the match FM keeps for the page, which never gets the engine's notes. Now `ShotMemory` goes to the match that is played, through FM's list of fixtures to play, and takes the one with the page's fixture. Still only read, and a spot is still only drawn where it agrees with FM's counts by area. NOT PROVEN: that both sides hold the same fixture. Log: "shotspots: a match in place ..." says how it was found.
 
-## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
-
-In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
-
-- **Cause**, from the log: FM gives its small pitch both squads with their benches, 45 in all, each with a place on the pitch. Outlier took at most 24 for a match.
-- **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
-- PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
-
 ## 2 Jan 2027: Tactics: a right click on a player's Pkd box, second try (NOT YET SEEN IN GAME)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
@@ -29,6 +21,30 @@ The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tact
 - Left alone: left clicks, the other columns, sorting by a heading, matches, and a new table with more than two others in it (a filter).
 - NOT PROVEN: that the table is sent anew is read from FM's code (nothing else can move a row of a sorted table) and fits the log, which doesn't name it. Nor that FM's players in the new table are the same to it (`TypedValue.Equals`). If not, the rows still keep their places, but are filled anew as before. The log tells: "pickstays: ... longest frame N ms; the table came N times (N of N rows with the same player)".
 - Hooks: `GamePlugin.SendEvent`, `StreamedListView.SetList`, `StreamedListView.ApplySorting` in place of `OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (0.60.0: NEVER TOOK HOLD, see the entry above)
+
+The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
+
+- **What was wrong.** The right click is FM's own: it takes the player out of the eleven, or picks one who isn't in it. FM's box still has it, and the log of 0.59.2 has the order reach the game with the click. But the table is sorted by Pkd. FM sorts it again right after, so the player's row goes to the end, mostly out of sight, and the next player's row comes up under the mouse, with a position in its box too. It looks as if nothing had happened, and a second click takes out the next player or puts the first one back. That FM took him out at once is read from its code, not seen; the log line below will tell.
+- **Now** (`PickStays.cs`, `PickStaysRule.cs`) the rows stay where they are while the mouse is on the table, and the box changes in its place; another right click picks the player again. FM sorts once the mouse has been off the table for a quarter of a second, or as soon as anything else is changed (a swap, Undo, Quick Pick), never while a mouse button is held. Sorting by a heading goes through at once. Left clicks, the other columns and matches are as before.
+- **How.** FM's list isn't told of a row's new place until then, and is then asked to sort as it does by itself (`ApplySorting`). In between it is whole, so scrolling, choosing and dragging work on the rows as they stand.
+- Hooks: `GamePlugin.SendEvent`, `StreamedListView.OnSortingDataChanged` (hook-check: ok). [Views] `PickedRowsStay`. Log: "pickstays:", with how long FM took to answer. Tests: `PickStaysTests`.
+
+## 2 Jan 2027: The NXGN page comes up, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 2 Jan, on 0.60.0 with "NXGN 2027: The 50 best wonderkids in football" open: "No scout all". Plugin only.
+
+- FM's own cards stood there and the log had no word about it: the page built on 29 Dec never noticed the message. FM keeps its messages in a page turner, one beside the other, and leaves the message before in its place, out of sight but laid out. The plugin took the first one it found and held on to it, so it read the title of a message that was no longer on the screen.
+- It now asks FM which page is turned to (`FlipView.ActivePage`), in every frame. Where FM doesn't say, the one that can be seen counts: `PortalPage.cs`, `PortalPick.cs`. Log: "portal: 2 message views: not up ...; this: up ...", without titles. Tests: `PortalPickTests`.
+
+## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
+
+In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
+
+- **Cause**, from the log: FM gives its small pitch both squads with their benches, 45 in all, each with a place on the pitch. Outlier took at most 24 for a match.
+- **Now** only who is playing is taken (`LivePlay.Playing`): by the two elevens as Outlier knows them, else as FM's small pitch shows them, else as FM calls them (`IsSubstitute`).
+- PROVEN by the same log: places run from 0 to 1, and how FM's pitch lies is read right. NOT PROVEN: everything on the large pitch beyond that. Log: "the live match's men:", now each time the answer changes.
 
 ## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
 
@@ -42,7 +58,7 @@ The owner: "You should be able to drag a player from the pitch to the bench in o
 - FM's own table lies unseen under our bench; it can't be dropped on during such a drag.
 - NOT PROVEN: that FM lets go of its drag on `CancelDrag` with the button held, and that no second one starts. Log: "from FM's pitch over the bench:". Tests: `TheBenchTakesAManFromThePitch`.
 
-## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (0.60.0: NEVER TOOK HOLD, see the entry above)
+## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
 
