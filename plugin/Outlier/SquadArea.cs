@@ -64,7 +64,7 @@ internal sealed class SquadArea
     private void Rate(AreaMan m, Squad.Player p)
     {
         if ((m.Ranks = _f.Pool.ForScore(m.Part, p.Values)) == null) return; m.Row = p.Values; m.Score = League.Home.Score(m.Set, p.Values, m.Set)?.Score;      // by exact position, whatever the measures are set to
-        m.Areas = _f.Pool.Areas(m.Part, m.Ranks, p.Minutes, m.Set);
+        m.Areas = _f.Pool.Areas(m.Part, m.Ranks, p.Minutes, m.Set); SquadAreaPlan.Rest(_f.Pool, m);
     }
 
     private void Draw(bool table)

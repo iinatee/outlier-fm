@@ -304,7 +304,7 @@ internal static class KeyFindings
             }
             if (!on) return;
             if (_steps != null) RunSteps();
-            TickPin(); if (_area != null && _areaFaults < 3) try { _area.Tick(); } catch (Exception e) { if (++_areaFaults <= 3) Note($"keyfindings: the squad by area: {e.Message} {ClubPage.Where(e)}"); }
+            TickPin(); KeyOf(); if (_area != null && _areaFaults < 3) try { _area.Tick(); } catch (Exception e) { if (++_areaFaults <= 3) Note($"keyfindings: the squad by area: {e.Message} {ClubPage.Where(e)}"); }
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
             if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
@@ -987,7 +987,10 @@ internal static class KeyFindings
         // third review: the team profile's slices only (General's figures are not drawn as scores); the findings row
         // says its own scale under its caption
         var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
-        string key = KeyFor(shownStats); Lbl(legend, key == LeagueKey ? "Team s" + key[1..] : key, 12, Soft).style.marginRight = 4;      // the page is about players too
+        var all = legend; var men = Row(all); men.style.alignItems = Align.Center; legend = Row(all); legend.style.alignItems = Align.Center; _keyMen = men; _keyTeam = legend; _keyOf = null;      // the page is about players too: theirs while their list is in view
+        Lbl(men, SquadAreaPlan.KeyScore, 12, Soft); var mid = new VisualElement(); mid.style.width = 2; mid.style.height = 10; mid.style.marginLeft = 18; mid.style.marginRight = 7; mid.style.backgroundColor = Soft; men.Add(mid); Lbl(men, "Median", 12, Soft);
+        Lbl(men, SquadAreaPlan.KeyFaded, 12, Soft).style.marginLeft = 18; KeyOf();
+        string key = KeyFor(shownStats); Lbl(legend, key == LeagueKey ? "Team s" + key[1..] : key, 12, Soft).style.marginRight = 4;
         if (shownStats.Any(s => s.All != null)) { DotKey(legend, 18f); Lbl(legend, "Median", 12, Soft); }
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }
@@ -1630,6 +1633,14 @@ internal static class KeyFindings
     // The squad by area (SquadArea) or by key figures: which one is up, for as long as FM runs
     private static bool _byArea = true; private static int _areaFaults;
     private static PinnedHead _keysPin, _areaPin, _areaPinNext; private static SquadArea _area, _areaNext; private static Action<bool> _areaShow, _areaShowNext;
+    // Whose scale the page's line explains: the players' from where their list fills half of the view
+    private static VisualElement _keyMen, _keyTeam; private static bool? _keyOf;
+    private static void KeyOf()
+    {
+        if (_keyMen == null || _keyTeam == null) return; var t = _byArea ? _areaPin?.Table : null; bool men = false;
+        if (t?.panel != null && _sv != null) { var v = _sv.worldBound; float top = t.worldBound.y; men = v.height > 0f && top < v.y + v.height * 0.5f; }
+        if (men == _keyOf) return; _keyOf = men; _keyMen.style.display = men ? DisplayStyle.Flex : DisplayStyle.None; _keyTeam.style.display = men ? DisplayStyle.None : DisplayStyle.Flex;
+    }
     private static void ByArea(bool on)
     {
         if (on == _byArea) return;

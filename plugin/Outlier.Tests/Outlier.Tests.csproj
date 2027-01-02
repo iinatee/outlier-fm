@@ -33,6 +33,7 @@
     <Compile Include="../Outlier/LastMatchMenPlan.cs" Link="Plugin/LastMatchMenPlan.cs" />
     <Compile Include="../Outlier/SquadAreaPlan.cs" Link="Plugin/SquadAreaPlan.cs" />
     <Compile Include="../Outlier/StatGraphPlan.cs" Link="Plugin/StatGraphPlan.cs" />
+    <Compile Include="../Outlier/GraphScale.cs" Link="Plugin/GraphScale.cs" />
     <Compile Include="../Outlier/PlayAsRule.cs" Link="Plugin/PlayAsRule.cs" />
     <Compile Include="../../tools/club-preview/MatchMen.cs" Link="Preview/MatchMen.cs" />
     <Compile Include="../../tools/club-preview/SquadAreas.cs" Link="Preview/SquadAreas.cs" />

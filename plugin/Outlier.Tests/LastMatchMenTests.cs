@@ -115,6 +115,9 @@ public class LastMatchMenTests
     public void AreasAreThoseOfThePositionAmongThePartOfTheTeam()
     {
         var f = SquadAreas.Facts(); var back = f.Men.Find(m => m.P.Name == "Gilberto"); Assert.Equal(-1, back.At(ScoreRule.Area.Crossing)); Assert.InRange(back.At(ScoreRule.Area.Air), 1, 99);
+        // where it doesn't count for the position the figure is there, faded; a dash only where there is none
+        Assert.InRange(back.Beside[ScoreRule.Area.Crossing], 1, 99); foreach (var m in f.Men.Where(m => m.Areas != null && m.Part != "GK")) Assert.Equal(9, m.Beside.Count + m.Areas.Count(a => a.Area != ScoreRule.Area.Discipline)); Assert.All(f.Men.Where(m => m.Part == "GK"), m => Assert.Empty(m.Beside));
+        var line = SquadAreaPlan.Table(f, 1300).Kids.Find(b => b.Key == "man" + back.Id); Assert.DoesNotContain(line.Kids, b => b.Text == "-"); int cr = back.Beside[ScoreRule.Area.Crossing]; Assert.Contains(line.Kids, b => b.Text == cr.ToString() && !b.Bold);
         Assert.Null(f.Men.Find(m => m.Mins < 300).Areas); Assert.NotEqual("Aleksandar Spasojevi\u0107", SquadAreaPlan.Chosen(f).P.Name); Assert.Equal(new[] { "GK", "DEF", "MID", "ATT" }, SquadAreaPlan.Parts(f).Select(p => p.Part));
     }
 }
