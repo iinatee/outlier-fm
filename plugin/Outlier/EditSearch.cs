@@ -100,7 +100,7 @@ internal static class EditSearch
         EditSearchPanel.Drop();
         try { _cover?.RemoveFromHierarchy(); } catch { }
         Fm.Release(GroupHandles); Fm.Release(GroupNames); Fm.Release(SetHandles); Forget(); GroupAsks.Clear(); Array.Clear(Said);
-        EditSearchPitch.Drop(); EditSearchStill.Drop(); EditSearchCompare.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
+        EditSearchPitch.Drop(); EditSearchStill.Drop(); EditSearchCompare.Drop(); EditSearchAmount.Drop(); EditSearchOwn.Drop(); EditSearchGroups.Drop(); EditSearchMatch.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
         _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
@@ -243,6 +243,7 @@ internal static class EditSearch
             var typed = l.Of.Query<VisualElement>((string)null, "si-combobox__input-field").ToList();
             for (int i = 0; i < words.Count && !_measured; i++) Measure(words[i]);
             for (int i = 0; i < words.Count; i++) words[i].style.width = Length.Percent(100);
+            for (int i = 0; l == _conditions && i < words.Count; i++) EditSearchAmount.Fit(words[i]);
             for (int i = 0; i < typed.Count; i++) typed[i].style.width = Length.Percent(100);
         }
     }
