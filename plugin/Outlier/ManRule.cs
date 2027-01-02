@@ -18,6 +18,15 @@ internal static class ManRule
         return at.Count == 1 ? at[0] : -1;
     }
 
+    // Who of these "Tottenham - Omar Marmoush" is (FM's key in a message): the name at its end, and of two of one name the one whose club it begins with. -1: nobody, or not certain
+    internal static int Named(string said, IReadOnlyList<(string Name, string Team)> men)
+    {
+        string s = HubPicks.Norm(said ?? ""); if (s == "") return -1; var at = new List<int>(); int cut = (said ?? "").IndexOf(" - ", StringComparison.Ordinal); string name = cut < 0 ? s : HubPicks.Norm(said[(cut + 3)..]), club = cut < 0 ? "" : HubPicks.Norm(said[..cut]);
+        for (int i = 0; i < men.Count; i++) if (!string.IsNullOrWhiteSpace(men[i].Name) && HubPicks.Norm(men[i].Name) == name) at.Add(i);
+        if (at.Count > 1) at.RemoveAll(i => club == "" || !(HubPicks.Norm(men[i].Team ?? "") is { Length: > 0 } t && (t.StartsWith(club, StringComparison.Ordinal) || club.StartsWith(t, StringComparison.Ordinal))));
+        return at.Count == 1 ? at[0] : -1;
+    }
+
     internal enum Dot { Wait, One, Nobody }
 
     // What a graph marks. at: Find's answer; named: the player's name and that of every dot are known; reading: FM is asked for its list of this
