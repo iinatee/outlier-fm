@@ -164,6 +164,7 @@
     <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
     <Compile Include="../Outlier/SaveSays.cs" Link="Plugin/SaveSays.cs" />
     <Compile Include="../Outlier/ClubPlan.cs" Link="Plugin/ClubPlan.cs" />
+    <Compile Include="../Outlier/ClubBoard.cs" Link="Plugin/ClubBoard.cs" />
     <Compile Include="../Outlier/ClubHistoryPlan.cs" Link="Plugin/ClubHistoryPlan.cs" />
     <Compile Include="../Outlier/ShirtArt.cs" Link="Plugin/ShirtArt.cs" />
     <Compile Include="../../tools/club-preview/Clubs.cs" Link="Plugin/Clubs.cs" />

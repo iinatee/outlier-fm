@@ -16,10 +16,21 @@ The owner, on 0.58.1: "Better, still clunky to use. The scout report where you g
 - **One bar instead of two** over the list, with the place of the team as a choice (the small pitch opens from it). The player beside the list can be put away with Hide Details.
 - **The menu of columns, everywhere**: it says how many are shown and for how many more there is room, and ends with Done.
 - **A press that could get lost.** A button of FM's with something of the page's own behind it did that part as the mouse went down. The page was made anew before the mouse was released, and FM's button could be gone by then. The page now waits until FM has sent it (`FmButton.Then`). A press before FM's button is ready is kept for it. The second press of a double click decides nothing.
-- An attribute that may be anything from 1 to 20 shows as not known, in every list.
+- An attribute that may be anything from 1 to 20 shows as not known, in every list. One known from one number to another says both, beside your own player too.
 - What is read: everything of the report that is open and the one after it, and for the next 40 only what puts them beside yours. Nothing once the page is left.
 - Gone: Who Is Looking Where and Being Watched. Recruitment Focus and Assignments have both. The first tab keeps FM's word, Scouting.
 - Off with `[Views] Recruitment`. Log: "recruit: scout reports: 1 shortlisted, 1 of them new", "recruit: FM has 1 of 1 shortlisted after 1.3 s", "find: reports read whole N, with the scout's name N". Files: `ReportRule`, `ReportPage`, `FindTable`, `RecruitReports` (new), `FindPlan`, `FindList`, `FindCase`, `FindPress`, `FindRead`, `FmButton`, `ColumnMenu`, `ColumnSets`, `Rail`, `builder/navigation.py`. Tests: `ReportRuleTests`, `FindPlanTests`, `RecruitPagesTests`, `ColumnTests`, `test_find_presses.py`, `test_navigation.py`.
+## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.
+
+- **The board is in the header of the club's own page** (`ClubBoard`): the board's grade with its feedback under the mouse and Club Vision at a press, the newest request with how it stands, transfer and wage budget with Adjust, and Make Board Request, Requests and Advice. The button to FM's page is gone. Other clubs' pages are as they were.
+- **The buttons are FM's own**, laid over ours without their look: FM's list of what can be asked, FM's budget window, FM's staff advice. A request chosen opens FM's own meeting over the page. Nothing is sent to FM by us.
+- **Requests** lists those made, newest first (up to twelve), with the day, how each stands and what came of it. FM has this on no page of the club.
+- **Another way where one doesn't work** (`FmAct.Else`, `FmButton`). FM makes its request list in three places, each from other facts. The first is tried; where FM makes no button from it, or one that can't be pressed, the next one is, and a way that failed is left out for the rest of the session. Should all fail, the press opens FM's own Club overview (`Instead`), so a request can be made in any case.
+- **Read beside the game** (`ClubBoardRead`): within the page's time for asks, ahead of the first visit, and again after one of the buttons was used, until what changed is there. An ask FM leaves open is never shown as "none": the part stays away.
+- If the reading faults more than three times the old button to FM's page comes back. Narrow headers leave out the latest request first, then the budgets; the buttons always stay.
+- Log: "clubboard: read in .. ms, .. asks: grade ..", "fmbutton: Make Board Request: FM's button can't be pressed by ..: tried by ..". Off: `[Views] ClubOverviewOwn = false` (FM's page for your own club). Files: `ClubBoard`, `ClubBoardRead`, `ClubFacts`, `ClubPlan`, `ClubPage`, `ClubScene`, `FmButton`. Tests: `ClubBoardTests`, `PageScaleTests`. Pictures: `tools/club-preview` "hd-board". The code before it: fdec8e3.
 
 ## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
 
@@ -70,6 +81,16 @@ The owner on 0.58.1: "Can you colour the hierarchy based on their tier. You shou
 - **Hierarchy in colour**: Team Leader violet, Highly Influential pink, Influential turquoise, Others grey; in the groups, the graph and the list of players (`MentorRule.Tier`, `TierInk`). None of them is a colour of the influence marks. "Player" is left out of FM's words, so that they fit.
 - **The graph stands a third of a second after the press.** FM had answered long before (13 to 49 ms in the log): what took 1.3 s was our own coming on, one after the other. It still does, but quicker, and the page is given more of each frame just after a press.
 - Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-six". The code before it: da6491e.
+
+## 2 Jan 2027: Squad Planner: the pitch in formation (NOT YET SEEN IN GAME)
+
+"The formation layout is all wrong". The pitch lay on its side with every position in columns, so a right winger alone on his line stood in the middle. Plugin only.
+
+- **Upright, as on Tactics.** The goalkeeper is at the bottom and the strikers are on top. Left and right stand at their sides. A wide player alone on his line stands at his side, between the rows.
+- **Room.** On 21:9 the players without a place are a column beside the pitch, all at once. On 16:9 they stay a strip under it.
+- **Cards** show ability as a number and one star. With six rows they are a little lower.
+- **Add list.** It shows only how good a player is at that place. The white stars were potential. Only whole rows are shown.
+- Files: `PlannerRule` (Stand), `PlannerPlan`. Tests: `PlannerTests`, with five more formations. The code before it: 506a75c.
 
 ## 2 Jan 2027: Squad Planner: a change only goes to the place it was meant for (NOT YET SEEN IN GAME)
 

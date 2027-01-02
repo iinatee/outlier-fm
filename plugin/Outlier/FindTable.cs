@@ -13,7 +13,7 @@ namespace Outlier;
 internal static partial class FindPlan
 {
     internal const float RowH = 44, FootH = 60; private const float HeadsH = 38, TickW = 30, RowPad = 10, ColGap = 12, Slim = 8, Tick_ = 20;
-    private const uint OwnFill = 0x2A2A1E, OwnEdge = 0x7A6A22, TickedFill = 0x22364A, Hairs = 0x222C38;
+    private const uint OwnFill = 0x2A2A1E, OwnEdge = 0x7A6A22;
 
     // ---- the columns ----------------------------------------------------------------------------------------------------------------------
 
@@ -108,8 +108,8 @@ internal static partial class FindPlan
     }
     private static Bx Row(Recruiting f, RecruitView v, Grid g, Line l, List<ColAt> cols, float y, float w)
     {
-        const float m = RowH / 2 - 0.5f; var p = l.P; bool on = g.Marks.On.Contains(p.Id); var r = new Bx { Y = y, W = w, H = RowH, Do = g.Press + p.Id, Pick = "sel:" + p.Id, Lit = true, Fill = on ? TickedFill : null };
-        r.Add(new Bx { Y = RowH - 1, W = w, H = 1, Fill = Hairs }); var t = r.Add(new Bx { W = ColsX - 2, H = RowH - 1, Do = "tick:" + p.Id, Hand = true }); Box_(t, RowPad, m, on); Cells(r, f, v, l, g.Of, cols, m); return r;
+        const float m = RowH / 2 - 0.5f; var p = l.P; bool on = g.Marks.On.Contains(p.Id); var r = new Bx { Y = y, W = w, H = RowH, Do = g.Press + p.Id, Pick = "sel:" + p.Id, Lit = true, Fill = on ? Olr.Picked : null, FillA = on ? 0.7f : 1 };
+        Hair(r, 0, RowH - 1, w); var t = r.Add(new Bx { W = ColsX - 2, H = RowH - 1, Do = "tick:" + p.Id, Hand = true }); Box_(t, RowPad, m, on); Cells(r, f, v, l, g.Of, cols, m); return r;
     }
     private static void Box_(Bx b, float x, float m, bool on)
     {

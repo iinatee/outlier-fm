@@ -84,6 +84,16 @@ public class ReportRuleTests
         Press(f, v, "pos:GK"); Press(f, v, "rule:n:d"); Assert.Equal("", Ids(f, v)); var page = FindPlan.Reports(f, v, 2061, 889); Assert.Contains(Deep(page), b => b.Text == "No reports left for GK"); Assert.Contains(Deep(page), b => b.Do == "all:"); Press(f, v, "undo"); Assert.Equal("d", Ids(f, v));
     }
 
+    // An attribute FM only knows between two numbers reads the same beside yours as in the list of all, and isn't called better unless it is known well enough
+    [Fact]
+    public void An_attribute_known_from_to_says_so_beside_yours_too()
+    {
+        var f = Five(); var v = View(); v.Find.Rep.Sel = "b"; var it = FindPlan.Looked(f, v).Sel; Assert.Equal("b", it.P.Id); var keys = it.S.Keys; var mine = it.S.Best; foreach (var k in keys) mine.More.At[k] = (5, 5);
+        it.P.More.At[keys[0]] = (8, 15); it.P.More.At[keys[1]] = (11, 13); it.P.More.At[keys[2]] = (1, 20);
+        var all = Deep(FindPlan.Reports(f, v, 2061, 889)).ToList(); Assert.Equal(2, all.Count(b => b.Text == "8-15")); Assert.Equal(2, all.Count(b => b.Text == "11-13")); Assert.DoesNotContain(all, b => b.Text is "1-20" or "12");
+        Assert.DoesNotContain(all, b => b.Text == "8-15" && b.Ink == Olr.GoodText); Assert.Contains(all, b => b.Text == "11-13" && b.Ink == Olr.GoodText);
+    }
+
     // The page, its reading and its columns ask one after the other: for the same facts they are judged once
     [Fact]
     public void The_same_facts_are_judged_once()

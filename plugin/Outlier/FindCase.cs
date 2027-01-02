@@ -86,7 +86,7 @@ internal static partial class FindPlan
     private static void Pair(Bx t, float x, float y, float w, float h, Duel d)
     {
         var (side, mid) = Parts(w); var b = t.Add(new Bx { X = x, Y = y, W = w, H = h }); b.Add(new Bx { W = w, H = 1, Fill = Olr.Rule }); d.Left(b, 0, h / 2, side); d.Right?.Invoke(b, side + mid, h / 2, side);
-        float z = 14; while (z > 12 && Wide(d.What, z) > mid - 2) z -= 0.5f; T(b, side, h / 2 - z * 0.7f, mid, d.What, z, Soft, false, 0);
+        const float over = 10; float z = 14, room = mid + 2 * over; while (z > 12 && Wide(d.What, z) > room - 2) z -= 0.5f; T(b, side - over, h / 2 - z * 0.7f, room, d.What, z, Soft, false, 0);      // (the figures leave that much at either side)
     }
     // whole: on Scout Reports, with the role's average and how both have done this season
     private static List<Duel> Beside(Recruiting f, FindRule.Seek s, FindRule.Case c, bool whole, bool brief = false)
@@ -96,7 +96,12 @@ internal static partial class FindPlan
         static Action<Bx, float, float, float> Able(Prospect q) => (b, x, m, w) => { if (q.Now.Known) Stars(b, x + (w - 72) / 2, m, q.Now, q.Could); else T(b, x, m - 9.5f, w, "-", 13, Mute, false, 0); };
         void Both(string what, double his, double mine, Func<double, string> say, bool low = false) => l.Add(new Duel { What = what, Left = Text(double.IsNaN(his) ? "" : say(his), !double.IsNaN(mine) && (low ? his < mine : his > mine) ? Olr.GoodText : White, !double.IsNaN(mine) && (low ? his < mine : his > mine)), Right = o == null ? null : Text(double.IsNaN(mine) ? "" : say(mine), Olr.Second, false) });
         l.Add(new Duel { What = "Ability", Left = Able(p), Right = o == null ? null : Able(o) }); if (whole) Both(brief ? "For the role" : "Average for the role", Tenth(c.Role), Tenth(s.BestRole), x => x.ToString("0.0", Inv));
-        foreach (string key in s.Keys.Take(KeysShown)) { double A(Prospect q) => q != null && FindRule.Sure(q.More, key, out double a) ? Math.Round(a) : double.NaN; Both(key, A(p), A(o), x => x.ToString("0", Inv)); }
+        foreach (string key in s.Keys.Take(KeysShown))
+        {
+            // known from one number to another: both are said, and only one known well enough is called better
+            (double At, string Say) A(Prospect q) => q != null && q.More.At.TryGetValue(key, out var r) && PlayerCols.Attribute(r.Lo, r.Hi) is { Any: true } a ? (FindRule.Sure(q.More, key, out double mid) ? Math.Round(mid) : double.NaN, a.Text) : (double.NaN, "");
+            var (his, say) = A(p); var (mine, ours) = A(o); bool up = his > mine; l.Add(new Duel { What = key, Left = Text(say, up ? Olr.GoodText : White, up), Right = o == null ? null : Text(ours, Olr.Second, false) });
+        }
         if (whole) { static double D(Prospect q) => q is { HasData: true } ? q.Score : double.NaN; static double R(Prospect q) => q?.More.Rep is { Av: > 0 } r ? r.Av : double.NaN; Both("Data score", D(p), D(o), x => x.ToString("0", Inv)); Both("Average rating", R(p), R(o), x => x.ToString("0.00", Inv)); }
         Both("Wage", p.Wage, o?.Wage ?? double.NaN, x => OfferFigures.Short(x, f.Purse.Sign), true); return l;
         static double Tenth(double v) => double.IsNaN(v) ? v : Math.Round(v, 1);

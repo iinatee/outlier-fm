@@ -70,7 +70,7 @@ internal static partial class FeedbackPlan
         };
     }
 
-    private static void Thumb(Bx p, float x, float y, bool good, float s = 16)
+    internal static void Thumb(Bx p, float x, float y, bool good, float s = 16)
     {
         uint c = good ? Up : Down;
         p.Add(new Bx
@@ -86,7 +86,7 @@ internal static partial class FeedbackPlan
         });
     }
 
-    private static float Line(float size) => (float)Math.Ceiling(size * 1.36f);
+    internal static float Line(float size) => (float)Math.Ceiling(size * 1.36f);
 
     // How many lines a text takes in a width, word by word as FM breaks it
     internal static int Lines(string s, float size, float w, bool bold = false)
@@ -102,7 +102,7 @@ internal static partial class FeedbackPlan
 
     // Words in a room of w by h: as large as given where they fit, else smaller, in the middle of its height if mid. What still
     // doesn't fit is whole in the tip. Returns the height taken.
-    private static float Para(Bx p, float x, float y, float w, float h, string s, float size, uint ink = Txt, bool bold = false, bool mid = false)
+    internal static float Para(Bx p, float x, float y, float w, float h, string s, float size, uint ink = Txt, bool bold = false, bool mid = false)
     {
         while (size > 11.5f && Lines(s, size, w, bold) * Line(size) > h + 0.5f) size -= 0.5f;
         int n = Lines(s, size, w, bold);

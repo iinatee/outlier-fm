@@ -129,6 +129,36 @@ internal sealed class ClubFacts
     public string InSum = "", OutSum = "";
     public readonly List<LeagueYear> Seasons = new();
     public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Business = "";
+    public BoardFacts Board;                   // his own club's alone
+}
+
+// What the board of his own club says and has been asked (ClubBoard draws it, ClubBoardRead fills it)
+internal sealed class BoardFacts
+{
+    public int Grade;                                                        // as FeedbackRule.Board has it: 0 none, 1 F to 12 A+
+    public string Says = "", Budget = "", Wages = "";
+    public readonly List<(string Text, bool Good)> Points = new();           // what it praises and what it blames
+    public readonly List<BoardAsk> Asked = new(); public bool AskedIn;       // the requests made, the newest first; whether FM has said which
+    public int Advice = -1;                                                  // how many pieces of advice the staff have; -1: not known
+    public FmAct Ask, Advise, Adjust;                                        // FM's own list of requests, its list of advice, its window for the budgets; null: not there
+}
+internal sealed class BoardAsk { public string Name = "", Said = "", Came = ""; public (int Year, int Month, int Day) Made, Over; public int Result; }      // Said: FM's word for how it stands; Came: what came of it; Result: 1 agreed, -1 refused, 0 open
+
+// How FM numbers the state of a request (its words are 5845 to 5851, its pictures two clocks, a pause, a plan, two crosses and a tick)
+internal static class BoardRule
+{
+    internal const int Words = 5845, States = 7;
+    internal static int Result(double state) => state switch { 1 or 2 => -1, 5 => 1, _ => 0 };
+    private static readonly string[] Months = { "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    internal static string Day((int Year, int Month, int Day) d, bool year) => d.Month is < 1 or > 12 ? "" : $"{d.Day} {Months[d.Month]}{(year ? " " + d.Year.ToString(Sheet.Inv) : "")}";
+    internal static int Number((int Year, int Month, int Day) d) => d.Year * 10000 + d.Month * 100 + d.Day;
+    // FM's button says how many things are behind it: "Items (33)", "Insights (7)". -1: it says none
+    internal static int Counted(string s) => Regex.Match(s ?? "", @"\((\d{1,3})\)") is { Success: true } m ? int.Parse(m.Groups[1].Value, Sheet.Inv) : -1;
+    // What of it the page shows, to know whether a new reading says anything new
+    internal static string Sign(BoardFacts f) => f == null ? "" : string.Join("\n", new[] { $"{f.Grade}|{f.Says}|{f.Budget}|{f.Wages}|{f.AskedIn}|{f.Ask != null}{f.Advise != null}{f.Adjust != null}" }
+        .Concat(f.Points.Select(q => (q.Good ? "+" : "-") + q.Text)).Concat(f.Asked.Select(q => $"{q.Name}|{q.Said}|{q.Came}|{q.Made}|{q.Over}|{q.Result}")));
+    // A new reading that lacks what the one on show has does not take its place
+    internal static bool Less(BoardFacts now, BoardFacts was) => was != null && (was.Grade > 0 && now.Grade == 0 || was.AskedIn && !now.AskedIn || was.Budget != "" && now.Budget == "" || was.Wages != "" && now.Wages == "" || was.Ask != null && now.Ask == null || was.Advise != null && now.Advise == null);
 }
 
 internal sealed class Boss { public Named P = new(); public string From = "", To = ""; public double Pct = double.NaN; public int W = -1, D = -1, L = -1, Won = -1; public int Games => W < 0 ? -1 : W + Math.Max(0, D) + Math.Max(0, L); }
