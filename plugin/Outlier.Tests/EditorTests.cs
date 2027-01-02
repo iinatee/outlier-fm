@@ -73,4 +73,13 @@ public class EditorTests
         // at first only what shows without a doubt; a tab that was left and kept its size gives way to the open one, and of two that show alike ours stays
         Assert.Equal(-1, Open(3, (2, true, false), (1, true, false))); Assert.Equal(1, Open(1, (1, true, true), (2, true, false))); Assert.Equal(0, Open(1, (2, true, true), (2, true, false)));
     }
+
+    // 0.58.1: the panel came and took itself away after seven looks, as what FM held wasn't the very object it had been given
+    [Fact]
+    public void ThePanelStaysWhateverFmHolds()
+    {
+        for (int again = 0; again < 9; again++) { Assert.Equal(EdKeep.Fine, EditorPlan.Keep(EdHeld.It, again)); Assert.Equal(EdKeep.Leave, EditorPlan.Keep(EdHeld.Unknown, again)); }
+        Assert.Equal(EdKeep.Back, EditorPlan.Keep(EdHeld.Another, 5)); Assert.Equal(EdKeep.Follow, EditorPlan.Keep(EdHeld.Another, 6)); Assert.Equal(EdKeep.Back, EditorPlan.Keep(EdHeld.Nothing, 0)); Assert.Equal(EdKeep.Leave, EditorPlan.Keep(EdHeld.Nothing, 6));
+        string page = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Outlier", "EditorPage.cs")); Assert.DoesNotContain("_box.style.display = StyleKeyword.Null", page); Assert.DoesNotContain("FM keeps showing another section", page);      // (and no empty room is left where the panel was)
+    }
 }
