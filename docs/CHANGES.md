@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: the squad bar's reactions on the faces, the live match from the side of the stand (NOT YET SEEN IN GAME)
+
+The owner on 0.59.1, drawing v20, "Build both as drawn". Plugin only, no new hook. For a version after the fixes below.
+
+- **Reactions on the squad bar** ("Can we have a better way of displaying player reactions. They get cut off & it's too busy anyway."): one of the team talk's five faces on the player's picture (`MatchGrid.Feels`, by `Felt`), none where he is as always. FM's word stands over the foot of his cell for 6 seconds after it has changed (`Fresh`), and under the mouse at any time. Names in one size, the minute he came on and his goals at the foot. 16:9 the same (`Leaner`).
+- **Live Match opened large** ("Can this have more life to it when expanded. Take up other graphs if you need to."): the three columns in the middle down to the commentary, momentum over their whole width. The pitch in perspective with stand, boards and nets; every man and the ball where FM has them, the ball in the air over its shadow; who has the ball with his face, a ring and his name; the names near it; the passes of the move; who is on the ball, his rating, where the ball has been in the last five minutes; a goal with the scorer for 7 seconds. The small panel is as it was.
+  - FM's places: `FMMatchSimulationWidget.m_data` of the small pitch (`MatchNowLive.cs`), turned into ours by where FM draws three corners (`LiveMap`), so after half-time too. FM doesn't say whose a man is: `LivePlay.Sides` by shirt colour and number. Whose ball it is, passes and thirds: `LivePlay` (`LiveRule.cs`). Drawing: `MatchGridLive.cs`.
+  - Everything that moves is a tile that is only moved (translate), in every frame (`Probe.Moves`, `MatchNow.Lived`); nothing is laid out or drawn again for it. Nothing of it runs while it is small but the ball's place ten times a second.
+  - Where FM's places can't be read, or anything goes wrong, the live match grows as it did before. Log: "the live match's men: read; ...", else why not.
+  - Tests: `LiveMatchTests`. Pictures: pages "v20-".
+
 ## 2 Jan 2027: Match day after 0.59.1: small formations, hover icons in a highlight, the edge of the live match (NOT YET SEEN IN GAME)
 
 The owner on 0.59.1. Plugin only, no new hook.

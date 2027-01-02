@@ -95,7 +95,7 @@ internal static partial class MatchNow
     // One match: what is known of it stays while its page comes and goes
     internal sealed class Match
     {
-        public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
+        public TypedValue V; public readonly NowFacts F = new(); public readonly LivePlay Live = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1, EachAt; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public readonly float[] WideAt = { -9, -9 };      // when each side's large pitch was opened
         public int Lays, LaidBy = -1; public bool Sides, Playing = true, Replay, Past; public string ReplayOf = ""; public float From; /* Past: opened from Fixtures and the like, nothing moves any more (MatchNowPast.cs) */ public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
@@ -201,7 +201,7 @@ internal static partial class MatchNow
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Watched, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); Whole(p, now); }
-            if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
+            if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Scened(p, _m, now); Beside(p, _m, now); Pages(p, now); Going(p, now); }
             Fade.Kept(now);
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now); Proving(p, now);
         }
