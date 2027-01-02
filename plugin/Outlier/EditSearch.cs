@@ -115,8 +115,11 @@ internal static class EditSearch
         _list = null; _have = null; _shape = null; _trying = false; _open = _late = _unread = _more = 0; _asked = _named = -1f;
     }
 
+    internal static bool There => _page?.panel != null;
+
     public static void Tick(float now)
     {
+        EditSearchKeys.Hears();
         if (_page == null) return;
         try
         {

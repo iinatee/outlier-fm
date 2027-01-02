@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (NOT YET SEEN IN GAME)
+
+Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, no style rule.
+
+- **The numbers of a group** ("any 2") and **Add Condition** close on Escape, heard as the bookmarks' menus hear it, in every frame.
+- **The page stays.** Edit Search is a window of FM's, and FM closes its windows on Escape, with everything that was set and not applied. So FM's keys are off while one of these is open, as they were already while somebody types in the search box beside Add Condition, and FM gets them back once the key is up again. With nothing of Outlier's open Escape is FM's, as before.
+- One place holds the keys off now, for the menus and the search box (`EditSearchKeys`), and gives them back in the next frame in which nothing is open, whatever closed it.
+- NOT PROVEN: that FM leaves its window alone then. The search box has worked that way since 0.17. In the stand-in for FM the window stayed each time, and the keys were back after every way of closing.
+- Files: `EditSearchKeys`, `EditSearchPanel`, `EditSearchGroups`, `EditSearch`, `Probe`. Test: `tests/test_editsearch.py`. The code before it: ad6248fb.
+
 ## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
 
 Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".

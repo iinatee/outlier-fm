@@ -104,3 +104,18 @@ def test_the_first_letter_stands_in_one_place_in_every_box():
 def test_the_plugins_switch_is_listed():
     s = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Settings.cs'), encoding='utf-8').read()
     assert 'new("EditSearch"' in s and 'Settings.On("EditSearch")' in CS
+
+
+def test_fms_keys_are_held_off_in_one_place_and_always_come_back():
+    """FM closes Edit Search's window on Escape: its keys are off while a menu of Outlier's is open over it. Left off, space and Escape would be dead in
+    the whole game: one file takes and gives them, and it looks in every frame, in a beat and between two, before it is asked whether the page is there"""
+    src = os.path.join(ROOT, 'plugin', 'Outlier')
+    keys = open(os.path.join(src, 'EditSearchKeys.cs'), encoding='utf-8').read()
+    for f in os.listdir(src):
+        if f.startswith('EditSearch') and f != 'EditSearchKeys.cs':
+            assert 'OnExclusiveInput' not in open(os.path.join(src, f), encoding='utf-8').read(), f
+    assert keys.count('OnExclusiveInputBegin()') == keys.count('OnExclusiveInputEnd()') == 1
+    probe = open(os.path.join(src, 'Probe.cs'), encoding='utf-8').read()
+    assert 'EditSearchKeys.Hears();' in probe[probe.index('public static void Between()'):]
+    tick = CS[CS.index('public static void Tick(float now)'):]
+    assert tick.index('EditSearchKeys.Hears();') < tick.index('if (_page == null) return;')
