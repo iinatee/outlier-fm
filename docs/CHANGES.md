@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: one frame for every message (NOT YET SEEN IN GAME)
+
+The owner, on 0.60.1: "Still nothing; no messages seem different.", then on a first drawing "Cleaner, more professional and better framing.", and on the second: "Build as drawn". Skin and plugin.
+
+- **Every message** (`builder/inbox.py`, `styles/messages.uss`): a flat header 76 high with the subject large over the sender and a line in the club's colour, text of 18, and a foot 72 high with the buttons at the right. FM's blocks lost their boxes: a section has a heading and a line. One button is lit; where FM marks none, the one that does something (`MessageFrameRule.Main`).
+- **Who or what it is about** stands in a column at the right (`MessageFrame.cs`, `MessageFramePlan.cs`): a player or one of the staff with age, club and terms, a match with its score, date and ground, a club or a competition. It is told by the names in the message, and where more than one could be meant there is no column. FM's page is made 336 narrower for it, so FM lays its blocks out in 14 columns; where a block needs more, or at 16:9 beside blocks, there is no column and FM's page keeps its width.
+- **Job offer for one of the staff**: all their attributes in three columns, with the offer at the side. **Key Findings**: our graphs of momentum, expected goals and both passing maps with FM's findings under them (`MatchNow.PastRead`, `MatchGrid.Finding`, and what they are read from in `inbox.findings_read`); a click opens FM's own graph. **News and awards**: the article and its reactions in columns. **Staff advice**: its topics at the side, FM's two buttons for all of it at the foot.
+- FM's page stays out of sight until it is known which of them it will be: 0.7 s at the most, 1.6 s for a page of ours.
+- NOT PROVEN, least sure first: that FM lays its blocks out again when its page becomes narrower; that the graphs fill within a message; how soon FM's blocks are there; how FM words a job offer for other jobs (then FM's own page, in the frame).
+- [Views] `MessageFrame`. Log: "frame:". Tests: `MessageFrameTests`, `test_message_frame.py`. Preview: `tools/club-preview` "msg".
+
 ## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
 
 The owner, on 0.60.1: "Still nothing; no messages seem different." Found with that session's log, FM's code and FM's own page files. Plugin only.

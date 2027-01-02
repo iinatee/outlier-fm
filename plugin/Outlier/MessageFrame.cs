@@ -166,7 +166,7 @@ internal static partial class MessageFrame
         }
         if (_main.Built != o.Change && !_main.V.Busy) { _main.Built = o.Change; _main.V.Show(MessageFramePlan.Main(o.F, _main.W, _main.H)); }
         if (!_main.V.Pump(10)) return;
-        if (!_main.Ready) { _main.Ready = true; if (o.Past is { Settled: false }) Above(true); else _scroll.style.display = DisplayStyle.None; _main.E.style.display = DisplayStyle.Flex; return; }
+        if (!_main.Ready) { _main.Ready = true; Above(true); _main.E.style.display = DisplayStyle.Flex; return; }
         if (o.F.Kind != MsgKind.None && !Side(now)) return; o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
     }
     private static void NotOwn() { var f = _o.F; f.Staff = null; f.Findings = null; f.Voices = null; }
@@ -175,10 +175,12 @@ internal static partial class MessageFrame
     private static void Again(float now)
     {
         var o = _o;
+        // FM put its blocks in after it had been decided what this message is: once more, with them
+        if (o.Had == 0 && now - o.At < 4f && Tiles().Count > 0) { string was = o.Title; Note($"FM's blocks came {(now - o.At) * 1000:0} ms after it was opened"); Leave(); Begin(was, now); return; }
         if (_main is { Ready: true } m) { var l = m.E.layout; if (Good(l.width) && Good(l.height) && (Math.Abs(l.width - m.W) > 1 || Math.Abs(l.height - m.H) > 1)) { if (l.width < MessageFrameRule.LeastText) { ToFm($"the message became {l.width:0} wide"); return; } m.W = l.width; m.H = l.height; m.Built = -1; } }
         else if (_narrow && !MessageFrameRule.Room(_scroll.layout.width + MessageFrameRule.SideW, o.Blocks != "")) { Wide(now, $"the message became {_scroll.layout.width:0} wide"); return; }
         else if (_narrow && !o.Checked && now - o.Narrowed > 1f) { o.Checked = true; var seen = _scroll.worldBound; if (Tiles().Exists(t => t.worldBound.xMax > seen.xMax + 3)) { Wide_.Add(Kinds(Tiles())); Wide(now, "one of FM's blocks came later and has no room beside the column"); return; } }
-        if (_under && o.Past is { Settled: true }) { Above(false); _scroll.style.display = DisplayStyle.None; }
+        if (_under && now - o.At > 2f && o.Past is null or { Settled: true }) { Above(false); _scroll.style.display = DisplayStyle.None; }
         if (o.F.Kind == MsgKind.Advice) Advice(now); Foot();
     }
 

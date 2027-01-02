@@ -16,7 +16,7 @@ internal static partial class MessageFrame
 {
     private sealed class Open
     {
-        public float At, Narrowed, DrawAt; public int Uid, Frames, Change; public bool Left, Put, Decided, Who_, Full, Checked; public string Title = "", Body, TitleRaw = "", Blocks = "", Sig = "", Name = "";
+        public float At, Narrowed, DrawAt; public int Uid, Frames, Change, Had; public bool Left, Put, Decided, Who_, Full, Checked; public string Title = "", Body, TitleRaw = "", Blocks = "", Sig = "", Name = "";
         public readonly MsgFacts F = new(); public TypedValue Item, Who, Fixture; public ClubAsk A; public double Card = double.NaN;
         // what is known of the one it is about, by what the line is called, whenever it comes; the order is the page's
         public readonly Dictionary<string, (string Says, Named Link)> Said = new(); public readonly List<(string Part, string Name)> Order = new();
@@ -59,7 +59,7 @@ internal static partial class MessageFrame
 
     private static void Decide(Open o, float now)
     {
-        o.Decided = true; var f = o.F; var tiles = Tiles(); string body = o.Body ?? ""; var parts = MessageRule.Parts(body); f.Text = parts.ConvertAll(Paragraph);
+        o.Decided = true; var f = o.F; var tiles = Tiles(); o.Had = tiles.Count; string body = o.Body ?? ""; var parts = MessageRule.Parts(body); f.Text = parts.ConvertAll(Paragraph);
         if (Shown("ActionsTabButton") != null) { f.Kind = MsgKind.Advice; o.Who_ = o.Full = true; Advice(now); return; }
         var found = _scroll.Q("DataPointsList", (string)null); var match = found ?? _scroll.Q((string)null, "olr-msg-match");
         if (match != null && Fm.Context(match, "fixture", out _, true, _top) is { } fx && fx.Get() != null) { f.Kind = MsgKind.Match; o.Fixture = Fm.Rewrap(fx) ?? fx; o.Findings_ = found != null; Match(o); if (o.Findings_) { f.Findings = new(); o.Past = new MatchNow.PastRead(o.Fixture, found.hierarchy.parent, found.hierarchy.parent, now); } return; }
@@ -101,7 +101,7 @@ internal static partial class MessageFrame
     private static void Ordered()
     {
         var f = _o.F; f.About.Rows.Clear(); foreach (var p in f.Parts) p.Rows.Clear();
-        foreach (var (part, name) in _o.Order) if (_o.Said.TryGetValue(part + "\n" + name, out var s)) (part == "" ? f.About : f.Part(part)).Put(name, s.Says, s.Link);
+        foreach (var (part, name) in _o.Order) if (_o.Said.TryGetValue(part + "\n" + name, out var s)) (part == "" ? f.About : f.Part(part)).Put(name switch { XgHome => f.Home.Name, XgAway => f.Away.Name, _ => name }, s.Says, s.Link);
     }
     private static void Text(Open o, TypedValue from, string path, string part, string name, Func<string, string> as_ = null, bool counts = false) => o.A.Text(from, path, s => { if (o == _o) Say(o, part, name, as_ == null ? s : as_(s)); }, counts);
     private static void Thing(Open o, TypedValue from, string path, string part, string name, byte kind, bool counts = false)
@@ -129,15 +129,17 @@ internal static partial class MessageFrame
         if (team) Team(c); else { a.Ask(c, "MainTeam", v => { if (o == _o && v.Get() != null) Team(Fm.Rewrap(v) ?? v); }); Text(o, c, "YearFounded", "", "Founded"); } Thing(o, c, "Nation", "", "Nation", 3);
     }
 
+    private const string XgHome = "\u0001home", XgAway = "\u0001away";      // a line under the team's own name, whenever that comes
     private static void Match(Open o)
     {
-        var a = o.A; var f = o.F; var v = o.Fixture; o.Who_ = true; var at = At(("fixture", v)); double h = double.NaN, w = double.NaN; bool over = false; Lines(o, "", "Competition", "Date", "Kick-off", "Stadium", "Attendance"); Lines(o, "Expected goals", "home", "away");
+        var a = o.A; var f = o.F; var v = o.Fixture; o.Who_ = true; var at = At(("fixture", v)); double h = double.NaN, w = double.NaN; bool over = false; Lines(o, "", "Competition", "Date", "Kick-off", "Stadium", "Attendance"); Lines(o, "Expected goals", XgHome, XgAway);
         void Score() { string s = over ? BreakRule.Score(h, w) : ""; if (s != f.Score) { f.Score = s; o.Change++; } }
         a.Named(v, "HomeTeam", f.Home, 0, true, at, _ => o.Change++); a.Named(v, "AwayTeam", f.Away, 0, true, at, _ => o.Change++); a.Text(v, "HomeTeam.Name", _ => o.Change++, false, at); a.Text(v, "AwayTeam.Name", _ => o.Change++, false, at);
         a.Text(v, "HomeTeam.ShortName", s => { f.Home.Brief = s; o.Change++; }, false, at); a.Text(v, "AwayTeam.ShortName", s => { f.Away.Brief = s; o.Change++; }, false, at);
         a.Num(v, "HomeScore", n => { h = n; Score(); }, true, at); a.Num(v, "AwayScore", n => { w = n; Score(); }, true, at); foreach (string path in new[] { "HasResult", "HasFinalResult" }) a.Ask(v, path, x => { over |= ClubAsk.Yes(x); Score(); }, true, at);
         var comp = new Named(); a.Named(v, "Competition", comp, 2, true, at); a.Ask(v, "Competition.Name", _ => { if (o == _o && comp.Is) Say(o, "", "Competition", comp.Name, comp); }, false, at);
         a.Ask(v, "FixtureDate", x => { if (o == _o) Say(o, "", "Date", PastRule.Day(ClubRead.Day(ClubAsk.Str(x)))); }, true, at); a.Text(v, "KickoffTime", s => { if (o == _o) Say(o, "", "Kick-off", s); }, false, at); a.Text(v, "Stadium.Name", s => { if (o == _o) Say(o, "", "Stadium", s); }, false, at);
+        foreach (var (path, name) in new[] { ("HomeExpectedGoals", XgHome), ("AwayExpectedGoals", XgAway) }) a.Num(v, path, n => { if (o == _o && n > 0) Say(o, "Expected goals", name, NowRule.Write(n, 'g')); }, false, at);
         a.Num(v, "Attendance", n => { if (o == _o && n > 0) Say(o, "", "Attendance", Sheet.N(n)); }, false, at);
     }
 
