@@ -173,7 +173,11 @@ internal static class NxgnPage
             a.Named(p, "Nation", m.Nation, 3, false); a.Ask(p, "Nation.Name", _ => Changed(), false);
             a.Text(p, "TransferValueRange.TransferValueRangeString", s => { if (!s.Contains('{')) m.Value = s == "Not for Sale" ? "Not for sale" : s.Replace(" - ", " \u2013 "); Changed(); }, false);
             if (ClubOurs.Club == null) m.Ours = false;
-            else a.Ask(p, "ContractClub", c => { m.Ours = c.Get() != null && Ours(c); Changed(); });
+            else
+            {
+                a.Ask(p, "ContractClub", c => { m.OurDeal = c.Get() != null && Ours(c); m.Ours = NxgnRule.Mine(m); Changed(); });
+                a.Ask(p, "Club", c => { m.OurClub = c.Get() != null && Ours(c); m.Ours = NxgnRule.Mine(m); Changed(); });
+            }
             a.Ask(p, "IsAwayFromContractClub", c => { m.Away = ClubAsk.Yes(c); Changed(); }, false);
         });
         void Changed() => _change++;

@@ -50,8 +50,13 @@ public class NxgnTests
         Assert.Equal(39, NxgnRule.ToList(f).Count);
         Assert.DoesNotContain(NxgnRule.ToScout(f), m => m.Ours == true || m.Scouted == true || m.Ref == null);
         Assert.Contains(f.Men[2], NxgnRule.ToList(f));                      // on another shortlist: on this one too
-        Assert.Equal(("Scout all 38", true), NxgnRule.Scout(f)); Assert.Equal(("Shortlist all 39", true), NxgnRule.Shortlist(f));
+        Assert.Equal(("Scout all 38", true), NxgnRule.Scout(f)); Assert.Equal(("Create shortlist of 39", true), NxgnRule.Shortlist(f));
     }
+
+    [Theory]
+    [InlineData(true, false, true)] [InlineData(false, true, true)] [InlineData(null, true, true)] [InlineData(true, null, true)]      // ours at another club, another's at ours
+    [InlineData(false, false, false)] [InlineData(null, false, null)] [InlineData(false, null, null)]
+    public void Someone_on_loan_to_us_is_ours_as_well(bool? deal, bool? club, bool? ours) => Assert.Equal(ours, NxgnRule.Mine(new NxgnMan { OurDeal = deal, OurClub = club }));
 
     [Fact]
     public void Nothing_can_be_pressed_before_fm_has_said_whose_they_are_or_when_there_is_nobody_left()

@@ -13,7 +13,8 @@ internal sealed class NxgnMan
     public int Mask;
     public double Age = double.NaN;
     public bool? Ours, Scouted, Listed;       // null: FM hasn't said
-    public bool Away;                         // ours, and at another club
+    public bool? OurDeal, OurClub;            // his contract is with us; he plays for us, as one on loan to us does
+    public bool Away;                         // ours, and not at the club he has his contract with: on loan from us, or to us
     public object Ref;
 }
 
@@ -59,6 +60,9 @@ internal static class NxgnRule
         s = (at > 0 ? s.Substring(0, at) : "NXGN").Trim();
         return s.Length > 60 ? s.Substring(0, 60).Trim() : s;
     }
+
+    // One on loan to us is ours too: FM scouts nobody who is in our squad, so its button stayed grey with him as the last one (the owner's picture of 0.60.2, 2 Jan 2027)
+    internal static bool? Mine(NxgnMan m) => m.OurDeal == true || m.OurClub == true ? true : m.OurDeal == null || m.OurClub == null ? null : false;
 
     internal static bool Whole(NxgnFacts f) => f.Men.Count > 0 && f.Men.All(m => m.P.Is && m.Rank > 0);
     internal static bool Enough(NxgnFacts f) => f.Men.Count > 0 && f.Men.Count(m => m.P.Is && m.Rank > 0) >= f.Men.Count * 0.9;
@@ -111,11 +115,12 @@ internal static class NxgnRule
         int n = f.Known ? ToScout(f).Count : 0;
         return !f.Known ? ("Scout all", false) : n > 0 ? ($"Scout all {n}", true) : (f.Men.Exists(m => m.Ours != true) ? "All being scouted" : "Scout all", false);
     }
+    // Everyone goes on a new shortlist, those on another one too: "Shortlist all 49" beside "3 shortlisted" read as a wrong count
     internal static (string Text, bool Can) Shortlist(NxgnFacts f) => f.State switch
     {
         NxgnList.Working => ("Adding\u2026", false),
         NxgnList.Done => ($"On shortlist {f.List}", false),
         NxgnList.Failed => ("FM didn't add them", false),
-        _ => !f.Known || ToList(f).Count == 0 ? ("Shortlist all", false) : ($"Shortlist all {ToList(f).Count}", true),
+        _ => !f.Known || ToList(f).Count == 0 ? ("Create shortlist", false) : ($"Create shortlist of {ToList(f).Count}", true),
     };
 }
