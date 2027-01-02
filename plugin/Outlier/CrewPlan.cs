@@ -104,15 +104,15 @@ internal static partial class CrewPlan
     private static void Facts(Bx t, float right, IEnumerable<Fact> all)
     {
         const string suits = "How well they suit their job"; var l = all.Where(a => a != null && (a.Big != "" || a.Small != "")).ToList(); float kw = Wide(suits, 14) + 38;
-        static float W(Fact a) => Math.Max(Wide(a.Name, 13), (a.Big == "" ? 0 : Wide(a.Big, 18, true) + 7) + Wide(a.Small, a.Big == "" ? 15 : 14, a.Big == "")) + 2;
+        static float W(Fact a) => Math.Max(Wide(a.Name, 13), (a.Big == "" ? 0 : Wide(a.Big, 18, true) + 7) + Wide(a.Small, a.Big == "" ? 15 : 14, a.Big == "") * 1.01f) + 2;
         float need = l.Sum(W), room = right - Pad - 20; bool key = need + kw + 22 * l.Count <= room; if (key) { Ring(t, right - kw, 14, 26, new Named { Name = "-" }, 0.78); T(t, right - kw + 34, 17, kw - 34, suits, 14, Soft); room -= kw + 20; }
-        float gap = Math.Clamp((room - need) / Math.Max(1, l.Count), 16, 44), x = Pad;
+        float gap = Math.Clamp((room - need) / Math.Max(1, l.Count), 16, 44), x = Pad, over = need + gap * (l.Count - 1) - room; var longest = over > 0 ? l.OrderByDescending(W).First() : null;
         foreach (var a in l)
         {
             // the longest gives way where all of it doesn't fit
-            float w = Math.Min(W(a), Math.Max(60, room + Pad - x)); var b = t.Add(new Bx { X = x, Y = 6, W = w, H = 44 }); if (a.Tip != "") { b.Tip = new() { ("", a.Tip) }; b.TipTitle = a.Name; }
+            float w = a == longest ? Math.Max(60, W(a) - over) : W(a); var b = t.Add(new Bx { X = x, Y = 6, W = w, H = 44 }); if (a.Tip != "") { b.Tip = new() { ("", a.Tip) }; b.TipTitle = a.Name; }
             T(b, 0, 0, w, a.Name, 13, Mute); float sx = 0; if (a.Big != "") { float bw = Wide(a.Big, 18, true) + 1; T(b, 0, 18, bw, a.Big, 18, a.Ink, true); sx = bw + 6; }
-            if (a.Small != "") { bool lone = a.Big == ""; float z = lone ? 15 : 14; T(b, sx, lone ? 20 : 22, w - sx, Cut(a.Small, w - sx, z, lone), z, lone ? Txt : Soft, lone); } x += w + gap;
+            if (a.Small != "") { bool lone = a.Big == ""; float z = lone ? 15 : 14; T(b, sx, lone ? 20 : 22, w - sx, Cut(lone ? a.Small : Whole(a.Small, w - sx, z), w - sx, z, lone), z, lone ? Txt : Soft, lone); } x += w + gap;
         }
     }
     private static Fact Staffed(string name, int count, int places) => new(name, count.ToString(Inv), places < 0 ? "" : $"of {places} {(places == 1 ? "place" : "places")}");
@@ -130,7 +130,7 @@ internal static partial class CrewPlan
         float low = foot - LowH, mh = low - Gap - top, dw = (iw - RightW - Gap - 2 * Gap) / 3;
         for (int i = 0; i < f.Depts.Count && i < 3; i++) Dept(page, f, l, f.Depts[i], i, LeftX + i * (dw + Gap), top, dw, mh);
         float rx = LeftX + iw - RightW; var picked = f.Depts.SelectMany(d => d.Jobs.Select(j => (d, j))).FirstOrDefault(q => CrewRule.Key(q.d, q.j) == l.Group);
-        if (l.Group != "" && picked.j != null) Group(page, f, l, picked.d, picked.j, rx, top, RightW, mh); else { float used = Places(page, f, rx, top, RightW); League(page, f, rx, top + used, RightW, mh - used); }
+        if (l.Group != "" && picked.j != null) Group(page, f, l, picked.d, picked.j, rx, top, RightW, mh); else { float used = Places(page, f, rx, top, RightW, mh); League(page, f, rx, top + used, RightW, mh - used); }
         Low(page, f, LeftX, low, dw, rx);
     }
 
@@ -213,12 +213,14 @@ internal static partial class CrewPlan
     }
 
     // Returns what it takes, its gap with it: nothing where every place is filled
-    private static float Places(Bx page, CrewFacts f, float x, float y, float w)
+    private static float Places(Bx page, CrewFacts f, float x, float y, float w, float room)
     {
-        var all = f.Depts.SelectMany(d => d.Jobs.Where(j => j.Open > 0).Select(j => (d, j))).ToList(); if (all.Count == 0) return 0; const float step = 48; int show = Math.Min(all.Count, 4); float h = 2 + HeadLine + 10 + show * step - 6 + 10;
+        var all = f.Depts.SelectMany(d => d.Jobs.Where(j => j.Open > 0).Select(j => (d, j))).ToList(); if (all.Count == 0) return 0; const float step = 48; int show = Math.Min(all.Count, 4); float High(int n) => 2 + HeadLine + 10 + n * step - 6 + 10;
+        // the rest is the league's: 18 a row, or its figures stand in one another (fewer places are seen then, the others by scrolling)
+        float league = 2 + HeadLine + 12 + 18 * (Crew.Areas.Sum(a => a.Length) + 1.3f * f.Depts.Count); while (show > 2 && room - High(show) - Gap < league) show--; float h = High(show);
         var t = Panel(page, "places", x, y, w, h, "Open places", all.Sum(q => q.j.Open).ToString(Inv)); Bx to = t; float cy = HeadLine + 10, cx = Pad, cw = w - 2 - 2 * Pad;
         if (all.Count > show) { to = t.Add(new Bx { X = Pad, Y = cy, W = cw, H = show * step - 6, Scrolls = true, Sig = "open places" }); cx = cy = 0; cw -= Slim; }
-        float size = 16; foreach (var (d, j) in all) for (float room = OpeningRoom(f, d, cw); size > 14 && Wide(j.Title, size, true) > room && Wide(j.Title, 14, true) <= room;) size -= 0.5f;
+        float size = 16; foreach (var (d, j) in all) for (float free = OpeningRoom(f, d, cw); size > 14 && Wide(j.Title, size, true) > free && Wide(j.Title, 14, true) <= free;) size -= 0.5f;
         foreach (var (d, j) in all) { Opening(to, f, d, cx, cy, cw, j.Title, (j.Open > 1 ? $"{j.Open} open, " : "") + $"{j.Count} of {j.Limit}", size); cy += step; } return h + Gap;
     }
 

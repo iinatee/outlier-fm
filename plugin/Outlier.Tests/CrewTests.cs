@@ -148,6 +148,9 @@ public class CrewTests
     {
         var f = Crews.Club(); foreach (var (d, j) in new[] { (0, "Performance Analyst"), (0, "Head of Youth Development"), (0, "Coaches"), (1, "Technical Director"), (1, "Scout"), (2, "Head of Sports Science") }) { var job = f.Depts[d].Jobs.First(q => q.Title == j); job.Limit = job.Count + 1; }
         var tile = Every(CrewPlan.Build(f, new(), Crew.Tab.Overview, w, h)).Single(b => b.Key == "places"); var words = Words(tile).ToList(); Assert.DoesNotContain(words, s => s.Contains('\u2026')); Assert.Contains("Performance Analyst", words); Assert.Contains("Technical Director", words); Assert.Contains("Head of Youth", words); Assert.Contains("Development", words);
+        // the strip over it: as many as there is room for, and the others counted; nothing reaches the buttons
+        foreach (var d in f.Depts) foreach (var job in d.Jobs) job.Limit = job.Count + 3;
+        var strip = Every(CrewPlan.Build(f, new(), Crew.Tab.Overview, w, h)).Single(b => b.Key == "facts"); Assert.DoesNotContain(Words(strip), s => s.Contains('\u2026')); Assert.Contains(Words(strip), s => s.EndsWith(" more")); Assert.Contains("No concerns in any department", Words(strip));
     }
 
     [Theory]

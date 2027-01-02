@@ -7,6 +7,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
 
 - **Open places.** A job is never cut: the list is written a little smaller where one needs it, and the longest names ("Head of Youth Development") stand in two lines.
+- **Ability against the league** keeps 18 a row: with many places open, fewer of them are seen at once and the others by scrolling. The strip over it counts the jobs there is no room for ("and 2 more").
 - **Staff pop-up.** The column Info is wider (182, was 152), so "Continental Pro Licence" fits; anything longer is written smaller.
 - Files: `CrewPlan`, `StaffCardPlan`. Tests: `CrewTests`.
 
