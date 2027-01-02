@@ -18,7 +18,7 @@ internal static class MessageGraph
 
     private sealed class One
     {
-        public FMSpiderChart Chart; public VisualElement Block, Field, Has, Title, Logo, Fms, Ours, Box; public string Sig; public float From = -1f, CheckAt, TryAt; public bool Dirty = true, Waits, Back; public Vector2 Size; public List<object> Keep;
+        public FMSpiderChart Chart; public VisualElement Block, Field, Has, Title, Logo, Fms, Ours, Box; public string Sig; public float From = -1f, CheckAt, TryAt; public bool Dirty = true, Waits, Back, Late; public Vector2 Size; public List<object> Keep;
     }
     private static readonly Dictionary<IntPtr, One> Ones = new(); private static readonly Held<bool> Others = new(60f, 2000); private static int _notes, _faults;
     private static bool On => _faults < 4 && Settings.On("MessageGraphs") && !Settings.PartOff(Part);
@@ -30,7 +30,7 @@ internal static class MessageGraph
         if (MatchMode.Live) return false; if (Ones.TryGetValue(ch.Pointer, out var o)) { if (data && !o.Dirty) { o.Dirty = true; o.TryAt = 0f; } return !o.Back; }
         if (ch.panel == null || Others.Contains(ch.Pointer, Time.realtimeSinceStartup)) return false;
         if (!On || (o = Meet(ch)) == null) { Others.Set(ch.Pointer, ch, true, Time.realtimeSinceStartup); return false; }
-        Ones[ch.Pointer] = o; o.Has.style.opacity = 0f; return true;
+        Ones[ch.Pointer] = o; if (data) o.Has.style.opacity = 0f; else o.Late = true; return true;      // in the middle of a drawing nothing may be set: in the next Tick then
     }
 
     private static One Meet(FMSpiderChart ch)
@@ -56,7 +56,7 @@ internal static class MessageGraph
         {
             try
             {
-                if (o.Chart.panel == null) { (gone ??= new()).Add(k); continue; } if (o.Back || now < (o.Dirty ? o.TryAt : o.CheckAt)) continue; o.TryAt = now + 0.1f; o.CheckAt = now + 0.5f;
+                if (o.Chart.panel == null) { (gone ??= new()).Add(k); continue; } if (o.Late) { o.Late = false; if (!o.Back) o.Has.style.opacity = 0f; } if (o.Back || now < (o.Dirty ? o.TryAt : o.CheckAt)) continue; o.TryAt = now + 0.1f; o.CheckAt = now + 0.5f;
                 var size = new Vector2(o.Field.layout.width, o.Field.layout.height); if (!(size.x > 200f) || !(size.y > 160f)) continue;
                 if (!o.Dirty && o.Box != null && Near(size, o.Size) && o.Box.hierarchy.parent != null) continue; if (!Shown(o.Field)) continue;
                 Draw(o, size, now);
