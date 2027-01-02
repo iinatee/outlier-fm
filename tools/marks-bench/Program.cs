@@ -168,6 +168,13 @@ internal static class Program
         Fresh(); foreach (var (n, i) in new[] { "Borussia Mönchengladbach: Overview", "Wolverhampton Wanderers: Transfers", "Next opponent: Overview", "Champions League: Player Stats", "Virgil van Dijk: Profile", "Netherlands: Overview" }.Select((n, i) => (n, i))) { MarkPages.Open_ = new() { Page = Page(n, (uint)(900 + i), $"3:{i}:1") }; Send(_head.Kids[1], new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); }
         Run(0.6f); Save_("many"); Click(Mid("Champions League: Player Stats"), 1); Save_("menumark"); Click(new Vector2(1500, 300));
 
+        // Escape puts a menu away: said in one frame, in a beat or between two, and nothing else happens
+        var esc = Keyboard.current.escapeKey; int did = MarkPages.Did.Count; string held = File.ReadAllText(File_);
+        void Esc(bool beat) { esc.wasPressedThisFrame = true; if (beat) Run(0.01f); else Marks.Hears(); esc.wasPressedThisFrame = false; }
+        Esc(false); Is(Menu == null, "no menu: Escape is FM's");
+        foreach (bool beat in new[] { true, false }) { Click(Mid("Champions League: Player Stats"), 1); Is(Menu != null, "a bookmark's menu is up"); Marks.Hears(); Is(Menu != null, "and stays"); Esc(beat); Is(Menu == null && _root.Q("olr-marks-away", null) == null, "Escape: away, and the page can be pressed again"); }
+        Send(_head.Kids[1], new PointerDownEvent()); Run(0.05f); Is(Menu != null, "the menu of the + is up"); Esc(false); Is(Menu == null, "away as well"); Is(MarkPages.Did.Count == did && File.ReadAllText(File_) == held, "nothing was opened or changed");
+
         Tooltips();
 
         // off in outlier.cfg, or a fault: FM's list is back

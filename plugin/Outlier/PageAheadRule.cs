@@ -9,6 +9,9 @@ namespace Outlier;
 // A kept page goes with every Continue, and FM needs 0.3 to 0.5 s to make the next one: one frame of 60 to 130 ms and twenty of 17 to 44. That was the first visit after each Continue. The work is
 // the same here, but it is done while somebody reads: the mouse and the keys still, nothing moving, the game standing. Only for a page that was opened by its row in this session and not
 // too many days ago, a few times a day at most, and never again once it has gone twice by what it said itself while it was made.
+//
+// After 0.58.2 (its run of 2 Jan 2027: nothing was ready after the first Continue that followed a load, as nobody had opened either since that load): and as if it had been opened on the day of the
+// load, where the row asks for its page with what it always does (First).
 internal sealed class PageAheadRule
 {
     internal const float Still = 1f;              // nobody has touched the mouse or a key for so long
@@ -39,6 +42,18 @@ internal sealed class PageAheadRule
 
     // It had to go before anybody saw it. itself: for what it said as it was made. The game going on is no reason to wait
     internal void Went(string page, float now, bool itself, bool day) { var o = At(page); if (itself) o.Wrong++; if (!day) o.Went = now; }
+
+    // What its row asks FM for the page with: the same in every log from 0.52.0 to 0.58.2, but for the team. team: ours, as MarkPages says one ("24:480"). Null: that is no team, or nothing is known of this page
+    internal static List<PageKeepRule.Given> First(string page, string team)
+    {
+        if (team == null || !team.StartsWith("24:", StringComparison.Ordinal)) return null;
+        return page switch
+        {
+            "TeamSquadReport" => new() { new("team", false, team) },
+            "TacticalPlannerTool" => new() { new("team", false, team), new("boolean", false, "b1"), new("tactic", true, "human.team.Tactic"), new("speakto", true, "human.team.Tactic.SpeakTo") },
+            _ => null,
+        };
+    }
 
     internal bool Given(string page) => _of.TryGetValue(page, out var o) && o.Wrong >= Wrongs;
 }
