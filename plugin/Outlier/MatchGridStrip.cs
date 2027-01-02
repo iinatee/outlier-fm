@@ -76,7 +76,10 @@ internal static partial class MatchGrid
         p.Add(new Bx { X = x, Y = R(mid - z * 0.68f), W = w, H = R(z * 1.4f), Text = s, Size = z, Ink = White, Bold = true, Narrow = true });
     }
     internal static uint Condition(double v) => v >= 88 ? Olr.Good : v >= 78 ? Scale.Attributes.At(5) : v >= 70 ? Scale.Attributes.At(4) : Scale.Attributes.At(2);
-    internal static uint Mind(NowMan m) => m.MoodLevel < 0 || m.MoodLevel is 12 or 13 ? Grey : m.MoodLevel > 13 ? Good : m.MoodLevel >= 8 ? Olr.Amber : Olr.Bad;
+    // FM's number of a man's body language is none of how good it is: 2 Frustrated, 3 Agitated, 12 Normal, 13 Calm, 14 Uninterested, 18 Confident, 19 Assured, 21 Motivated, 22 Fired up
+    // (its logs; "Uninterested" stood there in green, 2 Jan 2027). One of the five of a team talk (Ways); what hasn't been seen yet between two kinds counts as no reaction
+    internal static int Felt(int level) => level < 0 || level is 12 or 13 or (> 14 and < 18) ? 2 : level >= 21 ? 0 : level >= 18 ? 1 : level >= 8 ? 3 : 4;
+    internal static uint Mind(NowMan m) => Felt(m.MoodLevel) switch { 2 => Grey, < 2 => Good, 3 => Olr.Amber, _ => Olr.Bad };
 
     // How the bench stands: so many next to each other in so many rows, each as wide as that, from there
     internal const float BenchLab = 104; private const float NarrowBench = 600;      // beside the eleven on a 16:9 screen: two rows, also when the strip is one line of names

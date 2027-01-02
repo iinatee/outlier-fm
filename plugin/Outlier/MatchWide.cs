@@ -129,10 +129,15 @@ internal static class MatchWide
     }
 
     private static readonly float[] Up = { 0.935f, 0.775f, 0.66f, 0.625f, 0.46f, 0.30f, 0.13f };
+    // Where each stands: across from their left (0 to 1), along from their own goal (0 to 1). The small formation has them in the same places (MatchGrid.Portraits)
+    internal static (float Across, float Along)[] Places(IReadOnlyList<NowMan> men)
+    {
+        var at = Spots.Place(men.Select(m => m.Pos).ToList()); return men.Select((m, i) => { var (row, wide) = Spots.Line(m.Pos); return (at[i].X, 1 - (Up[row] - (wide != 0 && row == 1 ? 0.06f : 0))); }).ToArray();
+    }
     private static void Shape(Bx g, NowSide s, NowMan man, float gw, float gh, uint ink)
     {
-        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); string side = men.Count > 0 && men[0].Home ? "h:" : "a:";
-        var px = new float[men.Count]; var py = new float[men.Count]; for (int i = 0; i < men.Count; i++) { var (row, wide) = Spots.Line(men[i].Pos); px[i] = Math.Clamp(at[i].X * gw, 40, gw - 40); py[i] = (Up[row] - (wide != 0 && row == 1 ? 0.06f : 0)) * gh; }
+        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Places(men); string side = men.Count > 0 && men[0].Home ? "h:" : "a:";
+        var px = new float[men.Count]; var py = new float[men.Count]; for (int i = 0; i < men.Count; i++) { px[i] = Math.Clamp(at[i].Across * gw, 40, gw - 40); py[i] = (1 - at[i].Along) * gh; }
         int k = man == null ? -1 : men.IndexOf(man); var node = man == null ? null : s.Net?.Men.Find(q => q.No == man.No);
         for (int i = 0; i < men.Count; i++) if (i != k) Stand(g, men[i], px[i], py[i], 42, ink, false, man != null, $"pick:{side}{men[i].No}", gw);
         if (k < 0) return;
