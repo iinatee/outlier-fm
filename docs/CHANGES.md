@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
+
+- Cause: neither page is made ready before its row was pressed unless FM says that the club has a tactic, and FM never said so. Outlier asked by the tactic's path alone. FM doesn't send such an ask without "boolean" beside it, nor one for a formation without "inpossession", so there was never an answer (log: "FM didn't say whether there is a tactic"). FM being busy with other leagues had no part in it.
+- It is asked of the team now, with both beside it, the way the recruitment pages and Training have asked for the tactic all along. Without an answer it is asked anew every eighth quiet second, and nothing of it stays open with FM.
+- Log, as before: "#TeamSquadReport can be made ready before its row was pressed (...)", then "is ready beforehand". Files: `PageAhead`. Tests: `PageAheadRuleTests`, and `tests/test_contexts.py` refuses an ask for a tactic by its path alone in any file. The code before it: 14b92640.
+
 ## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (NOT YET SEEN IN GAME)
 
 Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu".
