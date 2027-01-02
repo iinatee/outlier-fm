@@ -465,21 +465,8 @@ internal static partial class MatchGrid
         for (int i = 0; i < m; i++) { var q = n.Men[i]; if ((s.Men.Find(z => z.No == q.No) ?? s.Rest.Find(z => z.No == q.No)) is { } man) Disc(b, px[i], py[i], d, s, man, "man:"); }
     }
 
-    // FM's places for shots as boxes on the pitch, each with how many and how good. Metres: out from the goal line, across from their left
-    private static readonly (float Out, float To, float From, float Till)[] Zone = { (0, 16.5f, 11, 25), (0, 16.5f, 25, 43), (0, 16.5f, 43, 57), (16.5f, 32, 6, 34), (16.5f, 32, 34, 62), (32, 48, 14, 54) };
-    private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Shots")
-    {
-        var s = f.Now.Of(home); var z = NowRule.Zones(s.Shots); var t = Graph(page, f, home, key, x, y, w, h, title); var (gx, gy, gw, gh) = Grass(w, h); Boxed(Lawn(t, gx, gy, gw, gh), f, home, z, gw, gh, 1);
-    }
-    private static void Boxed(Bx b, StageFacts f, bool home, (int N, double Xg)[] z, float gw, float gh, float k1)
-    {
-        uint c = MatchNowPlan.Mark(f.Now, home); double most = Math.Max(0.15, z.Max(q => q.Xg)); float k = gw / 105, v = gh / 68;
-        for (int i = 0; i < z.Length; i++)
-        {
-            if (z[i].N == 0) continue; var q = Zone[i]; float a = 0.3f + 0.65f * (float)Math.Min(1, z[i].Xg / most), bx = gw - q.To * k, bw = (q.To - q.Out) * k, by = q.From * v, bh = (q.Till - q.From) * v; uint ink = MatchDayPlan.Ink(Mix(0x1C4236, c, a), White);
-            var r = b.Add(new Bx { X = bx, Y = by, W = bw, H = bh, Fill = c, FillA = a, TipTitle = z[i].N == 1 ? "1 shot from here" : $"{z[i].N} shots from here", Tip = new() { ("Expected goals", z[i].Xg.ToString("0.00", Inv)) } }); bool two = bh > 27 * k1; T(r, 0, bh / 2 - (two ? 16 : 9.5f) * k1, bw, z[i].N.ToString(Inv), 13.5f * k1, ink, true, 0); if (two) T(r, -4, bh / 2 - 1, bw + 8, z[i].Xg.ToString("0.00", Inv), 11 * k1, ink, false, 0);
-        }
-    }
+    // ShotMap.cs: one mark for each shot
+    private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, string title = "Shots") => ShotMap.Small(page, f, key, home, x, y, w, h, title);
 
     private static void Heat(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {

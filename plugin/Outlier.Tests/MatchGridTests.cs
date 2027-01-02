@@ -377,7 +377,7 @@ public class MatchGridTests
     public void WhatIsntKnownOfAShotIsSaidAsNotKnown()
     {
         var f = MatchGrids.Over(); var l = f.Now.Away.Log.All; l.Clear(); l.Add(new NowShot { Cell = 4, Minute = -1, Xg = .2 }); l.Add(new NowShot { Cell = 4, Minute = 12, No = 9, Xg = .1, Mean = true, Unsure = true }); string w = Words(MatchWide.Build(f, false, "shots", 638, 742)); Assert.Equal(2, w.Split("Not known").Length - 1);
-        l.Clear(); Assert.Contains("No shots yet", Words(MatchWide.Build(f, false, "shots", 638, 742))); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "heat", 638, 742))); f.Now.Away.Heat.Phases[2].None = true; f.Grid.Phase[1] = 2; Assert.Contains("No heat map available", Words(MatchWide.Build(f, false, "heat", 638, 742)));
+        l.Clear(); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "shots", 638, 742))); Array.Clear(f.Now.Away.Shots); Assert.Contains("No shots yet", Words(MatchWide.Build(f, false, "shots", 638, 742))); Assert.Contains("Loading", Words(MatchWide.Build(f, false, "heat", 638, 742))); f.Now.Away.Heat.Phases[2].None = true; f.Grid.Phase[1] = 2; Assert.Contains("No heat map available", Words(MatchWide.Build(f, false, "heat", 638, 742)));
     }
 
     // ---- Tactics -------------------------------------------------------------------------------------------------------------------------------------------------------

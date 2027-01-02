@@ -686,13 +686,14 @@ internal static partial class MatchNow
         // the shots one by one, from what the areas and the players have got more
         if (now >= m.EachAt && f.Minute >= 0 && _last == null)
         {
-            m.EachAt = now + 0.5f;
+            m.EachAt = now + 0.5f; bool each = false;
             for (int i = 0; i < 2; i++)
             {
                 var d = f.Of(i == 0); bool home = i == 0; if (d.Men.Count == 0) continue; int had = d.Log.All.Count;
                 try { if (!d.Log.Look(f.Minute, d.Shots, d.Told, d.Men.Concat(d.Rest).ToList(), x => f.Events.Where(e => e.Home == home && e.Kind is NowKind.Goal or NowKind.Pen && e.Who == x.Says).Select(e => e.Minute).ToList())) continue; } catch (Exception e) { if (_shots++ < 12) Note("shots: " + Hover.FirstLine(e.Message)); m.EachAt = float.MaxValue; break; }
-                m.Mark("shots"); if (d.Log.All.Count != had && _shots++ < 12) Note($"shots at {m.Clock}: {(home ? "home" : "away")} {d.Log.All.Count}, {d.Log.All.Count(q => q.No == 0)} without a name yet, {d.Log.All.Count(q => q.Mean)} at once with others");
+                each = true; m.Mark("shots"); if (d.Log.All.Count != had && _shots++ < 12) Note($"shots at {m.Clock}: {(home ? "home" : "away")} {d.Log.All.Count}, {d.Log.All.Count(q => q.No == 0)} without a name yet, {d.Log.All.Count(q => q.Mean)} at once with others");
             }
+            if (each) ShotSpots.At(m, now);
         }
         return true;
     }

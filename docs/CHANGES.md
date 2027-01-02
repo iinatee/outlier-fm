@@ -2,12 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 2 Jan 2027: Match: where shots were taken from, a check in the log only (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Match: both shot maps drawn anew, with each shot on its exact spot (NOT YET SEEN IN GAME)
 
-The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the shots came from, and which shots converted to goals?" Nothing on screen changes yet.
+The owner, on 0.59.1: "Can both shot maps be clearer and show exactly where the shots came from, and which shots converted to goals?" and, of the first drawing, "Make it cleaner and more modern". Built as drawn. Plugin only, no new hook, no style rule.
 
-- **FM's match engine notes every shot** with its spot, minute, side and end, whether it is in a highlight or not. The shot map FM hands to its screens has 13 areas only.
-- **`ShotSpots.cs` reads those notes** every two seconds in a match and writes them to the log ("shotspots:", no names) beside FM's own counts by area, so that one match shows whether they can be trusted. It only reads. It is off on any other version of FM's file, after a fault, and with `[Views] ShotSpots = false`.
+- **One look for both** (`ShotMap.cs`): half a pitch in thin lines, one circle for each shot. White is a goal, blue was on target, a ring was off target or blocked; the larger the circle, the higher the xG. In the large one the scorer and the minute stand beside each goal, and choosing a player makes the others' shots faint. Pointing at a shot says whose it was, when, what came of it, from how far and its xG.
+- **One list for both.** One map said 9 shots and the other 8: the small one counted FM's areas, the large one added up the players. Both, and the figures over them, now use the same list.
+- **The exact spot.** FM hands its screens thirteen areas only, but its match engine notes every shot with its spot, in a highlight or not. `ShotMemory.cs` reads those notes, and only reads. `ShotFit.cs` uses a spot only where the shots of both sides lie in exactly the areas FM has counted them in and no other reading of the notes would put it elsewhere. A shot FM hasn't counted yet waits, so none is shown early.
+- **Without a spot** a shot lies in its area, the area is shaded, and the large map says so. That is so for matches from before the game was started, on any other version of FM's file, and with `[Views] ShotSpots = false`.
+- The large map's list has heads, the distance and what came of each shot; the players are in the order of their shots. Goals, shots on target and xG are at the top only; under it stand the share on target, the share scored and goals minus xG instead.
+- Log: "shotspots:", without a name.
+
 ## 2 Jan 2027: Player pop-up: DATA is never above the card, and Season Stats adds up (NOT YET SEEN IN GAME)
 
 Owner on 0.59.1, with a picture from a match: "Data should never be above". No new hook target, no style rule.
