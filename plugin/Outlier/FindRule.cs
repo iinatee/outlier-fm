@@ -310,11 +310,14 @@ internal static class FindRule
         // how often there
         if (p.Injured) bad.Put(d.Back is < 0 or > 28 ? 10 : 5, d.Hurt != "" ? d.Back > 0 ? $"{d.Hurt}, out for {For(d.Back)}" : d.Hurt : d.Back > 0 ? $"Injured, out for {For(d.Back)}" : "Injured now", "Injured");
         // what the scouts wrote
-        foreach (string x in d.Pros.Take(4)) good.Put(2, x, ""); foreach (string x in d.Cons.Take(4)) bad.Put(2, x, "");
+        foreach (string x in d.Pros.Where(x => Tells(x, p.P.Name)).Take(4)) good.Put(2, x, ""); foreach (string x in d.Cons.Where(x => Tells(x, p.P.Name)).Take(4)) bad.Put(2, x, "");
         static List<string> Words(Said l) => l.OrderByDescending(x => x.Much).Select(x => x.Words).Distinct().ToList(); static List<string> Briefs(Said l) => l.Where(x => x.Brief != "").OrderByDescending(x => x.Much).Select(x => x.Brief).Distinct().ToList();
         c.For = Words(good); c.Against = Words(bad); var why = Briefs(good); c.Why = why.Count > 0 ? why : Briefs(bad);
         return c;
     }
+    // A sentence of the scouts', and not only the player's name, which is what FM has for some of them: its short text then
+    internal static string Wrote(string sentence, string brief, string name) => Tells(sentence, name) ? sentence : Tells(brief, name) ? brief : "";
+    private static bool Tells(string s, string name) => s != "" && !name.EndsWith(s, StringComparison.OrdinalIgnoreCase) && !(s.Length > 3 && s[1] == '.' && name.EndsWith(s.Substring(2).Trim(), StringComparison.OrdinalIgnoreCase));
     // the fee, the wage, the contract, the move
     private static void Deal(Seek s, Prospect p, Case c, Said good, Said bad)
     {

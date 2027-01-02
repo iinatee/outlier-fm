@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Find Players has somebody at every place that can be filled (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "Some positions work but not all." With the tactic cleared, the right one of two attacking midfielders was "Nobody yet" and every row said "You have nobody there", though another attacking midfielder is at the club. Plugin only, no new hook, no more questions to FM.
+
+- **Cause.** FM names one best position for a player, and each of ours stood in the list of that one alone. The place took its player from that list: with one attacking midfielder by best position, the second place of two had nobody left, however many others can play there.
+- **Now whoever can play there counts** (`RecruitRule.Plays`, FM's words for all positions and the best one). The places nobody is picked for are filled all together (`RecruitRule.Fill`): as many of them as can be, then with the best for all of them. A better striker moves back where the other one can play in front only; somebody's own position weighs half a star. Lent-out players don't count, and nobody but a keeper stands in goal.
+- Pointing at a place, and Your Player in Compare, have those who can play there too (`Need.Also`).
+- **A name alone is no reason.** "To Consider" ended with a line that was only the player's surname: FM's long text of a scout's remark was the name and nothing else. Its short text stands there then, or nothing (`FindRule.Wrote`).
+- Files: `RecruitRule`, `RecruitFacts`, `FindRule`, `FindRead`. Tests: `RecruitRuleTests`, `FindRuleTests`. The code before it: da6491e.
+
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 
 Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.

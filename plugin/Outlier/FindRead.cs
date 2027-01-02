@@ -166,7 +166,7 @@ internal static class FindRead
         if (here != null)
         {
             For(f, v, here, all, FindRule.MostShown, true);
-            bool done = Todo.Count == had && !Open.Exists(m => m.Who != null || here.Targets.Contains(m.P) || here.Own.Contains(m.P));
+            bool done = Todo.Count == had && !Open.Exists(m => m.Who != null || here.Targets.Contains(m.P) || here.Own.Contains(m.P) || here.Also.Contains(m.P));
             // something else is looked for, and some of it has to be asked first: the list is put in order once more when that is in
             string of = $"{here.Key}|{string.Join(",", q.W)}|{q.From}|{q.Cuts}|{q.Most}|{q.Age}|{string.Join(",", FindRule.Keys(here, q))}";
             if (of != _lookedFor) { _lookedFor = of; if (!done && here.Read) { here.Read = false; _news = true; } }
@@ -239,7 +239,7 @@ internal static class FindRead
         _at ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true);
         var a = m.A = new ClubAsk("find player") { At = _at }; var d = m.D; var src = m.Src;
         Open.Add(m); _men++;
-        if (m.Words) { Written(a, src, d); a.Pump(until); return; }
+        if (m.Words) { Written(a, src, d, m.P.P.Name); a.Pump(until); return; }
         foreach (string k in m.Keys)
         {
             string at = PlayerCols.Fm(k), name = k; double lo = double.NaN, hi = double.NaN;
@@ -270,11 +270,14 @@ internal static class FindRead
         a.Num(src, "CurrentInjury.InjuryReturnDays", n => Days(n, true)); a.Num(src, "CurrentInjury.InjuryDurationDays", n => Days(n, false), false);
         a.Text(src, "CurrentInjury.InjuryDescription", s => d.Hurt = s);
     }
-    private static void Written(ClubAsk a, TypedValue src, Depth d)
+    private static void Written(ClubAsk a, TypedValue src, Depth d, string name)
     {
         const string of = "PlayerReportForContextTeam.ScoutedProConsList.";
         foreach (var (list, into) in new[] { ("ProsList", d.Pros), ("ConsList", d.Cons) })
-            a.List(src, of + list, rows => { into.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; into.Add(""); a.Text(rows[i], "ProConsLongString", s => { if (k < into.Count && s != "") into[k] = s; }); a.Text(rows[i], "ProConsShortString", s => { if (k < into.Count && into[k] == "") into[k] = s; }, false); } }, true, null, 8);
+            a.List(src, of + list, rows =>
+            {
+                into.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; string whole = "", brief = ""; void Set() { if (k < into.Count) into[k] = FindRule.Wrote(whole, brief, name); } into.Add(""); a.Text(rows[i], "ProConsLongString", s => { whole = s; Set(); }); a.Text(rows[i], "ProConsShortString", s => { brief = s; Set(); }, false); }
+            }, true, null, 8);
     }
 
     // FM has had its time for a player: what came stands in the place of what was known before

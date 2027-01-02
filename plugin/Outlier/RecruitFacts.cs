@@ -59,6 +59,7 @@ internal sealed class Need
     public DealRule.Stars Level;                                   // FM's, for the position
     public string Title = "", Body = "";                           // FM's own analysis of it, in the hint
     public List<Prospect> Own = new(), Targets = new();            // best first; places in one position share them
+    public readonly List<Prospect> Also = new();                   // those of ours who stand in another place's list and can play here too
     public double Stars = double.NaN;                              // the level in stars
     public double Urgency;
     public readonly List<TacticRole> With = new(), Without = new();       // the roles to be had here in and out of possession, the tactic's first
