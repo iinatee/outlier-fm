@@ -2,6 +2,40 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.
+
+- Cause, as far as the log and the pictures show: FM works out the word for a comparison when somebody asks for it, and hands the same one on for as long as anybody has it. A choice in a drop-down goes to the game, and whoever has the word isn't told. FM alone leaves the row that was chosen in as it is. In my lists (the conditions without the attributes, the attributes under their groups) the rows change places with every change, so that row was told the old word again.
+- What is chosen is kept by Outlier, by FM's number of the condition, and written into its box again in the same frame, while the rows still stand still. The line under the attributes and the groups go by it too ("Pace 17 to 20").
+- It counts until the condition is taken away, another search is loaded, everything is cleared, FM names a comparison it hadn't named before, or the row's values say otherwise ("Is Between" has two, every other has one).
+- A new condition no longer shows the word of the one that was in its row before. "Wage" came up as "Is At Most" like that, next to "Transfer Value".
+- FM's box itself isn't set to anything: FM writes down what a box is set to. In FM's open list the line from before can therefore be the lit one. Choosing just that line does nothing in FM, so Outlier sends it then.
+- Not solved: changed by a gamepad within 0.6 seconds of another change, a box can say "Is At Least" for "Is At Most" until Edit Search is opened again. The search is right then too.
+- Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
+- Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
+
+## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
+
+- Cause: neither page is made ready before its row was pressed unless FM says that the club has a tactic, and FM never said so. Outlier asked by the tactic's path alone. FM doesn't send such an ask without "boolean" beside it, nor one for a formation without "inpossession", so there was never an answer (log: "FM didn't say whether there is a tactic"). FM being busy with other leagues had no part in it.
+- It is asked of the team now, with both beside it, the way the recruitment pages and Training have asked for the tactic all along. Without an answer it is asked anew every eighth quiet second, and nothing of it stays open with FM.
+- Log, as before: "#TeamSquadReport can be made ready before its row was pressed (...)", then "is ready beforehand". Files: `PageAhead`. Tests: `PageAheadRuleTests`, and `tests/test_contexts.py` refuses an ask for a tactic by its path alone in any file. The code before it: 14b92640.
+
+## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu".
+
+- Escape is FM's Cancel too, which shuts a window of FM's. So while the menu of a bookmark, a category or the + is up, FM's keys are off, the way FM has them off while somebody types. It gets them back as the menu goes, after Escape once the key is up again. Space and the arrow keys don't reach FM either in that time.
+- Escape never went back a page: FM's Back has keys of its own (left arrow, the mouse's back button), and in the run of 0.58.3 the page stayed.
+- The menu and the box a name is typed in share one hold, as FM doesn't count them: "Rename" from the menu keeps the keys off all through.
+- Files: `Marks`. Tests: `tools/marks-bench`, `FrameRuleTests`. The code before it: e4e56fcd.
+
+## 2 Jan 2027: Mentoring: the assistant isn't credited with your own group (NOT YET SEEN IN GAME)
+
+After "Ask Assistant" had made no groups, the next group made by hand was taken for the assistant's: a wrong line in the log, and one Undo too many. What is pressed on the page now ends the wait for the assistant. Why FM's assistant makes no groups in the showcase save is still open: the press reaches FM, the assistant is there, and the one step that could tell (a player's training unit) can't be read. Preferences > Outlier, "Outlier screens", Team, Training off shows FM's own page, whose button settles it. The code before it: e4e56fc.
+
 ## 2 Jan 2027: After 0.58.2: Escape puts Edit Search's menus away and leaves the page open (NOT YET SEEN IN GAME)
 
 Found with the bookmarks' menus in the run of 0.58.2. Plugin only, no new hook, no style rule.
