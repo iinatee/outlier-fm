@@ -9,18 +9,35 @@ public class PressRoomTests
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(All).Prepend(b);
     private static Bx Page(string name, float w = 2258) => PressRooms.Pages(w).Single(p => p.Item1 == name).Item2;
 
+    private static RoomFacts Some(int writers, bool last) { var r = new RoomFacts { Boss = new Named { Name = "You", Raw = "You" } }; var f = r.Day; f.Ready = f.Settled = f.Known = f.OursHome = true; f.Open = MatchGrid.FactsOpen; for (int i = 0; i < writers; i++) r.Writers.Add(new Writer { P = new Named { Name = "Journalist " + i, Raw = "J" + i }, Paper = "Paper", Mood = "Pleased", Level = 7 }); var g = new Game { Opp = new Named { Name = "A", Raw = "A" }, Day = "1/11/2026", Over = true, Score = "1 - 0" }; if (last) f.Last.Add(g); return r; }
+
     [Fact]
     public void AFirstConferenceHasTheNextMatchesInTheRoomOfTheLast()
     {
-        var first = Page("press-room-first"); var before = Page("press-room-before"); Assert.DoesNotContain(first.Kids, k => k.Key == "last"); Assert.Contains(before.Kids, k => k.Key == "last");
-        Assert.True(first.Kids.Single(k => k.Key == "next").H > 1.8f * before.Kids.Single(k => k.Key == "next").H);
+        foreach (float w in new[] { 2258f, 1680 })
+        {
+            var first = MatchGrid.PressRoom(Some(3, false), w, 856); var before = MatchGrid.PressRoom(Some(3, true), w, 856); Assert.DoesNotContain(first.Kids, k => k.Key == "last"); Assert.Contains(before.Kids, k => k.Key == "last"); Assert.Contains(before.Kids, k => k.Key == "table");
+            Assert.True(first.Kids.Single(k => k.Key == "next").H > 1.8f * before.Kids.Single(k => k.Key == "next").H);
+        }
     }
 
+    // The league and the matches are a press away in both shapes, and both shapes have the same parts
     [Fact]
-    public void WithoutTheRoomTheLeagueAndTheMatchesAreLeftOutAndNothingElse()
+    public void BothShapesHaveTheSameParts()
     {
-        var wide = Page("press-room-before").Kids.Select(k => k.Key).ToHashSet(); var slim = Page("press-room-before-169", 1680).Kids.Select(k => k.Key).ToHashSet();
-        Assert.Equal(new[] { "last", "next", "table" }, wide.Except(slim).OrderBy(k => k)); Assert.Empty(slim.Except(wide));
+        foreach (string page in new[] { "press-room-before", "press-room-many", "press-room-done" }) Assert.Equal(Page(page).Kids.Select(k => k.Key).OrderBy(k => k), Page(page + "-169", 1680).Kids.Select(k => k.Key).OrderBy(k => k));
+        var closed = Page("press-room-before"); Assert.DoesNotContain(closed.Kids, k => k.Key is "table" or "next" or "last" or "shade"); Assert.Contains(closed.Kids, k => k.Do == "menu:" + MatchGrid.FactsOpen); Assert.Contains(closed.Kids, k => k.Do == "menu:" + MatchGrid.SaidOpen);
+    }
+
+    // However many come, each has a place of his own, and at most two rows of them stand over the middle
+    [Theory] [InlineData(1)] [InlineData(5)] [InlineData(6)] [InlineData(9)] [InlineData(14)] [InlineData(23)]
+    public void EveryJournalistHasAPlace(int n)
+    {
+        foreach (float w in new[] { 2258f, 1680 })
+        {
+            var r = Some(n, true); r.Day.Open = ""; var page = MatchGrid.PressRoom(r, w, 856); var at = page.Kids.Where(k => k.Key[0] == 'w' && char.IsDigit(k.Key[1])).ToList(); Assert.Equal(n, at.Count); Assert.InRange(at.Select(k => k.Y).Distinct().Count(), 1, 2); Assert.Equal(n, page.Kids.Count(k => k.Pop && k.Key[0] == 'r'));
+            float say = page.Kids.Single(k => k.Key == "say").Y; Assert.All(at, k => Assert.True(k.X >= 0 && k.X + k.W <= w && k.Y + k.H <= say)); foreach (var a in at) Assert.DoesNotContain(at, b => a != b && a.Y == b.Y && a.X < b.X + b.W && b.X < a.X + a.W);
+        }
     }
 
     [Fact]
@@ -36,18 +53,18 @@ public class PressRoomTests
     {
         var a = Page("press-room-before"); var b = Page("press-room-said"); Assert.Equal(a.Kids.Select(k => k.Key), b.Kids.Select(k => k.Key));
         Assert.NotEqual(All(a.Kids.Single(k => k.Key == "yours")).Select(k => k.Text), All(b.Kids.Single(k => k.Key == "yours")).Select(k => k.Text));
-        foreach (string key in new[] { "table", "next", "last", "wall", "asker", "you", "question", "strip", "f0", "f1", "answers" }) Assert.Equal(All(a.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)), All(b.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)));
+        foreach (string key in new[] { "asker", "you", "question", "say", "w0", "w1", "r0", "r1", "sum", "c1", "factsb", "saidb" }) Assert.Equal(All(a.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)), All(b.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)));
     }
 
     [Fact]
     public void NothingIsSaidOfWhatIsNotKnownYet()
     {
-        var none = All(Page("press-room-empty")).Where(b => b.Text != null).Select(b => b.Text).ToList(); foreach (string s in new[] { "No matches scheduled", "No table in this competition", "No questions answered yet", "Loading" }) Assert.DoesNotContain(s, none);
-        var nation = All(Page("press-room-nation")).Where(b => b.Text != null).Select(b => b.Text).ToList(); foreach (string s in new[] { "No matches scheduled", "No table in this competition", "No questions answered yet" }) Assert.Contains(s, nation);
+        List<string> Words(Bx b) => All(b).Where(k => k.Text != null).Select(k => k.Text).ToList(); var none = Some(0, false); none.Day.Settled = none.Day.Ready = false; var l = Words(MatchGrid.PressRoom(none, 2258, 856)); foreach (string s in new[] { "No matches scheduled", "No table in this competition", "Loading" }) Assert.DoesNotContain(s, l);
+        var nation = Some(0, false); nation.NoTable = true; l = Words(MatchGrid.PressRoom(nation, 2258, 856)); foreach (string s in new[] { "No matches scheduled", "No table in this competition" }) Assert.Contains(s, l);
     }
 
     [Fact]
-    public void TheOneWhoAsksIsLit() => Assert.Single(Page("press-room-before").Kids, k => k.Key.StartsWith("f") && k.FillA == 1 && k.Fill == Olr.Picked);
+    public void TheOneWhoAsksIsLit() { var page = Page("press-room-before"); var lit = page.Kids.Single(k => k.Key == "speaks"); var at = page.Kids.Single(k => k.Key == "w1"); Assert.Equal((at.X, at.Y, at.W, at.H), (lit.X, lit.Y, lit.W, lit.H)); }
 
     [Fact]
     public void MatchesAreSplitIntoPlayedAndToCome()
@@ -84,18 +101,19 @@ public class PressRoomTests
         var r = new RoomFacts(); Assert.Equal("", r.Yours(null)); Assert.Equal("a", r.Yours("a")); r.Day.Said = "b"; Assert.Equal("b", r.Yours("a")); r.Acts.Add("Start"); r.Day.Said = "Start"; Assert.Equal("", r.Yours("a")); r.Day.Said = ""; Assert.Equal("", r.Yours("Start"));
     }
 
+    // Those who changed with the last answer come on one after the other and are counted up; with nobody changed all of them do, once; who answers quickly waits for none of it
     [Fact]
-    public void OnlyThoseWhoseMoodChangedHaveARing()
+    public void ReactionsComeOnInTurn()
     {
-        var page = Page("press-room-before"); var rings = page.Kids.Where(k => k.Key.StartsWith("f") && k.Kids.Any(q => q.Fill is Olr.GoodText or Olr.BadText && q.Round > 20)).ToList(); Assert.Equal(new[] { "f1", "f6", "f7" }, rings.Select(k => k.Key)); Assert.True(rings[0].Late < rings[1].Late && rings[1].Late < rings[2].Late);
+        var page = Page("press-room-before"); float Late(int i) => page.Kids.Single(k => k.Key == "r" + i).Late; Assert.Equal(0, Late(0)); Assert.True(Late(1) < Late(6) && Late(6) < Late(7)); Assert.All(page.Kids.Where(k => k.Pop), k => Assert.True(k.Late <= 1));
+        var c = page.Kids.Single(k => k.Key == "c1"); Assert.True(c.Counts); Assert.Equal(2, All(c).Single(k => k.Steps != null).Steps.Length); Assert.False(page.Kids.Single(k => k.Key == "c2").Counts);
+        var r = Some(20, true); r.Day.Open = ""; Assert.InRange(MatchGrid.PressRoom(r, 2258, 856).Kids.Where(k => k.Pop).Max(k => k.Late), 0.5f, 1); r.Day.Brisk = true; Assert.All(MatchGrid.PressRoom(r, 2258, 856).Kids.Where(k => k.Pop), k => Assert.Equal(0, k.Late));
     }
 
-    [Fact]
-    public void ThoseWithTheSameChangeAreNamedTogether()
-    {
-        Assert.Equal(new[] { "A, B and C from Neutral to Pleased", "D from Calm to Annoyed" }, StageRule.Changes(new[] { ("A", "Neutral", "Pleased"), ("D", "Calm", "Annoyed"), ("B", "Neutral", "Pleased"), ("E", "Calm", "Calm"), ("C", "Neutral", "Pleased"), ("F", "", "Calm") }));
-        Assert.Equal("A, B, C and 2 more from Neutral to Pleased", StageRule.Changes("ABCDE".Select(c => (c.ToString(), "Neutral", "Pleased"))).Single()); Assert.Equal("A, B, C and D from Neutral to Pleased", StageRule.Changes("ABCD".Select(c => (c.ToString(), "Neutral", "Pleased"))).Single());
-    }
+    // FM's words for a talk, 0 to 8, as the five of the team talk
+    [Theory]
+    [InlineData("Very Happy", 8, 0)] [InlineData("Delighted", 7, 0)] [InlineData("Pleased", 7, 1)] [InlineData("Happy", 6, 1)] [InlineData("Neutral", 4, 2)] [InlineData("Expressionless", 4, 2)] [InlineData("Concerned", 2, 3)] [InlineData("Annoyed", 1, 4)] [InlineData("Very Unhappy", 0, 4)] [InlineData("", -1, -1)] [InlineData("-", 4, -1)] [InlineData("Tr\u00e8s content", 8, 0)] [InlineData("Content", 6, 1)]
+    public void AReactionIsOneOfFive(string said, int level, int way) => Assert.Equal(way, MatchGrid.Took(said, level, true));
 
     // White on it can be read whatever the club's colour
     [Fact]
@@ -103,9 +121,6 @@ public class PressRoomTests
     {
         foreach (uint c in new uint[] { 0xFFFFFF, 0xFFFF00, 0x000000, 0xDB0007, 0x6CABDD, 0xE9C41F, 0x00A650, 0xFF8800, 0x8A8A8A }) { var (side, mid) = StageRule.Wall(c); Assert.True(ClubInk.Contrast(side, Olr.White) >= 6.9 && ClubInk.Contrast(mid, Olr.White) >= 6.9, $"{c:X6}: {side:X6} {mid:X6}"); }
     }
-
-    [Theory] [InlineData(1, 1)] [InlineData(11, 1)] [InlineData(23, 2)] [InlineData(40, 3)] [InlineData(72, 4)]
-    public void EveryFaceHasItsRoom(int n, int rows) { var (r, c) = StageRule.Rows(n, 1576); Assert.Equal(rows, r); Assert.True(r * c >= n); }
 }
 
 // When the pages come onto the screen (OpeningRule.cs)

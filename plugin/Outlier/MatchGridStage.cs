@@ -6,34 +6,20 @@ using static Outlier.Sheet;
 namespace Outlier;
 
 // In the room (owner 28 Dec 2026, 14:33, on 0.48.2: "Press conferences and player interactions need to have more life to them."; 14:43, of two drawings: "A: In the room",
-// Fm Skin/screens/player-interactions/v2-life, and "Short interactions/interviews can stay pop ups. Meetings and press conferences can take up the full screen."). What a press
-// conference, a meeting and the two windows have in common: the club's wall with the one who speaks on the left and you on the right, both large; under it the press or
-// the squad as faces; under that what can be said.
+// Fm Skin/screens/player-interactions/v2-life, and "Short interactions/interviews can stay pop ups. Meetings and press conferences can take up the full screen."). What a
+// meeting with one player and the two windows have in common: the club's wall with the one who speaks on the left and you on the right, both large; under it what can be said.
+// Press conferences and team meetings have rooms of their own since 2 Jan 2027 (MatchGridRooms.cs).
 //
-//  * Everything on it is FM's: who speaks, what is said, how each of them takes it. A ring is round those whose mood is another one since your last answer.
+//  * Everything on it is FM's: who speaks, what is said, how each of them takes it.
 //  * What you said stays beside you while the next question comes.
-//  * A press lights the answer in the same frame. The rest comes on calmly over what it replaces, each part by itself: your words, those whose mood changed one after
-//    another, then the next question. Nothing waits for it, and nothing of the page is made again for it.
-// No Unity or FM types. The pages: PressRoomPlan.cs, MeetingPlan.cs.
-
-// One of the faces under the wall. From: the mood before your last answer, where it was another one
-internal sealed class Seen { public Named P = new(); public string Under = "", Mood = "", From = ""; public int Tone; public bool Speaks; public string Tip = ""; public List<(string, string)> Of; }
+//  * A press lights the answer in the same frame. The rest comes on calmly over what it replaces, each part by itself: your words, then the next question. Nothing waits for it, and nothing of the page is made again for it.
+// No Unity or FM types. The pages: MeetingPlan.cs.
 
 internal static class StageRule
 {
     // The mood somebody had before the last answer: kept while the same answer is read again, and the one shown until now with a new one
     internal static string From(string was, string from, int then, int now) => then == now ? from : was;
     internal static bool Moved(string from, string mood) => !string.IsNullOrEmpty(from) && !string.IsNullOrEmpty(mood) && from != mood;
-
-    // Who has another mood, those with the same change together: "Saliba, Eze and Rice from Neutral to Pleased"
-    internal static List<string> Changes(IEnumerable<(string Name, string From, string Mood)> all, int most = 3) => all.Where(q => Moved(q.From, q.Mood) && !string.IsNullOrEmpty(q.Name)).GroupBy(q => (q.From, q.Mood)).OrderByDescending(g => g.Count())
-        .Select(g => { var l = g.Select(q => q.Name).ToList(); int over = l.Count - most; if (over == 1) over = 0; var show = over > 0 ? l.Take(most).Append($"{over} more").ToList() : l; return (show.Count == 1 ? show[0] : string.Join(", ", show.Take(show.Count - 1)) + " and " + show[^1]) + $" from {g.Key.From} to {g.Key.Mood}"; }).ToList();
-
-    // How the faces stand: in as few rows as leave each its room
-    internal static (int Rows, int Cols) Rows(int n, float w)
-    {
-        int rows = 1; while (rows < 4 && n > 0 && w / Math.Ceiling(n / (double)rows) < (rows == 1 ? 112 : rows == 2 ? 92 : 74)) rows++; return (rows, Math.Max(1, (int)Math.Ceiling(n / (double)rows)));
-    }
 
     // The wall behind them: the club's colour, darkened as on its other pages, a little lighter in the middle and never so light that white can't be read on it
     internal static (uint Side, uint Mid) Wall(uint ink)
@@ -46,10 +32,10 @@ internal static partial class MatchGrid
 {
     private const float CalmIn = 0.18f, SaidIn = 0.14f, MoodStep = 0.05f, BriskIn = 0.07f;      // BriskIn: for one who answers quickly, all of it
 
-    // What stands on the wall. Low: how high it is; Many: small crests all over it, as behind a press conference, else one large one
+    // What stands on the wall. Low: how high it is
     private sealed class Stage
     {
-        public Named Club = new(), You = new(), Beside = new(); public uint? Ink; public bool Many, Talk; public float H, Cut, Mine, At, Said, Cross;
+        public Named Club = new(), You = new(), Beside = new(); public uint? Ink; public bool Talk; public float H, Cut, Mine, At, Said, Cross;
         public string Under = "", Air = "", Words = "", Yours = ""; public List<(string, string)> Before;
     }
 
@@ -64,11 +50,7 @@ internal static partial class MatchGrid
         if (s.Club.Is)
         {
             var marks = wall.Add(new Bx { W = w, H = h, Clip = true });
-            if (s.Many)
-            {
-                const float d = 46, dx = 172, dy = 88; marks.Faint = 0.1f; for (int r = 0; r * dy < h; r++) for (float at = r % 2 == 0 ? 22 : 22 + dx / 2; at < w - d / 2; at += dx) marks.Add(new Bx { X = R(at), Y = 14 + r * dy, W = d, H = d, Badge = s.Club });
-            }
-            else { float d = R(h * 1.9f); marks.Add(new Bx { X = R(w * 0.56f - d / 2), Y = R((h - d) / 2), W = d, H = d, Badge = s.Club, Faint = 0.14f }); }
+            float d = R(h * 1.9f); marks.Add(new Bx { X = R(w * 0.56f - d / 2), Y = R((h - d) / 2), W = d, H = d, Badge = s.Club, Faint = 0.14f });
         }
         wall.Add(new Bx { W = w, H = h, Sig = "shade", Draw = p => { const int n = 24; float from = h * 0.42f, step = (h - from) / n; for (int i = 0; i < n; i++) p.Rect(0, from + i * step, w, step, Olr.Deep, 0.72f * (i + 1) / n); } });
 
@@ -139,23 +121,6 @@ internal static partial class MatchGrid
         }
     }
     private static uint Moody(int tone) => tone > 0 ? Olr.GoodText : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Olr.Soft;
-
-    // The faces, on a ground of their own. Each is a part of its own: only the one whose mood changes, or who speaks now, is drawn again
-    private static float FacesH(int n, float w) { var (rows, _) = StageRule.Rows(n, w - 16); return n == 0 ? 0 : rows == 1 ? 154 : rows == 2 ? 252 : rows == 3 ? 306 : 340; }
-    private static void Crowd(Bx page, List<Seen> l, float x, float y, float w, float h)
-    {
-        var strip = page.Add(new Bx { Key = "strip", X = x, Y = y, W = w, H = h, Fill = Olr.Well }); Hr(strip, 0, 0, w); Hr(strip, 0, h - 1, w); if (l.Count == 0) return;
-        var (rows, cols) = StageRule.Rows(l.Count, w - 16); float cw = (w - 16) / cols, ch = (h - 10) / rows; bool under = rows == 1 && l.Any(q => q.Under != ""); float words = 19 + (under ? 18 : 0) + 19, d = Math.Min(rows == 1 ? 66 : 62, Math.Min(cw - 14, ch - words - 12)); int moved = 0;
-        for (int i = 0; i < l.Count; i++)
-        {
-            var q = l[i]; int row = i / cols, here = Math.Min(cols, l.Count - row * cols); float left = (w - here * cw) / 2; bool other = StageRule.Moved(q.From, q.Mood);
-            var c = page.Add(new Bx { Key = "f" + i, X = R(x + left + (i % cols) * cw) + 2, Y = R(y + 5 + row * ch), W = R(cw) - 4, H = R(ch) - 2, Fill = Olr.Picked, FillA = q.Speaks ? 1 : 0, Round = 6, TipTitle = q.Of is { Count: > 0 } ? q.Tip : null, Tip = q.Of is { Count: > 0 } ? q.Of : null, Late = other ? moved++ * MoodStep : 0 });
-            float iw = c.W, top = Math.Max(4, (c.H - d - words - 5) / 2); HomePlan.Ringed(c, (iw - d) / 2, top, d, q.P, other ? q.Tone == 0 ? Olr.Mute : Moody(q.Tone) : Olr.Rule, other ? 3 : 1); float at = top + d + 5;
-            float z = rows > 2 ? 12.5f : 14; Called(c, 3, at + 9.5f, iw - 6, q.P.Name, z, White, 0); at += 19; if (under) { ReportPlan.Fit(c, 3, at, iw - 6, q.Under, 12.5f, q.Speaks ? Txt : Soft, false, 0); at += 18; }
-            if (Unmoved.Contains(q.Mood)) continue; uint ink = q.Speaks ? White : Moody(q.Tone); float mz = rows > 2 ? 12 : 13; bool face = q.Tone != 0 && Room(q.Mood, mz) * (other ? 1.06f : 1) + 18 <= iw - 6; while (mz > 10 && Room(q.Mood, mz) * (other ? 1.06f : 1) > iw - 6) mz -= 0.5f;
-            float mw = Math.Min(iw - 6 - (face ? 18 : 0), Room(q.Mood, mz) * (other ? 1.06f : 1)), mx = (iw - mw - (face ? 18 : 0)) / 2; int tone = q.Tone; if (face) c.Add(new Bx { X = mx, Y = at + 3, W = 13, H = 13, Sig = $"{tone}", Draw = p => Smile(p, tone, ink) }); T(c, mx + (face ? 18 : 0), at + 9.5f - mz * 0.7f, mw, q.Mood, mz, ink, other);
-        }
-    }
 
     // A part of the room under a heading, without a panel of its own: the room is one
     private static Bx Plain(Bx page, string key, float x, float y, float w, float h, string title, string aside = null, string act = null)

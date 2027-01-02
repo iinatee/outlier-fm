@@ -34,8 +34,12 @@ public class MatchDayPlanTests
             static bool Clear(Bx page) { var past = page.Kids.Single(k => k.Key == "past"); var leave = page.Kids.Single(k => k.Key == "leave"); return past.Kids.Where(k => k.Sig == "spoken").All(k => past.Y + k.Y + k.H <= leave.Y) && leave.Y + leave.H <= past.Y + past.H; }      // the way out stands in the talk's own panel, under what was said
             // the team talk's lockers, its panel, its count and the bench carry what comes and goes as tiles of their own, each wholly inside
             bool On(Bx a, Bx b) => (name.StartsWith("day-t-") && (a.Key is "talk" or "sum" || a.Key[0] is 'm' or 's' && a.Key[1..].All(char.IsDigit) && b.Pop)) && b.X >= a.X && b.Y >= a.Y && b.X + b.W <= a.X + a.W && b.Y + b.H <= a.Y + a.H;
-            foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (!On(a, b) && !On(b, a) && a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+            // in the rooms of a meeting and a press conference too: the lockers, the chairs, the two in the middle and the count
+            bool hall = name.StartsWith("press-room") || name.StartsWith("meeting-"); bool In(Bx a, Bx b) => hall && (a.Key is "asker" or "sum" || a.Key[0] is 'm' or 'w' && a.Key.Length > 1 && a.Key[1..].All(char.IsDigit)) && (b.Pop || b.Counts || b.Key == "speaks" || b.Key[0] == 'c' && b.Key.Length == 2) && b.X >= a.X && b.Y >= a.Y && b.X + b.W <= a.X + a.W && b.Y + b.H <= a.Y + a.H || b.Key == "speaks" && a.Pop;
+            // what is opened lies over all of it
+            int from = page.Kids.FindIndex(k => k.Key == "shade"); var tiles = page.Kids.Skip(hall && from >= 0 ? from : 0).ToList();
+            foreach (var a in tiles) foreach (var b in tiles)
+                if (!On(a, b) && !On(b, a) && !In(a, b) && !In(b, a) && a.Key != b.Key && !Under(a.Key) && !Under(b.Key) && !((a.Key, b.Key) is ("past", "leave") or ("leave", "past") && Clear(page))) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
         Said();
         void Inside(string at, Bx b, float iw, float ih)
