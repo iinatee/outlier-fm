@@ -108,5 +108,13 @@ public class FrameRuleTests
         Assert.True(tick > 0 && between > tick);
         Assert.Contains("        Moves(t);", probe[tick..between]); Assert.Contains("        Moves(t);", probe[between..]);
     }
+    // Unity says a press in one frame only, and a beat is every second or third one on a fast screen. And FM's keys must come back whatever Outlier's own work does meanwhile
+    [Fact]
+    public void Escape_on_a_bookmark_s_menu_is_heard_in_every_frame()
+    {
+        string dir = Path.Combine(Path.GetDirectoryName(Here())!, "..", "Outlier"), probe = File.ReadAllText(Path.Combine(dir, "Probe.cs")), marks = File.ReadAllText(Path.Combine(dir, "Marks.cs"));
+        Assert.Contains("Marks.Hears();", probe[probe.IndexOf("public static void Between()")..]);
+        string step = marks[marks.IndexOf("private static void Step(float now)")..]; Assert.InRange(step.IndexOf("Hears();"), 1, step.IndexOf("if (!Rail.Beside)"));
+    }
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string f = "") => f;
 }

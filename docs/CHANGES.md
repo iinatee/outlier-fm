@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Escape on a bookmark's menu reaches only the menu (NOT YET SEEN IN GAME)
+
+Plugin only, no new hook. Follows the entry "After 0.58.2: Squad and Tactics ready after a load too, and Escape closes a bookmark's menu".
+
+- Escape is FM's Cancel too, which shuts a window of FM's. So while the menu of a bookmark, a category or the + is up, FM's keys are off, the way FM has them off while somebody types. It gets them back as the menu goes, after Escape once the key is up again. Space and the arrow keys don't reach FM either in that time.
+- Whether Escape also went back a page isn't known for sure: FM's Back has keys of its own (left arrow, the mouse's back button) and not Escape, and in the run of 0.58.2 no page changed with it. Now it can't.
+- The menu and the box a name is typed in share one hold, as FM doesn't count them: "Rename" from the menu keeps the keys off all through.
+- Files: `Marks`. Tests: `tools/marks-bench`, `FrameRuleTests`. The code before it: e4e56fcd.
+
 ## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
 
 Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
