@@ -56,7 +56,7 @@ internal static class StaffCardPlan
 
     // The card FM's own pages have since 0.48 (drawing popup/staff-v1, "Build it as drawn"; builder/staffpopup.py), the same in the same places: every attribute, those
     // that count for their job lit in the quiet colour it has there; the jobs that suit them; the career, or on Responsibilities what they do. What FM doesn't know is said, as there
-    internal const float CareerW = 276, W = Pad * 2 + Left + Gap + CareerW; internal const int Spells = 4; private const int MostJobs = 7; private const float SpellH = 44;
+    internal const float CareerW = 288, W = Pad * 2 + Left + Gap + CareerW; internal const int Spells = 4; private const int MostJobs = 7; private const float SpellH = 44;
     private static float CareerH(StaffFacts f) => HeadH + (f.Career.Count == 0 ? 24 : Math.Min(f.Career.Count, Spells) * SpellH) + 8;
     private static float DutiesH(List<(string Area, int N)> areas) => HeadH + Math.Max(1, Math.Min(areas.Count, 4)) * 24 + 12;
     internal static Bx Card(StaffFacts f)
@@ -92,11 +92,16 @@ internal static class StaffCardPlan
         var b = Box(c, x, top, CareerW, high); float y = HeadH; string title = f.Role == "" ? "Preferred jobs" : "ROLE: " + f.Role.ToUpperInvariant(); const float tw = CareerW - 2 * In; float size = 16; while (size > 11 && Sheet.Wide(title, size, true) * 0.81f > tw) size--; Title(b, title, tw, size);
         if (kinds.Count > 1)
         {
-            string on = jobs.Count > 0 ? jobs[0].Kind : f.Kind; float kx = 8, pad = (CareerW - 2 - 16 - kinds.Sum(k => Sheet.Wide(k, 11))) / kinds.Count;
+            // Plain words, the open one with a line under it, heading and tabs one with a line under both, as on FM's card (builder/staffpopup.py). The owner 2 Jan 2027, of four
+            // boxes that had no room round their words: "Can these headers also be cleaner."
+            string on = jobs.Count > 0 ? jobs[0].Kind : f.Kind; const float side = 6, tall = 26; float kx = In - side, gap = Math.Min(22, (tw - kinds.Sum(k => Sheet.Wide(k, 11))) / (kinds.Count - 1)); y -= 3;
+            b.Add(new Bx { X = In, Y = y + tall - 1, W = tw, H = 1, Fill = Olr.Edge });
             foreach (string k in kinds)
             {
-                float w = Sheet.Wide(k, 11) + pad; var t = b.Add(new Bx { X = kx, Y = y - 2, W = w - 2, H = KindH - 6, Fill = k == on ? Lit : Dark, Edge = k == on ? Olr.Accent : Olr.EdgeStrong, Round = 3, Do = Turn + k, Lit = k != on }); Sheet.T(t, 0, 2, w - 4, k, 11, k == on ? Sheet.White : Sheet.Txt, false, 0); kx += w;
+                float w = Sheet.Wide(k, 11); var t = b.Add(new Bx { X = kx, Y = y, W = w + 2 * side, H = tall, Round = 3, Do = Turn + k, Lit = k != on }); Sheet.T(t, 0, 4, w + 2 * side, k, 11, k == on ? Sheet.White : Sheet.Soft, false, 0);
+                if (k == on) t.Add(new Bx { X = side, Y = tall - 2, W = w, H = 2, Fill = Olr.Accent }); kx += w + gap;
             }
+            y += 3;
             y += KindH;
         }
         foreach (var j in jobs)
@@ -114,7 +119,7 @@ internal static class StaffCardPlan
         foreach (var s in f.Career.Take(Spells))
         {
             // "Head of Youth Development" whole beside its years: both in smaller letters where they need it, as on FM's card
-            float Years(float z) => s.Years == "" ? 0 : Sheet.Wide(s.Years, z) + 9; float size = Sheet.Wide(s.Job, 12) + Years(12) > w ? 11 : 12, yw = Years(size), jw = w - yw;
+            float Years(float z) => s.Years == "" ? 0 : Sheet.Wide(s.Years, z) + 9; float size = Sheet.Wide(s.Job, 12) + 8 + Years(12) > w ? 11 : 12, yw = Years(size), jw = w - yw;
             Sheet.T(d, In, y, w, Fit(s.Club, w, 14), 14); Sheet.T(d, In, y + 19, jw, Fit(s.Job, jw, size), size, Sheet.Soft);
             if (yw > 0) Sheet.T(d, In + jw, y + 19, yw, s.Years, size, Sheet.Soft, false, 1); y += SpellH;
         }

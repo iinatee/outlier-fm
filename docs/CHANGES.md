@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Managerial, Coaching, Scouting and Medical: "Can these headers also be cleaner."
+
+- **No boxes.** The four stood in outlines that touched each other, with a unit round the words. They are words now, like the tabs of a page: about 13 units between them, the open one white with a line in the accent colour under it, the others softer and brighter under the mouse. Each can be pressed up to the next.
+- **Heading and tabs are one**, with one thin line under both; the line between them is gone, and so is the wide gap after "Role:".
+- **The same in all three places:** the staff pop-up on FM's screens (`builder/staffpopup.py`), Outlier's own staff card on Responsibilities, Staff offers and All Staff (`StaffCardPlan.cs`), and FM's page of a member of staff, over the attributes.
+- **The open one is marked from the start.** On FM's page none of the four was lit until one had been pressed: FM compared two numbers in a way that says no to the one it starts with. It is compared now as FM compares it for the list beside it.
+- The column with the roles is 32 units wider on the pop-up and 12 on our card, for the room between the words; the longer jobs in a career have more room from it too. No style rule is added.
+
 ## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.

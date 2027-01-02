@@ -274,6 +274,10 @@ public class StaffDutiesTests
             f.Role = "Head Performance Analyst"; int own = Flat(StaffCardPlan.Card(f)).Count(b => b.W == 2 && b.Fill == Sheet.Head) - 1; Assert.Equal(f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical).Count(a => a.Key), own);
             f.Needs = new() { "Analysing Data" }; var role = StaffCardPlan.Card(f); Within(role); Assert.Equal(1 + 1, Flat(role).Count(b => b.W == 2 && b.Fill == Sheet.Head)); Assert.Contains(Flat(role), b => b.Text == "ROLE: HEAD PERFORMANCE ANALYST"); Assert.Equal(card.H, role.H);
         }
+        // the owner 2 Jan 2027, of the four as boxes with no room round their words: "Can these headers also be cleaner.": words with room between them, a line under the open one
+        var tabs = Flat(StaffCardPlan.Card(f)).Where(b => b.Do?.StartsWith(StaffCardPlan.Turn) == true).ToList(); Assert.All(tabs, t => Assert.True(t.Fill == null && t.Edge == null && t.Kids[0].W >= Sheet.Wide(t.Kids[0].Text, 11) + 12));
+        for (int i = 1; i < tabs.Count; i++) Assert.True(tabs[i].X - tabs[i - 1].X - Sheet.Wide(tabs[i - 1].Kids[0].Text, 11) >= 13, tabs[i].Kids[0].Text);
+        Assert.Equal(kinds[2], Assert.Single(tabs, t => t.Kids.Count == 2).Kids[0].Text);
         // the longest of them is whole in the heading
         f.Role = "Head of Youth Development"; f.Kind = kinds[1]; Assert.Contains(Flat(StaffCardPlan.Card(f)), b => b.Text == "ROLE: HEAD OF YOUTH DEVELOPMENT");
     }
