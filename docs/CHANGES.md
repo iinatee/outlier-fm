@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Mentoring: one Undo for a whole group (NOT YET SEEN IN GAME)
+
+A group of three made by hand took three presses on Undo (run of 0.58.4). Its players now go back together, at any point while it is being made and after FM has it. Someone taken out, someone changed in a full group, or one more in a group that was there already is still a step of its own (`MentorRule.Making`). In the same run FM's own button on FM's own page made no mentoring groups either: the page's "Your assistant made no groups" is right. The code before it: 8f0710f.
+
 ## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.

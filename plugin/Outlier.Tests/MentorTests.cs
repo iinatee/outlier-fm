@@ -55,6 +55,20 @@ public class MentorTests
         }
     }
 
+    // 0.58.4 in FM: three presses on Undo for one group made by hand
+    [Fact]
+    public void One_undo_takes_back_a_group_made_by_hand()
+    {
+        var back = new Stack<string>(); string making = ""; var now = Two();
+        void Want(List<MentorSet> wants) { var (m, goes) = MentorRule.Making(now, wants, making); if (!goes) back.Push(Says(now)); making = m; now = wants; }
+        foreach (var s in new[] { "x", "y", "z" }) Want(MentorRule.Put(now, 2, now.Skip(2).Sum(g => g.Who.Count), s, "new:1")); Assert.Equal("1:abc 2:de new:1:xyz", Says(now)); Assert.Equal(new[] { "1:abc 2:de" }, back);
+        Want(MentorRule.Put(now, 2, 0, "q", "new:2")); Assert.Equal(2, back.Count);                                   // someone else in a full group is a change of its own
+        Want(MentorRule.Put(now, 3, 0, "a", "new:2")); Want(MentorRule.Put(now, 3, 0, "b", "new:2")); Want(MentorRule.Put(now, 3, 1, "c", "new:2")); Assert.Equal(3, back.Count); Assert.Equal("1:abc 2:de new:1:qyz", back.Peek());      // also with those of another group, and one chosen anew
+        Want(MentorRule.Out(now, 3, 1)); Assert.Equal(4, back.Count); Want(MentorRule.Drop(now, "2")); Assert.Equal(5, back.Count);
+        now = Two(); making = ""; back.Clear(); Want(MentorRule.Put(now, 1, 2, "x", "new:3")); Assert.Equal("1:abc 2:de", Assert.Single(back)); Assert.Equal("", making);      // one more in a group that was there
+        now = new() { G("1") }; Want(MentorRule.Put(now, 0, 0, "x", "")); Want(MentorRule.Put(now, 0, 1, "y", "")); Assert.Equal(2, back.Count);      // an empty one of FM's, filled by hand
+    }
+
     // 0.58.2 in FM: a press on a name put the player in the group and opened their page
     [Theory]
     [InlineData("")] [InlineData("0:1")] [InlineData("3:2")]
