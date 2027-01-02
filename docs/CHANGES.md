@@ -12,6 +12,16 @@ The owner, on 0.58.1: "Some positions work but not all." With the tactic cleared
 - **A name alone is no reason.** "To Consider" ended with a line that was only the player's surname: FM's long text of a scout's remark was the name and nothing else. Its short text stands there then, or nothing (`FindRule.Wrote`).
 - Files: `RecruitRule`, `RecruitFacts`, `FindRule`, `FindRead`. Tests: `RecruitRuleTests`, `FindRuleTests`. The code before it: da6491e.
 
+## 1 Jan 2027: Kept statistics after 0.58.1: a file for each career, also of two made on one day (NOT YET SEEN IN GAME)
+
+Found in the log and files of the owner's test of 0.58.1: two careers, at different clubs, had one file between them. Plugin only, no new hook.
+
+- **The cause.** A career was told by `game.DateCreated`, which is the day and no more, and the day its game begins. Two that were made on one day have both alike, and matches of another club were taken for those of before a new job.
+- **Now the first club its manager had counts too**, from their list of jobs (`StaffHistory`, as on the manager's page), asked once after a load. A new job leaves it as it is, so the record goes on. If FM doesn't say the jobs, it is the club they are at. Two careers of one day at the same club are still told apart by their results (`BookRule.Parts`).
+- **A file that is mixed is divided** when one of its careers is loaded (`BookRule.Whose`): each match says whose it is. This one's matches go into a file of their own, the other's stay where they are until theirs is loaded. Nothing is thrown away: the file as it was is kept beside it once, as `.olr.shared`. The league's reading goes to the one who played last before it; the other's is read again by itself.
+- A friendly of which FM knows only the result made the record wait for no player's figures for the rest of the session; a few players of later matches lacked some. It waits again as soon as FM has said one.
+- Log: "seasonkeep: 1 jobs of yours, 1 with their day", "1 kept of careers made on this one's day", "1 of them this career's; 1 held another career's matches too and is divided". Tests: `SeasonBookTests`. The code before it: da6491e.
+
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 
 Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.

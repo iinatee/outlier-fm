@@ -137,4 +137,25 @@ Assert.True(BookRule.Due(100, 0, -1)); Assert.False(BookRule.Due(100, 75, -1)); 
         // a season within one year
         b = B(M(D(2026, 3, 20), "A"), M(D(2026, 11, 1), "B")); BookRule.Take(b, L(b, D(2026, 11, 20), 2000, D(2026, 12, 20))); Assert.Equal("2026", Assert.Single(BookRule.Seasons(b, D(2026, 12, 1))).Name);
     }
+
+    private static BookMatch Of(string team, int day, string opp) { var m = M(day, opp); m.Team = team; return m; }
+    private static Book Old(params BookMatch[] m) { var b = new Book { Career = "29/10|17/8", File = "x-1.olr", TeamKeys = { "xG" }, ManKeys = { "G" } }; foreach (var x in m) b.Put(x); return b; }
+
+    [Fact] public void Two_careers_of_one_day_have_a_book_each()
+    {
+        var b = Old(Of("Arsenal", 10, "A"), Of("Liverpool", 10, "A"), Of("Arsenal", 20, "B"), Of("Liverpool", 30, "C")); Assert.Equal(4, b.Matches.Count); b.Leagues.Add(new() { Day = 31, Comp = "P" }); b.Leagues.Insert(0, new() { Day = 21, Comp = "P" });
+        var (career, mine, rest) = BookRule.Whose(new[] { b }, "29/10|17/8", new[] { "Liverpool" }, true, "Liverpool"); Assert.Equal("29/10|17/8|Liverpool", career); var l = Assert.Single(mine); var (half, r) = Assert.Single(rest); Assert.Same(l, half);
+        Assert.Equal(new[] { 10, 30 }, l.Matches.Select(m => m.Day)); Assert.All(l.Matches, m => Assert.Equal("Liverpool", m.Team)); Assert.Equal("", l.File); Assert.Equal(31, Assert.Single(l.Leagues).Day);
+        Assert.Equal(new[] { 10, 20 }, r.Matches.Select(m => m.Day)); Assert.Equal("x-1.olr", r.File); Assert.Equal("29/10|17/8", r.Career); Assert.Equal(21, Assert.Single(r.Leagues).Day); Assert.Equal(4, b.Matches.Count);
+        // then the other one is loaded: what is left is theirs, in the same file
+        (career, mine, rest) = BookRule.Whose(new[] { l, r }, "29/10|17/8", new[] { "Arsenal" }, true, "Arsenal"); Assert.Same(r, Assert.Single(mine)); Assert.Empty(rest); Assert.Equal("29/10|17/8|Arsenal", r.Career);
+        (career, mine, rest) = BookRule.Whose(new[] { l, r }, "29/10|17/8", new[] { "Liverpool" }, true, "Liverpool"); Assert.Same(l, Assert.Single(mine));
+    }
+    [Fact] public void A_new_job_is_the_same_career()
+    {
+        var b = Old(Of("Arsenal", 10, "A")); var (career, mine, rest) = BookRule.Whose(new[] { b }, "29/10|17/8", new[] { "Arsenal", "Leeds" }, true, "Leeds"); Assert.Same(b, Assert.Single(mine)); Assert.Empty(rest); Assert.Equal("29/10|17/8|Arsenal", career);
+        Assert.Same(b, Assert.Single(BookRule.Whose(new[] { b }, "29/10|17/8", new[] { "Arsenal", "Leeds", "Ajax" }, true, "Ajax").Books)); Assert.Same(b, Assert.Single(BookRule.Whose(new[] { b }, "29/10|17/8", new[] { "Leeds", "Arsenal" }, false, "Leeds").Books));      // FM didn't say which came first
+        Assert.Empty(BookRule.Whose(new[] { b }, "29/10|17/8", new[] { "Leeds", "Arsenal" }, true, "Arsenal").Books);      // somebody who began at Leeds and came to Arsenal later is another
+        var none = BookRule.Whose(new Book[0], "29/10|17/8", new string[0], false, "Roda"); Assert.Equal("29/10|17/8|Roda", none.Career);
+    }
 }

@@ -53,7 +53,7 @@ internal sealed class Book
 
     public void Put(BookMatch m)
     {
-        int i = Matches.FindIndex(q => BookRule.Same(q, m.Seen)); if (i >= 0) { Matches[i] = m; return; }
+        int i = Matches.FindIndex(q => BookRule.Same(q, m.Seen) && string.Equals(q.Team, m.Team, StringComparison.OrdinalIgnoreCase)); if (i >= 0) { Matches[i] = m; return; }
         i = Matches.FindLastIndex(q => q.Day <= m.Day); Matches.Insert(i + 1, m);
     }
 }
@@ -67,7 +67,28 @@ internal static class BookRule
 
     // ---- whose book it is --------------------------------------------------------------------------------------------------------------------------------------
     //
-    // FM names the moment a career was made: every save of it has that one. They part where somebody goes back to an older save and plays on. So a book is held against what the save on
+    // FM names the day a career was made, and no more: two of one day had one book (the owner's Arsenal and Liverpool, 0.58.1). So a career is told by that day, the day its game began and
+    // the first club its manager had, which a new job doesn't change: "29/10/2026|17/8/2026|Arsenal". Up to 0.58.1 it was the two days alone, and such a book is given to who it belongs to.
+    internal static string Owner(string career) { var p = career.Split('|'); return p.Length > 2 ? p[2] : ""; }
+
+    // days: the two; jobs: the clubs the manager has been at, the first one first if dated; team: the one now. Gives the career's whole name, its books among all those of the two days, and
+    // the two halves of each mixed one: Left keeps the file, with the matches of the clubs this manager was never at
+    internal static (string Career, List<Book> Books, List<(Book Mine, Book Left)> Divided) Whose(IEnumerable<Book> all, string days, IReadOnlyList<string> jobs, bool dated, string team)
+    {
+        var l = new List<Book>(); var rest = new List<(Book, Book)>(); string first = jobs.Count > 0 ? jobs[0] : team, career = days + "|" + first; var old = new List<Book>(); bool Held(string club) => Is(club, team) || jobs.Any(j => Is(j, club));
+        foreach (var b in all) { string o = Owner(b.Career); if (o == "") old.Add(b); else if (dated || jobs.Count < 2 ? Is(o, first) : Held(o)) { career = b.Career; l.Add(b); } }
+        foreach (var b in old)
+        {
+            int ours = b.Matches.Count(m => Held(m.Team)); if (b.Matches.Count > 0 && ours == 0) continue; if (ours == b.Matches.Count) { l.Add(b); continue; }
+            var o = b.Copy(); o.File = ""; o.Matches.RemoveAll(m => !Held(m.Team)); var r = b.Copy(); r.Matches.RemoveAll(m => Held(m.Team));
+            // a reading of the league doesn't say whose it was: it is that one's who played last before it, or nobody's where both did on one day. It is read again anyway
+            int Before(Book q, int day) => q.Matches.FindLast(m => m.Day <= day)?.Day ?? 0;
+            o.Leagues.RemoveAll(x => Before(o, x.Day) <= Before(r, x.Day)); r.Leagues.RemoveAll(x => Before(r, x.Day) <= Before(o, x.Day)); l.Add(o); rest.Add((o, r));
+        }
+        foreach (var b in l) b.Career = career; return (career, l, rest);
+    }
+
+    // They part where somebody goes back to an older save and plays on. So a book is held against what the save on
     // screen says was played: the first day on which the two differ. Nothing of the book from that day on is this save's. 0: they agree
 
     // all: what FM lists, the oldest first, with everything between its first and its last. team: whose list it is
