@@ -14,6 +14,8 @@ using Outlier;
 //   args 3, 4 and 5: only the pages whose name begins so; the room the opposition report is given (default his page's)
 // PICTURES: a folder of pictures for the faces and badges (a Named's Ref is a file's name there).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+// "wall": the tunnel behind the interview as a picture: wall <file.png> <day|night> <first colour> <second colour> [open]
+if (args.Length > 4 && args[0] == "wall") { var at = System.Diagnostics.Stopwatch.StartNew(); var d = TunnelArt.Mix(System.IO.File.ReadAllBytes($"../../plugin/Outlier/art/tunnel-{args[2]}.bin"), Convert.ToUInt32(args[3], 16), Convert.ToUInt32(args[4], 16), args.Length > 5); Console.WriteLine($"{args[1]}: {at.ElapsedMilliseconds} ms"); using var f = System.IO.File.Create(args[1]); PngOut.Write(f, d.Rgba, d.W, d.H, true); return; }
 string to = args[0], pics = args.Length > 1 && args[1] != "" ? args[1] : null;
 Directory.CreateDirectory(to);
 Theme.LearnOwn(); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)

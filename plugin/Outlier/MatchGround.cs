@@ -11,13 +11,14 @@ namespace Outlier;
 // picture, as large as the screen, is taken while a highlight has the screen, and stands behind the page once that comes back (small and soft until 0.35; the owner 25 Dec: "could be
 // sharper and from a fixed position each time"): FM's camera is put over the halfway line for that one picture and is back before FM draws its own.
 //
-//  * Only while FM's camera is on and drawing by itself, a second into a highlight and not in a replay: the state FM draws in every frame. A camera that is off is
+//  * Only while FM's camera is on and drawing by itself, a second into a highlight or a replay (on Key highlights goals come only as replays: until
+//    the run of 2 Jan 2027 those were left out, and a whole match brought no picture): the state FM draws in every frame. A camera that is off is
 //    never asked for a picture: FM's own parts of the drawing run from Unity's side, no catch of ours reaches a fault in there, and FM closes the game over one.
 //  * One good picture for each match, kept over the break. Empty: the next highlight is tried, three in all.
 //  * Until there is one, a ground of our own in the home club's colours stands there from the kick-off (MatchGroundPlan.cs): not every match begins with a highlight
 //    (owner 24 Dec 20:09). It is worked out off the game's thread and asks nothing of FM.
 //  * Where FM draws its camera into a picture of its own, that is copied and nothing is drawn at all.
-internal static class MatchGround
+internal static partial class MatchGround
 {
     private const string Part = "matchground"; private const int Most = 3; private const float Into = 1f;
     private static VisualElement _at; private static RenderTexture _pic; private static Camera _cam; private static bool _was, _off, _had, _tried; private static Texture2D _own; private static uint _ownOf; private static System.Threading.Tasks.Task<Dots> _making; private static float _since = -1, _born; private static int _empty; private static float _on = -1, _find = -1000; private static double _from = -1;
@@ -32,7 +33,7 @@ internal static class MatchGround
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
             if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.panel.visualTree.worldBound is { width: > 100 } all) _whole = all; Stands(root); Laid(root, now); if (!_had) Own(home, now);
-            if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
+            if (shown) _begun = true; if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); if (!_had && _empty < Most) Highlight(root, under || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? Math.Max(0, Beat.Clock - 1) : Beat.Clock; }      // it stood behind the page just before: no coming on
             bool any = _had || _own != null; if (any && _from < 0) _from = Beat.Clock; Seen(any && !under); if (any) Coming();
         }
@@ -128,9 +129,9 @@ internal static class MatchGround
             else if (from is not { } s) try { fans = Fans(); _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = was; }
             else
             {
-                var t = _cam.transform; Vector3 at = t.position; Quaternion turn = t.rotation; float lens = _cam.fieldOfView, focal = _cam.focalLength; bool real = _cam.usePhysicalProperties;
-                try { _cam.usePhysicalProperties = false; _cam.fieldOfView = s.Lens; var eye = new Vector3(s.X, s.Y, s.Z); t.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(s.ToX, s.ToY, s.ToZ) - eye, Vector3.up)); fans = Fans(); _cam.targetTexture = to; _cam.Render(); }
-                finally { _cam.targetTexture = was; t.SetPositionAndRotation(at, turn); _cam.fieldOfView = lens; if (real) { _cam.usePhysicalProperties = true; _cam.focalLength = focal; } }
+                var t = _cam.transform; Vector3 at = t.position; Quaternion turn = t.rotation; float lens = _cam.fieldOfView, focal = _cam.focalLength; bool real = _cam.usePhysicalProperties, flat = _cam.orthographic; float close = _cam.nearClipPlane, far = _cam.farClipPlane;
+                try { if (flat) { _cam.orthographic = false; _cam.nearClipPlane = 0.3f; _cam.farClipPlane = Math.Max(far, 600); } _cam.usePhysicalProperties = false; _cam.fieldOfView = s.Lens; var eye = new Vector3(s.X, s.Y, s.Z); t.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(s.ToX, s.ToY, s.ToZ) - eye, Vector3.up)); fans = Fans(); _cam.targetTexture = to; _cam.Render(); }
+                finally { _cam.targetTexture = was; t.SetPositionAndRotation(at, turn); _cam.fieldOfView = lens; if (flat) { _cam.orthographic = true; _cam.nearClipPlane = close; _cam.farClipPlane = far; } if (real) { _cam.usePhysicalProperties = true; _cam.focalLength = focal; } }
             }
         }
         catch { Free(to); throw; }
@@ -176,7 +177,7 @@ internal static class MatchGround
     {
         // the start screen's is as FM shows the highlight, ours always from the same place
         if (StartKeep.Free) { var big = Draw(root, out string first); if (Light(big) > 0.02f) { Note($"a picture for the start screen, {first}"); StartKeep.Take(big, Club(f)); } else Free(big); }
-        var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.02f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
+        var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.08f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
         if (!some) { Free(pic); _empty++; return; }
         if (_pic != null) Free(_pic); _pic = pic; _empty = 0; _had = true; Shows();
     }

@@ -1,66 +1,99 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using static Outlier.Sheet;
+using System.IO;
+using System.IO.Compression;
+
 namespace Outlier;
 
-// The players' tunnel as a picture, for the interview before and after the match: its greys are concrete and rubber, not the page's (MatchGridTunnel.cs lays the page over it)
-internal static partial class MatchGrid
+// The players' tunnel for the interview before and after the match, as a picture (the owner 1 Jan 2027, of the one drawn from lines in 0.58: "This could be higher quality... looks
+// like a child made it"). It is Outlier's own model, worked out once in Blender by daylight and under floodlights: how it looks with black walls, and how much light falls on what
+// wears the home club's first and second colour. From these three, any club's tunnel is added up here in a good tenth of a second, away from the game's thread. The opening to the pitch
+// can be left out, for FM's own stadium behind it (MatchTunnel.cs). art/tunnel-day.bin, tunnel-night.bin: made by export.py beside the model. Plain .NET (tests: MatchTunnelTests.cs).
+internal static class TunnelArt
 {
-    // Seen from inside towards the pitch. Everything runs to one point; at depth s (1: the mouth, more: nearer) the tunnel is a frame round it
-    // cx, cy: that point; a, up, down: how far the mouth reaches from it
-    private static void Tunnel(IPen p, float w, float h, float cx, float cy, float a, float up, float down, uint one, uint two, uint side, uint mid, bool late)
+    // Where the opening stands, as parts of the picture, and where eye level is in it
+    internal const float X0 = 749 / 2048f, X1 = 1299 / 2048f, Y0 = 90 / 801f, Y1 = 380 / 801f, Eye = 226 / 801f;
+    internal const int W = 2560, H = 1000;
+
+    private static float Lin(int c) { float s = (c & 255) / 255f; return s < 0.04045f ? s / 12.92f : MathF.Pow((s + 0.055f) / 1.055f, 2.4f); }
+    internal static float Light(uint c) => 0.2126f * Lin((int)(c >> 16)) + 0.7152f * Lin((int)(c >> 8)) + 0.0722f * Lin((int)c);
+    // A second colour that is none (white, grey, black) stays away from the lower walls: they are dark then, as they are in most grounds
+    internal static bool Vivid(uint c) { int r = (int)(c >> 16) & 255, g = (int)(c >> 8) & 255, b = (int)c & 255; return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) > 60; }
+    // The walls' colours of a club. Black walls swallow everything: a club in black has its light colour there
+    internal static (uint One, uint? Two) Walls(uint one, uint two) => Light(one) < 0.03f && Light(two) > 0.5f ? (two, null) : (one, Vivid(two) ? two : null);
+    // A light colour over a whole wall would shine: it is taken back
+    private static float[] Paint(uint c) { float l = Light(c), k = Math.Min(1, MathF.Pow(0.2f / Math.Max(l, 1e-4f), 0.75f)); return new[] { Lin((int)(c >> 16)) * k, Lin((int)(c >> 8)) * k, Lin((int)c) * k }; }
+
+    // Under floodlights from five in the afternoon. time: as FM writes a kick-off, 15:00 or 3:00 PM; null: it doesn't say
+    internal static bool? Late(string time)
     {
-        float L(float s) => cx - a * s; float Rt(float s) => cx + a * s; float T0(float s) => cy - up * s; float B(float s) => cy + down * s; float most = Math.Max(cx / a, Math.Max(cy / up, (h - cy) / down)) * 1.02f;
-        // walls, ceiling and floor in frames from near to far: lit from the mouth
-        const int n = 96; float At(int i) => MathF.Pow(most, 1 - i / (float)n); uint deep = 0x0B0F14, conc = Theme.Blend(0x3A434C, one, 0.08), dado = Theme.Blend(0x10151B, one, 0.05);
-        for (int i = 0; i < n; i++)
-        {
-            float s = At(i), t = At(i + 1) * 0.999f; double lit = 0.08 + 0.92 * Math.Pow(i / (double)(n - 1), 1.9); uint wall = Theme.Blend(deep, Theme.Blend(mid, one, 0.06), 0.26 + 0.74 * lit), low = Theme.Blend(deep, dado, 0.5 + 0.5 * lit), top = Theme.Blend(deep, conc, 0.25 + 0.6 * lit), floor = Theme.Blend(0x0D1116, 0x46505A, 0.12 + 0.75 * lit);
-            p.Area(new[] { L(s), T0(s), Rt(s), T0(s), Rt(t), T0(t), L(t), T0(t) }, top, 1); p.Area(new[] { L(s), B(s), Rt(s), B(s), Rt(t), B(t), L(t), B(t) }, floor, 1);
-            foreach (bool r in new[] { false, true }) { float X(float q) => r ? Rt(q) : L(q); float M(float q, float v) => cy + v * q; float line = down * 0.34f; p.Area(new[] { X(s), T0(s), X(t), T0(t), X(t), M(t, line), X(s), M(s, line) }, wall, 1); p.Area(new[] { X(s), M(s, line), X(t), M(t, line), X(t), B(t), X(s), B(s) }, low, 1); }
-        }
-        // the floor: seams, a runner in the club's colour down the middle, and the daylight on it
-        for (float k = -0.9f; k < 1; k += 0.3f) p.Line(cx + a * k, B(1), cx + a * k * most, B(most), 0x000000, 0.25f, 1.2f);
-        p.Area(new[] { cx - a * 0.44f, B(1), cx + a * 0.44f, B(1), cx + a * 0.44f * most, B(most), cx - a * 0.44f * most, B(most) }, one, 0.08f); foreach (float k in new[] { -0.44f, 0.44f }) p.Line(cx + a * k, B(1), cx + a * k * most, B(most), one, 0.35f, 1.6f);
-        for (int i = 0; i < 14; i++) { float e = 1 + i * 0.22f; p.Area(new[] { cx - a * 0.92f, B(1), cx + a * 0.92f, B(1), cx + a * 0.92f * e, B(e), cx - a * 0.92f * e, B(e) }, 0xF3F6EE, 0.022f); }
-        // the walls: a rail in the club's other colour, and pillars with their shadow
-        foreach (bool r in new[] { false, true })
-        {
-            float X(float q) => r ? Rt(q) : L(q); float v = down * 0.34f; p.Area(new[] { X(1), cy + v, X(most), cy + v * most, X(most), cy + (v + 3.2f) * most, X(1), cy + v + 3.2f }, one, 0.5f);
-            foreach (float s in new[] { 1.34f, 1.82f, 2.48f, 3.38f, 4.6f }) { float t = s * 1.045f, g = s * 1.11f; p.Area(new[] { X(s), T0(s), X(t), T0(t), X(t), B(t), X(s), B(s) }, Theme.Blend(0x161B21, one, 0.07), 1); p.Area(new[] { X(t), T0(t), X(g), T0(g), X(g), B(g), X(t), B(t) }, 0x000000, 0.24f); p.Line(X(s), T0(s), X(s), B(s), White, 0.2f, 1.2f); }
-        }
-        // the ceiling: beams, and lights in two rows
-        foreach (float s in new[] { 1.34f, 1.82f, 2.48f, 3.38f }) { float t = s * 1.045f; p.Area(new[] { L(s), T0(s), Rt(s), T0(s), Rt(t), T0(t), L(t), T0(t) }, Theme.Blend(0x161B21, one, 0.07), 1); }
-        foreach (float s in new[] { 1.08f, 1.46f, 1.98f }) { float t = s * 1.17f; foreach (float k in new[] { -0.5f, 0.5f }) { float[] Q(float g) => new[] { cx + a * (k - 0.13f - g) * s, T0(s) + g * 10, cx + a * (k + 0.13f + g) * s, T0(s) + g * 10, cx + a * (k + 0.13f + g) * t, T0(t) - g * 10, cx + a * (k - 0.13f - g) * t, T0(t) - g * 10 }; p.Area(Q(0.06f), 0xFFF6DC, 0.16f); p.Area(Q(0), 0xFFF9E8, 0.95f); } }
-
-        // what is outside: sky, a stand full of people, its roof and lights, boards, the pitch
-        float x0 = L(1), y0 = T0(1), mw = 2 * a, mh = up + down, far = y0 + mh * 0.66f, roof = y0 + mh * 0.2f; uint skyTop = late ? 0x16213Bu : 0x4E7FA8u, skyLow = late ? 0x44506Fu : 0xB7CFDCu;
-        for (int i = 0; i < 20; i++) p.Rect(x0, y0 + (far - y0) * i / 20, mw, (far - y0) / 20 + 0.6f, Theme.Blend(skyTop, skyLow, i / 19.0), 1);
-        p.Area(new[] { x0, roof + 6, x0 + mw, roof + 6, x0 + mw, far, x0, far }, Theme.Blend(0x1C242D, one, 0.1), 1);
-        // the people by colour, in four strengths each: every change of colour is a shape of its own for FM, and one by one they would be over 2,000
-        var rnd = new Random(7); float rows = 16; var crowd = new Dictionary<(uint, int), List<(float, float)>>(); for (int j = 0; j < rows; j++) { float y = roof + 15 + (far - 12 - roof - 15) * j / (rows - 1); for (float x = x0 + 3 + (j % 2) * 2.5f; x < x0 + mw - 2; x += 4.1f) { double q = rnd.NextDouble(); if (q < 0.08) continue; uint c = q < 0.55 ? one : q < 0.72 ? two : q < 0.86 ? 0x9AA4ADu : 0x3B444Du; float px = x + (float)rnd.NextDouble() * 1.4f; var key = (c, (int)(rnd.NextDouble() * 4)); if (!crowd.TryGetValue(key, out var of)) crowd[key] = of = new(); of.Add((px, y)); } }
-        foreach (var ((c, k), of) in crowd) foreach (var (x, y) in of) p.Rect(x, y, 2.3f, 3, c, 0.265f + 0.09f * k);
-        for (int i = 1; i < 6; i++) p.Rect(x0 + mw * i / 6 - 1.5f, roof + 8, 3, far - roof - 20, 0x11161C, 0.55f); p.Rect(x0, roof + 15 + (far - 27 - roof) * 0.5f, mw, 4, 0x11161C, 0.8f);
-        p.Area(new[] { x0, roof - 5, cx, roof - 12, x0 + mw, roof - 5, x0 + mw, roof + 8, x0, roof + 8 }, 0x141A21, 1); p.Path(new[] { x0, roof - 5, cx, roof - 12, x0 + mw, roof - 5 }, 0xC9D2DC, 0.5f, 1.3f);
-        foreach (float k in new[] { 0.14f, 0.38f, 0.62f, 0.86f }) { float x = x0 + mw * k; for (int i = 5; i > 0; i--) p.Disc(x, roof + 3, i * (late ? 6f : 4f), 0xFFF7DF, late ? 0.1f : 0.06f); for (int i = -2; i <= 2; i++) p.Disc(x + i * 5, roof + 3, 1.9f, 0xFFFDF2, 1); }
-        p.Rect(x0, far - 9, mw, 9, one, 0.95f); for (float x = x0 + 14; x < x0 + mw - 30; x += 62) p.Rect(x, far - 6.2f, 34, 3.4f, two, 0.75f);
-        for (int i = 0; i < 9; i++) { float u = i / 9f, v = (i + 1) / 9f; u = u * u; v = v * v; p.Rect(x0, far + (B(1) - far) * u, mw, (B(1) - far) * (v - u) + 0.6f, i % 2 == 0 ? 0x3B7D49u : 0x34713Fu, 1); }
-        p.Rect(x0, far + (B(1) - far) * 0.72f, mw, 2, White, 0.85f); p.Line(cx, far, cx, far + (B(1) - far) * 0.72f, White, 0.6f, 1.4f); p.Path(Enumerable.Range(0, 21).SelectMany(i => new[] { cx + a * 0.3f * MathF.Cos(MathF.PI * i / 20), far + (B(1) - far) * (0.72f - 0.52f * MathF.Sin(MathF.PI * i / 20)) }).ToArray(), White, 0.6f, 1.3f);
-        for (int i = 0; i < 10; i++) p.Rect(x0, y0 + mh * i / 10, mw, mh / 10 + 0.5f, late ? 0xC5D3EAu : 0xFFF9E6u, 0.05f + 0.1f * MathF.Sin(MathF.PI * (i + 0.5f) / 10));
-        // the mouth's frame, and its light in the air
-        p.Path(new[] { x0, B(1), x0, y0, x0 + mw, y0, x0 + mw, B(1) }, 0x0F141A, 1, 7); p.Path(new[] { x0 + 4, B(1), x0 + 4, y0 + 4, x0 + mw - 4, y0 + 4, x0 + mw - 4, B(1) }, White, 0.25f, 1.2f);
-        for (int i = 1; i < 30; i++) { float e = i * 5; p.Path(new[] { x0 - e, B(1) + e * 0.5f, x0 - e, y0 - e * 0.6f, x0 + mw + e, y0 - e * 0.6f, x0 + mw + e, B(1) + e * 0.5f }, late ? 0xDDE6F5u : 0xFFF6DEu, 0.045f * (30 - i) / 30, 5.5f); }
-
-        // a television camera on its stand at one side, a lamp at the other
-        {
-            float s = 2.05f, x = cx - a * s * 0.8f, y = B(s), k = a / 250 * 0.86f; p.Area(new[] { x - 46 * k, y, x + 50 * k, y, x + 40 * k, y + 8 * k, x - 36 * k, y + 8 * k }, 0x000000, 0.3f); foreach (float d in new[] { -40f, 6f, 44f }) p.Line(x, y - 118 * k, x + d * k, y + 3 * k, 0x0A0D11, 1, 5 * k); p.Line(x - 20 * k, y - 50 * k, x + 22 * k, y - 50 * k, 0x0A0D11, 1, 2.5f * k); p.Area(new[] { x - 12 * k, y - 128 * k, x + 12 * k, y - 128 * k, x + 9 * k, y - 112 * k, x - 9 * k, y - 112 * k }, 0x12171D, 1);
-            p.Area(new[] { x - 48 * k, y - 172 * k, x + 24 * k, y - 172 * k, x + 24 * k, y - 128 * k, x - 48 * k, y - 128 * k }, 0x12171C, 1); p.Area(new[] { x - 48 * k, y - 172 * k, x + 24 * k, y - 172 * k, x + 24 * k, y - 169 * k, x - 48 * k, y - 169 * k }, 0x3A4650, 1); p.Area(new[] { x + 24 * k, y - 163 * k, x + 50 * k, y - 168 * k, x + 50 * k, y - 133 * k, x + 24 * k, y - 138 * k }, 0x0C1014, 1); p.Area(new[] { x + 50 * k, y - 170 * k, x + 58 * k, y - 173 * k, x + 58 * k, y - 128 * k, x + 50 * k, y - 131 * k }, 0x1A2027, 1); p.Path(new[] { x - 34 * k, y - 172 * k, x - 30 * k, y - 184 * k, x + 8 * k, y - 184 * k, x + 12 * k, y - 172 * k }, 0x0C1014, 1, 4 * k); p.Area(new[] { x - 62 * k, y - 164 * k, x - 48 * k, y - 161 * k, x - 48 * k, y - 145 * k, x - 62 * k, y - 142 * k }, 0x0C1014, 1); p.Disc(x - 38 * k, y - 155 * k, 2.6f * k, Olr.Bad, 1); p.Rect(x - 28 * k, y - 152 * k, 38 * k, 10 * k, one, 0.35f);
-        }
-        {
-            float s = 2.05f, x = cx + a * s * 0.82f, y = B(s), k = a / 250 * 0.86f; foreach (float d in new[] { -34f, 2f, 36f }) p.Line(x, y - 40 * k, x + d * k, y + 2 * k, 0x0A0D11, 1, 3.5f * k); p.Line(x, y - 160 * k, x, y - 36 * k, 0x0A0D11, 1, 4 * k); for (int i = 22; i > 0; i--) p.Disc(x - 8 * k, y - 187 * k, (28 + i * 5) * k, 0xFFF6DE, 0.007f); p.Area(new[] { x - 36 * k, y - 222 * k, x + 20 * k, y - 232 * k, x + 20 * k, y - 142 * k, x - 36 * k, y - 152 * k }, 0x10151A, 1); p.Area(new[] { x - 32 * k, y - 218 * k, x + 15 * k, y - 226 * k, x + 15 * k, y - 148 * k, x - 32 * k, y - 156 * k }, 0xFFF8E6, 0.92f); p.Line(x - 9 * k, y - 222 * k, x - 9 * k, y - 152 * k, 0x10151A, 0.35f, 1.5f * k); p.Line(x - 32 * k, y - 187 * k, x + 15 * k, y - 187 * k, 0x10151A, 0.35f, 1.5f * k);
-        }
-        // the dark round what is to be read
-        for (int i = 0; i < 16; i++) p.Rect(0, h * (0.36f + 0.04f * i), w, h * 0.04f + 0.6f, 0x05080B, 0.05f + 0.03f * i);
+        if (string.IsNullOrEmpty(time)) return null; int c = time.IndexOf(':'), i = c - 1; if (c < 1) return null; while (i >= 0 && char.IsDigit(time[i])) i--;
+        if (!int.TryParse(time.AsSpan(i + 1, c - i - 1), out int h)) return null; string rest = time[c..].ToLowerInvariant(); if (rest.Contains('p') && h < 12) h += 12; else if (rest.Contains('a') && h == 12) h = 0; return h is >= 17 or < 6;
     }
+
+    // open: the opening is left out. Unity's pictures begin at the bottom
+    internal static Dots Mix(byte[] file, uint one, uint two, bool open)
+    {
+        if (file.Length < 20 || file[0] != 'O' || file[1] != 'L' || file[2] != 'T' || file[3] != '1') throw new InvalidDataException("not a tunnel");
+        int w = BitConverter.ToInt32(file, 4), h = BitConverter.ToInt32(file, 8), at = 20; float most = BitConverter.ToSingle(file, 12), gamma = BitConverter.ToSingle(file, 16); if (w is < 2 or > 8192 || h is < 2 or > 8192 || (w | h) % 2 != 0) throw new InvalidDataException($"{w} x {h}");
+        var (a, b) = Walls(one, two); var sum = new float[w * h * 3]; var of = new float[256]; for (int i = 0; i < 256; i++) of[i] = most * MathF.Pow(i / 255f, gamma);
+        for (int layer = 0; layer < 3; layer++)
+        {
+            byte[] g = Plane(file, ref at, w, h), r = Plane(file, ref at, w / 2, h / 2), u = Plane(file, ref at, w / 2, h / 2); float[] k = layer == 0 ? new[] { 1f, 1, 1 } : layer == 1 ? Paint(a) : b is { } t ? Paint(t) : null; if (k == null) continue;
+            for (int y = 0, n = 0; y < h; y++)
+            {
+                int c = y / 2 * (w / 2);
+                for (int x = 0; x < w; x++, n += 3)
+                {
+                    int v = g[y * w + x], q = c + x / 2; if (layer > 0 && v == 0) continue;
+                    sum[n] += k[0] * of[Math.Clamp(v + r[q] - 128, 0, 255)]; sum[n + 1] += k[1] * of[v]; sum[n + 2] += k[2] * of[Math.Clamp(v + u[q] - 128, 0, 255)];
+                }
+            }
+        }
+        const int Steps = 4096; float top = most * 2, scale = (Steps - 1) / MathF.Sqrt(top); var tone = new float[Steps]; for (int i = 0; i < Steps; i++) { float x = i / scale; tone[i] = 255 * Film(x * x); }
+        var o = new byte[w * h * 4]; uint seed = 2463534242;
+        for (int y = 0, n = 0; y < h; y++)
+        {
+            int to = (h - 1 - y) * w * 4; float v = (y + 0.5f) / h;
+            for (int x = 0; x < w; x++, n += 3, to += 4)
+            {
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; float grain = ((seed & 0xFFFF) / 65535f + (seed >> 16) / 65535f - 1) * 3.2f + 0.5f;         // a little, as a camera has: it keeps the dark walls from falling into steps
+                for (int c = 0; c < 3; c++) o[to + c] = (byte)Math.Clamp(tone[Math.Min(Steps - 1, (int)(MathF.Sqrt(sum[n + c]) * scale))] + grain, 0, 255);
+                o[to + 3] = open ? (byte)(255 * (1 - Within((x + 0.5f) / w, v, w, h)) + 0.5f) : (byte)255;
+            }
+        }
+        return new Dots { W = w, H = h, Rgba = o, Key = $"tunnel-{one:X6}-{two:X6}-{open}" };
+    }
+    // How far inside the opening a place is: 0 to 1 over three dots
+    private static float Within(float u, float v, int w, int h) { float d = Math.Min(Math.Min(u - X0, X1 - u) * w, Math.Min(v - Y0, Y1 - v) * h); d = Math.Clamp(d / 3 + 0.5f, 0, 1); return d * d * (3 - 2 * d); }
+    private static float Film(float x) { float y = Math.Clamp(x * (2.51f * x + 0.03f) / (x * (2.43f * x + 0.59f) + 0.14f), 0, 1); return y < 0.0031308f ? y * 12.92f : 1.055f * MathF.Pow(y, 1 / 2.4f) - 0.055f; }
+
+    // One plane: each dot is the difference from what its three neighbours lead one to expect
+    private static byte[] Plane(byte[] file, ref int at, int w, int h)
+    {
+        int n = BitConverter.ToInt32(file, at); at += 4; if (n < 0 || at + n > file.Length) throw new InvalidDataException("the tunnel's picture is cut short"); var o = new byte[w * h];
+        using (var z = new ZLibStream(new MemoryStream(file, at, n), CompressionMode.Decompress)) for (int got = 0; got < o.Length;) { int m = z.Read(o, got, o.Length - got); if (m <= 0) throw new InvalidDataException("the tunnel's picture is cut short"); got += m; }
+        at += n;
+        for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++, i++)
+        {
+            int a = x > 0 ? o[i - 1] : 0, b = y > 0 ? o[i - w] : 0, c = x > 0 && y > 0 ? o[i - w - 1] : 0; o[i] = (byte)(o[i] + Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), a + b - c)));
+        }
+        return o;
+    }
+
+    // The stadium's picture is taken with a taller view than the opening's (a camera's is the screen's shape): the part that is kept of one w by h
+    // Is the way to the pitch free? In what is seen from the tunnel the lower part is grass, or snow: not the back of a pitchside monitor, a man, or the grey there is without a pitch.
+    // rgba: the lowest row first, as the game has it
+    internal static bool Clear(byte[] rgba, int w, int h)
+    {
+        const int across = 16, up = 6; const float part = 0.3f; if (w < across || h * part < up || rgba.Length != w * h * 4) return false; int good = 0;
+        for (int cx = 0; cx < across; cx++)
+            for (int cy = 0; cy < up; cy++)
+            {
+                int x0 = cx * w / across, x1 = (cx + 1) * w / across, y0 = (int)(cy * h * part / up), y1 = (int)((cy + 1) * h * part / up), sx = Math.Max(1, (x1 - x0) / 12), sy = Math.Max(1, (y1 - y0) / 12); long r = 0, g = 0, b = 0, n = 0;
+                for (int y = y0; y < y1; y += sy) for (int x = x0; x < x1; x += sx) { int at = (y * w + x) * 4; r += rgba[at]; g += rgba[at + 1]; b += rgba[at + 2]; n++; }
+                bool grass = g > 30 * n && g > r * 1.08 && g > b * 1.08, snow = Math.Min(r, Math.Min(g, b)) > 140 * n; if (grass || snow) good++;
+            }
+        return good >= across * up * 0.95;
+    }
+    internal static (float X, float Y, float W, float H) Part(float w, float h) { float want = (X1 - X0) * W / ((Y1 - Y0) * H); return w / h > want ? ((1 - want * h / w) / 2, 0, want * h / w, 1) : (0, (1 - w / want / h) / 2, 1, w / want / h); }
 }

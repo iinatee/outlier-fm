@@ -45,6 +45,29 @@ Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its 
 - Off: `[Views] SteadyComparisons`. Log: "editsearch: compare: "Pace": "Is Between", was "Is At Least" (by its box)". Not good: "compare: FM's own words stay: ...".
 - Files: `EditSearchCompare`, `ComparePicks`, `SearchRules`, `EditSearchGroups`. Tests: `ComparePicksTests`. The code before it: 5df3cb34.
 
+## 2 Jan 2027: The stadium at the tunnel's end is right and stays right; a goal's pop-up is read (THE STADIUM SEEN IN A TEST, THE REST NOT YET SEEN IN GAME)
+
+Two tests in FM (2 Jan, no fault) showed FM's own stadium with fans and grass at the end of the tunnel. Plugin only, no new hook. The tests themselves (`[Views] TunnelTrial`) are out again.
+
+- **Taken as the teams come out**, after the last page before the match: nobody stands before the tunnel then. Never in a highlight or a replay any more: a pitchside monitor stood there in one, and its black back took the place of the good picture, in the file too.
+- **The first match at a ground has it before the kick-off as well** (not seen yet): where no picture of the ground is kept, one is taken behind Team News. The grass was missing there because FM's camera looks straight down and without perspective until the teams come out, so a picture at eye level was from under the pitch; it gets a perspective for that one picture. It isn't kept in a file.
+- **A black or blocked picture is never used** (`TunnelArt.Clear`): the lower part has to be grass, or snow. This goes for the kept files too.
+- The tunnel is always on FM's low side, whatever its cameras do.
+- **Replays give the picture behind the match page too**: on Key highlights goals come only as replays, and those were left out.
+- **The scorer on FM's pop-up after a goal**: the look whether one is open read a piece of an address instead of FM's answer, so the correction of 1 Jan never ran. It reads FM's memory itself now (`GoalName.Value`). Log: "goalname: FM's pop-up of kind 2" is a goal's, with "in a replay" where one is on.
+- Files: `MatchGroundTunnel` (new), `MatchGround`, `MatchGroundPlan`, `MatchTunnel`, `MatchTunnelArt`, `GoalName`. Tests: `MatchTunnelTests`, `MatchGridTests`. Log: "matchground: the stadium from the tunnel". The code before it: 24b81472.
+
+## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "This could be higher quality... looks like a child made it." On the drawings: "Will colours match the team whose stadium you're at? Ie red liverpool, red/blue palace etc", "It would be cool if you could get the actual pitch/stadium in the background", "It should be the real stadium at the angle of 4". Plugin only, no new hook.
+
+- **The tunnel is a model of Outlier's own**, lit and worked out in Blender by daylight and under floodlights (kick-off from five in the afternoon). It was lines and boxes drawn in code.
+- **In the home club's colours**, whoever you manage: the first on the walls, the second along the lower half where it is a colour. White, grey and black leave that half dark; a club in black has its light colour above. Worked out beside the game in about a third of a second, from Team News on (`TunnelArt`).
+- **FM's own stadium at its end**, from eye level on the touchline. When it is taken: the entry above. Kept for each ground (`outlier-probe/grounds`, the latest 40). Where none can be had a drawn stadium stands there.
+- **The two faces** stand in frames beside the answers, as large as FM's pictures are sharp. They were cut out at twice that size.
+- Both shapes of the screen. What it holds in memory (about 14 MB) is given back ten minutes after the last match.
+- Files: `MatchTunnel`, `MatchTunnelArt` (`TunnelArt`), `MatchGridTunnel`, `MatchGround`, `art/tunnel-day.bin`, `art/tunnel-night.bin` (made by `tools/tunnel`). Tests: `MatchTunnelTests`, `MatchDayPlanTests`, `MatchBreakTests`. Log: "tunnel:". The code before it: b116ba42.
+
 ## 2 Jan 2027: After 0.58.3: Squad and Tactics ready after the first Continue that follows a load (NOT YET SEEN IN GAME)
 
 Plugin only, no new hook. The run of 0.58.3 showed that the entry "After 0.58.2" didn't do it: both pages were still made by FM after the first Continue, and ready from the second on.
@@ -109,7 +132,6 @@ Seen in the run of 0.58.2: at three places (ST, D (L), the left D (C)) the secon
 - **A press on a name in "Choose a player" opened the player's page as well.** The name was a link within a row that has a press of its own. There, and on the players in the groups, it is now plain words; where the list is only looked at, it stays a link. The icon still shows FM's card.
 - **"Ask Assistant to assign groups" did nothing to be seen** with no groups there. FM's own code says nothing either when it makes none (read in 27.2.1: in each part of the team it takes the most influential player, who must be 21 or over, with two under 26 and three years younger). The page now says "Asking your assistant", then that no groups were made, or shows them. FM is given the manager by name with it, as for praise. Why it made none for that squad is NOT known: the log now says whether FM's assistant was there and where its rule would have found a group.
 - Tests: `MentorTests`. The code before it: 19264b8.
-
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.

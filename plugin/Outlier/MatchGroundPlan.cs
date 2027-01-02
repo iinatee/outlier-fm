@@ -26,6 +26,16 @@ internal static class MatchGroundPlan
     }
     private const float Eye = 16, Wide = 42;
 
+    // The same ground from the mouth of the tunnel: a grown-up's eyes, on the halfway line, behind metres outside the touchline, looking level across the pitch at the stand on the
+    // other side (the owner 2 Jan 2027, of a drawing of the tunnel interview: "It should be the real stadium at the angle of 4"). FM builds every stadium with the tunnel and the dugouts on the
+    // low side (x = -39 of a pitch 77 wide, seen in the run of 2 Jan 2027), whatever its cameras do. other: from the far side, looking back at them
+    internal static Sight? Mouth((float X, float Y, float Z) mid, (float X, float Y, float Z) size, float behind, bool other = false)
+    {
+        if (From(mid, size, mid) is not { } s) return null; bool along = size.X >= size.Z; float foot = s.Y - Eye, at = Math.Min(size.X, size.Z) / 2 + behind, side = other ? 1 : -1;
+        return along ? new Sight(mid.X, foot + Man, mid.Z + side * at, mid.X, foot + Man + Up, mid.Z - side * at, Mouths) : new Sight(mid.X + side * at, foot + Man, mid.Z, mid.X - side * at, foot + Man + Up, mid.Z, Mouths);
+    }
+    private const float Man = 1.7f, Up = 1.5f, Mouths = 27;
+
     // The one that draws the match on the screen: it is as large as the screen and sees in depth; Unity's main one first, then one that draws straight on it, then
     // the one drawn first, since those after it lay something over it. -1: none
     internal static int Camera(System.Collections.Generic.IReadOnlyList<CameraSeen> all, int w, int h)

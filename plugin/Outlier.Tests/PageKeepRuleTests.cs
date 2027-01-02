@@ -73,7 +73,7 @@ public class PageKeepRuleTests
         string line = Assert.Single(Source("Settings.cs").Split('\n'), l => l.StartsWith("        new(\"MorePagesKept\""));
         Assert.Contains("{ Starts = false }", line);
         Assert.Contains("cfg.Bind(\"Views\", v.Key, v.Starts, v.Desc)", Source("Settings.cs"));
-        // nothing else does but the other trial (PageAheadRuleTests)
+        // nothing else does but the other trials (PageAheadRuleTests)
         Assert.Equal(new[] { "MorePagesKept", "PagesAhead" }, Source("Settings.cs").Split('\n').Where(l => l.Contains("Starts = false")).Select(l => l.Split('"')[1]));
         string keep = Source("PageKeep.cs"); int at = keep.IndexOf("internal static void DayGoes()", StringComparison.Ordinal);
         Assert.StartsWith("if (!_more) return;", keep[(keep.IndexOf('{', at) + 1)..].TrimStart());
