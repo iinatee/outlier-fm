@@ -22,6 +22,9 @@ internal sealed class EdSection
 internal sealed class EdChoice { public string Key = "", Name = ""; public int Count = -1, Part = -1; public readonly List<EdSection> Shows = new(); }
 internal sealed class EdGroup { public string Name = ""; public readonly List<EdChoice> All = new(); }
 
+internal enum EdHeld { It, Another, Nothing, Unknown }
+internal enum EdKeep { Fine, Back, Follow, Leave }
+
 internal static class EditorPlan
 {
     internal const float H = 112, Rows = 3, RowH = 25, Top = 32, PadX = 18, Col = 12;
@@ -64,6 +67,12 @@ internal static class EditorPlan
     {
         int at = -1; for (int i = 0; i < all.Count; i++) { var x = all[i]; if (x.Seen >= Math.Max(1, least) && (at < 0 || (x.Seen, x.Ours, x.InPage).CompareTo((all[at].Seen, all[at].Ours, all[at].InPage)) >= 0)) at = i; } return at;
     }
+
+    // FM holds another section than the one chosen, or none: the chosen one goes back six times, then the panel follows FM. What can't be told is left alone: 0.58.1 took the panel away over it
+    internal static EdKeep Keep(EdHeld held, int again) => held switch
+    {
+        EdHeld.It => EdKeep.Fine, EdHeld.Another => again < 6 ? EdKeep.Back : EdKeep.Follow, EdHeld.Nothing => again < 6 ? EdKeep.Back : EdKeep.Leave, _ => EdKeep.Leave
+    };
 
     internal static EdChoice Find(List<EdGroup> all, string key) => all.SelectMany(g => g.All).FirstOrDefault(c => c.Key == key);
     internal static int Choices(List<EdGroup> all) => all.Sum(g => g.All.Count);
