@@ -13,7 +13,8 @@ internal sealed class NxgnMan
     public int Mask;
     public double Age = double.NaN;
     public bool? Ours, Scouted, Listed;       // null: FM hasn't said
-    public bool Away;                         // ours, and at another club
+    public bool? OurDeal, OurClub;            // his contract is with us; he plays for us, as one on loan to us does
+    public bool Away;                         // ours, and not at the club he has his contract with: on loan from us, or to us
     public object Ref;
 }
 
@@ -26,7 +27,7 @@ internal sealed class NxgnFacts
     public string List = "";                  // what the shortlist is called: "NXGN 2037"
     public bool Known;                        // FM has said of everyone whether they are ours, scouted, shortlisted, or has been waited for
     public object Records, Human; public string Set = ""; public int Count;  // FM's list of those to be scouted, for whom (you), which they are, and how many
-    public NxgnList State; public int Added;
+    public NxgnList State; public int Added; public string Why = "";      // Why: what went wrong, in the button
 }
 
 // What the entries of FM's "Add Players To Shortlist" are, as FM lists them
@@ -60,6 +61,9 @@ internal static class NxgnRule
         return s.Length > 60 ? s.Substring(0, 60).Trim() : s;
     }
 
+    // One on loan to us is ours too: FM scouts nobody who is in our squad, so its button stayed grey with him as the last one (the owner's picture of 0.60.2, 2 Jan 2027)
+    internal static bool? Mine(NxgnMan m) => m.OurDeal == true || m.OurClub == true ? true : m.OurDeal == null || m.OurClub == null ? null : false;
+
     internal static bool Whole(NxgnFacts f) => f.Men.Count > 0 && f.Men.All(m => m.P.Is && m.Rank > 0);
     internal static bool Enough(NxgnFacts f) => f.Men.Count > 0 && f.Men.Count(m => m.P.Is && m.Rank > 0) >= f.Men.Count * 0.9;
 
@@ -86,24 +90,7 @@ internal static class NxgnRule
 
     internal static bool Same(string a, string b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    // The entry that adds to the shortlist of this name. By: it is named, so it can be no other; without that there is one entry, for the shortlist that is open, and that has to be the new
-    // one before it is pressed. Nothing where several are offered and none has the name: another shortlist of his isn't filled by guess.
-    internal static (NxgnItem Item, bool By) Entry(List<NxgnItem> all, string name)
-    {
-        NxgnItem At(List<NxgnItem> l, int d)
-        {
-            foreach (var i in l) { if (i.Goes && Same(i.Text, name)) return i; if (d < 4 && At(i.Under, d + 1) is { } x) return x; }
-            return null;
-        }
-        if (At(all, 0) is { } by) return (by, true);
-        var go = all.Where(i => i.Goes).ToList();
-        return all.Count == 1 && go.Count == 1 && go[0].Under.Count == 0 ? (go[0], false) : (null, false);
-    }
-
     internal static string Say(List<NxgnItem> l) => l.Count == 0 ? "nothing" : string.Join(", ", l.Select(i => $"'{i.Text}'{(i.Off ? " off" : "")}{(i.Under.Count > 0 ? " [" + Say(i.Under) + "]" : "")}"));
-
-    // Is it done? before, now: how many were on the new shortlist. want: how many were given to FM; some may be left out by FM, or be on it already
-    internal static bool Added(int before, int now, int want) => now >= want || now > Math.Max(0, before);
 
     // The buttons' words
     internal static (string Text, bool Can) Scout(NxgnFacts f)
@@ -111,11 +98,12 @@ internal static class NxgnRule
         int n = f.Known ? ToScout(f).Count : 0;
         return !f.Known ? ("Scout all", false) : n > 0 ? ($"Scout all {n}", true) : (f.Men.Exists(m => m.Ours != true) ? "All being scouted" : "Scout all", false);
     }
+    // Everyone goes on a new shortlist, those on another one too: "Shortlist all 49" beside "3 shortlisted" read as a wrong count
     internal static (string Text, bool Can) Shortlist(NxgnFacts f) => f.State switch
     {
         NxgnList.Working => ("Adding\u2026", false),
         NxgnList.Done => ($"On shortlist {f.List}", false),
-        NxgnList.Failed => ("FM didn't add them", false),
-        _ => !f.Known || ToList(f).Count == 0 ? ("Shortlist all", false) : ($"Shortlist all {ToList(f).Count}", true),
+        NxgnList.Failed => (f.Why == "" ? "FM didn't add them" : f.Why, false),
+        _ => !f.Known || ToList(f).Count == 0 ? ("Create shortlist", false) : ($"Create shortlist of {ToList(f).Count}", true),
     };
 }

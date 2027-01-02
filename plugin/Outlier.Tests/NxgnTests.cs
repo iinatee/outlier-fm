@@ -50,8 +50,13 @@ public class NxgnTests
         Assert.Equal(39, NxgnRule.ToList(f).Count);
         Assert.DoesNotContain(NxgnRule.ToScout(f), m => m.Ours == true || m.Scouted == true || m.Ref == null);
         Assert.Contains(f.Men[2], NxgnRule.ToList(f));                      // on another shortlist: on this one too
-        Assert.Equal(("Scout all 38", true), NxgnRule.Scout(f)); Assert.Equal(("Shortlist all 39", true), NxgnRule.Shortlist(f));
+        Assert.Equal(("Scout all 38", true), NxgnRule.Scout(f)); Assert.Equal(("Create shortlist of 39", true), NxgnRule.Shortlist(f));
     }
+
+    [Theory]
+    [InlineData(true, false, true)] [InlineData(false, true, true)] [InlineData(null, true, true)] [InlineData(true, null, true)]      // ours at another club, another's at ours
+    [InlineData(false, false, false)] [InlineData(null, false, null)] [InlineData(false, null, null)]
+    public void Someone_on_loan_to_us_is_ours_as_well(bool? deal, bool? club, bool? ours) => Assert.Equal(ours, NxgnRule.Mine(new NxgnMan { OurDeal = deal, OurClub = club }));
 
     [Fact]
     public void Nothing_can_be_pressed_before_fm_has_said_whose_they_are_or_when_there_is_nobody_left()
@@ -62,37 +67,9 @@ public class NxgnTests
         foreach (var s in new[] { NxgnList.Working, NxgnList.Done, NxgnList.Failed }) { f = F(); f.State = s; Assert.False(NxgnRule.Shortlist(f).Can); }
     }
 
-    private static NxgnItem I(string text, uint ev = 7, bool off = false, params NxgnItem[] under) { var i = new NxgnItem { Text = text, Event = ev, Off = off }; i.Under.AddRange(under); return i; }
-
-    [Fact]
-    public void The_entry_with_the_new_lists_name_is_the_one_pressed()
-    {
-        var mine = I("NXGN 2037"); var all = new List<NxgnItem> { I("Add To Shortlist", 0, false, I("Shortlist"), I("Targets"), mine, I("New Shortlist")) };
-        Assert.Equal((mine, true), NxgnRule.Entry(all, "NXGN 2037"));
-        Assert.Equal((mine, true), NxgnRule.Entry(new List<NxgnItem> { I("Targets"), mine }, "NXGN 2037"));
-    }
-
-    [Fact]
-    public void A_single_entry_without_a_name_needs_the_new_list_open_and_another_list_is_never_guessed()
-    {
-        var one = I("Add Players To Shortlist");
-        Assert.Equal((one, false), NxgnRule.Entry(new List<NxgnItem> { one }, "NXGN 2037"));
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 0, false, I("Shortlist"), I("Targets")) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Shortlist"), I("Targets") }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 7, true) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 7, false, I("NXGN 2037", 7, true)) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem>(), "NXGN 2037").Item);
-    }
-
     [Theory]
     [InlineData("35", 35)] [InlineData("35 players", 35)] [InlineData("(1,204)", 1204)] [InlineData("0", 0)] [InlineData("", -1)] [InlineData("Empty", -1)] [InlineData("12 of 40", 12)]
     public void How_many_are_on_a_shortlist(string s, int n) => Assert.Equal(n, NxgnRule.Number(s));
-
-    [Fact]
-    public void It_is_done_when_fms_count_has_gone_up_or_is_full()
-    {
-        Assert.False(NxgnRule.Added(0, 0, 35)); Assert.True(NxgnRule.Added(0, 35, 35)); Assert.True(NxgnRule.Added(0, 33, 35)); Assert.True(NxgnRule.Added(35, 35, 35)); Assert.False(NxgnRule.Added(10, 10, 35)); Assert.False(NxgnRule.Added(0, -1, 35));
-    }
 
     [Theory]
     [InlineData(1539, 731)] [InlineData(1040, 731)] [InlineData(700, 600)] [InlineData(620, 360)] [InlineData(1900, 900)]

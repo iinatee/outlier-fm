@@ -24,5 +24,22 @@ def test_only_a_press_changes_anything():
     assert 'SendEvent' not in page and 'HandleActionEvent(' not in page
     assert len(re.findall(r'\.SendEvent\(', lst)) == 1 and len(re.findall(r'\.HandleActionEvent\(', lst)) == 1
     assert len(re.findall(r'_making\.Begin\(', page)) == 1 and '_making.Begin(' in page[page.index('void Clicked('):]
-    look = lst[lst.index('case Step.Look:'):lst.index('case Step.Lists:')]
-    assert 'Send(' not in look and 'Press(' not in look
+    steps = read('plugin', 'Outlier', 'NxgnMaking.cs')
+    look = steps[steps.index('case Step.Look:'):steps.index('case Step.Lists:')]
+    assert '_fm.Make(' not in look and '_fm.Press(' not in look and '_fm.HoldLists(' not in look
+    assert steps.count('_fm.Make(') == 1 and steps.count('_fm.Press(') == 1
+
+
+def test_a_new_shortlist_is_for_players():
+    """FM makes one for staff unless the players' shortlists are open while it is told to (27.2.1)"""
+    lst, steps = read('plugin', 'Outlier', 'NxgnShortlist.cs'), read('plugin', 'Outlier', 'NxgnMaking.cs')
+    assert 'Fm.Hold(' in lst and 'Fm.Live(_held, Name' in lst and 'Name = "HumanShortlists"' in lst
+    assert '("isplayerrecruitment", TypedValue.Create(true))' in read('plugin', 'Outlier', 'NxgnPage.cs')
+    hold = steps[steps.index('case Step.Hold:'):steps.index('case Step.Made:')]
+    assert hold.index('_fm.Held()') < hold.index('_fm.Make(') and 'Let()' not in hold
+
+
+def test_the_press_never_goes_to_another_shortlist_or_asks():
+    lst = read('plugin', 'Outlier', 'NxgnShortlist.cs')
+    press = lst[lst.index('public void Press('):]
+    assert 'i.Data is not TypedValue' in press and 'with, false)' in press

@@ -60,6 +60,7 @@ internal sealed class FmButton
     private bool _confirm;                                  // it says "Confirm" now
     private Label _words;
 
+    private static int _presses;
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
     internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1, string tile = "")
@@ -163,6 +164,7 @@ internal sealed class FmButton
         bool going = InLine();
         if (going) { _going = this; _goingAt = now; }
         if (_desk.Pressed(now, _act, _able == true, going, held)) Sent();
+        if (_presses++ < 60) Out.Line($"fmbutton: {_act.Text} is pressed{(going ? "" : ", and FM's button doesn't say it is sending it")}{(_able == true ? "" : ", though FM has it off")}");
     }
     // One that was held goes to FM as FM's own keyboard and gamepad press a button: the same line, the same answer
     private void Release(float now)
