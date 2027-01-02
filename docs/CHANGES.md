@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Player pop-up: DATA is never above the card, and Season Stats adds up (NOT YET SEEN IN GAME)
+
+Owner on 0.59.1, with a picture from a match: "Data should never be above". No new hook target, no style rule.
+
+- **Cause.** FM has one frame for everything that comes up at the mouse, and moves a tooltip's content into it. It takes the last one out again only if the frame is still up when the next one is shown. A frame that went down by itself keeps its content, and it goes down by itself whenever what was pointed at leaves the screen, as the rows of a match do with every change. The next card then came as a second box under the first, and DATA went into the first, which had emptied by then. Every screen could do this; a match does it all the time.
+- **One card in the frame.** What an earlier tooltip left in there goes before the next one is shown, and DATA only looks for the card of the tooltip that is shown. This also brings back hovers that brought nothing: a card left in the frame can't be shown itself.
+- **DATA under the card, all of it on the screen.** FM moves a pop-up up and to the side until it fits. Where the screen has less room than the card and DATA take together (a larger Interface Scaling), the whole of it is drawn that much smaller, in the same order, where FM would have cut DATA off at the foot. At FM's usual size nothing changes, in 21:9 or 16:9.
+- **The same card shown twice on one hover** (FM's own listener after Outlier's) stays as it is and doesn't fade in a second time.
+- **Season Stats, the total's appearances** have room for "66 (20)". "22 (10)" was cut to "22 (1...". The column of the other small Season Stats tables is 6 wider with it, outfield and goalkeeper.
+- **Season Stats, four competitions.** The tile had room for three rows; a fourth stood behind the total, so the rows didn't add up to it. The headings are 8 nearer the title, the rows 18.4 high (20 before) and the headings' line 20 (24 before). Only in the pop-up's tile, the profile's larger ones are as they were. Left over: with five competitions the fifth is still hidden.
+- Log: "tipframe: n in FM's pop-up frame before the next one, n now" (what was left in there), "tipframe: DATA under the card: card a to b, DATA c to d; all of it ... on ..." (the first four cards, and every one where that isn't so: "DATA NOT UNDER THE CARD", "NOT ALL ON THE SCREEN"), "tipframe: a player card of ... drawn at k" (only where the screen has less room).
+- Files: `TipFrameRule.cs`, `TipFrame.cs`, `Hover.cs`; `builder/popup.py` (season), `builder/rework.py` (the appearances' column). Tests: `TipFrameRuleTests`. The code before it: 27cf62c7.
+
 ## 2 Jan 2027: After 0.59.1: the heading and the four kinds of roles on staff cards are plain words (NOT YET SEEN IN GAME)
 
 The owner, on 0.59.1, with a picture of "ROLE: RECRUITMENT ANALYST" over Managerial, Coaching, Scouting and Medical: "Can these headers also be cleaner."

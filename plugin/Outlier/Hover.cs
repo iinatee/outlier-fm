@@ -48,11 +48,19 @@ internal static class Hover
     public static void Install(Harmony h)
     {
         var m = AccessTools.Method(typeof(Tooltip.Visuals), nameof(Tooltip.Visuals.Show));
-        h.Patch(m, postfix: new HarmonyMethod(typeof(Hover), nameof(ShowPostfix)));
+        h.Patch(m, prefix: new HarmonyMethod(typeof(Hover), nameof(ShowPrefix)), postfix: new HarmonyMethod(typeof(Hover), nameof(ShowPostfix)));
         Out.Line("hover: watching player hover cards");
     }
 
-    private static void ShowPostfix(Tooltip tooltip)
+    // After 0.59.1 (owner 2 Jan 2027: "Data should never be above"): what an earlier tooltip left in FM's frame goes before the next comes
+    private static void ShowPrefix(Tooltip.Visuals __instance, Tooltip tooltip, out bool __state)
+    {
+        __state = false;
+        try { __state = TipFrame.Before(__instance, tooltip); }
+        catch (Exception e) { if (_readNotes++ < 4) Out.Line("tipframe: " + e.GetType().Name + ": " + FirstLine(e.Message)); }
+    }
+
+    private static void ShowPostfix(Tooltip tooltip, bool __state)
     {
         try { ScatterPop.Shown(tooltip); } catch { }
         try { PitchStill.Shown(tooltip); } catch { }   // 0.15
@@ -60,6 +68,8 @@ internal static class Hover
         try { if (PlayerIcon.Guard(tooltip)) return; } catch { }
         try
         {
+            // the same card a second time on one hover (FM's own listener after Outlier's): it stays as it is, with no second fade
+            if (__state && _card is { } up && up.Tip.Pointer == tooltip.Pointer && up.Section?.panel != null && Time.realtimeSinceStartup - up.Since < 1.5f) return;
             _pending = tooltip;
             _pendingAt = Time.realtimeSinceStartup;
             // Try at once, so the card is hidden before its first frame is drawn.
@@ -71,7 +81,7 @@ internal static class Hover
     // A card being read: its section and the values asked for.
     private sealed class Card
     {
-        public VisualElement Host, Section, Grid, Box; public Label Placeholder; public VisualElement Waiting;
+        public Tooltip Tip; public VisualElement Host, Section, Grid, Box; public Label Placeholder; public VisualElement Waiting;
         public float[] Values;
         public int Asked, Got;
         public float Since, FmShowAt, ShownAt = -1f, BuiltAt = -1f;
@@ -150,15 +160,9 @@ internal static class Hover
 
     private static bool Open(Tooltip tip, float now, float fmShowAt)
     {
-        // Find FM's player report grid in the tooltip's content.
-        VisualElement grid = null;
-        var roots = new List<VisualElement> { tip };
-        try { var c = Tooltip.s_visuals?.m_contentContainer; if (c != null) roots.Add(c); } catch { }
-        foreach (var r in roots)
-        {
-            grid = Find(r, 0);
-            if (grid != null) break;
-        }
+        // Find FM's player report grid in this tooltip's own content, wherever FM has it (in the tooltip, or in its frame). Never in all
+        // that is in the frame: an earlier card's came first there, and DATA stood in that one, above the card
+        var grid = Find(tip.Root, 0);
         if (grid == null) return false;
 
         var sw = grid.hierarchy.parent;
@@ -181,7 +185,7 @@ internal static class Hover
         for (int i = host.hierarchy.childCount - 1; i >= 0; i--)
             if (host.hierarchy[i]?.name == SectionName) host.hierarchy[i].RemoveFromHierarchy();
 
-        var card = new Card { Host = host, Since = now, FmShowAt = fmShowAt, N = ++_cards, Full = League.Ready };
+        var card = new Card { Tip = tip, Host = host, Since = now, FmShowAt = fmShowAt, N = ++_cards, Full = League.Ready };
         var fields = League.Fields;
         card.Values = new float[fields.Length];
         for (int i = 0; i < fields.Length; i++) card.Values[i] = float.NaN;
@@ -207,6 +211,7 @@ internal static class Hover
         // Placeholder while the numbers arrive (and while the league read finishes).
         card.Grid = grid;
         card.Section = Section(host, card.Full);
+        Fit(card, false);
         // 0.10.18: with the passing move over it where the strip has its full height
         if (card.Full) (card.Waiting, card.Placeholder) = Loader.Wait(card.Section, "Reading player data…", 180f, true);
         else card.Waiting = card.Placeholder = Lbl(card.Section, "OUTLIER DATA · reading your league, ready in a moment", 11, Muted);
@@ -214,6 +219,13 @@ internal static class Hover
         Measure(card);
         if (_notes < 8) { var who = Fm.Text(Fm.Describe(player)); Note($"hover: card for {who.Substring(0, Math.Min(120, who.Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}"); }
         return true;
+    }
+
+    // All of it on the screen, DATA with it: nothing to do but where the screen has less room than the card takes
+    private static bool Fit(Card c, bool laidOut)
+    {
+        try { return TipFrame.Fit(c.Tip, c.Full ? 0f : Reserved - OneLine, laidOut); }
+        catch (Exception e) { if (_readNotes++ < 4) Out.Line("tipframe: fit: " + FirstLine(e.Message)); return false; }
     }
 
     // ---- no jump (owner 13 Dec 20:41: "Fix the jump that happens when loading the player pop up") ----
@@ -224,7 +236,7 @@ internal static class Hover
     // picked before layout (an inner box). Now the 60 ms only count once FM has laid the player grid out (and at least
     // one frame after that), the card's outer box is picked again at that moment, and only a card FM never lays out is
     // shown unplaced, at 0.4 s. The jump watch measures from the card's first laid-out frame.
-    private const float Reserved = 236f, MaxHidden = 0.06f, FadeTime = 0.12f, MaxWait = 0.4f;
+    private const float Reserved = 236f, OneLine = 34f, MaxHidden = 0.06f, FadeTime = 0.12f, MaxWait = 0.4f;
     private static VisualElement _veil, _veilHost;
     private static float _veilSince, _validAt = -1f; private static double _fadeFrom;
     private static Rect _veilRect;
@@ -347,6 +359,7 @@ internal static class Hover
                 _veilRect = default;
             }
         }
+        if (valid && _validFrames == 0 && _card != null) Fit(_card, true);      // its own size now, still unseen
         if (valid) _validFrames++;
         var r = _veil.worldBound;
         bool same = valid && Mathf.Abs(r.x - _veilRect.x) < 0.5f && Mathf.Abs(r.y - _veilRect.y) < 0.5f && Mathf.Abs(r.width - _veilRect.width) < 0.5f && Mathf.Abs(r.height - _veilRect.height) < 0.5f;
@@ -361,6 +374,8 @@ internal static class Hover
         if (placed || limit || hard)
         {
             _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false; _watchArm = !valid;
+            if (valid && _card?.Section is { panel: not null } data)
+                try { if (!TipFrame.Stands(_card.Tip, _card.Grid, data)) _card.Host.hierarchy.Add(data); } catch { }      // last in its column
             if (_card != null) { _card.ShownAt = now; _card.ShowWhy = placed ? "placed" : limit ? "60 ms limit (laid out)" : $"{MaxWait * 1000:0} ms limit (not laid out)"; }
             _fadeFrom = Beat.Clock;
         }
@@ -554,13 +569,14 @@ internal static class Hover
                 bool overlapX = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin) > 4;
                 if (overlapX && g > 0.5f && g < gutter) gutter = g;
             }
-        if (gutter == float.MaxValue || gutter > 40) gutter = 6f;
         var hs = host.resolvedStyle;
         var hb = host.worldBound;
-        float innerL = hb.xMin + hs.borderLeftWidth + hs.paddingLeft, innerR = hb.xMax - hs.borderRightWidth - hs.paddingRight;
-        float ml = Mathf.Round((minX - innerL) * 10f) / 10f, mr = Mathf.Round((innerR - maxX) * 10f) / 10f;
+        float z = host.layout.width > 1 && hb.width > 1 ? hb.width / host.layout.width : 1f;      // drawn smaller (TipFrame.Fit): what is measured on the screen is put in the card's own units
+        if (gutter == float.MaxValue || gutter > 40) gutter = 6f * z;
+        float innerL = hb.xMin + (hs.borderLeftWidth + hs.paddingLeft) * z, innerR = hb.xMax - (hs.borderRightWidth + hs.paddingRight) * z;
+        float ml = Mathf.Round((minX - innerL) / z * 10f) / 10f, mr = Mathf.Round((innerR - maxX) / z * 10f) / 10f;
         var ss = c.Section.resolvedStyle;
-        float mt = Mathf.Round((ss.marginTop + (bottom + gutter) - c.Section.worldBound.yMin) * 10f) / 10f;
+        float mt = Mathf.Round((ss.marginTop + (bottom + gutter - c.Section.worldBound.yMin) / z) * 10f) / 10f;
         if (ml < -2 || mr < -2 || ml > 60 || mr > 60 || mt < 0 || mt > 40) { if (c.AlignTries == 41 && _alignNotes++ < 4) Note2($"hover: strip alignment out of range (l {ml}, r {mr}, top {mt})"); return; }
         ml = Mathf.Max(0, ml); mr = Mathf.Max(0, mr);
         bool shown = c.ShownAt >= 0;
@@ -599,7 +615,7 @@ internal static class Hover
         s.pickingMode = PickingMode.Ignore;
         // Final height from the start, so filling it in later never resizes (and moves) the card.
         // 00:24: while the league read is still running, a one-line strip (no big empty box), kept for this card.
-        st.height = full ? Reserved : 34f;
+        st.height = full ? Reserved : OneLine;
         st.flexShrink = 0;
         st.overflow = Overflow.Hidden;
         host.hierarchy.Add(s);
