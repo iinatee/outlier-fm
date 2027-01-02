@@ -34,19 +34,20 @@ internal static class MatchTunnel
         if (_off || !home.Team.Is) return; _used = now;
         try
         {
-            if (_team != home.Team.Name) { _team = home.Team.Name; _from = now; } if ((home.One == null || home.Two == null) && now - _from < 1) return;
+            if (_team != home.Team.Name) { _team = home.Team.Name; _from = now; } foreach (var s in _stands) if (s.Team != _team) { s.Team = _team; Shows(s); } if ((home.One == null || home.Two == null) && now - _from < 1) return;
             string of = StartNotes.Slug(ground != "" ? ground : home.Team.Name); if (!after) _live = false;
             if (of != "" && of != _ground) { _ground = of; _asked = false; }
-            if (!_asked && !_live) { _asked = true; if (_stadiumOf != _ground) { Gone(); string file = Path.Combine(Dir, _ground + ".png"); _reading = Task.Run(() => File.Exists(file) ? PngOut.Read(File.ReadAllBytes(file)) : (null, 0, 0)); } }
+            if (!_asked && !_live) { _asked = true; if (_stadiumOf != _ground) { Gone(); string file = Path.Combine(Dir, _ground + ".png"), club = Path.Combine(Dir, StartNotes.Slug(_team) + ".png"); _reading = Task.Run(() => File.Exists(file) ? PngOut.Read(File.ReadAllBytes(file)) : File.Exists(club) ? PngOut.Read(File.ReadAllBytes(club)) : (null, 0, 0)); } }
             if (TunnelArt.Late(time) is { } late) _late = late; if (_reading != null) return;
-            var want = (home.One ?? Olr.EdgeStrong, home.Two ?? Olr.Text, _late, _stadium != null); if (want == _wallOf || want == _makes || _making != null) return;
+            var want = (home.One ?? Olr.EdgeStrong, home.Two ?? Olr.Text, _late, _stadium != null); if (want == _wallOf && _wallFor != _team) { _wallFor = _team; foreach (var s in _stands) Shows(s); }
+            if (want == _wallOf || want == _makes || _making != null) return;
             Mixes(want);
         }
         catch (Exception e) { Fault("asked", e); }
     }
 
-    private static float _used;
-    private static void Mixes((uint, uint, bool, bool) want) { _makes = want; _making = Task.Run(() => TunnelArt.Mix(ClubArt.File(want.Item3 ? "tunnel-night.bin" : "tunnel-day.bin"), want.Item1, want.Item2, want.Item4)); }
+    private static float _used; private static string _makesFor = "", _wallFor = "";
+    private static void Mixes((uint, uint, bool, bool) want) { _makes = want; _makesFor = _team; _making = Task.Run(() => TunnelArt.Mix(ClubArt.File(want.Item3 ? "tunnel-night.bin" : "tunnel-day.bin"), want.Item1, want.Item2, want.Item4)); }
 
     // Every beat
     internal static void Tick(float now)
@@ -64,14 +65,14 @@ internal static class MatchTunnel
             {
                 _making = null; if (made.IsFaulted) { _off = true; Note("off for this session: " + Hover.FirstLine(made.Exception?.InnerException?.Message ?? "")); return; }
                 // the stadium came or went meanwhile: one with the opening as it has to be now follows
-                if (_makes is { } m && m.Item4 == (_stadium != null)) { float began = Time.realtimeSinceStartup; var old = _wall; _wall = Picture(made.Result.Rgba, made.Result.W, made.Result.H, "olr-tunnel"); _wallOf = _makes; if (old != null) UnityEngine.Object.Destroy(old); Note($"the tunnel in {m.Item1:X6} and {m.Item2:X6}{(m.Item3 ? ", under floodlights" : "")}, {(m.Item4 ? "the stadium at its end" : "a drawn stadium at its end")}, handed over in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms"); foreach (var s in _stands) Shows(s); }
+                if (_makes is { } m && m.Item4 == (_stadium != null)) { float began = Time.realtimeSinceStartup; var old = _wall; _wall = Picture(made.Result.Rgba, made.Result.W, made.Result.H, "olr-tunnel"); _wallOf = _makes; _wallFor = _makesFor; if (old != null) UnityEngine.Object.Destroy(old); Note($"the tunnel in {m.Item1:X6} and {m.Item2:X6}{(m.Item3 ? ", under floodlights" : "")}, {(m.Item4 ? "the stadium at its end" : "a drawn stadium at its end")}, handed over in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms"); foreach (var s in _stands) Shows(s); }
                 _makes = null; return;
             }
             Writes(); if (_stands.Count > 0) Comes(now);
             // the stadium was taken in this match: the tunnel is made ready for it while the match page stands, not as the interview opens
-            if (_wallOf is { Item4: false } w && _stadium != null && _row < 0 && MatchGround.Page && _making == null) Mixes((w.Item1, w.Item2, w.Item3, true));
+            if (_wallFor == _team && _wallOf is { Item4: false } w && _stadium != null && _row < 0 && MatchGround.Page && _making == null) Mixes((w.Item1, w.Item2, w.Item3, true));
             // ten minutes without a match: what it holds is given back, and made again from the files when it is wanted
-            if (_stands.Count > 0 || MatchMode.Live) _used = now; else if (_wall != null && _making == null && _row < 0 && now - _used > 600) { UnityEngine.Object.Destroy(_wall); _wall = null; _wallOf = null; Gone(); _asked = _live = false; Note("put away"); }
+            if (_stands.Count > 0 || MatchMode.Live) _used = now; else if (_wall != null && _making == null && _row < 0 && now - _used > 600) { UnityEngine.Object.Destroy(_wall); _wall = null; _wallOf = null; _wallFor = ""; Gone(); _asked = _live = false; Note("put away"); }
         }
         catch (Exception e) { Fault("fault", e); }
     }
@@ -80,18 +81,19 @@ internal static class MatchTunnel
         if (rgba.Length != w * h * 4) throw new InvalidOperationException($"{rgba.Length} for {w} x {h}"); var t = new Texture2D(w, h, TextureFormat.RGBA32, false, false) { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         fixed (byte* p = rgba) t.LoadRawTextureData((IntPtr)p, rgba.Length); t.Apply(false, true); return t;
     }
-    private static void Gone() { if (_stadium is RenderTexture r) r.Release(); if (_stadium != null) UnityEngine.Object.Destroy(_stadium); _stadium = null; _stadiumOf = ""; _row = -1; }
+    private static void Gone() { foreach (var s in _stands) { s.Stadium.style.display = DisplayStyle.None; s.Stadium.style.backgroundImage = StyleKeyword.None; } if (_stadium is RenderTexture r) r.Release(); if (_stadium != null) UnityEngine.Object.Destroy(_stadium); _stadium = null; _stadiumOf = ""; _row = -1; }
 
     // ---- taken in a highlight, and written once the page is back (never while FM shows the match)
     private static int _row = -1, _calm; private static byte[] _dots; private static Texture2D _strip;
     // large: what FM's camera saw from the mouth of the tunnel, as large as the screen. It stays the caller's
+    // team: who plays at home in it. Where that isn't the one the last page before a match was about, its ground isn't known, and the picture goes by the club's name. "": a page of this match is open
     internal static void Take(RenderTexture large, string team)
     {
         if (_off) return;
         try
         {
             var (x, y, w, h) = TunnelArt.Part(large.width, large.height); var t = new RenderTexture(Wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-tunnel-stadium", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            Graphics.Blit(large, t, new Vector2(w, h), new Vector2(x, y)); Gone(); _stadium = t; _live = true; if (_ground == "") _ground = StartNotes.Slug(team); _stadiumOf = _ground; _row = _ground == "" ? -1 : 0; _calm = 0; foreach (var s in _stands) Shows(s);
+            Graphics.Blit(large, t, new Vector2(w, h), new Vector2(x, y)); Gone(); _stadium = t; _live = true; if (team != "" && (_ground == "" || team != _team)) { Note($"taken at {team}, whose ground no page before the match has named"); _ground = StartNotes.Slug(team); _team = team; } _stadiumOf = _ground; _row = _ground == "" ? -1 : 0; _calm = 0; foreach (var s in _stands) Shows(s);
         }
         catch (Exception e) { Fault("the stadium", e); }
     }
@@ -111,16 +113,16 @@ internal static class MatchTunnel
     }
 
     // ---- behind a page
-    private sealed class Standing { public VisualElement Host, Stadium, Wall; public float W, H; public double From = -1; }
+    private sealed class Standing { public VisualElement Host, Stadium, Wall; public string Team = ""; public float W, H; public double From = -1; }
     private static readonly List<Standing> _stands = new();
-    // host: the page's own element, w by h; everything of the page is added after it
-    internal static void Stand(VisualElement host, float w, float h)
+    // team: who plays at home, where that is known already: until it is, and until the tunnel is theirs, nothing stands there. host: the page's own element, w by h; everything of the page is added after it
+    internal static void Stand(VisualElement host, string team, float w, float h)
     {
         if (_off) return;
         try
         {
             VisualElement Layer(string name) { var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; e.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); return e; }
-            var s = new Standing { Host = host, Stadium = Layer("olr-tunnel-stadium"), Wall = Layer("olr-tunnel"), W = w, H = h }; float k = Math.Max(w / TunnelArt.W, h / TunnelArt.H), a = TunnelArt.W * k, b = TunnelArt.H * k, x = (w - a) / 2, y = (h - b) / 2; const float over = 3;
+            var s = new Standing { Host = host, Stadium = Layer("olr-tunnel-stadium"), Wall = Layer("olr-tunnel"), W = w, H = h, Team = team ?? "" }; float k = Math.Max(w / TunnelArt.W, h / TunnelArt.H), a = TunnelArt.W * k, b = TunnelArt.H * k, x = (w - a) / 2, y = (h - b) / 2; const float over = 3;
             void Put(VisualElement e, float l, float t, float ww, float hh) { e.style.left = l; e.style.top = t; e.style.width = ww; e.style.height = hh; }
             Put(s.Wall, x, y, a, b); Put(s.Stadium, x + TunnelArt.X0 * a - over, y + TunnelArt.Y0 * b - over, (TunnelArt.X1 - TunnelArt.X0) * a + 2 * over, (TunnelArt.Y1 - TunnelArt.Y0) * b + 2 * over); s.Stadium.style.unityBackgroundImageTintColor = new Color(0.94f, 0.94f, 0.94f, 1);
             host.hierarchy.Insert(0, s.Wall); host.hierarchy.Insert(0, s.Stadium); _stands.Add(s); Shows(s); if (s.From >= 0) { s.From = -1; Seen(s, 1); } else Note("the page is there before the tunnel");
@@ -129,7 +131,7 @@ internal static class MatchTunnel
     }
     private static void Shows(Standing s)
     {
-        if (_wall == null || _wallOf is not { } of) { Seen(s, 0); return; }
+        if (_wall == null || _wallFor != s.Team || _wallOf is not { } of) { s.From = -1; Seen(s, 0); return; }
         s.Wall.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_wall)); bool real = of.Item4 && _stadium != null;
         s.Stadium.style.display = real ? DisplayStyle.Flex : DisplayStyle.None; if (real) s.Stadium.style.backgroundImage = new StyleBackground(_stadium is RenderTexture r ? Background.FromRenderTexture(r) : Background.FromTexture2D((Texture2D)_stadium)); s.Stadium.MarkDirtyRepaint(); s.From = Beat.Clock;
     }

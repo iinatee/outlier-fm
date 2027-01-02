@@ -32,7 +32,7 @@ internal static partial class MatchGround
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
             if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.panel.visualTree.worldBound is { width: > 100 } all) _whole = all; Stands(root); Laid(root, now); if (!_had) Own(home, now);
-            if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
+            if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); FromTunnel(root, under || replay || !MatchMode.Live, f, now); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? Math.Max(0, Beat.Clock - 1) : Beat.Clock; }      // it stood behind the page just before: no coming on
             bool any = _had || _own != null; if (any && _from < 0) _from = Beat.Clock; Seen(any && !under); if (any) Coming();
         }
@@ -172,6 +172,13 @@ internal static partial class MatchGround
         catch (Exception e) { why = ", stadium: " + Hover.FirstLine(e.Message); return null; }
     }
 
+    // One from the mouth of the tunnel, for the interview after the match and for the next match here: some frames after the other, in this highlight or the next
+    private static int _mouthDue;
+    private static void FromTunnel(VisualElement root, bool other, NowFacts f, float now)
+    {
+        if (_mouthDue == 0 || Beat.Count < _mouthDue || other || !Sees(now)) return; _mouthDue = 0; if (Mouth() is not { } mouth) { Note("no field to see from the tunnel"); return; }
+        RenderTexture far = null; try { far = Draw(root, out string how, mouth); float bright = Light(far); Note($"the stadium from the tunnel, {how}, {bright:0.00} bright"); if (bright > 0.02f) MatchTunnel.Take(far, f.Home.Team.Name); } catch (Exception e) { Note($"the stadium from the tunnel: {Hover.FirstLine(e.Message)}"); } finally { if (far != null) Free(far); }
+    }
     private static MatchGroundPlan.Sight? Mouth()
     {
         foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None)) { var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position; if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z), 1) is { } s) return s; }
@@ -185,8 +192,7 @@ internal static partial class MatchGround
         var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.02f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
         if (!some) { Free(pic); _empty++; return; }
         if (_pic != null) Free(_pic); _pic = pic; _empty = 0; _had = true; Shows();
-        // and one from the mouth of the tunnel, for the interview after the match and for the next match here
-        if (Mouth() is { } mouth) { var far = Draw(root, out how, mouth); try { float bright = Light(far); Note($"the stadium from the tunnel, {how}, {bright:0.00} bright"); if (bright > 0.02f) MatchTunnel.Take(far, f.Home.Team.Name); } finally { Free(far); } }
+        _mouthDue = Beat.Count + 20;      // the one from the tunnel has a frame of its own
         if (Trying) try { Mouths(root, "highlight"); } catch (Exception e) { _trialOff = true; Step($"highlight: {Hover.FirstLine(e.Message)}"); }
     }
     // How bright it is in the middle, from a few dots of it
@@ -280,7 +286,7 @@ internal static partial class MatchGround
     private static void Forget()
     {
         _round++; foreach (var l in _lent) { l.Pic.style.backgroundImage = StyleKeyword.None; l.Pic.style.display = DisplayStyle.None; }
-        if (_pic != null) { _pic.Release(); UnityEngine.Object.Destroy(_pic); } _pic = null; if (_own != null) UnityEngine.Object.Destroy(_own); _own = null; _making = null; _ownOf = 0; _had = false; _empty = 0; _since = -1; _from = -1;
+        if (_pic != null) { _pic.Release(); UnityEngine.Object.Destroy(_pic); } _pic = null; if (_own != null) UnityEngine.Object.Destroy(_own); _own = null; _making = null; _ownOf = 0; _had = false; _empty = 0; _mouthDue = 0; _since = -1; _from = -1;
     }
     internal static bool Holds => _pic != null || _own != null;
 }

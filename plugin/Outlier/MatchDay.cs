@@ -345,7 +345,7 @@ internal static partial class MatchDay
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
         if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) Loosed(p); else p.Panel.hierarchy.Add(p.Host); }
-        if (Tunnel(p)) MatchTunnel.Stand(p.Host, w * k, h * k); else if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
+        if (Tunnel(p)) MatchTunnel.Stand(p.Host, _r is { Over: false } q ? q.F.Home.H.Team.Name : "", w * k, h * k); else if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
 
