@@ -8,6 +8,21 @@ namespace Outlier;
 // nothing, and one whose names, sums and lists are longer than any likely.
 internal static class Clubs
 {
+    // His own club's page with the board in its header, and what opens over it
+    internal static IEnumerable<(string, Bx)> Boards(float w = 2257.5f, float h = 859.7f)
+    {
+        yield return ("hd-board", ClubPlan.Build(Palace(), w, h));
+        { var f = Palace(); var p = ClubPlan.Build(f, w, h); p.Add(ClubBoard.Asked(f, p)); yield return ("hd-board-asked", p);
+          p = ClubPlan.Build(f, w, h); var on = p.Kids.Find(k => k.Key == ClubBoard.Key); float mx = on.X + on.W - 234; p.Add(MatchGrid.Lists(w, h, mx, 58, 220, new[] { "Facilities Requests   \u203a", "Financial Requests   \u203a", "Networking Requests   \u203a", "Personal Requests   \u203a", "Stadium Requests   \u203a", "Staff Requests   \u203a" }, 1, "x"));
+          p.Add(MatchGrid.Lists(w, h, mx - 254, 58 + 28, 250, new[] { "Increase Transfer Budget", "Increase Wage Budget", "Increase Junior Coaching Budget" }, 0, "x")); yield return ("hd-board-menu", p);
+          p = ClubPlan.Build(f, w, h); var c = ClubBoard.Says(f.Board); c.X = on.X + 8; c.Y = 110; p.Add(c); yield return ("hd-board-says", p);
+          f = Palace(); f.Club = W("Borussia M\u00f6nchengladbach"); f.Ground = "Stadion im Borussia-Park"; f.Holds = "54,042"; yield return ("hd-board-long", ClubPlan.Build(f, w, h));
+          f = Long(); f.Home = true; f.Board = Palace().Board; yield return ("hd-board-longest", ClubPlan.Build(f, w, h));
+          f = Palace(); f.Board.Asked.Clear(); f.Board.Advice = -1; yield return ("hd-board-none", ClubPlan.Build(f, w, h));
+          f = Palace(); f.Board = new BoardFacts(); yield return ("hd-board-empty", ClubPlan.Build(f, w, h));
+          f = Palace(); f.Board.Asked[0].Name = "Increase Junior Coaching and Youth Recruitment Budget"; f.Board.Asked[0].Said = "In Progress"; p = ClubPlan.Build(f, w, h); p.Add(ClubBoard.Asked(f, p)); yield return ("hd-board-words", p); }
+    }
+
     internal static IEnumerable<(string, Bx)> Pages(float w = 2257.5f, float h = 859.7f)
     {
         foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true }), ("unanswered", Unanswered()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
@@ -77,6 +92,15 @@ internal static class Clubs
         var f = Big();
         f.Club = W("Liverpool", "c_liv"); f.Nation = W("England", "f_eng"); f.Founded = "1892"; f.Mood = "Very Determined"; f.Ground = "Anfield"; f.Holds = "61,276"; f.Colour = 0xD00027; f.Home = false; f.Links = true; f.Peers = "vs Premier League peers"; f.Played11.Said = "Beat Everton 2 - 0, 18 Sep";
         f.Kits[0] = new Kit { Back = 0xA31F3D, Fore = 0xFFFFFF, Pic = "k_liv_home" }; f.Kits[1] = new Kit { Back = 0xFFFFFF, Fore = 0xA31F3D, Pic = "k_liv_away" }; f.Kits[2] = new Kit { Back = 0x050505, Fore = 0xBBBBBB, Pic = "k_liv_third" };
+        return f;
+    }
+
+    internal static ClubFacts Palace()
+    {
+        var f = Big(); f.Club = W("Crystal Palace"); f.Nation = W("England", "f_eng"); f.Founded = "1861"; f.Colour = 0x8A1E24; f.Status = "Professional"; f.Reputation = "National"; f.Finances = "Secure"; f.Mood = "Highly Ambitious"; f.Ground = "Selhurst Park"; f.Holds = "25,486"; f.Home = true;
+        f.Board = new BoardFacts { Grade = 12, Says = "A sentence of the board's about the season so far, as long as one of theirs may be when they are pleased", Budget = "\u00a336.5M", Wages = "\u00a329K p/w", AskedIn = true, Advice = 7, Ask = new FmAct(), Advise = new FmAct(), Adjust = new FmAct { Text = "Adjust" } };
+        f.Board.Points.AddRange(new[] { ("Something the board is pleased with", true), ("Another thing it is pleased with, which takes a few more words to say than there are in one line", true), ("Something it is not pleased with", false) });
+        foreach (var (n, m, r, s) in new[] { ("Improve Training Facilities", (2027, 3, 1), 0, "Waiting for an answer"), ("Improve Youth Facilities", (2027, 1, 12), 1, "Agreed"), ("Increase Transfer Budget", (2026, 12, 4), -1, "Refused") }) f.Board.Asked.Add(new BoardAsk { Name = n, Made = m, Result = r, Said = s, Came = "What came of it" });
         return f;
     }
 

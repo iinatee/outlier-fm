@@ -229,4 +229,5 @@ namespace Outlier
         public static void Tick(float now) { var d = _done; _done = null; d?.Invoke(Answer); }
         public static void OpenFm(FM.UI.GameWorldTabsAndBookmarksModule m, SI.Bindable.BookmarkInfo b) => Did.Add("fm " + b.BookmarkText);
     }
+    internal static class TrainingPlan { internal static void Arrow(Bx b, float x, float y, uint ink = 0) { } }      // (ClubBoard draws with it; no page of ours is drawn here)
 }

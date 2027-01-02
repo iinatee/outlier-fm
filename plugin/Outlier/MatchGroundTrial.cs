@@ -11,6 +11,7 @@ namespace Outlier;
 // FM's own switch for it is turned on here, FM draws some frames by itself behind a page of ours that covers it, and only then the pictures are taken. Then it is off again.
 //
 //  * Once in a match. Whatever happens the camera is put back as it was: the page goes, something fails, or FM takes longer than three seconds.
+//  * Where FM takes its view up in that moment itself, the camera is FM's again and is left alone.
 //  * FM may close over a fault in its own parts of the drawing, which no catch of ours reaches. So every step is in a file before it is done: outlier-probe/tunnel/steps.txt.
 //  * In the first highlight the same pictures are taken with the camera FM has on by itself (Take).
 internal static partial class MatchGround
@@ -38,7 +39,7 @@ internal static partial class MatchGround
             }
             if (whole == null) { Done("the page went"); return; }
             if (_ours == null) { Done("the camera went"); return; }
-            if (Time.frameCount != _lastFrame) { _lastFrame = Time.frameCount; if (_ours.isActiveAndEnabled) _ownFrames++; else _ownFrames = 0; }
+            if (Beat.Count != _lastFrame) { _lastFrame = Beat.Count; if (_ours.isActiveAndEnabled) _ownFrames++; else _ownFrames = 0; }
             if (_ownFrames >= Frames)
             {
                 Step($"FM has drawn {_ownFrames} frames by itself in {(now - _onAt) * 1000:0} ms; now the pictures"); _cam = _ours;
@@ -65,17 +66,18 @@ internal static partial class MatchGround
         foreach (var d in UnityEngine.Object.FindObjectsByType<CameraDirectorComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { if (d.m_mainMatchCamera != null) cam = d.m_mainMatchCamera; if (d.m_currentMatchVisualizationMode != null) mode = d.m_currentMatchVisualizationMode; }
         Step($"behind {page}: stadium {stadium}; camera {State(cam)}; FM's view {(mode == null ? "none" : $"{mode.name}, {(mode.m_isActive ? "active" : "not active")}")}");
         if (!ready || cam == null) { Step("nothing tried: the stadium or its camera isn't there"); return; }
-        _ours = cam; _mode = mode; _onAt = now; _ownFrames = 0; _lastFrame = Time.frameCount; _byHand = false; _step = 1;
+        _ours = cam; _mode = mode; _onAt = now; _ownFrames = 0; _lastFrame = Beat.Count; _byHand = false; _step = 1;
         if (cam.isActiveAndEnabled) { _mode = null; Step("the camera is on already"); return; }
         if (mode == null) { _byHand = true; Step("FM has no view yet; now the camera itself is switched on"); cam.enabled = true; }
-        else { Step("now FM's own switch"); BlackBox.Made(Part); mode.SetEnabledMainMatchCamera(true); _switched = true; }
+        else { _wasActive = mode.m_isActive; Step("now FM's own switch"); BlackBox.Made(Part); mode.SetEnabledMainMatchCamera(true); _switched = true; }
         Step($"it is {State(cam)}");
     }
-    private static bool _switched;
+    private static bool _switched, _wasActive;
 
     private static void Done(string why)
     {
         _step = 0; _shownAt = -1; var cam = _ours; var mode = _mode; bool hand = _byHand, by = _switched; _ours = null; _mode = null; _byHand = _switched = false;
+        if (by && mode != null && mode.m_isActive && !_wasActive) { Step($"{why}; FM has taken its view up meanwhile, the camera stays as FM has it: {State(cam)}"); return; }
         Step($"{why}; now the camera is put back"); if (by && mode != null) mode.SetEnabledMainMatchCamera(false); if (hand && cam != null) cam.enabled = false; Step($"over: {State(cam)}");
     }
 

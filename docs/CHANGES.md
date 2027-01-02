@@ -11,6 +11,18 @@ The owner, on a drawing of the tunnel interview: "It should be the real stadium 
 - **In the first highlight** the same three pictures, with the camera FM has on by itself, as the picture behind the match page has been taken since 0.24.
 - Files: `MatchGroundTrial`, `MatchGround`, `MatchGroundPlan.Mouth`, `MatchDay`. Test: `MatchGridTests`.
 
+## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.
+
+- **The board is in the header of the club's own page** (`ClubBoard`): the board's grade with its feedback under the mouse and Club Vision at a press, the newest request with how it stands, transfer and wage budget with Adjust, and Make Board Request, Requests and Advice. The button to FM's page is gone. Other clubs' pages are as they were.
+- **The buttons are FM's own**, laid over ours without their look: FM's list of what can be asked, FM's budget window, FM's staff advice. A request chosen opens FM's own meeting over the page. Nothing is sent to FM by us.
+- **Requests** lists those made, newest first (up to twelve), with the day, how each stands and what came of it. FM has this on no page of the club.
+- **Another way where one doesn't work** (`FmAct.Else`, `FmButton`). FM makes its request list in three places, each from other facts. The first is tried; where FM makes no button from it, or one that can't be pressed, the next one is, and a way that failed is left out for the rest of the session. Should all fail, the press opens FM's own Club overview (`Instead`), so a request can be made in any case.
+- **Read beside the game** (`ClubBoardRead`): within the page's time for asks, ahead of the first visit, and again after one of the buttons was used, until what changed is there. An ask FM leaves open is never shown as "none": the part stays away.
+- If the reading faults more than three times the old button to FM's page comes back. Narrow headers leave out the latest request first, then the budgets; the buttons always stay.
+- Log: "clubboard: read in .. ms, .. asks: grade ..", "fmbutton: Make Board Request: FM's button can't be pressed by ..: tried by ..". Off: `[Views] ClubOverviewOwn = false` (FM's page for your own club). Files: `ClubBoard`, `ClubBoardRead`, `ClubFacts`, `ClubPlan`, `ClubPage`, `ClubScene`, `FmButton`. Tests: `ClubBoardTests`, `PageScaleTests`. Pictures: `tools/club-preview` "hd-board". The code before it: fdec8e3.
+
 ## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
 
 Found while the kept statistics were mended, not reported. Plugin only, no new hook.

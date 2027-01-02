@@ -64,14 +64,16 @@ internal static class ClubPlan
         // After 0.29.0 (owner 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
         // last column, the facts spread evenly in a frame over what is between them and the club
         float right = Kits(b, f, x4, w3, w - SideX) - 12;
-        if (f.Home)
+        float from = field + HomePlan.Rim + 12;
+        if (f.Board != null) { ClubBoard.Draw(page, b, f, from, right); return; }      // his own club's (owner 1 Jan 2027: "I shouldn't have to travel to this screen for board requests")
+        if (f.Home)      // the board could not be read: FM's own page has its requests
         {
             float bw = Wide("staff and finances", 13, true) + 32;
             var go = b.Add(new Bx { X = right - bw, Y = 8, W = bw, H = 96, Edge = Edge, Fill = Bar, Round = 6, Do = "fm", Lit = true });
             T(go, 0, 29, bw - 2, "Board,", 13, White, true, 0); T(go, 0, 48, bw - 2, "staff and finances", 13, White, true, 0);
             right -= bw + 12;
         }
-        float from = field + HomePlan.Rim + 12, free = right - from;
+        float free = right - from;
         b.Add(new Bx { X = from, Y = 8, W = free, H = 96, Fill = Tile, Edge = Edge, EdgeA = 0.75f, Round = 6 });
         var told = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) };
         float size = 16;
