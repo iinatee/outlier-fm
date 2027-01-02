@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: The NXGN page comes up, with Scout all and Shortlist all (NOT YET SEEN IN GAME)
+
+The owner, 2 Jan, on 0.60.0 with "NXGN 2027: The 50 best wonderkids in football" open: "No scout all". Plugin only.
+
+- FM's own cards stood there and the log had no word about it: the page built on 29 Dec never noticed the message. FM keeps its messages in a page turner, one beside the other, and leaves the message before in its place, out of sight but laid out. The plugin took the first one it found and held on to it, so it read the title of a message that was no longer on the screen.
+- It now asks FM which page is turned to (`FlipView.ActivePage`), in every frame. Where FM doesn't say, the one that can be seen counts: `PortalPage.cs`, `PortalPick.cs`. Log: "portal: 2 message views: not up ...; this: up ...", without titles. Tests: `PortalPickTests`.
+
 ## 2 Jan 2027: the large live match has its players (NOT YET SEEN IN GAME)
 
 In 0.60.0 it opened as FM's own pitch made large, in both matches the owner played. Plugin only.
