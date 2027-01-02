@@ -93,7 +93,7 @@ internal static class EditSearch
         e.AddToClassList(Narrow);
     }
 
-    public static void NewSave() { Drop(); EditSearchOwn.NewSave(); EditSearchGroups.NewSave(); _page = null; }
+    public static void NewSave() { Drop(); EditSearchCompare.NewSave(); EditSearchOwn.NewSave(); EditSearchGroups.NewSave(); _page = null; }
 
     private static void Drop()
     {
@@ -116,6 +116,8 @@ internal static class EditSearch
     }
 
     internal static bool There => _page?.panel != null;
+    // the page with the buttons under it
+    internal static VisualElement Card { get { var e = _page; for (int i = 0; i < 8 && e?.hierarchy.parent is { } up; i++, e = up) if (e.Q("apply", (string)null) != null) return e; return _page; } }
 
     public static void Tick(float now)
     {
