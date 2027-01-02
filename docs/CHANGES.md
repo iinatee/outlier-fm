@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Two cut texts on Staff: a job under Open places, a licence in the pop-up (NOT YET SEEN IN GAME)
+
+Found in the run of 0.58.2: "Performance Anal..." and "Continental B Lice...".
+
+- **Open places.** A job is never cut: the list is written a little smaller where one needs it, and the longest names ("Head of Youth Development") stand in two lines.
+- **Staff pop-up.** The column Info is wider (182, was 152), so "Continental Pro Licence" fits; anything longer is written smaller.
+- Files: `CrewPlan`, `StaffCardPlan`. Tests: `CrewTests`.
+
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.

@@ -59,6 +59,8 @@ internal static class Crews
         yield return (z + "7-view", P(f, Crew.Tab.Coaching, l => { l.Menu = "view"; l.Sort = "a6"; l.Area[0] = 6; l.Ticked.UnionWith(f.Men.Skip(3).Take(3).Select(m => m.Key)); })); yield return (z + "7-contract", P(f, Crew.Tab.Medical, l => l.View[3] = 4));
         yield return (z + "8-filter", P(f, Crew.Tab.All, l => { l.Menu = "filter"; l.Seg = 1; l.View[4] = 1; l.Ticked.UnionWith(f.Men.Skip(30).Take(3).Select(m => m.Key)); }));
         yield return (z + "9-reading", P(Club(false), Crew.Tab.Overview)); yield return (z + "9-coaches-reading", P(Club(false), Crew.Tab.Coaching, l => l.About = null)); yield return (z + "9-wait", P(new CrewFacts(), Crew.Tab.Overview));
+        var gaps = Club(); foreach (var (d, job) in new[] { (0, "Performance Analyst"), (0, "Coaches"), (1, "Technical Director"), (0, "Head of Youth Development") }) { var j = gaps.Depts[d].Jobs.First(q => q.Title == job); j.Limit = j.Count + 2; } gaps.Depts[1].Jobs[3].Limit = gaps.Depts[1].Jobs[3].Count;
+        yield return (z + "9-open", P(gaps, Crew.Tab.Overview));
         yield return (z + "9-many", P(Club(more: 30), Crew.Tab.Overview)); yield return (z + "9-many-scouts", P(Club(more: 30), Crew.Tab.Recruitment)); yield return (z + "9-full", P(Club(full: true), Crew.Tab.Overview));
     }
 }
