@@ -30,6 +30,14 @@ public class FindRuleTests
     }
     private static FindRule.Case Of(Prospect p, Action<FindView> how = null, Action<Recruiting> club = null) { var (f, n, v) = Club(p); how?.Invoke(v); club?.Invoke(f); return new FindRule.Seek(f, n, v).Of(p); }
 
+    // Seen on 0.58.1: the last line under To Consider was only the player's surname. What the scouts wrote is a sentence; where FM's long one is only the name its short one stands for it
+    [Fact]
+    public void A_name_alone_is_nothing_to_consider()
+    {
+        var p = With(P("Jan Smit", 4, 5), 15); p.More.Cons.Add("Smit"); p.More.Cons.Add("Is not good in the air."); var c = Of(p); Assert.Contains("Is not good in the air.", c.Against); Assert.DoesNotContain("Smit", c.Against);
+        Assert.Equal("Poor heading", FindRule.Wrote("Smit", "Poor heading", "Jan Smit")); Assert.Equal("Is not good in the air.", FindRule.Wrote("Is not good in the air.", "Poor heading", "Jan Smit")); Assert.Equal("", FindRule.Wrote("J. Smit", "", "Jan Smit")); Assert.Equal("", FindRule.Wrote("", "Jan Smit", "Jan Smit"));
+    }
+
     [Fact]
     public void Each_kind_counts_as_much_as_it_is_given()
     {

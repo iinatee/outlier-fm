@@ -151,13 +151,43 @@ internal static class RecruitRule
         foreach (var n in f.Needs) { n.Own.Clear(); n.Urgency = 0; n.Man = null; }
         foreach (var p in f.Own) Posn.Nearest(f.Needs, p.Mask, Posn.Parse(p.Words))?.Own.Add(p);
         foreach (var n in f.Kinds) n.Own.Sort(Better);
-        // who is picked; a place nobody is picked for has the best of those who aren't
+        foreach (var n in f.Needs) { n.Also.Clear(); n.Also.AddRange(f.Own.Where(p => !p.LoanOut && Plays(p, n) && !n.Own.Contains(p))); n.Also.Sort(Better); }
+        // who is picked; the places nobody is picked for have the best of those who aren't
         var on = new HashSet<Prospect>(ReferenceEqualityComparer.Instance);
         foreach (var n in f.Needs) { n.Man = f.Own.Find(p => n.ManId != "" && p.Id == n.ManId) ?? f.Own.Find(p => n.ManName != "" && p.P.Name == n.ManName); if (n.Man != null && !on.Add(n.Man)) n.Man = null; }
-        // (in an order of their own: that of who is needed most follows from who stands where, and two in one position would change places each time)
-        foreach (var n in f.Needs.OrderBy(n => n.At.Mask).ThenBy(n => n.Side).ThenBy(n => n.Slot)) if (n.Man == null) { n.Man = Here(n).Find(p => !on.Contains(p)); if (n.Man != null) on.Add(n.Man); }
+        Fill(f.Needs.Where(n => n.Man == null).OrderBy(n => n.At.Mask).ThenBy(n => n.Side).ThenBy(n => n.Slot).ToList(), f.Own.Where(p => !p.LoanOut && !on.Contains(p)).ToList());
         foreach (var n in f.Needs) n.Stars = n.Man != null && !double.IsNaN(n.Man.Now.Value) ? n.Man.Now.Value : n.Level.Known ? n.Level.Value : double.NaN;
         Weigh(f);
+    }
+    internal static bool Plays(Prospect p, Need n) => ((Posn.Parse(p.Words) | p.Mask) & n.At.Mask) != 0;
+    // Every place its player, as many places as can be filled, and then the best for all of them together: one at a place where nobody else can play leaves one where others can. A player has one best
+    // position for FM and may play in others: on 0.58.1 each stood in the list of that one alone, and the second of two places alike stayed empty. (The places come in an order of their own, and the
+    // players in theirs, so the same ones stand at the same places each time)
+    private static void Fill(List<Need> places, List<Prospect> men)
+    {
+        if (places.Count == 0 || men.Count == 0) return; men.Sort(Better); int n = places.Count, m = men.Count + n; static double V(double x) => double.IsNaN(x) ? 0 : x;
+        // what it costs, the least is best: nobody at all 0, somebody who can play there far below that, somebody only near to it between the two
+        double Cost(Need at, int k)
+        {
+            if (k >= men.Count) return 0; var p = men[k]; bool can = Plays(p, at), near = at.Own.Contains(p); if (!can && !near) return 1e6;
+            return -((can ? 1000 : 300) + 10 * V(p.Now.Value) + V(p.Could.Value) * 0.1 + (p.Mask == at.At.Mask ? 5 : near ? 2 : 0));
+        }
+        var costs = new double[n, m]; for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) costs[i, j] = Cost(places[i], j);
+        // the assignment of least cost (Hungarian method, by rows)
+        var u = new double[n + 1]; var v = new double[m + 1]; var of = new int[m + 1]; var way = new int[m + 1];
+        for (int i = 1; i <= n; i++)
+        {
+            of[0] = i; int j0 = 0; var least = new double[m + 1]; Array.Fill(least, double.MaxValue); var seen = new bool[m + 1];
+            do
+            {
+                seen[j0] = true; int i0 = of[j0], j1 = 0; double d = double.MaxValue;
+                for (int j = 1; j <= m; j++) if (!seen[j]) { double c = costs[i0 - 1, j - 1] - u[i0] - v[j]; if (c < least[j]) { least[j] = c; way[j] = j0; } if (least[j] < d) { d = least[j]; j1 = j; } }
+                for (int j = 0; j <= m; j++) if (seen[j]) { u[of[j]] += d; v[j] -= d; } else least[j] -= d;
+                j0 = j1;
+            } while (of[j0] != 0);
+            do { int j1 = way[j0]; of[j0] = of[j1]; j0 = j1; } while (j0 != 0);
+        }
+        for (int j = 1; j <= men.Count; j++) if (of[j] > 0 && costs[of[j] - 1, j - 1] < 0) places[of[j] - 1].Man = men[j - 1];
     }
     // Why each place needs someone, and which needs one most. Anew once the offers are in: who is sold leaves a place open
     internal static void Weigh(Recruiting f)
@@ -166,7 +196,7 @@ internal static class RecruitRule
         var known = f.Needs.Where(n => !double.IsNaN(n.Stars)).Select(n => n.Stars).ToList(); double team = known.Count > 0 ? known.Average() : double.NaN, low = known.Count > 0 ? known.Min() : double.NaN;
         foreach (var n in f.Needs)
         {
-            var why = new List<(double Much, string Words)>(); var p = n.Man; int cover = f.Own.Count(o => !o.LoanOut && !on.Contains(o) && ((Posn.Parse(o.Words) | o.Mask) & n.At.Mask) != 0);
+            var why = new List<(double Much, string Words)>(); var p = n.Man; int cover = f.Own.Count(o => !o.LoanOut && !on.Contains(o) && Plays(o, n));
             if (p == null) why.Add((3, "Nobody for this place"));
             else
             {
@@ -187,8 +217,8 @@ internal static class RecruitRule
 
     // Those who can play now: not lent to another club
     internal static List<Prospect> Here(Need n) => n.Own.Where(p => !p.LoanOut).ToList();
-    // The one picked for the place, then the others there
-    internal static List<Prospect> Ours(Need n) { var l = Here(n); if (n.Man != null) { l.RemoveAll(p => ReferenceEquals(p, n.Man)); l.Insert(0, n.Man); } return l; }
+    // The one picked for the place, then the others there, then those who can play there too
+    internal static List<Prospect> Ours(Need n) { var l = Here(n); l.AddRange(n.Also); if (n.Man != null) { l.RemoveAll(p => ReferenceEquals(p, n.Man)); l.Insert(0, n.Man); } return l; }
 
     // One entry a player of ours: FM's list of the squad has some who are out on loan too, and its list of those has them again
     internal static void Ours(Recruiting f, Prospect p)

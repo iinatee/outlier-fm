@@ -162,6 +162,30 @@ public class RecruitRuleTests
         for (int i = 0; i < 4; i++) { RecruitRule.Settle(f); Assert.Equal(was, Who()); }
     }
 
+    // Seen on 0.58.1 (owner 1 Jan 2027: "Some positions work but not all."): with nobody picked the right one of two attacking midfielders was "Nobody yet", though another plays there whose best
+    // position is a different one. Whoever can play at a place counts for it, and no place stays empty that could be filled by somebody else's moving over
+    [Fact]
+    public void WithNobodyPickedAPlaceTakesWhoeverCanPlayThere()
+    {
+        Recruiting Team(params (string Id, string Best, string Words, double Now)[] men)
+        {
+            var f = new Recruiting(); var at = new[] { "GK", "DC", "DC", "DC", "WBL", "DM", "DM", "MR", "AMC", "AMC", "ST" }; int i = 0;
+            Assert.True(RecruitRule.FromTactic(f, at.Select(s => new TeamPlace { Slot = i++, With = Posn.Named(s).Mask | (s is "DC" or "DM" or "AMC" ? at.Take(i - 1).Contains(s) ? Spots.RightOf : Spots.LeftOf : 0), Open = true }).ToList()));
+            foreach (var (id, best, words, now) in men) { var p = new Prospect { Ours = true, Id = id, Mask = Posn.Named(best).Mask, Words = words, Now = DealRule.Stars.Halves(now * 2, now * 2) }; p.P.Name = id; f.Own.Add(p); }
+            RecruitRule.Settle(f); return f;
+        }
+        string Men(Recruiting f, string at) => string.Join(" ", f.Needs.Where(n => n.At.Key == at).Select(n => n.Man?.Id ?? "-").OrderBy(s => s, StringComparer.Ordinal));
+        var f = Team(("Morley", "AMC", "AM (C)", 3.5), ("Ashdown", "ST", "AM (C), ST (C)", 3.5), ("Rook", "ST", "ST (C)", 4), ("Larch", "ST", "ST (C)", 3)); Assert.Equal("Ashdown Morley", Men(f, "AMC")); Assert.Equal("Rook", Men(f, "ST"));
+        // the better striker moves back, for the other one can only play in front
+        f = Team(("Morley", "AMC", "AM (C)", 3), ("Star", "ST", "AM (C), ST (C)", 4.5), ("Poacher", "ST", "ST (C)", 2)); Assert.Equal("Morley Star", Men(f, "AMC")); Assert.Equal("Poacher", Men(f, "ST"));
+        // somebody else's own position isn't taken by one who is a little better and could play there, while both have a place
+        f = Team(("Morley", "AMC", "AM (C)", 3), ("Kestrel", "AMC", "DM, AM (C)", 3), ("Wren", "DM", "DM, AM (C)", 3.5), ("Teal", "DM", "DM", 3)); Assert.Equal("Kestrel Morley", Men(f, "AMC")); Assert.Equal("Teal Wren", Men(f, "DM"));
+        // who is lent out can't, and nobody stands in goal but a keeper
+        f = Team(("Morley", "AMC", "AM (C)", 3), ("Away", "ST", "AM (C), ST (C)", 4)); f.Own[1].LoanOut = true; RecruitRule.Settle(f); Assert.Equal("- Morley", Men(f, "AMC")); Assert.Equal("-", Men(f, "GK")); Assert.Equal("-", Men(f, "ST"));
+        // and the list of ours for the place has those who can play there too, the one shown first
+        f = Team(("Morley", "AMC", "AM (C)", 3.5), ("Ashdown", "ST", "AM (C), ST (C)", 3.5), ("Rook", "ST", "ST (C)", 4)); foreach (var n in f.Needs.Where(n => n.At.Key == "AMC")) { var l = RecruitRule.Ours(n); Assert.Same(n.Man, l[0]); Assert.Equal(new[] { "Ashdown", "Morley" }, l.Select(p => p.Id).OrderBy(s => s)); }
+    }
+
     [Fact]
     public void StarsFmIsUnsureOfAreNoJudgement()
     {
