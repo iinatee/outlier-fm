@@ -40,7 +40,7 @@ internal static class MessageKeep
     private static Task<(MessageBook Book, string File, bool Cut, string Said)> _reading; private static bool _cut;
     private static readonly List<(string File, string Line)> Left = new(); private static List<(string File, string Line)> _writing; private static Task _write; private static int _failed;
 
-    internal static void Note(string s) { if (_notes++ < 60) Out.Line($"{Part}: {s}"); }
+    internal static void Note(string s) { if (_notes++ < 120) Out.Line($"{Part}: {s}"); }
     private static void Fault(string where, Exception e) { Out.Line($"{Part}: {where}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); if (++_faults == 4) { Out.Line($"{Part}: off for this session"); _give = true; } }
     internal static string Folder => Path.Combine(Paths.ConfigPath, "outlier-messages");
     internal static string PicOf(string pic) => _file == "" || pic == "" ? null : Path.Combine(Folder, Path.GetFileNameWithoutExtension(_file), Path.GetFileName(pic));
@@ -78,7 +78,7 @@ internal static class MessageKeep
 
     internal static void NewSave()
     {
-        Drop(); _oneAsk?.End(); _oneAsk = null; _one = null; _oneDone = null; _gen++; Rows_.Clear(); Known.Clear(); Queue_.Clear(); Lists.Clear(); Book = null; _reading = null; _career = _looked = _file = ""; _due = true; _told = false; _new = 0; _ms = 0; Version++;
+        Drop(); _oneAsk?.End(); _oneAsk = null; _one = null; _oneDone = null; _gen++; Rows_.Clear(); Known.Clear(); Queue_.Clear(); Lists.Clear(); _places.Clear(); All = false; Book = null; _reading = null; _career = _looked = _file = ""; _due = true; _told = false; _new = 0; _ms = 0; Version++;
     }
     internal static void Came() { _due = true; _listAt = Math.Max(_listAt, Time.realtimeSinceStartup + 0.5f); }      // more are unread than before (Mail), or Messages opens
     // Continue is pressed: nothing of ours is open as FM begins
@@ -91,7 +91,7 @@ internal static class MessageKeep
     {
         Written();
         if (League.BeforeCareer || MatchMode.Live || SaveLoad.Loading) return;
-        try { if (_give) Give(); if (On) { One(now); Step(now); } } catch (Exception e) { Fault("reading", e); Drop(); }
+        try { if (_give) Give(); if (_places.Count > 0) Places(); if (On) { One(now); Step(now); } } catch (Exception e) { Fault("reading", e); Drop(); }
     }
 
     private static void Step(float now)
@@ -230,9 +230,9 @@ internal static class MessageKeep
 
     private sealed class Given { public MessagesStreamedObjectList Of; public Il2CppSystem.Collections.IList Full; public List<int> Left; }
     private static readonly Dictionary<IntPtr, Given> Lists = new(); private static bool _give, _ours; private static int _hid = -1;
-    internal static int Shown;      // the message that is being opened from the archive: it stands in FM's list until it is (FM's number of it)
+    internal static bool All { get; private set; }      // those archived by hand stand in FM's list too: while one of them was opened from the archive, whose page lies over the list
+    internal static void Whole(bool all) { if (All != all) { All = all; _give = true; } }
     internal static void Anew() => _give = true;
-    internal static Il2CppSystem.Collections.IList FullOf(MessagesStreamedObjectList l) => l != null && Lists.TryGetValue(l.Pointer, out var g) ? g.Full : null;
     internal static bool Settled => !_give;
 
     public static void Install(Harmony h) => h.Patch(AccessTools.Method(typeof(MessagesStreamedObjectList), nameof(MessagesStreamedObjectList.SetList)), prefix: new HarmonyMethod(typeof(MessageKeep), nameof(Sent)));
@@ -251,7 +251,7 @@ internal static class MessageKeep
     }
     private static List<int> Rest(Il2CppSystem.Collections.IList l)
     {
-        if (!On || Book is not { Mine: > 0 }) return null; int n = Fm.N(l); var uids = new int[n]; for (int i = 0; i < n; i++) uids[i] = Uid(l[i]); var left = InboxRule.Left(uids, Away, Shown);
+        if (!On || Book is not { Mine: > 0 }) return null; int n = Fm.N(l); var uids = new int[n]; for (int i = 0; i < n; i++) uids[i] = Uid(l[i]); var left = All ? null : InboxRule.Left(uids, Away);
         int hid = left == null ? 0 : n - left.Count; if (hid != _hid) { _hid = hid; Note($"FM's list shows {n - hid} of {n}: {hid} are in the archive"); } return left;
     }
     private static void Clear() { foreach (var k in Lists.Where(x => { try { return x.Value.Of.panel == null; } catch { return true; } }).Select(x => x.Key).ToList()) Lists.Remove(k); }
@@ -265,7 +265,35 @@ internal static class MessageKeep
             var was = g.Left; g.Left = Rest(g.Full); if (was == null && g.Left == null || was != null && g.Left != null && was.SequenceEqual(g.Left)) continue;
             int At(int i) => i < 0 ? i : InboxRule.Place(g.Left, was == null ? i : i < was.Count ? was[i] : i); var l = g.Of;
             l.m_latestReadIndex = At(l.m_latestReadIndex); l.m_currentSelected = At(l.m_currentSelected); l.m_lastIndexSelected = At(l.m_lastIndexSelected); l.m_unreadIndexToAnchor = At(l.m_unreadIndexToAnchor);
-            _ours = true; try { l.SetList(g.Left == null ? g.Full : EditSearchOwn.Of(g.Full, g.Left)); } finally { _ours = false; }
+            int top = TopOf(l);
+            // FM keeps how high each row is by its place in the list, and a list with other rows keeps them: the rows below the one that went stood where the old ones had been (0.60.2: an empty piece at the top).
+            // Its own mark for "make them anew" (DirtyFlags.Rebuild, StreamedListView.StateChanged) has them measured again; FM's list does it once, as it takes the new rows
+            _ours = true; l.BeginStateChange(StreamedListView.DirtyFlags.Rebuild); try { l.SetList(g.Left == null ? g.Full : EditSearchOwn.Of(g.Full, g.Left)); } finally { _ours = false; l.EndStateChange(); }
+            if (!_places.Exists(x => x.Of.Pointer == l.Pointer && x.Home)) _places.Add((l, top, 3, false));
+        }
+    }
+
+    // FM's number of the message that stands uppermost in its list; 0: none, or not to be told
+    internal static int TopOf(MessagesStreamedObjectList l)
+    {
+        try { return l?.ListElement is { } rows && rows.VisibleView is var v && v.End > v.Start && l.SourceData is { } d && v.Start >= 0 && v.Start < Fm.N(d) ? Uid(d[v.Start]) : 0; } catch { return 0; }
+    }
+    // FM's list is to stand as it did before the archive went through it
+    internal static void Home(MessagesStreamedObjectList l, int top) { if (l == null || top == 0) return; _places.RemoveAll(x => x.Of.Pointer == l.Pointer); _places.Add((l, top, 4, true)); }
+
+    // A few beats after the list was made anew: the message that stood uppermost does so again. Where it is the one that went, FM has kept the place by itself
+    private static readonly List<(MessagesStreamedObjectList Of, int Top, int Wait, bool Home)> _places = new(); private static int _put;
+    private static void Places()
+    {
+        for (int i = _places.Count - 1; i >= 0; i--)
+        {
+            var (l, top, wait, home) = _places[i]; if (wait > 0 || _give) { _places[i] = (l, top, wait - 1, home); continue; } _places.RemoveAt(i);
+            try
+            {
+                if (l.panel == null || l.ListElement is not { } rows || l.SourceData is not { } d) continue; int n = Fm.N(d), to = -1, now = rows.VisibleView.Start; for (int k = 0; k < n && to < 0; k++) if (Uid(d[k]) == top) to = k; if (home && to < 0 && n > 0) to = 0;
+                bool put = to >= 0 && to != now && (home || !All); if (put) rows.ScrollTo(to); if (_put++ < 12) Note($"FM's list has {n} rows, number {now + 1} stands uppermost{(put ? $": put back to {to + 1}" : "")}");
+            }
+            catch (Exception e) { Note("the place in FM's list: " + Hover.FirstLine(e.Message)); }
         }
     }
 }

@@ -20,12 +20,17 @@ def test_wired():
 
 
 def test_fm_is_told_nothing():
-    """No event and no value goes to FM; the one thing pressed is FM's own row, for Open in inbox."""
+    """No event and no value goes to FM. Pressed are its own row of a message, its own "All" where that row stands in another tab, and the link of a name that was pressed."""
     both = read('MessageKeep.cs') + read('ArchivePage.cs')
-    for word in ('SendEvent', 'HandleActionEvent', 'InvokeLink', 'Fm.SetValue', 'B.Set('):
+    for word in ('SendEvent', 'HandleActionEvent', 'Fm.SetValue', 'B.Set('):
         assert word not in both, word
     page = read('ArchivePage.cs')
-    assert len(re.findall(r'SimulateButtonClick\(', both)) == 1 and 'SimulateButtonClick(' in page[page.index('void Opening('):]
+    assert len(re.findall(r'SimulateButtonClick\(', both)) == 2 and page.index('void Opening(') < page.index('SimulateButtonClick(')
+    assert both.count('InvokeLink(') == 1 and page.index('void Who(') < page.index('InvokeLink(') < page.index('void Clicked(')
+    # FM's numbers made of several can be below nought
+    assert 'is > 0 and var uid' not in page
+    # and nothing is opened that wasn't pressed: FM takes an opened message as read
+    assert page.count('Go(m, uid)') == 1 and 'pressed && (MessageKeep.UidOf' in page and page.count(', true); return;') == 2
 
 
 def test_the_file_is_only_added_to():
@@ -41,3 +46,10 @@ def test_a_message_that_waits_for_an_answer_stays():
     page = read('ArchivePage.cs')
     press = page[page.index('private static void Press('):page.index('private sealed class Shot')]
     assert 'ArchiveAt.Can or ArchiveAt.Failed' in press and '_priority == true && _answered == false ? ArchiveAt.Must' in page
+
+
+def test_the_switch_stands_in_messages_not_in_home():
+    """Home stays standing under Messages with the same tile: only the list whose own page holds the open message is taken (0.60.2 took Home's)."""
+    page = read('ArchivePage.cs'); find = page[page.index('bool Find('):page.index('ListIn(VisualElement e')]
+    assert 'a.name is not ("ElementBindingRoot" or "PortalMessagesTool")' in find and 'if (named == null) { others++;' in find and '_base = named;' in find
+    assert find.index('_base = named;') < find.index('Gone(ref _switch)')

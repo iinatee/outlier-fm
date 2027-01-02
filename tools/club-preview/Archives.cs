@@ -32,6 +32,8 @@ internal static class Archives
     {
         yield return ("archive-219", ArchivePlan.Build(Facts(true, many: 12), 2060, 890)); yield return ("archive-169", ArchivePlan.Build(Facts(false, kind: 28, sel: 0, inFm: false, sure: true), 1472, 820));
         yield return ("archive-menu", ArchivePlan.Build(Facts(false, menu: "kind", sel: 1), 1472, 820)); yield return ("archive-none", ArchivePlan.Build(Facts(false, find: "zzz", sel: -1), 1472, 820));
+        var live = Facts(true, many: 12, sel: 2); live.Live = true; live.List = live.Card = (0, 0, 474, 863); yield return ("archive-live", ArchivePlan.Build(live, 474, 863));
+        var old = Facts(true, many: 12, sel: 1, inFm: false); old.People = new[] { ("Íñigo Domínguez", false), ("Adam Wharton", true), ("Eberechi Eze", true), ("Marc Guéhi", true) }.Select(p => (new Named(p.Item1) { Ref = "player" }, p.Item2)).ToList(); yield return ("archive-old", ArchivePlan.Build(old, 2060, 890));
         yield return ("archive-switch", ArchivePlan.Switch(false)); foreach (var a in new[] { ArchiveAt.Can, ArchiveAt.Must, ArchiveAt.Working, ArchiveAt.Done, ArchiveAt.Failed }) yield return ("archive-button-" + a.ToString().ToLowerInvariant(), ArchivePlan.Button(a));
     }
 }
