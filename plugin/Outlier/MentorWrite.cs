@@ -45,7 +45,7 @@ internal static class MentorWrite
     internal static void Want(List<MentorSet> wants, bool back = false)
     {
         var f = TrainingRead.F; if (MatchMode.Live || !f.GroupsIn || _putsBack) return; var was = Now(f); wants = Known(wants); if (MentorRule.Same(was, wants)) return;
-        Refused = false; Said = ""; if (!Busy) { _depth = Undone.Count; _backTo = back ? wants : null; _start = Has(); _draftsWas = _drafts; } if (!back) Undone.Push(was); _order = wants.Select(g => g.Id).ToList();
+        Refused = false; Said = ""; _before = null; _anew.Clear(); if (!Busy) { _depth = Undone.Count; _backTo = back ? wants : null; _start = Has(); _draftsWas = _drafts; } if (!back) Undone.Push(was); _order = wants.Select(g => g.Id).ToList();
         // nothing in it for FM yet: it is on the page, and that is all
         if (!Busy && MentorRule.Steps(Has(), MentorRule.ForFm(Has(), wants)).Count == 0) { _drafts = MentorRule.Drafts(Has(), wants); _start = null; Show(f); return; }
         _wants = wants; f.Groups = MentorRule.As(wants, f); TrainingRead.Mentored();
