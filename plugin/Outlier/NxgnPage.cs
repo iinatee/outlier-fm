@@ -8,12 +8,12 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Messages: FM's "NXGN 2037: The 50 best wonderkids in football" as Outlier's page (NxgnPlan), with "Scout all" and "Shortlist all" (owner 29 Dec 2026).
+// Messages: FM's "NXGN 2037: The 50 best wonderkids in football" as Outlier's page (NxgnPlan), with "Scout all" and "Create shortlist" (owner 29 Dec 2026).
 //  * Which message is open is told by its title (NxgnRule.Is), looked at in every frame while Messages is open: FM fills the same elements for the next message.
 //  * The players are the ones FM's own card for it shows (TopPlayers.Players), each with FM's number. FM's part of the message, title and foot excepted, gives way once all of
 //    it is there. No list within Wait, too narrow, a fault: FM's message as it was.
 //  * "Scout all" is FM's own button for its action "Scout Players", unseen over ours (FmButton), given a list of players as FM's recruitment pages give it one. So FM asks
-//    its own question and keeps its own limits. "Shortlist all": NxgnShortlist.
+//    its own question and keeps its own limits. "Create shortlist": NxgnShortlist, NxgnMaking.
 //  * Ours are in neither. Who is scouted and shortlisted is asked again every few seconds while the message is open, so what the buttons did is seen here.
 // [Views] Wonderkids. Log: "nxgn:".
 internal static class NxgnPage
@@ -25,7 +25,7 @@ internal static class NxgnPage
 
     private static bool _broken;
     private static int _faults, _notes, _change, _built;
-    internal static void Note(string s) { if (_notes++ < 60) Out.Line("nxgn: " + s); }
+    internal static void Note(string s) { if (_notes++ < 300) Out.Line("nxgn: " + s); }
     private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("Wonderkids") && !Settings.PartOff(Part);
 
     // FM's: the message, its title, what lies between title and foot
@@ -43,7 +43,7 @@ internal static class NxgnPage
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _list = new();
     private static List<TypedValue> _rows; private static bool _asked;
     private static float _nowAt, _stateAt, _tryAt, _rowsAt, _oddAt; private static int _odd; private static string _set = "", _scope = "";
-    private static NxgnShortlist _making;
+    private static NxgnShortlist _making; private static NxgnList _was;
 
     internal static void NewSave() { try { Leave(); } catch { } _page = null; _scroll = null; _title = null; _raw = _left = ""; }
 
@@ -131,21 +131,21 @@ internal static class NxgnPage
             foreach (var r in _rows) Man(r, ++i);
             _nowAt = now;
         }
-        _a.Pump(Idle.ForPage(_shown ? 2 : 6));
+        _a.Pump(Idle.ForPage(_shown ? 2 : 3));      // (to 0.60.2 6 ms: with the rest of a frame that was 11 ms of ours in the one in which FM fills its own card)
         if (_now == null ? now >= _nowAt && _a.Empty && _f.Men.Exists(m => m.Ref != null) : _now.Empty && now >= _nowAt) Status(now);
         _now?.Pump(Idle.ForPage(2));
         if (!_f.Known && _now is { Empty: true } && (_f.Men.All(m => m.Ref != null && m.Ours != null && m.Scouted != null) || now - _rowsAt > GiveUp))
         {
             _f.Known = true; _change++; var (ours, scouted, listed) = NxgnRule.Counts(_f);
             Note($"{_f.Men.Count} players: {ours} ours, {scouted} being scouted, {listed} on a shortlist, {_f.Men.Count(m => m.Ref != null && m.Ours == null)} not said whose; {now - _at:0.0} s after it was opened");
-            _making = new NxgnShortlist(_f, _place, () => _change++); _making.Look(now);      // it may have been made before
+            _making = new NxgnShortlist(_f, _place); _was = _f.State; _making.Look(now);      // it may have been made before
         }
         if (_f.Known) Records();
         if (_making != null)
         {
-            var was = _f.State; _making.Tick(now);
-            if (_f.State != was) { _change++; _stateAt = now; _nowAt = Math.Min(_nowAt, now + 0.3f); }
-            if (_f.State == NxgnList.Failed && now - _stateAt > Told) { _f.State = NxgnList.No; _change++; }
+            _making.Tick(now);
+            if (_f.State != _was) { _was = _f.State; _change++; _stateAt = now; _nowAt = Math.Min(_nowAt, now + 0.3f); }
+            if (_f.State == NxgnList.Failed && now - _stateAt > Told) { _f.State = _was = NxgnList.No; _change++; }
         }
     }
 

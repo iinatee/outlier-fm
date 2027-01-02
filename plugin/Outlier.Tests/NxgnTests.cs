@@ -67,37 +67,9 @@ public class NxgnTests
         foreach (var s in new[] { NxgnList.Working, NxgnList.Done, NxgnList.Failed }) { f = F(); f.State = s; Assert.False(NxgnRule.Shortlist(f).Can); }
     }
 
-    private static NxgnItem I(string text, uint ev = 7, bool off = false, params NxgnItem[] under) { var i = new NxgnItem { Text = text, Event = ev, Off = off }; i.Under.AddRange(under); return i; }
-
-    [Fact]
-    public void The_entry_with_the_new_lists_name_is_the_one_pressed()
-    {
-        var mine = I("NXGN 2037"); var all = new List<NxgnItem> { I("Add To Shortlist", 0, false, I("Shortlist"), I("Targets"), mine, I("New Shortlist")) };
-        Assert.Equal((mine, true), NxgnRule.Entry(all, "NXGN 2037"));
-        Assert.Equal((mine, true), NxgnRule.Entry(new List<NxgnItem> { I("Targets"), mine }, "NXGN 2037"));
-    }
-
-    [Fact]
-    public void A_single_entry_without_a_name_needs_the_new_list_open_and_another_list_is_never_guessed()
-    {
-        var one = I("Add Players To Shortlist");
-        Assert.Equal((one, false), NxgnRule.Entry(new List<NxgnItem> { one }, "NXGN 2037"));
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 0, false, I("Shortlist"), I("Targets")) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Shortlist"), I("Targets") }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 7, true) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem> { I("Add", 7, false, I("NXGN 2037", 7, true)) }, "NXGN 2037").Item);
-        Assert.Null(NxgnRule.Entry(new List<NxgnItem>(), "NXGN 2037").Item);
-    }
-
     [Theory]
     [InlineData("35", 35)] [InlineData("35 players", 35)] [InlineData("(1,204)", 1204)] [InlineData("0", 0)] [InlineData("", -1)] [InlineData("Empty", -1)] [InlineData("12 of 40", 12)]
     public void How_many_are_on_a_shortlist(string s, int n) => Assert.Equal(n, NxgnRule.Number(s));
-
-    [Fact]
-    public void It_is_done_when_fms_count_has_gone_up_or_is_full()
-    {
-        Assert.False(NxgnRule.Added(0, 0, 35)); Assert.True(NxgnRule.Added(0, 35, 35)); Assert.True(NxgnRule.Added(0, 33, 35)); Assert.True(NxgnRule.Added(35, 35, 35)); Assert.False(NxgnRule.Added(10, 10, 35)); Assert.False(NxgnRule.Added(0, -1, 35));
-    }
 
     [Theory]
     [InlineData(1539, 731)] [InlineData(1040, 731)] [InlineData(700, 600)] [InlineData(620, 360)] [InlineData(1900, 900)]
