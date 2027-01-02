@@ -24,10 +24,11 @@ internal static class TrainingGroups
         else if (l.Said != "") T(t, x, 9, right - x - 12, TrainingPlan.Fitted(l.Said, right - x - 12), 13, Olr.Amber);
         else
         {
-            T(t, x, 9, 160, f.GroupsIn ? $"{n} of {MentorRule.Most}" : "Reading\u2026", 13.5f, Soft); float kx = right - 18; for (int k = 3; k >= 0; k--) { string s = TrainingRule.Pull(k); kx -= Wide(s, 12); T(t, kx, 10, Wide(s, 12), s, 12, Soft); kx -= BarsW + 6; Bars(t, kx, 16.5f, k); kx -= 14; }
+            T(t, x, 9, 160, f.GroupsIn ? n == 1 ? "1 group" : $"{n} groups" : "Reading\u2026", 13.5f, Soft); float kx = right - 18; for (int k = 3; k >= 0; k--) { string s = TrainingRule.Pull(k); kx -= Wide(s, 12); T(t, kx, 10, Wide(s, 12), s, 12, Soft); kx -= BarsW + 6; Bars(t, kx, 16.5f, k); kx -= 14; }
             string word = "Influence"; kx -= Wide(word, 12) - 4; T(t, kx, 10, Wide(word, 12), word, 12, Soft);
         }
-        float room = ph - 2 - HeadH, rh = (float)Math.Floor(room / MentorRule.Most); int rows = Math.Max(MentorRule.Most, n); var into = rows == MentorRule.Most ? t : t.Add(new Bx { Y = HeadH, W = gw - 2, H = room, Scrolls = true, Sig = "groups" }); float top = into == t ? HeadH : 0; var at = MentorRule.At(l.Place);
+        float room = ph - 2 - HeadH, rh = (float)Math.Floor(room / (n < MentorRule.InView ? MentorRule.InView : MentorRule.InView + 0.25f)); int rows = Math.Max(MentorRule.InView, n + 1);      // (with five and more there is always an empty row after the last, and a piece of it is seen)
+        var into = rows == MentorRule.InView ? t : t.Add(new Bx { Y = HeadH, W = gw - 2, H = room, Scrolls = true, Sig = "groups" }); float top = into == t ? HeadH : 0; var at = MentorRule.At(l.Place);
         for (int i = 0; i < rows; i++) Row(into, f, l, i, top + i * rh, gw - 2 - (into == t ? 0 : 8), rh, at);
         Players(page, f, l, Left + gw + Gap, w - 2 * Left - Gap - gw, ph); return page;
     }
@@ -52,11 +53,21 @@ internal static class TrainingGroups
         }
     }
 
+    // Position and age, and where they stand in the squad in its own colour: at the right edge, or in the middle the two side by side. Where it gets narrow the position gives way
+    internal static void About(Bx p, float x, float y, float w, string about, MentorMan m, bool middle)
+    {
+        int tier = m == null ? 0 : MentorRule.Tier(m.Standing, m.Weight); string word = tier > 0 ? MentorRule.TierWord(m.Standing) : ""; if (word == "") { T(p, x, y, w, TrainingPlan.Fitted(about, w, 12), 12, Soft, false, (sbyte)(middle ? 0 : -1)); return; }
+        float ww = Math.Min(w, Wide(word, 12) + 4), room = Math.Max(0, w - ww - 8); string lead = TrainingPlan.Fitted(about, room, 12); uint ink = MentorRule.TierInk(tier);
+        if (!middle) { T(p, x, y, room, lead, 12, Soft); T(p, x + w - ww, y, ww, word, 12, ink, false, 1); return; }
+        // (each from the gap outwards, so that it is the same whatever the letters)
+        float lw = Math.Min(room, Wide(lead, 12) + 4), gap = x + R((w - lw - ww - 8) / 2) + lw; T(p, gap - lw, y, lw, lead, 12, Soft, false, 1); T(p, gap + 8, y, ww, word, 12, ink);
+    }
+
     private static void Card(Bx c, TrainFacts f, TrainGroup g, int k, float w, float h, bool lit)
     {
         string id = g.Ids[k]; var p = g.Who[k]; f.Kin.TryGetValue(id, out var m); var man = f.Men.Find(q => q.Id == id); const float face = 50; float x = 12 + face + 10, tw = w - x - 8; c.Add(new Bx { X = 12, Y = 9, W = face, H = face, Face = p }); Player(c, x, 18, tw, p, 0, 14, true);
-        double age = man?.Age ?? m?.Age ?? double.NaN; string at = man?.Position is { Length: > 0 } s0 ? s0 : m?.Position ?? "", about = string.Join(", ", new[] { at, double.IsNaN(age) ? "" : age.ToString("0", Inv), m is { Weight: > 0 } ? m.Standing : "" }.Where(s => s != ""));
-        T(c, x, 28, tw, TrainingPlan.Fitted(about, tw, 12), 12, Soft); T(c, x, 45, tw, TrainingPlan.Fitted(m?.Nature is { Length: > 0 } s1 ? s1 : "-", tw, 12), 12, Txt); float y = 68; Hair(c, 12, y, w - 24, 0.12f); const string by = "Influenced by"; float bx = 12 + Wide(by, 12) + 10; T(c, 12, y + 8, bx - 12, by, 12, Mute);
+        double age = man?.Age ?? m?.Age ?? double.NaN; string at = man?.Position is { Length: > 0 } s0 ? s0 : m?.Position ?? "", about = string.Join(", ", new[] { at, double.IsNaN(age) ? "" : age.ToString("0", Inv) }.Where(s => s != ""));
+        About(c, x, 28, tw - 4, about, m, false); T(c, x, 45, tw, TrainingPlan.Fitted(m?.Nature is { Length: > 0 } s1 ? s1 : "-", tw, 12), 12, Txt); float y = 68; Hair(c, 12, y, w - 24, 0.12f); const string by = "Influenced by"; float bx = 12 + Wide(by, 12) + 10; T(c, 12, y + 8, bx - 12, by, 12, Mute);
         float each = (float)Math.Floor((w - bx - 6) / 2); int i = 0; for (int q = 0; q < 3; q++) if (q != k && g.Ids[q] != "")
         {
             float ox = bx + i++ * each; int s = MentorRule.Sway(f, g.Ids[q], id); T(c, ox, y + 8, each - 4, Fitted(OfferFigures.Surname(g.Who[q].Name), each - 6, 12), 12, Txt); Bars(c, ox, y + 32, s, lit); string word = TrainingRule.Pull(s); if (word != "") T(c, ox + BarsW + 5, y + 25.5f, each - BarsW - 5, word, 12, Soft);
@@ -95,7 +106,7 @@ internal static class TrainingGroups
         {
             f.Kin.TryGetValue(m.Id, out var k); r.Add(new Bx { X = 16, Y = 5, W = 32, H = 32, Face = m.P }); float pw = m.Position == "" ? 0 : Math.Min(Math.Clamp(ax - 62 - FaceIcon - 5 - 10 - Full(OfferFigures.Surname(m.P.Name), 13.5f, true), 40, 92), Wide(m.Position, 12) + 2), nw = ax - 62 - pw - 8; Player(r, 58, 21, nw, m.P, 0, 13.5f, true); string name = Fitted(m.P.Name, nw - FaceIcon - 5, 13.5f, true, true);
             if (pw > 0) T(r, 58 + FaceIcon + 5 + Math.Min(nw - FaceIcon - 5, Full(name, 13.5f, true)) + 6, 13, pw, TrainingPlan.Fitted(m.Position, pw, 12), 12, Mute); T(r, ax, 12, 40, double.IsNaN(m.Age) ? "-" : m.Age.ToString("0", Inv), 13); void Say(float x, float room, string s, uint ink) => T(r, x, 12, room, s == "" ? "-" : TrainingPlan.Fitted(s, room), 13, ink);
-            Say(px, hx - px - 6, k?.Nature ?? "", Txt); Say(hx, gx - hx - 6, k?.Standing ?? "", Soft); if (MentorRule.Group(f, m.Id) is not { } g) { Say(gx, 90, f.GroupsIn ? "None" : "", Soft); return; }
+            Say(px, hx - px - 6, k?.Nature ?? "", Txt); Say(hx, gx - hx - 6, MentorRule.TierWord(k?.Standing ?? ""), k == null ? Soft : MentorRule.TierInk(MentorRule.Tier(k.Standing, k.Weight))); if (MentorRule.Group(f, m.Id) is not { } g) { Say(gx, 90, f.GroupsIn ? "None" : "", Soft); return; }
             string s = TrainingPlan.Fitted(MentorRule.Short(g.Name, f.Groups.IndexOf(g)), 74, 12); var tag = r.Add(new Bx { X = gx, Y = 10, W = Wide(s, 12) + 16, H = 22, Edge = Olr.EdgeStrong, Round = 4 }); T(tag, 0, 1.5f, tag.W - 2, s, 12, Olr.Second, false, 0);
         });
     }

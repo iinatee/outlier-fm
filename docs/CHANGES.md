@@ -14,6 +14,44 @@ Found while the kept statistics were mended, not reported. Plugin only, no new h
 - Limit: two careers made on one day, that begin on the same day at the same club, are still one.
 - Log: "marks: this career is 29/10/2026|17-8-2026|Arsenal|24:12, 1 jobs". Files: `MarkBook`, `MarkPages`, `Marks`, `FindFacts`. Tests: `MarkBookTests`, `FindRuleTests`; `tools/pages-bench` and `tools/marks-bench` run again with today's files. The code before it: 3c2d276e.
 
+## 2 Jan 2027: Find Players has somebody at every place that can be filled (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "Some positions work but not all." With the tactic cleared, the right one of two attacking midfielders was "Nobody yet" and every row said "You have nobody there", though another attacking midfielder is at the club. Plugin only, no new hook, no more questions to FM.
+
+- **Cause.** FM names one best position for a player, and each of ours stood in the list of that one alone. The place took its player from that list: with one attacking midfielder by best position, the second place of two had nobody left, however many others can play there.
+- **Now whoever can play there counts** (`RecruitRule.Plays`, FM's words for all positions and the best one). The places nobody is picked for are filled all together (`RecruitRule.Fill`): as many of them as can be, then with the best for all of them. A better striker moves back where the other one can play in front only; somebody's own position weighs half a star. Lent-out players don't count, and nobody but a keeper stands in goal.
+- Pointing at a place, and Your Player in Compare, have those who can play there too (`Need.Also`).
+- **A name alone is no reason.** "To Consider" ended with a line that was only the player's surname: FM's long text of a scout's remark was the name and nothing else. Its short text stands there then, or nothing (`FindRule.Wrote`).
+- Files: `RecruitRule`, `RecruitFacts`, `FindRule`, `FindRead`. Tests: `RecruitRuleTests`, `FindRuleTests`. The code before it: da6491e.
+
+## 1 Jan 2027: Kept statistics after 0.58.1: a file for each career, also of two made on one day (NOT YET SEEN IN GAME)
+
+Found in the log and files of the owner's test of 0.58.1: two careers, at different clubs, had one file between them. Plugin only, no new hook.
+
+- **The cause.** A career was told by `game.DateCreated`, which is the day and no more, and the day its game begins. Two that were made on one day have both alike, and matches of another club were taken for those of before a new job.
+- **Now the first club its manager had counts too**, from their list of jobs (`StaffHistory`, as on the manager's page), asked once after a load. A new job leaves it as it is, so the record goes on. If FM doesn't say the jobs, it is the club they are at. Two careers of one day at the same club are still told apart by their results (`BookRule.Parts`).
+- **A file that is mixed is divided** when one of its careers is loaded (`BookRule.Whose`): each match says whose it is. This one's matches go into a file of their own, the other's stay where they are until theirs is loaded. Nothing is thrown away: the file as it was is kept beside it once, as `.olr.shared`. The league's reading goes to the one who played last before it; the other's is read again by itself.
+- A friendly of which FM knows only the result made the record wait for no player's figures for the rest of the session; a few players of later matches lacked some. It waits again as soon as FM has said one.
+- Log: "seasonkeep: 1 jobs of yours, 1 with their day", "1 kept of careers made on this one's day", "1 of them this career's; 1 held another career's matches too and is divided". Tests: `SeasonBookTests`. The code before it: da6491e.
+
+## 1 Jan 2027: the in-game editor's panel stays (NOT YET SEEN IN GAME)
+
+In 0.58.1 the panel came on a member of staff and on a club, and took itself away 0.35 s later. An empty strip was left in its place, over FM's own tabs. Plugin only.
+
+- **A false alarm.** The panel looks whether FM's page still shows the section that was chosen, and gave up after seven looks. It went by the object: what FM holds for the page is an object of its own, though it means the same section. Now it goes by what the object refers to (`InteropReference.Equals`), everywhere the page compares sections.
+- **The panel no longer goes because of it.** If FM really holds another section, the chosen one is put back six times, and then the panel lights the one FM shows. If it can't be told, the panel stays as it is and the log says what FM holds.
+- **No empty strip.** Wherever the panel does give way to FM's tabs, its place is hidden, no longer set back to a style that FM had already let go.
+- Log: "FM's page shows ...: ... is put back", "FM keeps showing ..., so the panel does too", "what FM's page shows can't be told". Files: `EditorPage`, `EditorPlan`. Test: `EditorTests`. The code before it: da6491e.
+
+## 2 Jan 2027: Mentoring after 0.58.1: more than five groups, a colour for each tier, a quicker graph (NOT YET SEEN IN GAME)
+
+The owner on 0.58.1: "Can you colour the hierarchy based on their tier. You should be able to add more than 5 groups; FM allows for more. Influence graphs should load quicker." Plugin only, no new hook.
+
+- **As many groups as you like.** Five was Outlier's own limit, taken from a tile of FM's ("/5 Active"). FM's code for a new group stops at five only in its simplified editions; otherwise it always makes one. From five groups on the list scrolls, and after the last there is always an empty row, a piece of which is seen (`MentorRule.InView`).
+- **Hierarchy in colour**: Team Leader violet, Highly Influential pink, Influential turquoise, Others grey; in the groups, the graph and the list of players (`MentorRule.Tier`, `TierInk`). None of them is a colour of the influence marks. "Player" is left out of FM's words, so that they fit.
+- **The graph stands a third of a second after the press.** FM had answered long before (13 to 49 ms in the log): what took 1.3 s was our own coming on, one after the other. It still does, but quicker, and the page is given more of each frame just after a press.
+- Tests: `MentorTests`. Pictures: `tools/club-preview`, "training-mentoring-six". The code before it: da6491e.
+
 ## 1 Jan 2027: Find Players where nobody is picked in the tactic yet (NOT YET SEEN IN GAME)
 
 Found in the log of 0.58.0, where one save read "11 places, 11 with a player, 0 of them found among ours" and another, in the same session, 11 of 11. Plugin only, no new hook, no more questions to FM than before.
