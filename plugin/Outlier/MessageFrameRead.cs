@@ -47,8 +47,13 @@ internal static partial class MessageFrame
         var o = _o; if (o.Left) return; if (o.Item == null) { Ask(o); if (o.Item == null) { if (now - o.At > Wait) ToFm("FM doesn't say which message is open"); return; } }
         if (!ClubOurs.Now(now) && !ClubOurs.Who(now) && now - o.At < 0.3f) return;
         o.A.Pump(Idle.ForPage(o.Put ? 2 : 6)); float age = now - o.At;
-        // with what FM has under the text, which comes a few frames after it: once it is the same twice running, and where there is nothing only after a while
-        if (!o.Decided) { string seen = Sign(); bool same = seen == o.Seen; o.Seen = seen; if ((o.Body == null || !same) && age < 0.5f || seen == "" && age < Nothing) return; o.Was = seen; Decide(o, now); }
+        // with what FM has under the text, which comes a few frames after it: once it is the same twice running. Only a job offer, which would be a page of ours, waits to be sure that there is nothing:
+        // any other text is seen as it stands, and is looked at anew should boxes come after all (Again)
+        if (!o.Decided)
+        {
+            string seen = Sign(); bool same = seen == o.Seen; o.Seen = seen; if ((o.Body == null || !same) && age < 0.5f) return; if (seen == "" && age < Nothing && MessageFrameRule.Offer(MessageRule.Plain(o.Body ?? "").Replace("\n", " ")).Is) return;
+            o.Was = seen; Decide(o, now);
+        }
         if (o.Past is { } p) { p.Tick(now, Idle.ForPage(3), ""); _news.Clear(); p.News(_news); if (_news.Count > 0) o.Change++; }
         if (o.F.Kind == MsgKind.Staff && o.Offer.Is && o.F.Staff == null && o.Who != null && !o.Put) StaffCard.Pump(_ => o.Offer.Job, now);
     }

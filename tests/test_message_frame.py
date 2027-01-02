@@ -53,3 +53,12 @@ def test_nothing_of_fms_that_can_be_pressed_goes_out_of_reach():
     assert 'DisplayStyle.None' not in PAGE[PAGE.index('private static void Foot('):PAGE.index('private static List<SIButton> Buttons(')]
     assert '#PortalMessagesToolActionBar' not in SKIN or 'display: none' not in SKIN[SKIN.index('#PortalMessagesToolActionBar'):].split('}')[0]
     assert 'age > Last' in PAGE and 'DynamicCardId' not in ASKS
+
+
+def test_fms_page_is_seen_without_waiting_for_what_stands_in_the_column():
+    """Clicking through the inbox must not blink: only the advice and pages of ours wait"""
+    narrow = PAGE[PAGE.index('private static void Narrow('):PAGE.index('private static void Wide(')]
+    wait = narrow[narrow.index('bool up = Side(now)'):narrow.index('Reveal(); o.Put = true; Foot(); Note($"{o.F.Kind} beside')]
+    assert wait.count('return') == 1 and wait.index('MsgKind.Advice') < wait.index('return')
+    show = PAGE[PAGE.index('private static void Show('):PAGE.index('private static void Narrow(')]
+    assert 'o.A.AllIn' not in show.replace('{o.A?.AllIn}', '')

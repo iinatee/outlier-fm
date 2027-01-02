@@ -15,7 +15,8 @@ namespace Outlier;
 //    for a job offered to one of the staff, what was found in a match, and a piece of news with what is said of it: a page of ours where FM's was.
 //  * Nothing is taken away for good: FM's page gets its width back, and is shown again, as soon as another message is open. Where it isn't clear who a message is about, where FM's blocks
 //    have no room beside the column, or where something goes wrong: FM's page as it was, in the same frame.
-//  * FM's page is out of sight until it is known which of them it will be, Wait at the most, so that nothing moves under the eyes.
+//  * FM's page is out of sight only for the few frames until it is known what it is about and FM has laid it out beside the column: then it is seen, with the column's ground, and what stands in the
+//    column comes when all of it is there, Wait at the most. Only a page of ours is waited for, Longest at the most. Nothing of FM's moves under the eyes.
 //  * Nothing of FM's that can be pressed goes out of reach: a page of ours stands only where all FM has to press in its own is on it (Left behind: FM's page), and beside the column every
 //    box and button of FM's has to be in sight. Otherwise FM's page as it was, and a line in the log that says why.
 //  * The NXGN message is NxgnPage's.
@@ -24,10 +25,10 @@ internal static partial class MessageFrame
 {
     private const string Part = "messageframe";
     private const uint Messages = 3199626752;           // PortalMessagesTool
-    private const float Wait = 0.7f, Longest = 1.6f, Last = 3f, Nothing = 0.12f;    // for the column, for a page of ours, before FM's page is shown whatever happens, and before no boxes means none
+    private const float Wait = 0.7f, Longest = 1.6f, Last = 3f, Nothing = 0.12f;    // for what stands in the column, for a page of ours, before FM's page is shown whatever happens, and before no boxes means none
 
     private static bool _broken; private static int _faults, _notes;
-    private static void Note(string s) { if (_notes++ < 80) Out.Line("frame: " + s); }
+    private static void Note(string s) { if (_notes++ < 200) Out.Line("frame: " + s); }
     private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("MessageFrame") && !Settings.PartOff(Part);
 
     // FM's
@@ -151,9 +152,7 @@ internal static partial class MessageFrame
             // FM's page waits out of sight until it is known what stands beside it
             if (!o.Decided) { if (age > Longest) ToFm("FM didn't say what is in it"); return; }
             if (o.F.Own || o.Offer.Is) { if (!Whole(now) && age < Longest) return; if (!o.F.Own) { Narrow(now); return; } Page(now); return; }
-            if (o.F.Kind == MsgKind.None) { Reveal(); o.Put = true; return; }
-            if (!o.Full && !(o.A.AllIn && o.Who_) && age < Wait) return;
-            Narrow(now); return;
+                        Narrow(now); return;
         }
         if (now >= _look) { _look = now + 0.2f; Again(now); if (_o != o || o.Left) return; }
         Pumped(now);
@@ -163,30 +162,33 @@ internal static partial class MessageFrame
     private static void Narrow(float now)
     {
         var o = _o; var l = _scroll.layout; float w = l.width + (_narrow ? MessageFrameRule.SideW : 0); if (!Good(w) || !Good(l.height)) { if (now - o.At > Longest) ToFm("no room yet"); return; }
-        if (o.F.Kind == MsgKind.None) { Reveal(); o.Put = true; return; }
+        if (o.F.Kind == MsgKind.None) { Reveal(); o.Put = true; Foot(); Note($"about nobody in particular, seen {(now - o.At) * 1000:0} ms after it was opened"); return; }
         if (!_narrow)
         {
             var tiles = Tiles(); o.Blocks = Kinds(tiles); if (!MessageFrameRule.Room(w, tiles.Count > 0) || Wide_.Contains(o.Blocks)) { Wide(now, ""); return; }
             o.Before = Amiss(); _narrow = true; o.Narrowed = now; o.Frames = 0; _scroll.style.marginRight = MessageFrameRule.SideW; _scroll.AddToClassList("olr-msg-sided"); return;
         }
         // FM lays its blocks out again in the next frames; then every one of them has to be in sight
-        if (++o.Frames < 4 && now - o.Narrowed < 0.5f) return;
-        int amiss = Amiss(); if (amiss > o.Before) { if (now - o.Narrowed < 0.35f) return; Wide_.Add(o.Blocks); Wide(now, $"{o.Blocks} has no room beside the column ({amiss} boxes or buttons over each other or beyond the side, {o.Before} without it)"); return; }
-        if (!Side(now)) return; Advice(now); if (_foot is { Ready: false }) { FootPump(now); if (!_foot.Ready && now - o.At < Longest) return; Advice(now); } Reveal(); o.Put = true; Foot(); Note($"{o.F.Kind} beside {(o.Blocks == "" ? "the text" : o.Blocks)}, {(now - o.At) * 1000:0} ms after it was opened");
+        if (++o.Frames < 4 && now - o.Narrowed < 0.5f && Tiles().Count > 0) return;
+        int amiss = Amiss(); if (amiss > o.Before) { if (now - o.Narrowed < 0.15f) return; Wide_.Add(o.Blocks); Wide(now, $"{o.Blocks} has no room beside the column ({amiss} boxes or buttons over each other or beyond the side, {o.Before} without it)"); return; }
+        // the advice alone waits for the column and the foot: FM's own tabs and buttons over it go for them, and the list moves up
+        bool up = Side(now); if (o.F.Kind == MsgKind.Advice) { Advice(now); FootPump(now); if ((!up || _foot is { Ready: false }) && now - o.At < Wait) return; Advice(now); }
+        Reveal(); o.Put = true; Foot(); Note($"{o.F.Kind} beside {(o.Blocks == "" ? "the text" : o.Blocks)}, seen {(now - o.At) * 1000:0} ms after it was opened");
     }
     private static void Wide(float now, string why)
     {
         if (_narrow) { _narrow = false; _scroll.style.marginRight = StyleKeyword.Null; _scroll.RemoveFromClassList("olr-msg-sided"); } Back(); Drop(_side); Drop(_foot); _side = _foot = null; if (why != "") Note(why); Reveal(); _o.Put = true; _o.F.Kind = MsgKind.None; Foot();
     }
 
-    // The column: over FM's page's right edge, as high as it. True: it stands
+    // The column: over FM's page's right edge, as high as it. Its ground stands at once, what is in it comes all together. True: that is there
     private static bool Side(float now)
     {
         var at = _main is { } m ? m.E : _scroll; var l = at.layout; if (!Good(l.height)) return false;
-        if (_side == null) { _side = Made("olr-frame-side", Clicked); var s = _side.E.style; s.position = Position.Absolute; s.right = 0; s.width = MessageFrameRule.SideW; s.backgroundColor = KeyFindings.Hex(Olr.Tile); s.borderLeftWidth = 1; s.borderLeftColor = KeyFindings.Hex(Olr.Rule); s.opacity = 0f; _top.hierarchy.Add(_side.E); }
+        if (_side == null) { _side = Made("olr-frame-side", Clicked); var s = _side.E.style; s.position = Position.Absolute; s.right = 0; s.width = MessageFrameRule.SideW; s.backgroundColor = KeyFindings.Hex(Olr.Tile); s.borderLeftWidth = 1; s.borderLeftColor = KeyFindings.Hex(Olr.Rule); _side.V.Root.style.opacity = 0f; _top.hierarchy.Add(_side.E); }
         if (Math.Abs(_side.H - l.height) > 0.5f || Math.Abs(_side.W - l.y) > 0.5f) { _side.H = l.height; _side.W = l.y; _side.E.style.top = l.y; _side.E.style.height = l.height; _side.Built = -1; }
+        var o = _o; if (!_side.Ready && !o.Full && !(o.A.AllIn && o.Who_) && now - o.At < Wait) return false;
         if (_side.Built != _o.Change && !_side.V.Busy) { _side.Built = _o.Change; Ordered(); _side.V.Show(MessageFramePlan.Side(_o.F, _side.H)); }
-        bool up = _side.V.Pump(_side.Ready ? 2 : 8); if (up && !_side.Ready) { _side.Ready = true; _side.E.style.opacity = StyleKeyword.Null; } return _side.Ready;
+        bool up = _side.V.Pump(_side.Ready ? 2 : 8); if (up && !_side.Ready) { _side.Ready = true; _side.V.Root.style.opacity = StyleKeyword.Null; if (now - o.At > 0.3f) Note($"the column was filled {(now - o.At) * 1000:0} ms after it was opened"); } return _side.Ready;
     }
 
     // A page of ours where FM's was
@@ -202,7 +204,7 @@ internal static partial class MessageFrame
         if (_main.Built != o.Change && !_main.V.Busy) { _main.Built = o.Change; _main.V.Show(MessageFramePlan.Main(o.F, _main.W, _main.H)); }
         if (!_main.V.Pump(10)) return;
         if (!_main.Ready) { _main.Ready = true; Above(true); _main.E.style.display = DisplayStyle.Flex; return; }
-        if (o.F.Kind != MsgKind.None && !Side(now)) return; o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
+        if (o.F.Kind != MsgKind.None) Side(now); o.Put = true; _look = now + 0.3f; Foot(); Note($"{(o.F.Staff != null ? "a job offer" : o.F.Findings != null ? "key findings" : "news")} as our page, seen {(now - o.At) * 1000:0} ms after it was opened ({_main.V.Made} elements, {_main.W:0} x {_main.H:0})");
     }
     // FM's page beside the column after all
     private static void NotOwn(string why) { if (why != "") Note("FM's page, not ours: " + why); var o = _o; var f = o.F; o.Findings_ = o.News_ = false; o.Offer = new(); o.Past?.End(); o.Past = null; f.Staff = null; f.Findings = null; f.Voices = null; }
