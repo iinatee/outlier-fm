@@ -13,6 +13,7 @@ The owner on 0.60.0, with a picture of a finished team meeting: "Can these feel 
 - **The rooms** are Outlier's own models, rendered in Blender (`tools/rooms`), kept so that they take any two club colours (`TunnelArt.Mix`) and mixed beside the game's thread. The first time in a session a room comes on a moment after its page, over a third of a second; then it is there with the page. Ten minutes without either page give the memory back. Where anything of it fails the page stands on its plain ground and works.
 - Short talks, agents and interviews are as they were. Whether an answer can be pressed, what FM demands, and the way back are the same code as before.
 - Files: `MatchGridRooms.cs` (both pages), `MatchRooms.cs` (the pictures), `MeetingPlan.cs`, `PressRoomPlan.cs`, `MatchGridStage.cs`, `MatchDay.cs`, `ClubView.cs`, art `room-*.bin` and `seat.png`. [Views] `TeamMeetings` and `PressConference` put FM's own back. Log: "rooms:". Tests: `MatchRoomsTests`, `MeetingTests`, `PressRoomTests`, `MatchDayPlanTests`.
+
 ## 2 Jan 2027: ready-made column sets fit their list (NOT YET SEEN IN GAME)
 
 The owner: "Can column preset options be contextually relevant to the list they're displaying?", and on Individual Training "none of the pre-sets were suitable because they changed the function of the list". Plugin only, no new hook. The code before it: 8a9a443.
