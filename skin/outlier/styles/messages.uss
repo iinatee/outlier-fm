@@ -1,0 +1,71 @@
+/* Messages: one frame for every message (drawing screens/messages/overhaul-v2, "Build as drawn", 2 Jan 2027; the owner of the first drawing: "Cleaner, more
+   professional and better framing."). A flat header with the sender, the text and what FM sends with it straight on the page, a foot with the buttons.
+   The sizes are in inbox.py; the column at the right and the four drawn kinds are the plugin's (MessageFrame.cs). Here is what has a colour, and what
+   takes the boxes away: FM builds each message from blocks, each with an edge, a ground and round corners of its own, and often a box within that.
+   A block is a section now: no ground, and of its edge only the line over it. The cards of "Related Information" are FM's own cards and stay cards. */
+
+.olr-msg-head.olr-msg-head.olr-msg-head,
+.olr-msg-foot.olr-msg-foot.olr-msg-foot { background-color: var(--olr-raised); }
+.olr-msg-foot.olr-msg-foot.olr-msg-foot { border-color: var(--olr-line); }
+.olr-msg-title.olr-msg-title.olr-msg-title { color: #FFFFFF; font-size: 23px; }
+.olr-msg-from.olr-msg-from.olr-msg-from { color: var(--olr-soft); font-size: 14px; }
+.olr-msg-text.olr-msg-text.olr-msg-text { font-size: 18px; color: var(--olr-text); }
+
+.dynamic-portal-message-grid .border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour,
+.dynamic-portal-message-grid .siblock-border.siblock-border.siblock-border,
+.dynamic-portal-message-grid .block-border-only.block-border-only.block-border-only,
+.dynamic-portal-message-grid .frame-generic-with-padding.frame-generic-with-padding.frame-generic-with-padding,
+.dynamic-portal-message-grid .frame-generic-with-padding-12px-border-8px.frame-generic-with-padding-12px-border-8px.frame-generic-with-padding-12px-border-8px,
+.dynamic-portal-message-grid .layout-block-base-container.layout-block-base-container.layout-block-base-container,
+.dynamic-portal-message-grid .news-story-block-border.news-story-block-border.news-story-block-border,
+.dynamic-portal-message-grid .frame-states-opinions-template-table.frame-states-opinions-template-table.frame-states-opinions-template-table {
+    background-color: rgba(0, 0, 0, 0);
+    border-left-color: rgba(0, 0, 0, 0);
+    border-right-color: rgba(0, 0, 0, 0);
+    border-bottom-color: rgba(0, 0, 0, 0);
+    border-top-color: var(--olr-line);
+}
+/* a box within a block */
+.dynamic-portal-message-grid .greyed-out-background.greyed-out-background.greyed-out-background,
+.dynamic-portal-message-grid .lift_containment.lift_containment.lift_containment,
+.dynamic-portal-message-grid .tool-states-negotiate-payoff-property-1-default.tool-states-negotiate-payoff-property-1-default.tool-states-negotiate-payoff-property-1-default,
+.dynamic-portal-message-grid .loan-report-header.loan-report-header.loan-report-header,
+.dynamic-portal-message-grid .loan-report-body.loan-report-body.loan-report-body,
+.dynamic-portal-message-grid .news-social-reactions-card.news-social-reactions-card.news-social-reactions-card {
+    background-color: rgba(0, 0, 0, 0);
+    border-left-color: rgba(0, 0, 0, 0);
+    border-right-color: rgba(0, 0, 0, 0);
+    border-bottom-color: rgba(0, 0, 0, 0);
+    border-top-color: rgba(0, 0, 0, 0);
+}
+
+/* boxes of one block only */
+.dynamic-portal-message-grid .frame-work-permits-card.frame-work-permits-card.frame-work-permits-card,
+.dynamic-portal-message-grid .frames-custom-portal-domestic-round-up-message-max-property-1-national-manager.frames-custom-portal-domestic-round-up-message-max-property-1-national-manager.frames-custom-portal-domestic-round-up-message-max-property-1-national-manager {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+}
+/* the person an offer or a report is about: no band of their club's colours behind them */
+.dynamic-portal-message-grid .entity-background-header.entity-background-header.entity-background-header { background-color: rgba(0, 0, 0, 0); border-bottom-color: var(--olr-line); }
+/* an article's headline again, large, on a picture: the message's subject says it */
+.dynamic-portal-message-grid .news-story-header.news-story-header.news-story-header { display: none; }
+
+/* the rows of advice: on the page itself, with a line under each */
+.olr-msg-rows .streamed-table__header-scrollView.streamed-table__header-scrollView { display: none; }
+.olr-msg-rows .streamed-table__row.streamed-table__row.streamed-table__row,
+.olr-msg-rows .streamed-table__row.virtualised-list__item--odd.streamed-table__row.virtualised-list__item--odd,
+.olr-msg-rows .streamed-table__row.streamed-table__row.streamed-table__row:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--olr-line);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+.olr-msg-rows { border-top-width: 1px; border-top-color: var(--olr-line); }
+.olr-msg-quiet.olr-msg-quiet.olr-msg-quiet { background-color: rgba(0, 0, 0, 0); border-color: var(--olr-border); }
+.olr-msg-quiet.olr-msg-quiet .sitext.sitext { color: var(--olr-soft); }
+.olr-msg-quiet.olr-msg-quiet.olr-msg-quiet:hover { background-color: var(--olr-hover-soft); border-color: var(--olr-hover-edge); }
+
+/* the one button a message is for, where FM marks none (MessageFrame.cs) */
+.olr-msg-main.olr-msg-main.olr-msg-main { background-color: var(--olr-action); border-color: var(--olr-hover-edge); }
+.olr-msg-main.olr-msg-main.olr-msg-main:hover { background-color: var(--olr-action-hover); }
