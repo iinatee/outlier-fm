@@ -76,6 +76,12 @@ internal static class Finds
         var role = View("ST"); role.Cols.Side(FindPlan.OfFind); role.Cols.Choose(FindPlan.OfFind, new[] { "name", "position", "age", "side", "role", "scouts", "ability", "score", "club" }); yield return ("find-hidden", many, role);
         var r = Waiting(many); foreach (var (n, more) in new (string, Action<FindView>)[] { ("one", null), ("list", q => q.Rep.List = true), ("ticks", q => { q.Rep.List = true; q.Rep.Marks.On.AddRange(r.Skip(1).Take(3)); }), ("keeper", q => q.Rep.Pos = "GK"), ("positions", q => q.Rep.Open = "pos"), ("focuses", q => q.Rep.Open = "focus"), ("orders", q => q.Rep.Open = "order"),
             ("decided", q => { q.Rep.Sel = r[2]; q.Rep.Marks.Last = new Ruling { Fate = Fate.Short, Name = many.Found.Find(p => p.Id == r[0]).P.Name, Ids = { r[0] }, New = { r[0] } }; }), ("missed", q => { q.Rep.Sel = r[3]; q.Rep.Marks.Last = new Ruling { Fate = Fate.Watch, Name = many.Found.Find(p => p.Id == r[1]).P.Name, Ids = { r[1] }, New = { r[1] } }; q.Rep.Marks.Missed.Add(r[0]); }), ("nobody-there", q => q.Rep.Pos = "none") }) yield return ("reports-" + n, many, Front(more));
+        // what FM didn't do: turned down here only; still on its shortlist though that was taken back; and a list with each
+        foreach (bool l in new[] { false, true })
+        {
+            yield return ("reports-here" + (l ? "-list" : ""), many, Front(q => { q.Rep.List = l; q.Rep.Marks.Last = new Ruling { Fate = Fate.No, Name = many.Found.Find(p => p.Id == r[0]).P.Name, Ids = { r[0] }, New = { r[0] }, Here = { r[0] } }; }));
+            yield return ("reports-still" + (l ? "-list" : ""), many, Front(q => { q.Rep.List = l; q.Rep.Marks.Missed.Add(r[1]); q.Rep.Marks.Still = true; }));
+        }
         var cols2 = Front(q => q.Rep.List = true); cols2.Pick = new ColPick { Open = true, X = 900, Y = 120, Col = "", Group = "Scouting" }; yield return ("reports-cols", many, cols2);
         yield return ("reports-full", full, Front()); yield return ("reports-few", few, Front()); yield return ("reports-few-list", few, Front(q => q.Rep.List = true)); yield return ("reports-none", Sparse(), Front(q => { foreach (var p in Sparse().Found) q.Turned.Add(p.Id); })); yield return ("reports-empty", new Recruiting(), Front()); yield return ("reports-empty-list", new Recruiting(), Front(q => q.Rep.List = true));
     }

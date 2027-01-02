@@ -150,4 +150,13 @@ public class TipRuleTests
             Assert.True(box.T >= Edge - 0.1f && box.B <= H - Edge + 0.1f, box.ToString()); Assert.False(Meets(box, 200, 150, 640, 950));
         }
     }
+
+    // A sentence of its own has the whole width of the tip, and is counted so: beside an empty name it stood in a narrow strip and ran out at the foot (run of 0.59.0, "Columns")
+    [Fact]
+    public void A_line_without_a_name_has_the_tips_whole_width()
+    {
+        const string long_ = "Add, remove or move them, or take a ready-made set. A right click on the list does the same"; var rows = new System.Collections.Generic.List<(string, string)> { ("", long_) };
+        Assert.True(Alone("")); Assert.True(Alone(null)); Assert.False(Alone("Goals")); float h = High("Columns", rows, null), named = High("Columns", new System.Collections.Generic.List<(string, string)> { ("Columns", long_) }, null);
+        Assert.InRange(h, High("Columns", new System.Collections.Generic.List<(string, string)> { ("", "Short") }, null) + 30, named - 30);
+    }
 }

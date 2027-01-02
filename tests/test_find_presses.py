@@ -30,14 +30,14 @@ def test_every_choice_of_find_players_is_one_of_its_presses():
     used = set()
     for f in PLUGIN.glob("Find*.cs"):
         if f.name not in ("FindRead.cs", "FindPress.cs", "FindRule.cs", "FindFacts.cs", "FindTable.cs"):
-            used |= set(re.findall(r'"(tab|pos|sel|open|want|show|most|fresh|age|src|cut|role|with|mine|hide|cmp|no|league|quick|sort)(?::|")', f.read_text(encoding="utf-8")))
-    assert {"pos", "sel", "show", "open"} <= used <= own
+            used |= set(re.findall(r'"(tab|pos|sel|open|want|show|most|fresh|age|src|cut|role|with|mine|hide|cmp|no|off|league|quick|sort)(?::|")', f.read_text(encoding="utf-8")))
+    assert {"pos", "sel", "show", "open", "off"} <= used <= own
 
 
 def test_every_choice_of_scout_reports_is_one_of_its_presses():
     """FindTable.cs is the table of both pages: what it presses, both know"""
     own = verbs((PLUGIN / "ReportRule.cs").read_text(encoding="utf-8"))
-    words = r'"(list|open|pos|focus|order|all|sel|row|step|sort|tick|tickall|untick|rule|undo)(?::|")'
+    words = r'"(list|open|pos|focus|order|all|sel|row|step|sort|tick|tickall|untick|rule|undo|off)(?::|")'
     used = set()
     for name in ("ReportPage.cs", "FindTable.cs"):
         used |= set(re.findall(words, (PLUGIN / name).read_text(encoding="utf-8")))
@@ -48,10 +48,23 @@ def test_a_second_press_of_a_double_click_is_no_second_decision():
     """A decision brings the next report under the same button: the page's own presses ask FmButton.TooSoon as FM's do"""
     pages = (PLUGIN / "RecruitReports.cs").read_text(encoding="utf-8")
     press = pages[pages.index("FindPress.Did Press("):]
-    assert press.index("FmButton.TooSoon(now)") < press.index("ReportPress.Do(")
+    soon = press.index("FmButton.TooSoon(now)")
+    assert soon < press.index("ReportPress.Do(")
+    assert re.search(r'verb is "rule" or "undo" or "off" or "no"', press[:soon])
     button = (PLUGIN / "FmButton.cs").read_text(encoding="utf-8")
     then = button[button.index("private void Then()"):]
     assert "TooSoon(now)" in then[:then.index("_held = now")]
+
+
+def test_what_fm_asks_a_length_for_is_never_a_button_of_fms():
+    """FM makes a drop-down of an action that has a list in it (Add To Shortlist, Add to Not Interested List), and a press on that
+    only opens the list: in the run of 0.59.0 nobody ever got onto the shortlist. They are sent as FM's menu sends them (FmOrder.cs)"""
+    used = {f.name for f in PLUGIN.glob("*.cs") if re.search(r"\bDo\.(Shortlist|OffShortlist|StopScout)\b", f.read_text(encoding="utf-8"))}
+    assert used == {"RecruitReports.cs", "FmOrder.cs"}
+    orders = (PLUGIN / "RecruitReports.cs").read_text(encoding="utf-8")
+    assert "RecruitDraw.Do.Shortlist" in orders and "RecruitDraw.Do.OffShortlist" in orders and "RecruitDraw.Do.StopScout" in orders
+    # FM's question before a scout is called off is answered from here, and FM is told of one thing at a time
+    assert "i.Data as TypedValue, false)" in (PLUGIN / "FmOrder.cs").read_text(encoding="utf-8")
 
 
 def test_escape_is_heard_in_every_frame_and_every_menu_can_be_put_away():

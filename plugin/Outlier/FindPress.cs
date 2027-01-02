@@ -9,8 +9,8 @@ namespace Outlier;
 internal static class FindPress
 {
     // Keep: what is chosen is to be written down; Turned: who was turned down, or decided on; League, Quick: of the leagues read, for the store;
-    // Ruled, Undone: something was decided, or taken back (ReportRule); Cols: the columns are to be written down
-    [Flags] internal enum Did { None = 0, Changed = 1, Keep = 2, Turned = 4, League = 8, Quick = 16, Ruled = 32, Undone = 64, Cols = 128 }
+    // Ruled, Undone, Off: something was decided, or taken back, or somebody is off the shortlist or without a scout (ReportRule); Cols: the columns are to be written down
+    [Flags] internal enum Did { None = 0, Changed = 1, Keep = 2, Turned = 4, League = 8, Quick = 16, Ruled = 32, Undone = 64, Cols = 128, Off = 256 }
 
     internal static Did Do(RecruitView v, string verb, string of, Recruiting f = null)
     {
@@ -43,14 +43,14 @@ internal static class FindPress
             case "mine": q.Mine++; return Did.Changed;
             // those ticked, in Compare, in the place of whoever was there
             case "cmp": if (q.Marks.On.Count is 0 or > FindRule.MostWith) return Did.None; q.With.Clear(); q.With.AddRange(q.Marks.On); q.Mine = 0; q.Tab = "compare"; q.Open = ""; return Did.Changed;
-            case "tick": case "tickall": case "untick": case "rule": case "undo":
+            case "tick": case "tickall": case "untick": case "rule": case "undo": case "off":
             {
                 var gone = verb == "rule" && of.StartsWith("n:", StringComparison.Ordinal) ? of.Substring(2) == "*" ? q.Marks.On.ToList() : new() { of.Substring(2) } : null;
                 var did = ReportPress.Common(f, q, q.Marks, verb, of, out string back); if (did == Did.None) return did;
                 if (gone != null && gone.Contains(v.Sel) && (q.Cuts & Cut.Turned) != 0) v.Sel = ReportRule.Next(q.Marks.Seen, gone, v.Sel); return did;
             }
             case "no":
-                if (of == "") return Did.None; if (q.Fms.Remove(of)) { q.Back.Add(of); q.Turned.Remove(of); return Did.Changed | Did.Turned; } if (q.Turned.Remove(of)) return Did.Changed | Did.Turned;
+                if (of == "") return Did.None; if (q.No(of)) { q.Fms.Remove(of); q.Turned.Remove(of); q.Back.Add(of); return Did.Changed | Did.Turned; }
                 // the next one in the list takes the place
                 if (v.Sel == of && (q.Cuts & Cut.Turned) != 0) { q.Auto = ""; v.Sel = ReportRule.Next(q.Marks.Seen, new[] { of }); }
                 q.Turned.Add(of); q.With.Remove(of); return Did.Changed | Did.Turned;

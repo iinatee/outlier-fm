@@ -96,7 +96,7 @@ public class RecruitPagesTests
             }
             if (name.StartsWith("reports-")) { reports++; Assert.InRange(all.Count, 3, 4); Assert.Single(all.Select(b => (b.Y, b.H)).Distinct()); for (int i = 1; i < 3; i++) Assert.Equal(10.0, all[i].X - all[i - 1].X - all[i - 1].W, 1); var go = page.Kids.Find(k => k.Key == "through"); Assert.True(t.X + all[^1].X + all[^1].W + 8 < go.X + go.Kids.Min(b => b.X), name); continue; }
             rows++; Assert.Equal(4, all.Count); Assert.Equal(42, all[0].H); Assert.All(all.Skip(1), b => Assert.Equal((36f, all[1].Y, all[1].W), (b.H, b.Y, b.W))); Assert.Equal(all[0].X, all[1].X); Assert.InRange(all[0].X + all[0].W - all[3].X - all[3].W, -0.1f, 3f); for (int i = 2; i < 4; i++) Assert.Equal(8.0, all[i].X - all[i - 1].X - all[i - 1].W, 1);
-            Assert.Contains(all, b => b.Act?.Text == "Make Offer"); Assert.Contains(all.Skip(1), b => b.Act?.Id is RecruitDraw.Do.Shortlist or RecruitDraw.Do.OffShortlist); if (all[0].Act.Id == RecruitDraw.Do.Scout) sent++;
+            Assert.Contains(all, b => b.Act?.Text == "Make Offer"); Assert.Contains(all.Skip(1), b => b.Do?.StartsWith("rule:s:") == true || b.Do?.StartsWith("off:s:") == true); if (all[0].Act?.Id == RecruitDraw.Do.Scout || all[0].Do?.StartsWith("off:w:") == true) sent++;
         }
         Assert.True(rows > 0 && sent > 0 && reports > 0);
     }

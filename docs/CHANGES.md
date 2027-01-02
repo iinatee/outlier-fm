@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
+
+What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
+
+- **Shortlist reaches FM**, for one player and for several. FM's "Add To Shortlist" opens a list of how long (Indefinitely, 1 Month, 3 Months, 6 Months, 1 Year), so a press on FM's button only opened that list and nobody was ever added. Outlier now asks FM what there is to choose and sends the first of them, which has no end, to the place where FM's own menus send theirs. With more than one shortlist it is the one that is open in FM. Shortlist on Find Players did the same and is mended with it.
+- **Not Interested goes onto FM's own Not Interested List** the same way, and Undo and Look Again take the player off it. Where FM doesn't take it the decision still counts in Outlier, and the page says "only in Outlier".
+- **Undo asks nothing.** After Keep Watching FM asked whether to cancel the assignment. That question is answered from Outlier, as the press on Undo is the answer. Undo of something FM hasn't heard of yet is never sent. If FM keeps a player all the same, the page says "FM still has" and the name.
+- **Undo puts a player back in the old place**, also after a look at another tab. They came last before.
+- **Back from a player's page the list is still a list.** A press on the name also counted as a press on the row, which opens the report one at a time. The name is a place of its own now. Somebody who was put on the shortlist on FM's own page makes way for the next report, not for the first.
+- **The buttons under a list stay in their place**, whatever is ticked or said beside them.
+- **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
+- Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
+
 ## 2 Jan 2027: Scout Reports, a screen of its own, and Find Players' lists as tables (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "Better, still clunky to use. The scout report where you got to look through each report and make a decision, or decide as a list was better and easier to use. This isn't great and should be it's own screen. Can you make these lists such as found in the player database; more columns need to be able to be displayed, and also custom ones as in other outlier screens." Drawn first and approved as drawn. Plugin, and the page list in the game's gameworld bundle (one tab moved). 21:9 and 16:9.

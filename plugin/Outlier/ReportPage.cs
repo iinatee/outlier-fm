@@ -20,7 +20,9 @@ internal static partial class FindPlan
         var r = v.Find.Rep; if (f.Needs.Count == 0) { r.Marks.Seen = new(); return (new(), new(), null); } var all = ReportRule.All(f, v.Find);
         if (r.Pos != "" && !all.Exists(i => i.N.At.Key == r.Pos) && r.Marks.Last == null) r.Pos = ""; var l = ReportRule.Left(all, r);
         if (r.List && OfReports.Of(r.Sort) is { } by && v.Cols.Has(OfReports, by.Key)) l = ColumnRule.Sorted(l, i => Of(f, v, new Line(i.S, i.C), by), by.Low, r.Turn);
-        r.Marks.Seen = l.Select(i => i.P.Id).ToList(); var sel = l.Find(i => i.P.Id == r.Sel); if (sel == null && l.Count > 0) { sel = l[0]; r.Sel = r.Auto = sel.P.Id; } return (all, l, sel);
+        // who was looked at has gone from it (put on the shortlist on FM's own page, say): the one after them, not the first again
+        var was = r.Marks.Seen; r.Marks.Seen = l.Select(i => i.P.Id).ToList(); var sel = l.Find(i => i.P.Id == r.Sel); if (sel == null && r.Sel != "" && was.Contains(r.Sel) && ReportRule.Next(was, was.Except(r.Marks.Seen).ToList(), r.Sel) is { Length: > 0 } next) { sel = l.Find(i => i.P.Id == next); r.Sel = next; }
+        if (sel == null && l.Count > 0) { sel = l[0]; r.Sel = r.Auto = sel.P.Id; } return (all, l, sel);
     }
 
     // Every attribute there is of somebody in the position, those the role needs first
@@ -124,9 +126,9 @@ internal static partial class FindPlan
     {
         var t = page.Add(new Bx { Key = "decided", X = x + 1, Y = y - 1, W = w - 2, H = h, Fill = Olr.Bar, Round = Olr.InPanel }); t.Add(new Bx { W = w - 2, H = 12, Fill = Olr.Bar }); t.Add(new Bx { W = w - 2, H = 1, Fill = Olr.Edge });
         // one before the last that FM didn't take: who, under it
-        if (m.Missed.Count > 0) { float ny = h - 30; if (m.Last != null) t.Add(new Bx { X = 14, Y = ny, W = w - 30, H = 1, Fill = Olr.Rule }); string no = $"FM didn\u2019t take {ReportRule.Missed(f, m)}"; float nz = 13.5f; while (nz > 12 && Wide(no, nz) > w - 30) nz -= 0.5f; T(t, 14, ny + 15 - nz * 0.7f, w - 30, no, nz, Olr.Amber); }
+        if (m.Missed.Count > 0) { float ny = h - 30; if (m.Last != null) t.Add(new Bx { X = 14, Y = ny, W = w - 30, H = 1, Fill = Olr.Rule }); string no = ReportRule.Missed(f, m); float nz = 13.5f; while (nz > 12 && Wide(no, nz) > w - 30) nz -= 0.5f; T(t, 14, ny + 15 - nz * 0.7f, w - 30, no, nz, Olr.Amber); }
         if (m.Last is not { } r) return; bool none = r.Ids.Count == 0; float bw = none ? 0 : 68, nw = w - 2 - 28 - bw - (none ? 0 : 10);
-        float z = 15; while (z > 13 && Wide(r.Name, z, true) * 0.96f > nw) z -= 0.5f; T(t, 14, 10, nw, r.Name, z, White, true); T(t, 14, 32, nw, none ? "FM didn\u2019t take it" : ReportRule.Said(r.Fate) + (r.Failed ? ", not all of them" : ""), 13.5f, r.Failed ? Olr.Amber : Soft); if (!none) Undo(t, w - 2 - 14 - bw, 13, bw, 36, f, v, r, 14);
+        float z = 15; while (z > 13 && Wide(r.Name, z, true) * 0.96f > nw) z -= 0.5f; T(t, 14, 10, nw, r.Name, z, White, true); string how = ReportRule.Fared(r); float hz = 13.5f; if (Wide(how, 13) > nw && r.Here.Count > 0) how = r.Here.Count < r.Ids.Count ? "Some only in Outlier" : "Only in Outlier"; while (hz > 12 && Wide(how, hz) > nw) hz -= 0.5f; T(t, 14, 32, nw, how, hz, r.Failed ? Olr.Amber : Soft); if (!none) Button(t, w - 2 - 14 - bw, 13, bw, "Undo", "undo:", h: 36, size: 14);
     }
 
     // ---- one report -----------------------------------------------------------------------------------------------------------------------------
