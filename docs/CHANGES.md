@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: the NXGN page and the archive come up (NOT YET SEEN IN GAME)
+
+The owner, on 0.60.1: "Still nothing; no messages seem different." Found with that session's log, FM's code and FM's own page files. Plugin only.
+
+- NXGN page (`NxgnRule.Title`, `PortalPage.TitleOf`): FM makes a link of the award's name, so the title's text begins with tags and never with "NXGN". The tags are taken off first. A late card no longer ends it: FM's own card is seen after 1.6 s, and ours takes its place up to 5 s after opening; where the list can't be asked for, the players on FM's cards are read.
+- Archive, three faults: a message's number was read from a field FM never fills (`MessageRule.Number` reads what FM gives it: all 75 had none); the search for FM's list went 40 elements deep and the list lies about that deep; the list's title was looked for under a name that page doesn't have. The list is found by its tab now, and the switch stands in the title row, or between tabs and buttons where there is no title.
+- FM's list of messages is asked for with an empty search text, as FM's own page does (tried blind: without an answer FM's own list is enough).
+- A message that comes under another number after a load isn't kept twice (`MessageBook.Twin`).
+- Each step that can keep one of them away says so once in the log ("nxgn:", "archive:").
+
 ## 2 Jan 2027: Messages: an archive, and every message kept past FM's limit (NOT YET SEEN IN GAME)
 
 The owner: "Can you look at implementing an ability to archive messages? Currently the game only seems to hold 150", and on the drawing: "Build it as drawn". Plugin only.

@@ -32,6 +32,29 @@ public class MessageBookTests
         Assert.Throws<FormatException>(() => MessageBook.Read(new[] { "something else" })); Assert.Throws<FormatException>(() => MessageBook.Read(Array.Empty<string>()));
     }
 
+    // What FM calls a thing, as its logs of Edit Search have it: kinds of number and numbers, the kind of thing among them. 0.60.1 read a field that FM never fills: all 75 had no number
+    [Theory]
+    [InlineData("825307168:70,1852404845:4711", 4711)]
+    [InlineData("825307168:70,1852404845:-3", -3)]
+    [InlineData("1752393074:4711,825307168:70", 4711)]
+    [InlineData("825307168:70", 0)]
+    [InlineData("", 0)]
+    [InlineData(null, 0)]
+    public void A_message_is_told_by_the_number_fm_gives_it(string called, int no) => Assert.Equal(no, MessageRule.Number(called));
+
+    [Fact]
+    public void Several_numbers_or_a_nought_make_one_that_stays_the_same()
+    {
+        int a = MessageRule.Number("825307168:70,1:5,2:6"), b = MessageRule.Number("825307168:70,1:5,2:7"), none = MessageRule.Number("825307168:70,1852404845:0"); Assert.NotEqual(0, a); Assert.NotEqual(a, b); Assert.NotEqual(0, none); Assert.Equal(a, MessageRule.Number("1:5,2:6"));
+    }
+
+    [Fact]
+    public void A_message_under_a_new_number_isnt_kept_twice()
+    {
+        var (b, _) = New(M(1, body: "one"), M(2, body: "two")); var again = b.All.First(); var m = new KeptMessage { Key = "9:x", Uid = 9, Day = again.Day, Time = again.Time, Title = again.Title, Body = again.Body };
+        Assert.Same(again, b.Twin(m, Array.Empty<string>())); Assert.Null(b.Twin(m, new[] { again.Key })); m.Body = "another"; Assert.Null(b.Twin(m, Array.Empty<string>())); m.Body = ""; Assert.Null(b.Twin(m, Array.Empty<string>()));
+    }
+
     [Fact]
     public void Archived_put_back_and_deleted_are_remembered()
     {
@@ -124,6 +147,15 @@ public class ArchivePlanTests
             void In(Bx p) { if (p.Kids == null) return; foreach (var k in p.Kids) { Assert.True(k.W > 0 && k.H > 0, $"{k.Text} {k.W}x{k.H}"); Assert.True(k.X >= -0.1f && k.X + k.W <= p.W + 0.6f && (p.Scrolls || k.Y >= -0.1f && k.Y + k.H <= p.H + 0.6f), $"{menu} {k.Key} '{k.Text}' {k.X},{k.Y} {k.W}x{k.H} in {p.Key} {p.W}x{p.H}"); In(k); } }
             In(page); var rows = page.Kids.Find(k => k.Key == "rows").Kids[0]; for (int i = 0; i < rows.Rows; i++) { var r = rows.Row(i); Assert.True(r.X + r.W <= rows.W); Assert.Equal(i * ArchivePlan.Unit, r.Y); foreach (var k in r.Kids ?? new()) Assert.True(k.X >= 0 && k.X + k.W <= r.W + 0.6f, k.Text); }
         }
+    }
+
+    // FM's list as in the picture of 2 Jan 2027: 476 wide, its title and its number end at 95; the small one has tabs and buttons alone
+    [Fact]
+    public void The_switch_stands_where_fms_list_has_room()
+    {
+        float w = ArchivePlan.SwitchW; var p = ArchivePlan.SwitchAt((208, 476), (303, 88), 383, (425, 120)); Assert.NotNull(p); Assert.Equal(88, p.Value.Y); Assert.True(p.Value.X >= 307 && p.Value.X + w <= 208 + 476 - 10);
+        Assert.Null(ArchivePlan.SwitchAt((208, 476), (670, 88), 383, (425, 120))); Assert.Null(ArchivePlan.SwitchAt((208, 200), (250, 88), null, null)); Assert.Null(ArchivePlan.SwitchAt((208, 476), null, null, null));
+        var small = ArchivePlan.SwitchAt((0, 400), null, 120, (340, 40)); Assert.NotNull(small); Assert.True(small.Value.X >= 128 && small.Value.X + w <= 332); Assert.Null(ArchivePlan.SwitchAt((0, 400), null, 200, (290, 40)));
     }
 
     [Fact]

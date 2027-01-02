@@ -30,6 +30,13 @@ internal static class ArchivePlan
 
     internal static float SwitchW => Inbox + Archive + 2;
     private static float Inbox => Wide("Inbox", 13) + 22; private static float Archive => Wide("Archive", 13) + 22 + 20;
+    // Where the switch goes in FM's list: its left edge and its middle. Null: no room for it. Title: where it ends, and its middle; tabs: where they end; buttons: where they begin, and their middle
+    internal static (float X, float Y)? SwitchAt((float X, float W) card, (float Right, float Y)? title, float? tabs, (float Left, float Y)? buttons)
+    {
+        if (card.W < MinList) return null; float x = card.X + card.W - Pad - 1 - SwitchW;
+        if (title is { } t) return x >= t.Right + 4 ? (x, t.Y) : null;
+        return tabs is { } end && buttons is { } b && b.Left - 8 - SwitchW >= end + 8 ? (b.Left - 8 - SwitchW, b.Y) : null;
+    }
     internal static Bx Switch(bool archive) { var page = new Bx { W = SwitchW, H = SwitchH }; Switch(page, 0, 0, archive); return page; }
     private static void Switch(Bx page, float x, float y, bool archive)
     {

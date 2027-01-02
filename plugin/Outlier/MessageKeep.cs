@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using BepInEx;
 using FM.UI;
 using HarmonyLib;
+using SI.Interop;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -35,7 +36,7 @@ internal static class MessageKeep
     private static readonly Dictionary<int, TypedValue> Rows_ = new();      // what FM has now, by its number, as far as it was given
     private static readonly Dictionary<int, string> Known = new();          // the numbers looked at in this session, and what the book calls each
     private static readonly List<Row> Queue_ = new(); private static List<Row> _now; private static ClubAsk _a, _list; private static bool _full;
-    private static float _from, _listAt, _againAt; private static string _career = "", _looked = "", _file = ""; private static bool _due = true, _told; private static int _notes, _faults, _gen, _new, _dumb; private static double _ms;
+    private static bool _mute; private static int _twins; private static float _from, _listAt, _againAt; private static string _career = "", _looked = "", _file = ""; private static bool _due = true, _told; private static int _notes, _faults, _gen, _new, _dumb; private static double _ms;
     private static Task<(MessageBook Book, string File, bool Cut, string Said)> _reading; private static bool _cut;
     private static readonly List<(string File, string Line)> Left = new(); private static List<(string File, string Line)> _writing; private static Task _write; private static int _failed;
 
@@ -69,7 +70,7 @@ internal static class MessageKeep
     {
         if (_one == null) return; _oneAsk.Pump(Idle.ForPage(4)); if (!_oneAsk.AllIn && now - _oneAt < 1.5f) return;
         var r = _one; var done = _oneDone; _oneAsk.End(); _oneAsk = null; _one = null; _oneDone = null; KeptMessage m = null;
-        if (Book != null && r.Raw != null && r.Title != "") { m = Made(r); if (m.Body == "" && Book.Of(m.Key) is { } was) m.Body = was.Body; Add(Book.Keep(m)); Known[r.Uid] = m.Key; m = Book.Of(m.Key); }
+        if (Book != null && r.Raw != null && r.Title != "") { m = Made(r); if (Known.TryGetValue(r.Uid, out string k) && Book.Of(k) != null) m.Key = k; if (m.Body == "" && Book.Of(m.Key) is { } was) m.Body = was.Body; Add(Book.Keep(m)); Known[r.Uid] = m.Key; m = Book.Of(m.Key); }
         done(m);
     }
 
@@ -83,7 +84,7 @@ internal static class MessageKeep
     // Continue is pressed: nothing of ours is open as FM begins
     internal static void DayGoes() { Drop(); _due = true; }
     private static void Drop() { _list?.End(); _list = null; _a?.End(); _a = null; if (_now != null) { foreach (var r in _now) Again(r, false); _now = null; } }
-    private static int _silent;
+    private static int _silent; private static bool _answers;
     private static void Again(Row r, bool tried) { if (tried && ++r.Tries >= Tries) { if (_silent++ < 3) Note("FM doesn't say what one of its messages is called or from which day it is: left out"); return; } r.Day = -1; r.Raw = null; r.Title = r.Body = r.From = r.FromRaw = r.Time = ""; r.Tags = new(); r.Full = false; Queue_.Add(r); }
 
     internal static void Tick(float now)
@@ -113,22 +114,29 @@ internal static class MessageKeep
         long t = Stopwatch.GetTimestamp();
         if (_list != null)
         {
-            _list.Pump(until); if (!_list.AllIn && now - _againAt < AskBy) return; if (!_list.AllIn) Note("FM gave no list of messages"); _list.End(); _list = null;
+            _list.Pump(until); if (!_list.AllIn && now - _againAt < AskBy) return; if (!_list.AllIn && !_mute) { _mute = true; Note("FM gives no list of messages by itself: they are taken from its own list as it is filled"); } _list.End(); _list = null;
         }
         else if (_now != null) { _a.Pump(until); if (_a.AllIn || now - _from > AskBy) Next(now); }
         else if (Queue_.Count > 0) { _now = Queue_.Take(Batch).ToList(); Queue_.RemoveRange(0, _now.Count); _a = new ClubAsk(Part) { Stays = true, At = Place() }; _full = false; _from = now; foreach (var r in _now) Short(_a, r); _a.Pump(until); }
         else if (_due && now >= _listAt)
         {
             _due = false; _listAt = now + 2f; _againAt = now; int gen = _gen; _list = new ClubAsk(Part) { Stays = true, At = Place() };
-            _list.Ask(ClubOurs.Human, Path_, v => { if (gen == _gen && Fm.AsList(v) is { } l) Take(l, true); });
+            _list.Ask(ClubOurs.Human, Path_, v => { if (gen == _gen && Fm.AsList(v) is { } l) { if (!_answers) { _answers = true; Note($"FM answers with {Fm.N(l)} messages by itself"); } Take(l, true); } });
         }
         _ms = Math.Max(_ms, (Stopwatch.GetTimestamp() - t) * 1000.0 / Stopwatch.Frequency);
     }
-    private static ClubAsk.Place Place() => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null);
+    // stringtype: what FM's search in the inbox looks for, which its list asks by; nothing typed
+    private static ClubAsk.Place Place() => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null, null, ("stringtype", TypedValue.Create("")));
 
     // ---- what FM has ----------------------------------------------------------------------------------------------------------------------------------------------------
 
-    internal static int Uid(Il2CppSystem.Object o) { try { if (o?.TryCast<NewsItemReference>() is { } n) return n.m_uniqueID; return o?.TryCast<TypedValue>()?.Get()?.TryCast<NewsItemReference>()?.m_uniqueID ?? 0; } catch { return 0; } }
+    internal static int Uid(Il2CppSystem.Object o) { try { return MessageRule.Number(Called(o)); } catch { return 0; } }
+    private static string Called(Il2CppSystem.Object o) => (o?.TryCast<InteropReference>() ?? o?.TryCast<TypedValue>()?.Get()?.TryCast<InteropReference>())?.GetPersistentIdentity();
+    // What FM's first one is, its numbers left out
+    private static string Form(Il2CppSystem.Object o)
+    {
+        try { var v = o?.TryCast<TypedValue>()?.Get() ?? o; return (v?.GetIl2CppType()?.Name ?? "nothing") + " " + string.Join(",", (Called(o) ?? "").Split(',').Select(p => p.IndexOf(':') is > 0 and var at ? $"{p[..at]}:{p.Length - at - 1} digits" : p)); } catch (Exception e) { return Hover.FirstLine(e.Message); }
+    }
 
     private static void Take(Il2CppSystem.Collections.IList l, bool whole)
     {
@@ -139,7 +147,7 @@ internal static class MessageKeep
             if (Fm.AsTyped(o) is not { } v) continue; Rows_[uid] = v; if (Known.ContainsKey(uid) || Queue_.Exists(r => r.Uid == uid) || _now?.Exists(r => r.Uid == uid) == true) continue;
             Queue_.Add(new Row { V = v, Uid = uid }); fresh++;
         }
-        Version++; if (!_told) { _told = true; Note($"FM's inbox gives {n} messages{(none > 0 ? $", {none} without a number" : "")}; {fresh} to be looked at"); }
+        Version++; if (!_told && n > 0) { _told = true; Note($"{(whole ? "FM says there are" : "FM's list is given")} {n} messages{(none > 0 ? $", {none} without a number" : "")}, {Rows_.Count} different; {fresh} to be looked at; the first is {Form(l[0])}"); }
     }
 
     private static void Short(ClubAsk a, Row r)
@@ -169,9 +177,9 @@ internal static class MessageKeep
             }
             _now = more; if (_now.Count > 0) return;
         }
-        else foreach (var r in _now) { if (r.Body == "" && r.Tries + 1 < Tries) { Again(r, true); continue; } if (Book.Of(r.Key) is not { } had || had.Body != r.Body) { Left.Add((_file, Book.Keep(Made(r)))); _new++; } Know(r); }
+        else foreach (var r in _now) { if (r.Body == "" && r.Tries + 1 < Tries) { Again(r, true); continue; } if (Book.Of(r.Key) == null && Book.Twin(Made(r), Known.Values) is { } twin) { r.Key = twin.Key; _twins++; Know(r); continue; } if (Book.Of(r.Key) is not { } old || old.Body != r.Body) { Left.Add((_file, Book.Keep(Made(r)))); _new++; } Know(r); }
         _a.End(); _a = null; _now = null; Write();
-        if (Queue_.Count == 0 && _list == null) { Note($"{_new} new of {Rows_.Count} in the inbox; {Book.Count} kept, {Book.Mine} archived by hand; longest step {_ms:0.0} ms"); _new = 0; _ms = 0; }
+        if (Queue_.Count == 0 && _list == null) { Note($"{_new} new of {Rows_.Count} in the inbox{(_twins > 0 ? $", {_twins} known under another number" : "")}; {Book.Count} kept, {Book.Mine} archived by hand; longest step {_ms:0.0} ms"); _new = _twins = 0; _ms = 0; }
     }
     private static void Know(Row r) { Known[r.Uid] = r.Key; Version++; if (Book.Of(r.Key) is { Mine: true }) _give = true; }
 

@@ -20,7 +20,7 @@ internal static class NxgnPage
 {
     private const string Part = "nxgn", Path = "TopPlayers.Players";
     private const uint Messages = 3199626752;           // PortalMessagesTool
-    private const float Wait = 1.6f, GiveUp = 5f, Again = 3f, Told = 6f;
+    private const float Wait = 1.6f, Late = 5f, GiveUp = 5f, Again = 3f, Told = 6f;
     private const int Most = 100;
 
     private static bool _broken;
@@ -42,7 +42,7 @@ internal static class NxgnPage
     private static NxgnFacts _f; private static ClubAsk _a, _now; private static ClubAsk.Place _place;
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _list = new();
     private static List<TypedValue> _rows; private static bool _asked;
-    private static float _nowAt, _stateAt, _tryAt; private static string _set = "";
+    private static float _nowAt, _stateAt, _tryAt, _rowsAt, _oddAt; private static int _odd; private static string _set = "", _scope = "";
     private static NxgnShortlist _making;
 
     internal static void NewSave() { try { Leave(); } catch { } _page = null; _scroll = null; _title = null; _raw = _left = ""; }
@@ -54,9 +54,9 @@ internal static class NxgnPage
         {
             if (!Wanted || League.BeforeCareer || Rail.OpenPage() != Messages) { if (_f != null) Leave(); _raw = _left = ""; return; }
             if (!Find(now)) return;
-            string raw = _title.text ?? "";
-            if (raw != _raw) { _raw = raw; Leave(); if (raw != _left) _left = ""; if (_left == "" && NxgnRule.Is(Fm.Text(raw))) Begin(Fm.Text(raw).Trim(), now); }
-            if (_f == null) return;
+            string title = PortalPage.TitleOf(_title);
+            if (title != _raw) { _raw = title; Leave(); _oddAt = now + 0.5f; if (title != _left) _left = ""; if (_left == "" && NxgnRule.Is(title)) Begin(title, now); }
+            if (_f == null) { if (_left == "" && _oddAt > 0 && now >= _oddAt) Odd(); return; }
             Read(now);
             if (_f != null) Show(now);
         }
@@ -66,6 +66,13 @@ internal static class NxgnPage
             Out.Line($"nxgn: {(_broken ? "off for this session" : "this message left to FM")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
             try { ToFm(""); } catch { }
         }
+    }
+
+    // FM's card with such a list is there, and its title isn't one we know: said once, so that the log tells why nothing came
+    private static void Odd()
+    {
+        _oddAt = 0; if (_odd >= 4 || _scroll.Q("PlayersGrid", (string)null) is not { } grid) return; var from = Fm.Scope(grid, out string has, "TopPlayers"); if (has == "none") return;
+        _odd++; string s = _title.text ?? ""; Note($"a list of the best players is open under another title: {NxgnRule.Form(s)} ({s.Length} letters{(s.Contains("NXGN", StringComparison.OrdinalIgnoreCase) ? ", NXGN in it" : "")})");
     }
 
     // The message on the screen (PortalPage)
@@ -82,7 +89,7 @@ internal static class NxgnPage
 
     private static void Begin(string title, float now)
     {
-        _f = new NxgnFacts { List = NxgnRule.Name(title) }; _at = now; _asked = false; _rows = null; _tryAt = 0; _set = ""; _built = -1; _change = 0; _shown = false; _nowAt = 0; _stateAt = 0;
+        _f = new NxgnFacts { List = NxgnRule.Name(title) }; _at = now; _asked = false; _rows = null; _rowsAt = 0; _scope = "not asked"; _tryAt = 0; _set = ""; _built = -1; _change = 0; _shown = false; _nowAt = 0; _stateAt = 0;
         _hid = true; _scroll.style.opacity = 0f;          // until ours is there, or it is left to FM
         Note($"'{title}' is open");
     }
@@ -103,16 +110,17 @@ internal static class NxgnPage
     {
         if (_rows == null)
         {
-            if (now - _at > Wait) { ToFm($"no list of players in its card after {Wait:0.0} s"); return; }
+            if (now - _at > Late) { ToFm($"no list of players in its card after {Late:0.0} s ({_scope})"); return; }
+            // FM's card is late: it is seen as it comes, and ours takes its place once the list is there
+            if (_hid && now - _at > Wait) { _hid = false; _scroll.style.opacity = StyleKeyword.Null; Note($"no list of players in its card after {Wait:0.0} s ({_scope}): FM's is seen until then"); }
             if (now < _tryAt) return; _tryAt = now + 0.05f;
-            if (_scroll.Q("PlayersGrid", (string)null) is not { } grid) return;
-            if (!_asked)
+            if (_scroll.Q("PlayersGrid", (string)null) is not { } grid) { _scope = "no grid in it"; return; }
+            if (!_asked && Fm.Scope(grid, out string has, "TopPlayers") is var from && from.IsValid() && has != "none")
             {
-                var from = Fm.Scope(grid, out string has, "TopPlayers"); if (!from.IsValid() || has == "none") return;
-                _asked = true; _list.Add(Fm.Within(from, Path, v => { if (_rows == null) Rows(Fm.AsList(v), "FM's list"); }));
+                _asked = true; _scope = "FM's list asked for"; _list.Add(Fm.Within(from, Path, v => { if (_rows == null) Rows(Fm.AsList(v), "FM's list"); }));
             }
-            // what FM's grid has been given to show, where the ask stays without an answer
-            else if (now - _at > 0.6f) Rows(grid.TryCast<GridSelector>()?.m_items?.TryCast<Il2CppSystem.Collections.IList>(), "FM's cards");
+            // what FM's grid has been given to show, where the list can't be asked for or stays without an answer
+            else if (now - _at > 0.6f) { if (!_asked) _scope = "FM has no TopPlayers at its grid"; Rows(grid.TryCast<GridSelector>()?.m_items?.TryCast<Il2CppSystem.Collections.IList>(), "FM's cards"); }
             if (_rows == null) return;
         }
         if (_a == null)
@@ -126,7 +134,7 @@ internal static class NxgnPage
         _a.Pump(Idle.ForPage(_shown ? 2 : 6));
         if (_now == null ? now >= _nowAt && _a.Empty && _f.Men.Exists(m => m.Ref != null) : _now.Empty && now >= _nowAt) Status(now);
         _now?.Pump(Idle.ForPage(2));
-        if (!_f.Known && _now is { Empty: true } && (_f.Men.All(m => m.Ref != null && m.Ours != null && m.Scouted != null) || now - _at > GiveUp))
+        if (!_f.Known && _now is { Empty: true } && (_f.Men.All(m => m.Ref != null && m.Ours != null && m.Scouted != null) || now - _rowsAt > GiveUp))
         {
             _f.Known = true; _change++; var (ours, scouted, listed) = NxgnRule.Counts(_f);
             Note($"{_f.Men.Count} players: {ours} ours, {scouted} being scouted, {listed} on a shortlist, {_f.Men.Count(m => m.Ref != null && m.Ours == null)} not said whose; {now - _at:0.0} s after it was opened");
@@ -146,7 +154,7 @@ internal static class NxgnPage
         int n = Math.Min(Fm.N(l), Most); if (n == 0) return;
         var o = new List<TypedValue>(); for (int i = 0; i < n; i++) if (Fm.AsTyped(l[i]) is { } t && t.Get() != null) o.Add(Fm.Rewrap(t) ?? t);
         if (o.Count == 0) return;
-        _rows = o; Note($"{o.Count} players from {how}, {(Time.realtimeSinceStartup - _at) * 1000:0} ms after it was opened");
+        _rows = o; _rowsAt = Time.realtimeSinceStartup; Note($"{o.Count} players from {how}, {(Time.realtimeSinceStartup - _at) * 1000:0} ms after it was opened");
     }
 
     private static void Man(TypedValue row, int place)
@@ -207,12 +215,13 @@ internal static class NxgnPage
         if (!_shown)
         {
             // everyone's name and place, position, age and club; then with what there is
-            if (_a == null || !(NxgnRule.Whole(_f) && _a.AllIn) && now - _at < Wait) return;
-            if (!NxgnRule.Enough(_f)) { if (now - _at > Wait + 0.6f) ToFm($"{_f.Men.Count(m => m.P.Is)} of {_f.Men.Count} players have a name"); return; }
+            if (_a == null && _rows != null && now - _rowsAt > Late) { ToFm("your club isn't known yet"); return; }
+            if (_a == null || !(NxgnRule.Whole(_f) && _a.AllIn) && now - _rowsAt < Wait) return;
+            if (!NxgnRule.Enough(_f)) { if (now - _rowsAt > Wait + 0.6f) ToFm($"{_f.Men.Count(m => m.P.Is)} of {_f.Men.Count} players have a name"); return; }
         }
         if (_host == null)
         {
-            if (!ClubStage.Size(_scroll, out _w, out _h)) { if (now - _at > Wait + 0.6f) ToFm("FM's message has no room yet"); return; }
+            if (!ClubStage.Size(_scroll, out _w, out _h)) { if (now - _rowsAt > Wait + 0.6f) ToFm("FM's message has no room yet"); return; }
             if (_w < NxgnPlan.MinW || _h < NxgnPlan.MinH) { ToFm($"the message is {_w:0} x {_h:0}, ours needs {NxgnPlan.MinW:0} x {NxgnPlan.MinH:0}"); return; }
             BlackBox.Made("nxgn");
             _host = new VisualElement { name = "olr-nxgn" }; var s = _host.style;
@@ -233,7 +242,7 @@ internal static class NxgnPage
         }
         if (_built != _change && !_view.Busy) { NxgnRule.Order(_f); _built = _change; _view.Show(NxgnPlan.Build(_f, _w, _h)); }
         if (!_view.Pump(_shown ? 2.5 : 10) || _shown) return;
-        _shown = true; _look = now + 0.3f; _scroll.style.display = DisplayStyle.None; _host.style.display = DisplayStyle.Flex;
+        _shown = _hid = true; _look = now + 0.3f; _scroll.style.display = DisplayStyle.None; _host.style.display = DisplayStyle.Flex;
         Note($"shown {(now - _at) * 1000:0} ms after it was opened ({_view.Made} elements, {_w:0} x {_h:0})");
     }
 
