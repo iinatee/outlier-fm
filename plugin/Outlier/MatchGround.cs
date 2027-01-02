@@ -172,6 +172,12 @@ internal static partial class MatchGround
         catch (Exception e) { why = ", stadium: " + Hover.FirstLine(e.Message); return null; }
     }
 
+    private static MatchGroundPlan.Sight? Mouth()
+    {
+        foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None)) { var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position; if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z), 1) is { } s) return s; }
+        return null;
+    }
+
     private static void Take(VisualElement root, NowFacts f)
     {
         // the start screen's is as FM shows the highlight, ours always from the same place
@@ -179,6 +185,8 @@ internal static partial class MatchGround
         var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.02f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
         if (!some) { Free(pic); _empty++; return; }
         if (_pic != null) Free(_pic); _pic = pic; _empty = 0; _had = true; Shows();
+        // and one from the mouth of the tunnel, for the interview after the match and for the next match here
+        if (Mouth() is { } mouth) { var far = Draw(root, out how, mouth); try { float bright = Light(far); Note($"the stadium from the tunnel, {how}, {bright:0.00} bright"); if (bright > 0.02f) MatchTunnel.Take(far, f.Home.Team.Name); } finally { Free(far); } }
         if (Trying) try { Mouths(root, "highlight"); } catch (Exception e) { _trialOff = true; Step($"highlight: {Hover.FirstLine(e.Message)}"); }
     }
     // How bright it is in the middle, from a few dots of it

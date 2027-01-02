@@ -215,6 +215,7 @@ internal static partial class MatchDay
     public static void Tick(float now)
     {
         MatchBreak.Ground(now); TeamGaps.Reading(now); Gives(now); Away(now);
+        if (_p is { Room: false, Meet: null, Which: News or Talk or Interview } w && _r is { } t) MatchTunnel.Want(t.F.Home.H, t.F.Ground, t.F.Time, w.After, now); MatchTunnel.Tick(now);
         MatchGround.Trial(_p is { Shown: true, After: false, Room: false, Meet: null, Host: not null, FadeFrom: < 0, Which: News or Talk or Interview } o && _r is { Over: false } ? o.Panel.panel?.visualTree : null, _p == null ? "" : Name(_p), now);
         if (_p == null && _r == null) return;
         try
@@ -321,6 +322,9 @@ internal static partial class MatchDay
     }
     private static bool Fits(Page p, float w, float h) => p.Window ? w >= MatchGrid.MeetW : p.Which == Gaps ? w >= TeamGapsPlan.BoxW + 40 && h >= 480 : p.Boxed ? w >= MatchCardsPlan.BoxW + 40 && h >= 480 : p.Card ? w >= MatchCardsPlan.LineW + 20 && h >= MatchCardsPlan.CardH + 10 : p.Speaks ? w >= MatchGrid.SpeakW && h >= MatchGrid.SpeakH : MatchDayPlan.Fits(w, h);
 
+    // The interview before and after a match is in the tunnel; press conferences and other talks aren't
+    private static bool Tunnel(Page p) => p is { Which: Interview, Room: false, Meet: null };
+
     private static bool Mount(Page p, float now)
     {
         if (!Measure(p, out float w, out float h, out float top, out float k)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
@@ -341,7 +345,7 @@ internal static partial class MatchDay
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
         if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else { if (p.Window) Loosed(p); else p.Panel.hierarchy.Add(p.Host); }
-        if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
+        if (Tunnel(p)) MatchTunnel.Stand(p.Host, w * k, h * k); else if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
 

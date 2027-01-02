@@ -45,6 +45,9 @@ internal static class ClubArt
         return o;
     });
 
+    // One of the files as it is (the tunnel's, MatchTunnel.cs)
+    internal static byte[] File(string name) => Bytes.TryGetValue(name, out var b) ? b : throw new FileNotFoundException(name);
+
     // One trophy more made; false once all are, or while they are still being read.
     internal static bool Ahead()
     {

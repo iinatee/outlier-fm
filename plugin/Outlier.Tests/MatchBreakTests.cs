@@ -82,7 +82,7 @@ public class MatchBreakTests
     public void NobodyIsPressedOnceTheMatchIsOver()
     {
         var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); foreach (string of in new[] { "day-i-over", "day-t-full", "day-t-half", "day-i-over-left" }) { Assert.DoesNotContain(All(day[of]), k => k.Do?.StartsWith("man:") == true); Assert.Contains(All(day[of]), k => k.Do?.StartsWith("say:") == true); }
-        Assert.Equal(new[] { "ground", "asker", "you", "who", "mood", "question", "yours", "say", "asks", "saidb", "more" }, day["day-i-over-bare"].Kids.Select(k => k.Key));
+        Assert.Equal(new[] { "asker", "you", "question", "yours", "say", "asks", "saidb", "more" }, day["day-i-over-bare"].Kids.Select(k => k.Key));
     }
 
     // 0.22.0: "Laan", "Echchgra..." in the list of marks. "names should never appear cut off"

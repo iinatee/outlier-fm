@@ -77,6 +77,7 @@ internal static partial class MatchGround
     private static void Done(string why)
     {
         _step = 0; _shownAt = -1; var cam = _ours; var mode = _mode; bool hand = _byHand, by = _switched; _ours = null; _mode = null; _byHand = _switched = false;
+        if (hand && mode == null) foreach (var d in UnityEngine.Object.FindObjectsByType<CameraDirectorComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.m_currentMatchVisualizationMode is { } came && came != null && came.m_isActive) { Step($"{why}; FM has a view by now, the camera stays as FM has it: {State(cam)}"); return; }
         if (by && mode != null && mode.m_isActive && !_wasActive) { Step($"{why}; FM has taken its view up meanwhile, the camera stays as FM has it: {State(cam)}"); return; }
         Step($"{why}; now the camera is put back"); if (by && mode != null) mode.SetEnabledMainMatchCamera(false); if (hand && cam != null) cam.enabled = false; Step($"over: {State(cam)}");
     }
@@ -90,7 +91,7 @@ internal static partial class MatchGround
                 var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position;
                 if (MatchGroundPlan.Mouth((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z), behind, other) is not { } s) { Step($"{when}, {name}: no field, {z.x:0} x {z.z:0}"); continue; }
                 Step($"{when}, {name}: from {s.X:0.0},{s.Y:0.0},{s.Z:0.0} to {s.ToX:0.0},{s.ToY:0.0},{s.ToZ:0.0}"); var pic = Draw(root, out string how, s);
-                try { Step($"{when}, {name}: {how}, {Light(pic):0.00} bright"); Write(pic, $"{DateTime.Now:MMdd-HHmmss}-{when}-{name}.png"); } finally { Free(pic); }
+                try { Step($"{when}, {name}: {how}, {Light(pic):0.00} bright"); if (when == "before" && name == "near" && Light(pic) > 0.02f) MatchTunnel.Take(pic, ""); Write(pic, $"{DateTime.Now:MMdd-HHmmss}-{when}-{name}.png"); } finally { Free(pic); }
             }
     }
     private static unsafe void Write(RenderTexture pic, string file)

@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: The tunnel interview in a real tunnel, with the stadium at its end (NOT YET SEEN IN GAME)
+
+The owner, on 0.58.1: "This could be higher quality... looks like a child made it." On the drawings: "Will colours match the team whose stadium you're at? Ie red liverpool, red/blue palace etc", "It would be cool if you could get the actual pitch/stadium in the background", "It should be the real stadium at the angle of 4". Plugin only, no new hook.
+
+- **The tunnel is a model of Outlier's own**, lit and worked out in Blender by daylight and under floodlights (kick-off from five in the afternoon). It was lines and boxes drawn in code.
+- **In the home club's colours**, whoever you manage: the first on the walls, the second along the lower half where it is a colour. White, grey and black leave that half dark; a club in black has its light colour above. Worked out beside the game in about a third of a second, from Team News on (`TunnelArt`).
+- **FM's own stadium at its end**, from eye level on the touchline. It is taken in the first highlight, as the picture behind the match page is, and kept for each ground (`outlier-probe/grounds`, the latest 40). So it is there after the match, and before the next one at the same ground. Before the first match at a ground a drawn stadium stands there.
+- **The two faces** stand in frames beside the answers, as large as FM's pictures are sharp. They were cut out at twice that size.
+- Both shapes of the screen. What it holds in memory (about 14 MB) is given back ten minutes after the last match.
+- Files: `MatchTunnel`, `MatchTunnelArt` (`TunnelArt`), `MatchGridTunnel`, `MatchGround`, `art/tunnel-day.bin`, `art/tunnel-night.bin` (made by `tools/tunnel`). Tests: `MatchTunnelTests`, `MatchDayPlanTests`, `MatchBreakTests`. Log: "tunnel:". The code before it: b116ba42.
+
 ## 2 Jan 2027: A test for the tunnel interview: the stadium from the mouth of the tunnel (OFF UNLESS SET, NOT YET SEEN IN GAME)
 
 The owner, on a drawing of the tunnel interview: "It should be the real stadium at the angle of 4", which is at eye level from the tunnel's mouth. Plugin only, no new hook.

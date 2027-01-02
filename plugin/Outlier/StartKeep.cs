@@ -55,7 +55,7 @@ internal static class StartKeep
         Copy(_strip, _dots, _row * w * 4); _row += rows; if (_row < h) return;
         var dots = _dots; string file = _file; int shot = _shots; Drop(); _writing = Task.Run(() => Save(file, dots, w, h, false)); Note($"picture {shot} of this match, {w} x {h}, is on its way to {file}");
     }
-    private static unsafe void Copy(Texture2D from, byte[] to, int at) { var raw = from.GetRawTextureData(); if (at < 0 || at + raw.Length > to.Length) throw new InvalidOperationException($"{raw.Length} dots at {at} of {to.Length}"); System.Runtime.InteropServices.Marshal.Copy(raw.Pointer + 4 * IntPtr.Size, to, at, raw.Length); }
+    internal static unsafe void Copy(Texture2D from, byte[] to, int at) { var raw = from.GetRawTextureData(); if (at < 0 || at + raw.Length > to.Length) throw new InvalidOperationException($"{raw.Length} dots at {at} of {to.Length}"); System.Runtime.InteropServices.Marshal.Copy(raw.Pointer + 4 * IntPtr.Size, to, at, raw.Length); }
 
     // Away from the game's thread. A file is whole or not there: it gets its name once it is written
     private static void Save(string file, byte[] dots, int w, int h, bool clear)
