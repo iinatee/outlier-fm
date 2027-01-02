@@ -62,19 +62,22 @@ internal static class SeasonKeep
     private static At _at; private static ClubAsk _a; private static float _from, _againAt; private static string _looked = "", _career = "", _created = "", _start = "", _ends = ""; private static int _gen, _short, _sure, _notes, _faults, _reads, _since, _leagueDay, _endsDay, _last;
     private static List<Row> _rows = new(); private static List<Fix> _fix = new(); private static readonly List<(BookSeen Seen, bool Verify)> _queue = new(); private static Reading _now; private static List<Book> _books; private static Task<(List<Book> Books, string Said)> _files; private static Task<string> _write; private static bool _dirty, _thinned, _told;
     private static readonly HashSet<string> Dumb = new(), Heard = new();      // what FM never answers of a past match isn't waited for with the next one
-    private static double _ms; private static float _began; private static int _done, _open;
+    private sealed class Post { public string Club = ""; public int From; }
+    private static List<Post> _posts = new(); private static List<(Book Mine, Book Left)> _rest = new(), _sent = new();      // the jobs of who plays; what is left of a file that two careers had shared, until it is written
+    private static string _days = ""; private static double _ms; private static float _began; private static int _done, _open;
+    private static void Hear(string k) { Heard.Add(k); if (Dumb.Count > 0) Dumb.Remove(k); }      // it does say it: waited for again
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     private static string Folder => Path.Combine(Paths.ConfigPath, "outlier-seasons");
 
     internal static void NewSave()
     {
-        if (_dirty) Write(); End(); _gen++; _at = At.Idle; _looked = _career = _created = _start = _ends = Team = ""; _short = _sure = _since = _leagueDay = _endsDay = _last = Today = 0; _reads = League.Reads; _rows = new(); _fix = new(); _books = null; _files = null; Mine = null; _thinned = _told = false; Version++; _lg = null;
+        if (_dirty) Write(); End(); _gen++; _at = At.Idle; _looked = _career = _days = _created = _start = _ends = Team = ""; _posts = new(); _rest = new(); _short = _sure = _since = _leagueDay = _endsDay = _last = Today = 0; _reads = League.Reads; _rows = new(); _fix = new(); _books = null; _files = null; Mine = null; _thinned = _told = false; Version++; _lg = null;
     }
     private static void End() { _a?.End(); _a = null; _now = null; _queue.Clear(); }
 
     internal static void Tick(float now)
     {
-        if (_write is { IsCompleted: true }) { Note(_write.IsFaulted ? "could not be written: " + Hover.FirstLine(_write.Exception?.InnerException?.Message) : _write.Result); _dirty |= _write.IsFaulted && Mine != null; _write = null; }
+        if (_write is { IsCompleted: true }) { Note(_write.IsFaulted ? "could not be written: " + Hover.FirstLine(_write.Exception?.InnerException?.Message) : _write.Result); if (_write.IsFaulted && Mine != null) { _dirty = true; _rest.AddRange(_sent.Where(r => r.Mine == Mine)); } _sent = new(); _write = null; }
         if (!On || League.BeforeCareer || MatchMode.Live || SaveLoad.Loading) return;
         try { Step(now); } catch (Exception e) { Out.Line($"{Part}: {Hover.FirstLine(e.Message)}"); End(); _at = At.Idle; _faults++; }
     }
@@ -115,6 +118,7 @@ internal static class SeasonKeep
         End(); _at = At.Who; _from = now; _a = new ClubAsk(Part) { Stays = true }; var team = ClubOurs.Team; var (y, m, d) = TransferPlan.DateOf(DayWatch.Date); if (y == 0) { _at = At.Idle; return; } Today = BookRule.Day(new DateTime(y, m, d)); string was = Team;
         var place = _a.At = ClubAsk.PlaceOf(ClubOurs.Club, team, null, null, null, ("previousamount", TypedValue.Create(was == "" ? 70 : BookRule.Back(_last, Today))), ("futureamount", TypedValue.Create(0)));
         int gen = _gen; if (_career == "") { Once("game.DateCreated", s => _created = s); Once("game.GameStartDate", s => _start = s); }
+        if (_career == "" && ClubOurs.Human != null) _a.List(ClubOurs.Human, "StaffHistory", rows => { _posts = new(); foreach (var v in rows) { var p = new Post(); _posts.Add(p); _a.Text(v, "Team.Name", s => p.Club = s); _a.Ask(v, "StartDate", x => { var (py, pm, pd) = TransferPlan.DateOf(ClubAsk.Str(x)); p.From = py > 0 ? BookRule.Day(new DateTime(py, pm, pd)) : 0; }); } }, most: 40);
         void Once(string path, Action<string> sink) => Fm.Once(path, v => { if (gen == _gen) sink(v?.AsString() ?? ""); });
         _a.Text(team, "Name", s => Team = s); _a.Ask(team, "SeasonUpdateDate", v => _ends = v.AsString() ?? "", false);
         _a.List(team, "FixtureList", rows =>
@@ -140,20 +144,22 @@ internal static class SeasonKeep
         if (Team == "") { End(); _at = At.Idle; return; }      // asked again with the next day
         // a match FM hasn't told all of yet would look like one this save never had, and the career be taken for another way of it: asked again, a few times
         if (!_a.AllIn && _short++ < 3) { Note($"not all of the list was answered ({_a.Missing}): asked again"); End(); _at = At.Idle; _looked = ""; return; }
-        if (_career == "") { _career = _created + "|" + _start; if (_created == "") { string me = ""; try { me = ClubOurs.Human?.Get()?.ToString() ?? ""; } catch { } _career = $"{_start}|{me}"; } if (_career.Trim('|') == "") { Note("the career can't be told apart from another: nothing is kept"); _faults = 9; End(); return; } }
+        if (_career == "") { _career = _created + "|" + _start; _posts.RemoveAll(p => p.Club == ""); if (_created == "") { string me = ""; try { me = ClubOurs.Human?.Get()?.ToString() ?? ""; } catch { } _career = $"{_start}|{me}"; } if (_career.Trim('|') == "") { Note("the career can't be told apart from another: nothing is kept"); _faults = 9; End(); return; } _days = _career; Note(_posts.Count > 0 ? $"{_posts.Count} jobs of yours, {_posts.Count(p => p.From > 0)} with their day" : "FM doesn't say your jobs: the career is told by the club you are at"); }
         _a?.End(); _a = null; _last = Today; if (_books != null) { Choose(now); return; }
-        string career = _career, folder = Folder, sign = Sign(career); _files = Task.Run(() => Files(folder, sign, career)); _at = At.Files;
+        string days = _days, folder = Folder, sign = Sign(days); _files = Task.Run(() => Files(folder, sign, days)); _at = At.Files;
     }
 
     private static string Sign(string career) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(career)))[..12].ToLowerInvariant();
-    private static (List<Book>, string) Files(string folder, string sign, string career)
+    private static (List<Book>, string) Files(string folder, string sign, string days)
     {
         var l = new List<Book>(); int odd = 0; long size = 0; var at = Stopwatch.StartNew(); if (!Directory.Exists(folder)) return (l, "nothing kept of this career yet");
-        foreach (string f in Directory.GetFiles(folder, sign + "-*.olr")) try { var b = File.ReadAllBytes(f); size += b.Length; var k = BookFile.Read(b); if (k.Career != career) continue; k.File = Path.GetFileName(f); l.Add(k); } catch { odd++; }      // one that can't be read is left where it is, and never written over
-        return (l, $"{l.Count} ways of this career kept, {size / 1024.0:0} KB, read in {at.ElapsedMilliseconds} ms{(odd > 0 ? $"; {odd} files could not be read and are left alone" : "")}");
+        foreach (string f in Directory.GetFiles(folder, sign + "-*.olr")) try { var b = File.ReadAllBytes(f); size += b.Length; var k = BookFile.Read(b); if (k.Career != days && !k.Career.StartsWith(days + "|", StringComparison.Ordinal)) continue; k.File = Path.GetFileName(f); l.Add(k); } catch { odd++; }      // one that can't be read is left where it is, and never written over
+        return (l, $"{l.Count} kept of careers made on this one's day, {size / 1024.0:0} KB, read in {at.ElapsedMilliseconds} ms{(odd > 0 ? $"; {odd} files could not be read and are left alone" : "")}");
     }
 
-    private static void Found(float now) { var f = _files; _files = null; if (f.IsFaulted) { _books = new(); Note("the folder could not be read: " + Hover.FirstLine(f.Exception?.InnerException?.Message)); } else { _books = f.Result.Books; Note(f.Result.Said); } Choose(now); }
+    private static void Found(float now) { var f = _files; _files = null; if (f.IsFaulted) { _books = new(); Note("the folder could not be read: " + Hover.FirstLine(f.Exception?.InnerException?.Message)); } else { _books = f.Result.Books; Note(f.Result.Said); }
+        bool dated = _posts.Count > 0 && _posts.All(p => p.From > 0); int all = _books.Count, old = _books.Count(b => BookRule.Owner(b.Career) == ""); (_career, _books, _rest) = BookRule.Whose(_books, _days, _posts.OrderBy(p => p.From).Select(p => p.Club).ToList(), dated, Team); if (all > 0) Note($"{_books.Count} of them this career's{(_rest.Count > 0 ? $"; {_rest.Count} held another career's matches too and {(_rest.Count == 1 ? "is" : "are")} divided: {string.Join(", ", _rest.Select(b => $"{b.Mine.Matches.Count} matches are this one's, {b.Left.Matches.Count} stay in {b.Left.File}"))}" : "")}");
+        Choose(now); _rest.RemoveAll(r => r.Mine != Mine); if (old > 0 && Mine.Matches.Count > 0) Write(); }
 
     // Whose book: the one in use as long as it agrees with what FM lists; else the best of the others, or a new way from the day they part
     private static void Choose(float now)
@@ -180,7 +186,7 @@ internal static class SeasonKeep
             if (_queue.Count == 0) { Ended(now); return; } var (seen, verify) = _queue[0]; var f = _fix.Find(x => x.Seen == seen); if (f == null) { _queue.RemoveAt(0); return; } Start(f, verify); _from = now; return;
         }
         bool all = _a.AllIn; if (!all && now - _from < MatchBy) return;
-        if (!all) foreach (string k in TeamKeys.Select(k => "t:" + k).Concat(ManKeys.Select(k => "m:" + k)).Append("places").Append("men")) if (!Heard.Contains(k) && Heard.Count > 10) Dumb.Add(k);
+        if (!all) foreach (string k in TeamKeys.Select(k => "t:" + k).Concat(ManKeys.Select(k => "m:" + k)).Append("places").Append("men")) if (!Heard.Contains(k) && Heard.Count > 10 && (k[0] != 'm' || k == "men" || _now.Men.Count > 0)) Dumb.Add(k);      // a friendly without players says nothing of what FM knows of players
         var r = _now; _open = Math.Max(_open, _a.Count); var m = Made(r); _a.End(); _a = null; _now = null; _queue.RemoveAt(0); _done++;
         if (r.Verify) { Sure(m, now); return; }
         Mine.Put(m); _dirty = true; Version++; _sure = Math.Max(_sure, m.Day); if (++_since >= Every) Write();
@@ -209,22 +215,22 @@ internal static class SeasonKeep
         var r = _now = new Reading { F = f, Verify = verify }; var a = _a = new ClubAsk(Part) { Stays = true }; var team = ClubOurs.Team; var home = TypedValue.Create(f.Seen.Home); var v = f.V;
         ClubAsk.Place Side(TypedValue whose, TypedValue other, bool at) => ClubAsk.PlaceOf(null, whose, null, null, null, ("ishometeam", TypedValue.Create(at)), ("oppoteam", other), ("fixture", v));
         var us = Side(team, f.Opp, f.Seen.Home); var them = Side(f.Opp, team, !f.Seen.Home);
-        for (int i = 0; i < TeamKeys.Length; i++) { int k = i; bool counts = !Dumb.Contains("t:" + TeamKeys[k]); a.Num(v, "Stats." + TeamKeys[k], n => { r.Us[k] = n; Heard.Add("t:" + TeamKeys[k]); }, counts, us); a.Num(v, "Stats." + TeamKeys[k], n => r.Them[k] = n, counts, them); }
+        for (int i = 0; i < TeamKeys.Length; i++) { int k = i; bool counts = !Dumb.Contains("t:" + TeamKeys[k]); a.Num(v, "Stats." + TeamKeys[k], n => { r.Us[k] = n; Hear("t:" + TeamKeys[k]); }, counts, us); a.Num(v, "Stats." + TeamKeys[k], n => r.Them[k] = n, counts, them); }
         if (verify) return;
         r.M = new BookMatch { Day = f.Seen.Day, Team = Team, Opp = f.Seen.Opp, Comp = f.Comp, Home = f.Seen.Home, Neutral = f.Neutral, For = f.Seen.For, Against = f.Seen.Against };
         a.Num(v, f.Seen.Home ? "AwayLeaguePosition" : "HomeLeaguePosition", n => r.M.Place = n is > 0 and < 40 ? (int)n : 0, false, us);
         a.List(v, "PlayerMatchStats", rows =>
         {
-            Heard.Add("men"); if (rows.Count == 0 && r.Men.Count > 0) return; r.Men = new(); r.Rows.Clear(); foreach (var row in rows)
+            Hear("men"); if (rows.Count == 0 && r.Men.Count > 0) return; r.Men = new(); r.Rows.Clear(); foreach (var row in rows)
             {
                 var p = new PastMan(); var s = p.S; var fig = None(ManKeys.Length); r.Men.Add(p); r.Rows.Add((s, fig)); a.Ask(row, "Player", x => s.Rec = ClubAsk.Record(x).No, false); a.Text(row, "Player.Name", x => s.P.Name = x); a.Num(row, "SquadNumber", n => s.No = (int)n); a.Ask(row, "Position", x => s.Pos = Mask(x), false);
                 a.Num(row, "IncidentType", n => p.What = n, false); a.Num(row, "MatchTime", n => p.At = n, false);
-                for (int i = 0; i < ManKeys.Length; i++) { int k = i; a.Num(row, ManKeys[k], n => { fig[k] = ManKeys[k] == "TotalRating" ? NowRule.Mark(n) : n; Heard.Add("m:" + ManKeys[k]); }, !Dumb.Contains("m:" + ManKeys[k])); }
+                for (int i = 0; i < ManKeys.Length; i++) { int k = i; a.Num(row, ManKeys[k], n => { fig[k] = ManKeys[k] == "TotalRating" ? NowRule.Mark(n) : n; Hear("m:" + ManKeys[k]); }, !Dumb.Contains("m:" + ManKeys[k])); }
             }
         }, !Dumb.Contains("men"), us, 30);
         a.List(v, "PastMatchPlayerTacticData", rows =>
         {
-            Heard.Add("places"); if (rows.Count == 0 && r.Places.Count > 0) return; r.Places = new(); foreach (var row in rows) { var p = new PastPlace(); r.Places.Add(p); a.Num(row, "SquadNumber", n => p.No = (int)n); a.Ask(row, "Position", x => p.Pos = Mask(x)); a.Num(row, "PositionRole", n => p.Role = n, false); a.Num(row, "MatchRating", n => p.Mark = n, false); }
+            Hear("places"); if (rows.Count == 0 && r.Places.Count > 0) return; r.Places = new(); foreach (var row in rows) { var p = new PastPlace(); r.Places.Add(p); a.Num(row, "SquadNumber", n => p.No = (int)n); a.Ask(row, "Position", x => p.Pos = Mask(x)); a.Num(row, "PositionRole", n => p.Role = n, false); a.Num(row, "MatchRating", n => p.Mark = n, false); }
         }, !Dumb.Contains("places"), ClubAsk.PlaceOf(null, team, null, true, null, ("ishometeam", home), ("fixture", v)), 30);
         // what the tactic says now is what it was in a match of today or yesterday, and in no other
         if (Today - f.Seen.Day > 1 || _fix.Count == 0 || _fix[^1] != f) return; var tac = ClubAsk.PlaceOf(ClubOurs.Club, team, null, true, null, ("boolean", TypedValue.Create(true)), ("teamrequestingreport", team));
@@ -301,12 +307,15 @@ internal static class SeasonKeep
     private static void Write()
     {
         _since = 0; if (Mine == null || _write is { IsCompleted: false }) { _dirty = Mine != null; return; } _dirty = false; Mine.Written = DateTime.UtcNow.Ticks;
-        string folder = Folder, sign = Sign(Mine.Career); if (Mine.File == "") { int n = 1; while (File.Exists(Path.Combine(folder, $"{sign}-{n}.olr")) || _books?.Exists(b => b.File == $"{sign}-{n}.olr") == true) n++; Mine.File = $"{sign}-{n}.olr"; }
-        var gone = _books == null ? new List<Book>() : BookRule.Spare(_books.Where(b => b.File != ""), Mine, MostBooks); foreach (var b in gone) _books.Remove(b); var old = gone.ConvertAll(b => b.File); var copy = Mine.Copy();
+        string folder = Folder, sign = Sign(_days); if (Mine.File == "") { int n = 1; while (File.Exists(Path.Combine(folder, $"{sign}-{n}.olr")) || _books?.Exists(b => b.File == $"{sign}-{n}.olr") == true) n++; Mine.File = $"{sign}-{n}.olr"; }
+        var gone = _books == null ? new List<Book>() : BookRule.Spare(_books.Where(b => b.File != ""), Mine, MostBooks); foreach (var b in gone) _books.Remove(b); var old = gone.ConvertAll(b => b.File); var copy = Mine.Copy(); var rest = _sent = _rest; _rest = new();
         _write = Task.Run(() =>
         {
             var at = Stopwatch.StartNew(); var bytes = BookFile.Write(copy); Directory.CreateDirectory(folder); string to = Path.Combine(folder, copy.File);
-            using (var f = new FileStream(to + ".new", FileMode.Create, FileAccess.Write)) { f.Write(bytes, 0, bytes.Length); f.Flush(true); } File.Move(to + ".new", to, true); foreach (string o in old) File.Delete(Path.Combine(folder, o));
+            using (var f = new FileStream(to + ".new", FileMode.Create, FileAccess.Write)) { f.Write(bytes, 0, bytes.Length); f.Flush(true); } File.Move(to + ".new", to, true);
+            // the one two careers had shared: as it was, under another name, then without what has just been written for this one
+            foreach (var (_, r) in rest) { string at2 = Path.Combine(folder, r.File); if (!File.Exists(at2 + ".shared")) File.Copy(at2, at2 + ".shared"); File.WriteAllBytes(at2 + ".new", BookFile.Write(r)); File.Move(at2 + ".new", at2, true); }
+            foreach (string o in old) File.Delete(Path.Combine(folder, o));
             return $"written: {copy.Matches.Count} matches, {copy.Leagues.Count} seasons, {bytes.Length / 1024.0:0} KB in {at.ElapsedMilliseconds} ms{(old.Count > 0 ? $"; {old.Count} of the shortest other ways dropped" : "")}";
         });
     }
