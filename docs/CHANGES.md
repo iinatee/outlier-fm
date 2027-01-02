@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Tactics in a match: drag a player from the pitch to the bench (NOT YET SEEN IN GAME)
+
+The owner: "You should be able to drag a player from the pitch to the bench in order to sub them off when mid match." Plugin only.
+
+- **Until now** it went from the bench to the pitch, and between the bench and the team's table. On the pitch a drag is FM's own, as it also changes places there, and our bench meant nothing to it.
+- **Now** (`MatchShapeCarry.cs`) the bench shows whom the player can be changed with as soon as FM's drag begins. Over the bench FM's drag is called off and ours goes on, with the same On/Off card, the same change and FM's own Confirm after it. Moving players about on the pitch stays FM's.
+- **Dropped on the bench beside everybody**, the player is chosen to go off, and a press on the bench says for whom. That goes for a drag from the team's table too.
+- **Who can't come on** doesn't take the drop, nor does anybody once no change is left, unless one is waiting for Confirm (`MatchGrid.Swaps`). Until now such a drop was tried, and ended on FM's own page.
+- On 16:9 the places on the bench are lit while a player is dragged, as on 21:9.
+- FM's own table lies unseen under our bench; it can't be dropped on during such a drag.
+- NOT PROVEN: that FM lets go of its drag on `CancelDrag` with the button held, and that no second one starts. Log: "from FM's pitch over the bench:". Tests: `TheBenchTakesAManFromThePitch`.
+
 ## 2 Jan 2027: Tactics: a right click on a player's Pkd box changes the box where it is (NOT YET SEEN IN GAME)
 
 The owner on 0.59.2: "Right clicking the Pkd row to remove players from the tactic is slow and buggy - it might not work at all." Plugin only.
