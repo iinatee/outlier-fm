@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Edit Search: attribute groups for staff, and a list behind it that follows them (NOT YET SEEN IN GAME)
+
+The owner on 0.60.0, with a picture: "The last attachment is staff attribute searching not working as designed in the player database."
+
+- **Why staff had no groups.** They were only made for the search for players. FM makes one of two blocks of attributes, by whom the search is for, and the groups left where the players' wasn't there (log: "groups: not the search for players").
+- **Now** the search of staff has the same: "Must" and "Any" on each row, "Any 1 to 9 of these", "+ Another group", the line at the foot, and the groups come back with the search. Each attribute is asked for as the Staff pages do it (`AttributeGroups.Ask`).
+- **One name for one attribute.** FM ticks "Attacking" at the top and lists "Attack Coaching" below. The row and the line at the foot have the name of the tick now.
+- **The list behind Edit Search never followed the groups, for players either.** FM has one number ("Match"), which Outlier sets right; whoever has enough attributes but not the ones that are a must was to be taken out of the list (`SearchGroups`). That never began: the table was waited for among FM's switches, and it isn't one. In all logs since 0.57.0 there is no line of it. The table is now known as FM fills it, and as it is first seen (no new hook). A second fault would have come next: FM doesn't answer for a player's attribute unless the ask has your name beside it.
+- **A check before anybody is taken out**: of those who would go, 30 are read whole. Each must have as many attributes as FM was asked for, or FM wouldn't have found them. Where more than a fifth don't, all stay and the log says so.
+- "Any" in Reputation (staff) while nothing is picked, as in the other fields.
+- At 16:9 with "Is Between" a long attribute ran out of its column; it is made smaller, then shorter, and the whole name is at the mouse.
+- NOT PROVEN in FM: all of it. Log: "editsearch: groups:", "searchgroups: ... people FM found stay" or "... players FM found stay". Switch: [Views] `AttributeGroups`. Tests: `AttributeGroupsTests`, `EditSearchRuleTests`, tests/test_editsearch.py.
+
 ## 2 Jan 2027: the graph in an analyst's message is Outlier's (NOT YET SEEN IN GAME)
 
 "Best Performing Attacking Player Analysis" and "... Team Analysis" still had FM's wheel, with "Premier League Average" in its key. Plugin only, `MessageGraph.cs`; way back: [Views] MessageGraphs = false.

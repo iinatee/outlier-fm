@@ -187,7 +187,7 @@ public class AttributeGroupsTests
     {
         // as they stand on Edit Search (his picture of 0.55.0)
         string page = "Crossing|Dribbling|Finishing|First Touch|Heading|Long Shots|Marking|Passing|Tackling|Technique|Aggression|Anticipation|Bravery|Composure|Concentration|Decisions|Determination|Flair|Leadership|Off The Ball|Positioning|Teamwork|Vision|Work Rate|Acceleration|Agility|Balance|Jumping Reach|Natural Fitness|Pace|Stamina|Strength|Corners|Free Kick Taking|Long Throws|Penalty Taking|Aerial Reach|Command Of Area|Communication|Eccentricity|Handling|Kicking|One On Ones|Punching (Tendency)|Reflexes|Rushing Out (Tendency)|Throwing";
-        var asks = page.Split('|').Select(Ask).ToList();
+        var asks = page.Split('|').Select(n => Ask(n)).ToList();
         Assert.DoesNotContain(null, asks); Assert.Equal(47, asks.Distinct().Count());
         // the same names as the columns of every list of players have for them
         var columns = PlayerCols.All.Where(c => c.As == ColAs.Attribute).Select(c => c.Path).ToHashSet();
@@ -286,5 +286,56 @@ public class AttributeGroupsTests
         g.Put("Flair", 1); g.Put("Vision", 2); test = new Test(g, n => Array.IndexOf(new[] { "Pace", "Flair", "Vision" }, n));
         Assert.Equal(4, g.ToRead().Count);                       // Sprinting or Flair, and Pace or Vision
         Assert.True(test.Fits(new double[] { 15, 3, 3 }, new double[] { 15, 3, 3 }, End.Low)); Assert.False(test.Fits(new double[] { 3, 15, 3 }, new double[] { 3, 15, 3 }, End.Low));
+    }
+
+    // the staff's, as they stand on the page (picture of 0.60.0)
+    private static readonly string[] StaffTicks = ("Attacking|Defending|Fitness|Goalkeeping|Possession|Set Pieces|Tactical|Technical|Working With Youngsters|Adaptability|Authority|Determination|Motivating|Negotiating|People Management|"
+        + "Physiotherapy|Sports Science|Analysing Data|Judging Player Ability|Judging Player Potential|Judging Staff Ability|Tactical Knowledge").Split('|');
+
+    [Fact]
+    public void Every_attribute_of_the_staff_is_asked_for_as_the_staff_pages_do()
+    {
+        Assert.Equal(22, StaffTicks.Length);
+        foreach (string n in StaffTicks)
+        {
+            Assert.True(Ask(n, true) is { } ask && Crew.Of(ask) >= 0, n);
+            Assert.Equal(n, Called(n, true));
+        }
+        Assert.Equal(22, StaffTicks.Select(n => Ask(n, true)).Distinct().Count());
+        Assert.Null(Ask("Finishing", true)); Assert.Null(Ask("Coaching", true)); Assert.Null(Ask("", true)); Assert.Null(Ask(null, true));
+    }
+
+    [Theory]
+    [InlineData("Attack Coaching", "Attacking")]
+    [InlineData("Defence Coaching", "Defending")]
+    [InlineData("Fitness Coaching", "Fitness")]
+    [InlineData("Technique Coaching", "Technical")]
+    [InlineData("Tactical Coaching", "Tactical")]
+    [InlineData("Goalkeeping Coaching", "Goalkeeping")]
+    [InlineData("Set Pieces Coaching", "Set Pieces")]
+    [InlineData("Working With Youngsters Coaching", "Working With Youngsters")]
+    public void FM_has_two_names_for_one_of_the_staffs(string listed, string ticked)
+    {
+        Assert.Equal(ticked, Called(listed, true)); Assert.Equal(Ask(ticked, true), Ask(listed, true));
+        Assert.Equal(listed, Called(listed, false)); Assert.Null(Ask(listed));
+    }
+
+    [Fact]
+    public void One_that_players_and_staff_both_have_is_asked_for_as_theirs()
+    {
+        Assert.Equal("AttributeDetermination", Ask("Determination")); Assert.Equal("DeterminationAttribute", Ask("Determination", true));
+        Assert.Equal("Something New", Called("Something New", true)); Assert.Null(Ask("Something New", true));
+    }
+
+    [Fact]
+    public void Somebody_FM_found_has_as_many_as_it_was_asked_for_or_it_is_another_answer()
+    {
+        var g = His(); var test = new Test(g, n => Array.IndexOf(Four, n));       // FM is asked for three of the four
+        bool Against(params double[] v) => test.Against(v, v);
+        Assert.False(Against(15, 15, 15, 3)); Assert.False(Against(3, 15, 15, 15)); Assert.True(Against(15, 15, 3, 3)); Assert.True(Against(3, 3, 3, 3));
+        // a range: whichever part of it FM goes by
+        Assert.False(test.Against(new double[] { 12, 12, 12, 3 }, new double[] { 16, 16, 16, 5 })); Assert.True(test.Against(new double[] { 12, 12, 3, 3 }, new double[] { 16, 16, 5, 5 }));
+        // one that can't be read speaks for FM's answer
+        test = new Test(g, n => n == "Crossing" ? -1 : Array.IndexOf(Four, n)); Assert.False(test.Against(new double[] { 15, 15, 3, 0 }, new double[] { 15, 15, 3, 0 }));
     }
 }

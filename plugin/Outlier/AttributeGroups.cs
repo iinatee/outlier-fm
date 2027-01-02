@@ -133,9 +133,11 @@ internal sealed class AttributeGroups
     internal sealed class Test
     {
         private readonly (Rule Of, int At, int In)[] _all; private readonly int[] _need = new int[MostAny + 1];
+        private readonly (Rule Of, int At)[] _live; private readonly int _match;
         // at: where a name stands, -1 for one that can't be read: FM found the player, so it counts as met
         internal Test(AttributeGroups g, Func<string, int> at)
         {
+            _live = g.Live.Select(r => (r, at(r.Name))).ToArray(); _match = g.Match;
             var read = g.ToRead(); bool all = read.Count == g.Live.Count;      // else what isn't read follows from FM's count
             _all = read.Select(r => (r, at(r.Name), g.GroupOf(r.Name))).ToArray();
             for (int i = Must; i <= MostAny && read.Count > 0; i++) _need[i] = all || g.Need(i) == g.Count(i) ? g.Need(i) : 0;
@@ -147,6 +149,15 @@ internal sealed class AttributeGroups
             foreach (var (r, at, g) in _all) if (at < 0 || Meets(r, low[at], high[at], end)) has[g]++;
             for (int g = Must; g <= MostAny; g++) if (has[g] < _need[g]) return false;
             return true;
+        }
+
+        // All of his read, he hasn't as many as FM was asked for, whichever part of a range counts: he isn't of FM's answer to this search, or
+        // what was read isn't what FM goes by
+        internal bool Against(double[] low, double[] high)
+        {
+            int has = 0;
+            foreach (var (r, at) in _live) if (at < 0 || Meets(r, low[at], high[at], End.Low) || Meets(r, low[at], high[at], End.Middle) || Meets(r, low[at], high[at], End.High)) has++;
+            return has < _match;
         }
 
         // The same whichever part of a range counts; null: it depends on that
@@ -283,6 +294,25 @@ internal sealed class AttributeGroups
     private static readonly Dictionary<string, string> Names = "Corners|Crossing|Dribbling|Finishing|First Touch|Free Kick Taking=FreeKicks|Free Kicks|Heading|Long Shots|Long Throws|Marking|Passing|Penalty Taking|Tackling|Technique|Aggression|Anticipation|Bravery|Composure|Concentration|Decisions|Determination|Flair|Leadership|Off The Ball=Movement|Positioning|Teamwork|Vision|Work Rate|Acceleration|Agility|Balance|Jumping Reach|Natural Fitness|Pace|Stamina|Strength|Aerial Reach|Command Of Area|Communication|Eccentricity|Handling|Kicking|One On Ones|Punching (Tendency)=TendencyToPunch|Punching=TendencyToPunch|Reflexes|Rushing Out (Tendency)=RushingOut|Rushing Out|Throwing"
         .Split('|').Select(x => x.Split('=')).ToDictionary(x => x[0], x => "Attribute" + (x.Length > 1 ? x[1] : x[0].Replace(" ", "")), StringComparer.OrdinalIgnoreCase);
 
-    // By which a player's attribute is asked of FM; null: not one of a player's, or not in English
-    internal static string Ask(string name) => Names.GetValueOrDefault(name ?? "");
+    // By which a player's attribute is asked of FM; null: not one of a player's, or not in English. staff: of one of the staff's
+    internal static string Ask(string name, bool staff = false) => staff ? Staff(name).Ask : Names.GetValueOrDefault(name ?? "");
+
+    // The staff's. FM has two names for some of them: "Attacking" is ticked at the top, and "Attack Coaching" comes into the list for it.
+    // The first of each here is the one at the top
+    private static readonly Dictionary<string, (string Called, string Ask)> Staffs = (
+        "Attacking,Attack=Attacking|Defending,Defence,Defense=Defending|Fitness=CoachingFitness|Goalkeeping,Goalkeepers,Goalkeeper=GoalkeepingCoaching|Possession|Set Pieces,Set Piece=SetPieces|Tactical,Tactics=Tactical|" +
+        "Technical,Technique=Technical|Working With Youngsters,Working With Youngster,Youngsters,Youth=WorkingWithYoungster|Adaptability|Authority|Determination|Motivating|Negotiating|People Management,Man Management=PeopleManagement|" +
+        "Physiotherapy|Sports Science|Analysing Data|Judging Player Ability|Judging Player Potential|Judging Staff Ability|Tactical Knowledge")
+        .Split('|').Select(x => x.Split('=')).SelectMany(x => x[0].Split(',').Select(n => (Name: n, Is: (x[0].Split(',')[0], (x.Length > 1 ? x[1] : x[0].Replace(" ", "")) + "Attribute"))))
+        .ToDictionary(x => x.Name, x => x.Is, StringComparer.OrdinalIgnoreCase);
+
+    private static (string Called, string Ask) Staff(string name)
+    {
+        const string coaching = " Coaching"; string s = (name ?? "").Trim();
+        if (s.EndsWith(coaching, StringComparison.OrdinalIgnoreCase)) s = s[..^coaching.Length];
+        return Staffs.GetValueOrDefault(s);
+    }
+
+    // What one is called on the page: the name by which it is ticked
+    internal static string Called(string name, bool staff) => staff && Staff(name).Called is { } s ? s : name;
 }

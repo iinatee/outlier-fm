@@ -256,14 +256,28 @@ internal static class EditSearchRule
     internal const float NameSize = 14f, NameSlim = 12f;         // of a name in one line, as the template has it (editsearch.py)
 
     // room: the column's width; wide: how wide words are in letters of the template's size. Size 0: that one
-    internal static (string Text, float Size) Called(string name, float room, bool slim, Func<string, float> wide)
+    internal static (string Text, float Size) Called(string name, float room, bool slim, Func<string, float> wide) => Called(name, room, slim, wide, Shorter);
+
+    // An attribute in the narrow column beside its group. With two values ("Is Between") at 16:9 a long word alone has no room: then it is
+    // cut with "…", and the whole name is at the mouse
+    internal static (string Text, float Size) Attribute(string name, float room, bool slim, Func<string, float> wide)
+    {
+        var (text, size) = Called(name, room, slim, wide, StaffShorter);
+        if (size > 0f) room *= (slim ? NameSlim : NameSize) / size;
+        text = string.Join(" ", text.Split(' ').Select(w => { string cut = w; while (wide(cut) > room && w.Length > 3) { w = w[..^1]; cut = w + "…"; } return cut; }));
+        while (text.LastIndexOf(' ') is > 0 and var last && Takes(text, room, wide) > 2) text = text[..last].TrimEnd('…') + "…";
+        return (text, size);
+    }
+    private static readonly (string Of, string By)[] StaffShorter = { ("Working With ", "With "), ("Judging Player ", "Judging "), (" Management", " Mgmt."), ("With ", "") };
+
+    private static (string Text, float Size) Called(string name, float room, bool slim, Func<string, float> wide, (string Of, string By)[] shorter)
     {
         float full = slim ? NameSlim : NameSize;
         var small = slim ? new[] { 12f, 11f } : new[] { 13f, 12f };
         string said = name;
-        for (int i = -1; i < Shorter.Length; i++)
+        for (int i = -1; i < shorter.Length; i++)
         {
-            if (i >= 0) { if (!said.Contains(Shorter[i].Of)) continue; said = said.Replace(Shorter[i].Of, Shorter[i].By); }
+            if (i >= 0) { if (!said.Contains(shorter[i].Of)) continue; said = said.Replace(shorter[i].Of, shorter[i].By); }
             if (Takes(said, room, wide) == 1) return (said, 0f);
             foreach (float z in small) if (Takes(said, room * full / z, wide) <= 2) return (said, z == full ? 0f : z);
         }
