@@ -228,7 +228,7 @@ internal static class EditSearch
         if (_looked && !(Whole && !_shown)) return;
         _shown = Whole;
         string Has(object o) => o == null ? "missing" : "there";
-        Log($"the page is {(_looked ? "whole now" : "up")}: {Fields.Count} of 2 fields for \"Any\", conditions {Has(_conditions)}, attributes {Has(_attributes)}, Add Condition {Has(_add)}, search box {(EditSearchPanel.HasBox ? "there" : "missing")}");
+        Log($"the page is {(_looked ? "whole now" : "up")}: {Fields.Count} fields for \"Any\", conditions {Has(_conditions)}, attributes {Has(_attributes)}, Add Condition {Has(_add)}, search box {(EditSearchPanel.HasBox ? "there" : "missing")}");
         _looked = true;
     }
 

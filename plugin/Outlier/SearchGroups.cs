@@ -10,20 +10,24 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Player Database with a search that has its attributes in groups (EditSearchGroups): FM was asked for as many of them as the groups need
-// together, and who of its answer doesn't fit the groups is taken out of its list here.
+// Player Database and the staff search with a search that has its attributes in groups (EditSearchGroups): FM was asked for as many of them
+// as the groups need together, and who of its answer doesn't fit the groups is taken out of its list here.
+//  * The page is one of FM's for both, with a table for each (main-container). It is known by its table, as FM fills that.
 //  * Nothing is done at all until groups were made once on Edit Search.
 //  * Which search is on is asked of FM (its attributes and its "Match"), and its groups are the ones kept for it (GroupStore).
 //  * Of each player only what is needed is asked (AttributeGroups.ToRead): what FM says of an attribute on his page, a range for one who
 //    isn't known well. Where the answer hangs on which part of the range counts, FM's own way shows from those players (Reading); where
-//    it doesn't show, they stay. So does a player FM says nothing of.
+//    it doesn't show, they stay. So does a player FM says nothing of. FM sends no such ask without the name "human" beside it.
+//  * An attribute of the staff is one figure, asked for by itself (as on the Staff pages, CrewRead).
+//  * Of some who would go all attributes are read. They must have as many as FM was asked for, or FM wouldn't have found them: where many
+//    don't, this isn't FM's answer to this search (yet), or what is read isn't what FM goes by. Then all stay.
 //  * FM's table gets a shorter list of the same players. Sorted anew by a heading it is shortened at once. The number above it follows, and
 //    so does Outlier's data list, which goes by what this table has.
 // A fault, or FM giving its list over and over: FM's list as it comes, the log says why. [Views] AttributeGroups. Log: "searchgroups:"
 internal static class SearchGroups
 {
-    private const string Main = "main-container", Table = "playertable", Number = "numbers-text", Beside = "players-found-text";
-    private const int Flight = 150, Doubted = 60, Most = 12;     // players asked about at a time; those by whom FM's way is told; lists given in five seconds
+    private const string Main = "main-container", Filters = "search-top-section-visible", Table = "playertable", Staff = "nonplayertable", Number = "numbers-text", Beside = "players-found-text";
+    private const int Flight = 150, Doubted = 60, Checked = 30, Most = 12;      // people asked about at a time; those by whom FM's way is told; of those who would go; lists given in five seconds
     private const float Wait = 1f, Short = 0.3f, NoWord = 4f;    // Short: FM did answer, with nothing
 
     private enum Is { None, Numbers, Ready, Judging, Doubts, Done }
@@ -33,8 +37,9 @@ internal static class SearchGroups
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Asks = new();
     }
 
-    private static VisualElement _root;
-    private static StreamedListView _table;
+    private static VisualElement _root, _loose; private static IntPtr _other; private static float _looseAt; private static string _last = "";      // _loose: a table that isn't in its page yet; _other: a page that isn't the search's; _last: the table FM filled last
+    private static StreamedListView _table; private static bool _staff, _again;      // _again: which table stands there is to be looked up
+    private static ClubAsk.Place _at;                            // what an ask of a player needs beside it
     private static Il2CppSystem.Collections.IList _fm, _ours;    // FM's list, and ours, while that stands in its place
     private static int _n, _noAt, _mark, _next;
     private static int[] _no = Array.Empty<int>(), _keep;        // FM's numbers of the players; the places of those who stay
@@ -63,20 +68,42 @@ internal static class SearchGroups
 
     // ---- the page ----
 
-    internal static void Turned(VisualElement turner)
+    internal static bool Wants(string name) => name is Table or Staff;
+
+    // FM fills a table with its list (Calm.cs)
+    internal static void Bound(StreamedListView table) { if (table?.name is { } name && Wants(name)) { _last = name; Found(table); } }
+
+    // One of the two, wherever it was met (Census.cs too)
+    internal static void Found(VisualElement table)
     {
-        if (turner.name != Table || !Settings.On("AttributeGroups")) return;
-        for (var (a, up) = (turner.hierarchy.parent, 0); up < 16 && a != null; up++, a = a.hierarchy.parent)
-            if (a.name == Main) { if (_root == null || _root.Pointer != a.Pointer) { Drop(); _root = a; } return; }
+        if (!Settings.On("AttributeGroups") || _table != null && _table.Pointer == table.Pointer && _table.panel != null) return;
+        var a = table.hierarchy.parent;
+        for (int up = 0; up < 16 && a != null && a.name != Main; up++) a = a.hierarchy.parent;
+        if (a == null || a.name != Main) { if (_loose == null || _loose.Pointer != table.Pointer) { _loose = table; _looseAt = Time.realtimeSinceStartup; } return; }
+        if (_loose != null && _loose.Pointer == table.Pointer) _loose = null;
+        if (a.Pointer == _other) return;
+        if (_root == null || _root.Pointer != a.Pointer)
+        {
+            if (a.Q(Filters, (string)null) == null) { _other = a.Pointer; return; }      // another of FM's tables of players
+            Drop(); _root = a;
+        }
+        _again = true;
+    }
+
+    // FM can fill a table before it stands in its page
+    private static void Loose(float now)
+    {
+        var table = _loose;
+        if (now - _looseAt > 3f) _loose = null; else Found(table);
     }
 
     private static void Drop()
     {
         try { Back(); } catch { }
-        Halt(); Men.Clear(); _root = null; _table = null; _fm = _ours = null; _keep = null; _g = null; _key = null; _is = Is.None; _off = false; _storeAt = -1; _goneAt = -1f; _look = 0f;
+        Halt(); Men.Clear(); _root = null; _table = null; _fm = _ours = null; _keep = null; _g = null; _key = null; _is = Is.None; _off = _again = false; _storeAt = -1; _goneAt = -1f; _look = 0f;
     }
 
-    internal static void NewSave() { Drop(); Numbers.Clear(); Words.Clear(); }
+    internal static void NewSave() { Drop(); Numbers.Clear(); Words.Clear(); _loose = null; _other = IntPtr.Zero; _at = null; }
 
     private static void Halt()
     {
@@ -96,9 +123,11 @@ internal static class SearchGroups
 
     internal static void Tick(float now)
     {
-        if (_root == null || !GroupStore.Any && _g == null) return;
+        if (_root == null && _loose == null) return;
         try
         {
+            if (_loose != null) Loose(now);
+            if (_root == null || !GroupStore.Any && _g == null) return;
             if (_off && (_offAt != GroupStore.Version || _root.panel == null)) { _off = false; _fm = null; _is = Is.None; _g = null; _key = null; _storeAt = -1; }
             if (_off) return;
             if (_root.panel == null)
@@ -123,22 +152,50 @@ internal static class SearchGroups
 
     private static void Look(float now)
     {
-        if (_table == null || _table.panel == null)
+        if (_again || _table == null || _table.panel == null)
         {
-            _table = null; int most = -1;
-            var found = _root.Query<VisualElement>(Table, (string)null).ToList();
-            for (int i = 0; i < found.Count; i++) if (found[i].TryCast<StreamedListView>() is { } l && Fm.N(l.SourceData) is var n && n > most) { _table = l; most = n; }
-            if (_table == null) return;
-            _fm = _ours = null; _is = Is.None; _storeAt = -1;
+            _again = false; var table = Stands();
+            if (table == null) { _table = null; return; }
+            if (_table == null || _table.Pointer != table.Pointer)
+            {
+                if (_table != null) { Back(); Halt(); }
+                _table = table; _fm = _ours = null; _keep = null; _is = Is.None; _storeAt = -1;
+                if (_staff != (table.name == Staff)) { _staff = !_staff; _g = null; _key = null; _at = null; Attr.Clear(); Men.Clear(); }      // the other kind of people
+            }
         }
         if (_is == Is.None || _is == Is.Numbers) return;
         if (_fm != null && (Fm.N(_fm) != _n || FmSearch.Mark(_n, i => RecruitData.NoOf(_fm[i])) != _mark)) { Fresh(_fm, now); return; }      // FM wrote over it in place
         // the search may be another one: groups changed, or something was pressed
         bool pressed = Expand.LastClickAt > _clicked && now - Expand.LastClickAt > 0.6f;
         if (!_reading && (_storeAt != GroupStore.Version || pressed)) Read(now);
-        if (_is is Is.Judging or Is.Doubts && now - _from > 0.5f) Say(null, $"players matched, {Done()}% checked");
+        if (_is is Is.Judging or Is.Doubts && now - _from > 0.5f) Say(null, $"{People} matched, {Done()}% checked");
     }
 
+    // The page's table that is to be seen; failing that the one FM filled last, and of two the one with more in it. FM makes a table as it is
+    // first shown, and Outlier's data list hides the players'
+    private static StreamedListView Stands()
+    {
+        StreamedListView best = null; (bool, bool, int) most = default;
+        foreach (string name in new[] { Table, Staff })
+        {
+            var found = _root.Query<VisualElement>(name, (string)null).ToList();
+            for (int i = 0; i < found.Count; i++)
+            {
+                if (found[i].TryCast<StreamedListView>() is not { } l) continue;
+                var is_ = (Seen(l), name == _last, Fm.N(l.SourceData));
+                if (best == null || is_.CompareTo(most) > 0) { best = l; most = is_; }
+            }
+        }
+        return best;
+    }
+
+    private static bool Seen(VisualElement e)
+    {
+        for (; e != null && e.Pointer != _root.Pointer; e = e.hierarchy.parent) if (e.resolvedStyle.display == DisplayStyle.None) return false;
+        return true;
+    }
+
+    private static string People => _staff ? "people" : "players";
     private static int Done() => _n == 0 ? 100 : Math.Clamp((int)(100L * Math.Max(0, _next - Flying.Count) / _n), 0, 99);
 
     // At the end of each round of FM's bindings too: a list FM just brought is shortened before it is drawn, if all in it are known
@@ -184,6 +241,7 @@ internal static class SearchGroups
 
     private static void Read(float now)
     {
+        if (!_staff && ClubOurs.Human == null) { ClubOurs.Who(now); _storeAt = -1; return; }      // what a player has is asked for with your name beside it
         Fm.Release(Asks); _reading = true; _filterAt = now; _clicked = Math.Max(_clicked, Expand.LastClickAt); _match = null; _rulesN = -1; _storeAt = GroupStore.Version;
         var at = Fm.Scope(_table, out _, "personsearch");
         if (!at.IsValid()) { Leave("its search can't be asked for"); return; }
@@ -201,7 +259,7 @@ internal static class SearchGroups
         var g = _rulesN > 0 ? GroupStore.Find(Rules.Says(), _match) : null;
         if (g != null && g.ToRead().Count == 0) g = null;         // FM's own answer is right
         // one that isn't known by its name counts as met: FM found the player with it
-        var odd = g?.Rules.Where(r => r.On && AttributeGroups.Ask(r.Name) == null).Select(r => r.Name).ToHashSet();
+        var odd = g?.Rules.Where(r => r.On && AttributeGroups.Ask(r.Name, _staff) == null).Select(r => r.Name).ToHashSet();
         if (odd?.Count > 0 && g.ToRead().All(r => odd.Contains(r.Name))) g = null;
         string key = g?.Keep();
         if (key == _key && _is is not Is.Ready) return;
@@ -210,12 +268,12 @@ internal static class SearchGroups
         if (g == null) { Back(); if (_is != Is.Numbers) _is = Is.Done; return; }
         if (other)
         {
-            if (odd.Count > 0) Note($"{string.Join(", ", odd)} can't be asked of a player: taken as FM has it");
+            if (odd.Count > 0) Note($"{string.Join(", ", odd)} can't be asked for: taken as FM has it");
             var read = g.Rules.Where(r => r.On && !odd.Contains(r.Name)).ToList();
             if (read.Count != Attr.Count || !read.All(r => Attr.ContainsKey(r.Name)))
             {
                 Attr.Clear(); Men.Clear();
-                foreach (var r in read) Attr[r.Name] = (Attr.Count, AttributeGroups.Ask(r.Name));
+                foreach (var r in read) Attr[r.Name] = (Attr.Count, AttributeGroups.Ask(r.Name, _staff));
             }
             foreach (var m in Men.Values) { m.Fits = null; m.Done = m.Whole = m.Again = false; }
             _need = g.ToRead().Where(r => !odd.Contains(r.Name)).Select(r => (r, Attr[r.Name].At, Attr[r.Name].Ask)).ToList(); _test = new(g, name => Attr.TryGetValue(name, out var a) ? a.At : -1);
@@ -228,6 +286,7 @@ internal static class SearchGroups
     private static void Begin(float now)
     {
         Land();
+        _at ??= ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null);
         _is = Is.Judging; _next = 0; _from = now; _asked = _answers = _silent = 0; _end = null;
         Judge(Idle.ForPage(3), now);                              // a short list is there with this frame, or the next
     }
@@ -254,28 +313,36 @@ internal static class SearchGroups
         {
             _late = now + 0.1f;
             foreach (var m in Flying.Where(m => now - m.At > (m.Nothing ? Short : Wait)).ToList()) Silent(m, now);
-            if (_answers == 0 && now - _from > NoWord) { Leave($"FM doesn't say what the players have ({_asked} asked)"); return; }
+            if (_answers == 0 && now - _from > NoWord) { Leave($"FM doesn't say what the {People} have ({_asked} asked)"); return; }
         }
         if (_next < _n || Flying.Count > 0 || Ready.Count > 0) return;
-        if (_is == Is.Judging && Doubts() is { Count: > 0 } some)
+        if (_is == Is.Judging)
         {
-            // it depends on which part of a range counts: these show which one FM goes by
+            // it depends on which part of a range counts: these show which one FM goes by. And some of those who would go
+            var some = Of(null).Take(Doubted).Concat(Of(false).Take(Checked)).Where(m => !m.Whole).ToList();
             _is = Is.Doubts;
-            foreach (var m in some.Take(Doubted)) { m.Whole = true; m.Done = false; Ready.Enqueue(m); }
-            Judge(until, now);
-            return;
+            foreach (var m in some) { m.Whole = true; m.Done = false; Ready.Enqueue(m); }
+            if (some.Count > 0) { Judge(until, now); return; }
         }
-        if (_is == Is.Doubts)
+        var go = Of(false).Where(Known).ToList(); int against = go.Count(m => _test.Against(m.Low, m.High));
+        if (against > go.Count / 5)
         {
-            var some2 = Doubts(); var full = some2.Where(m => m.Whole && !m.Low.Any(double.IsNaN) && !m.High.Any(double.IsNaN)).ToList();
+            Note($"{_g.InWords()}: {against} of {go.Count} {People} who would go haven't the {_g.Match} FM was asked for{Gone()}: all {_n} stay");
+            foreach (var m in _no.Where(Men.ContainsKey).Select(no => Men[no])) { m.Done = false; m.Fits = null; }      // with FM's next list they are looked at again
+            Back(); _is = Is.Done; return;
+        }
+        if (Of(null) is { Count: > 0 } some2)
+        {
+            var full = some2.Where(Known).ToList();
             _end = full.Count == 0 ? null : _g.Reading(full.Select(m => (Func<string, (double, double)>)(name => Value(m, name))));
             foreach (var m in some2) m.Fits = _end is not { } end || _test.Fits(m.Low, m.High, end);
-            Note($"{some2.Count} players with a range that could go either way: FM counts by {(_end == null ? "neither end of it, they stay" : _end.ToString().ToLowerInvariant())}");
+            Note($"{some2.Count} {People} with a range that could go either way: FM counts by {(_end == null ? "neither end of it, they stay" : _end.ToString().ToLowerInvariant())}");
         }
         Settle(now);
     }
 
-    private static List<Man> Doubts() => _no.Where(no => no >= 0 && Men.TryGetValue(no, out var m) && m.Fits == null).Select(no => Men[no]).Distinct().ToList();
+    private static List<Man> Of(bool? fits) => _no.Where(no => no >= 0 && Men.TryGetValue(no, out var m) && m.Fits == fits).Select(no => Men[no]).Distinct().ToList();
+    private static bool Known(Man m) => m.Whole && !m.Low.Any(double.IsNaN) && !m.High.Any(double.IsNaN);
 
     // What is still to be asked of a player, or what follows
     private static void Step(Man m, float now)
@@ -305,20 +372,21 @@ internal static class SearchGroups
     // Asked: 1 and 2 = an end was asked for, 4 = one came since the last look
     private static void One(Man m, int i, string ask, bool low, int gen)
     {
-        byte bit = (byte)(low ? 1 : 2);
+        byte bit = (byte)(_staff ? 3 : low ? 1 : 2);             // the staff's: lowest and highest are one
         if ((m.Asked[i] & bit) != 0) return;
         m.Asked[i] |= bit; m.Open++; _asked++;
         bool came = false;
-        m.Asks.Add(Fm.Request(m.Of, ask + (low ? ".AttributeMinValue" : ".AttributeMaxValue"), v =>
+        m.Asks.Add(Fm.Request(m.Of, _staff ? ask : ask + (low ? ".AttributeMinValue" : ".AttributeMaxValue"), v =>
         {
             if (came || m.Gen != gen) return;
             if (Fm.Num(v) is not { } d || double.IsNaN(d) || double.IsInfinity(d)) { m.Nothing = true; return; }
             came = true; _answers++;
-            (low ? m.Low : m.High)[i] = d; m.Asked[i] |= 4;
+            if (_staff) m.Low[i] = m.High[i] = d; else (low ? m.Low : m.High)[i] = d;
+            m.Asked[i] |= 4;
             if (--m.Open > 0) return;
             Flying.Remove(m); Fm.Release(m.Asks); for (int k = 0; k < m.Asked.Length; k++) m.Asked[k] &= 3;
             Ready.Enqueue(m);
-        }));
+        }, _at.Key, true));
     }
 
     // No answer: asked once more, then he stays
@@ -335,7 +403,7 @@ internal static class SearchGroups
     {
         _keep = Enumerable.Range(0, _n).Where(i => _no[i] < 0 || !Men.TryGetValue(_no[i], out var m) || m.Fits != false).ToArray();
         bool told = _is is Is.Judging or Is.Doubts; _is = Is.Done;
-        if (told) Note($"{_g.InWords()}: {_keep.Length} of {_n} players FM found stay, {_silent} of them unread; {_asked} asks in {now - _from:0.00} s{Gone()}");
+        if (told) Note($"{_g.InWords()}: {_keep.Length} of {_n} {People} FM found stay, {_silent} of them unread; {_asked} asks in {now - _from:0.00} s{Gone()}");
         if (_keep.Length == _n) { Back(); return; }
         Give(now);
     }
@@ -387,7 +455,7 @@ internal static class SearchGroups
         if (all.Count == 0)
         {
             var found = _root.Query<VisualElement>(name, (string)null).ToList();
-            for (int i = 0; i < found.Count; i++) if (found[i].TryCast<TextElement>() is { } t) { all.Add((t, t.text, null)); if (tip) Tip.Add(t, (_, _) => _g == null || _ours == null ? null : new Tip.Info { Title = "Attribute groups", Accent = KeyFindings.Hex(Olr.Accent), Note = $"{_g.InWords()}. {_number} of the {_n.ToString("N0", CultureInfo.InvariantCulture)} players FM finds fit." }); }
+            for (int i = 0; i < found.Count; i++) if (found[i].TryCast<TextElement>() is { } t) { all.Add((t, t.text, null)); if (tip) Tip.Add(t, (_, _) => _g == null || _ours == null ? null : new Tip.Info { Title = "Attribute groups", Accent = KeyFindings.Hex(Olr.Accent), Note = $"{_g.InWords()}. {_number} of the {_n.ToString("N0", CultureInfo.InvariantCulture)} {People} FM finds fit." }); }
         }
         for (int i = 0; i < all.Count; i++)
         {

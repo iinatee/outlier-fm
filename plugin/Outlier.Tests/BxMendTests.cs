@@ -71,7 +71,7 @@ public class BxMendTests
     {
         var l = intensity ? TrainingPeople.OfIntensity : dev ? TrainingPeople.OfDevelopment : TrainingPeople.OfIndividual; var f = Trainings.Facts(); f.Of = Trainings.Says; f.Known = (_, _) => true; var v = new TrainLook { Man = "p1" };
         Bx Now() => (intensity ? TrainingGroups.Intensity(f, v, 2030, 867) : dev ? TrainingPeople.Development(f, v, 2030, 867) : TrainingPeople.Individual(f, v, 2030, 867)).Kids.First(q => q.Key == "people"); bool Do(string s) => ColumnMenu.Press(s, v.Cols, l, v.Pick, _ => "position");
-        var up = Fresh(Now()); string set = string.Join(",", ColumnSets.Fitting(l, ColumnSets.Of(l)[4].Keys, 1200, 10));
+        var up = Fresh(Now()); string set = string.Join(",", ColumnSets.Fitting(l, ColumnSets.Of(l)[^1].Keys, 1200, 10));
         foreach (string s in new[] { "turn:height", "turn:foot", "turn:wage", "put:wage>position", "drop:foot", "right:position", "turn:a:pace", "set:4:" + set, "turn:height", "reset", "turn:expires", "reset" })
         { int was = v.Cols.Version; Assert.True(Do(s), s); Assert.NotEqual(was, v.Cols.Version); Change(up, Now()); Assert.Equal(Seen(Fresh(Now()).Root), Seen(up.Root)); Assert.NotNull(up.Tile.Made); }
     }

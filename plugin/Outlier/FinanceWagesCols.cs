@@ -18,6 +18,7 @@ internal static partial class FinanceWages
 
     private static List<ColAt> PlacedPeople(bool adv)
     {
+        ColumnSets.Lacks[OwnCols.OfWages.Id] = k => k == "advised" && !adv;
         ColumnStore.Book.Comes(OwnCols.OfWages, OwnCols.OfWages.Standard.Where(k => adv || k != "advised").ToList()); _drawnW = LeftW;
         if (Cols.Own && _drawnW > 300) return OwnCols.Placed(Cols.Shown, _drawnW); float x = 0; var o = new List<ColAt>();
         foreach (var c in Cols.Shown) { float w = c.Key == "name" ? 0 : c.Want; o.Add(new(c, x, w)); x += w; } return o;
