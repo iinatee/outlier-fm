@@ -152,7 +152,7 @@ internal static partial class MessageFrame
             // FM's page waits out of sight until it is known what stands beside it
             if (!o.Decided) { if (age > Longest) ToFm("FM didn't say what is in it"); return; }
             if (o.F.Own || o.Offer.Is) { if (!Whole(now) && age < Longest) return; if (!o.F.Own) { Narrow(now); return; } Page(now); return; }
-                        Narrow(now); return;
+            Narrow(now); return;
         }
         if (now >= _look) { _look = now + 0.2f; Again(now); if (_o != o || o.Left) return; }
         Pumped(now);
