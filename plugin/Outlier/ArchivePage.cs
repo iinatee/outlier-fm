@@ -235,13 +235,19 @@ internal static class ArchivePage
         return ClubStage.Showing(_view.Scroll) && _view.Scroll.resolvedStyle.opacity > 0.99f && (s.Cards == null || _view.Scroll.Contains(s.Cards));
     }
 
+    // Not asked for by its class: FM's code has that search for VisualElement (and is only known to have it for that)
+    private static ScrollView Scrolls(VisualElement e, int deep)
+    {
+        if (e.TryCast<ScrollView>() is { } s) return s; if (deep < 8) for (int i = 0; i < e.hierarchy.childCount; i++) if (Scrolls(e.hierarchy[i], deep + 1) is { } q) return q; return null;
+    }
+
     private static bool Cards(Shot s)
     {
         if (Ours() is { } ours)
         {
             var o = ours.worldBound; if (!Good(o)) return false; s.Cards = ours; s.Scroll = null; s.Parts = new() { (0, 0, o.height) }; s.Wide = o.width;
             // a page of ours that goes on below what is seen of it
-            if (ours.name == "olr-frame-main" && ours.Query<ScrollView>((string)null, (string)null).First() is { } own && own.contentContainer.worldBound is var all && Good(all) && own.contentViewport.worldBound.height is var view && all.height > view + 2)
+            if (ours.name == "olr-frame-main" && Scrolls(ours, 0) is { } own && own.contentContainer.worldBound is var all && Good(all) && own.contentViewport.worldBound.height is var view && all.height > view + 2)
             { float most = Math.Max(0, own.verticalScroller?.highValue ?? 0); var l = SliceRule.Of(0, all.height, view, float.IsFinite(most) ? most : 0); if (l.Count > 0) { s.Scroll = own; s.Cards = own.contentContainer; s.Wide = all.width; s.Parts = l; } }
             return true;
         }
