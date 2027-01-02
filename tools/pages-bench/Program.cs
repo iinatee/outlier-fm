@@ -59,7 +59,13 @@ internal static class Program
     {
         Fm.Game["game.GameCurrentManager"] = Me; Fm.Game["game.GameCurrentManager.Team"] = OurTeam; Fm.Game["game.GameCurrentManager.Club"] = OurClub; Fm.Game["game.GameCurrentManager.Team.TeamContainer"] = OurClub;
         Fm.Game["game.GameCurrentManager.Team.NextMatchOpponent"] = Next; Fm.Game["game.DateCreated"] = new("01/07/2026");
-        MarkPages.Tick(_now += 1f); MarkPages.Refresh(_now += 2f); Is(MarkPages.Career == "01/07/2026", "the career is known");
+Fm.Game["game.GameStartDate"] = new("Netherlands - 06/07/2026");
+        void Load(float s, params ClubAsk.Job[] jobs) { ClubAsk.Jobs.Clear(); ClubAsk.Jobs.AddRange(jobs); MarkPages.NewSave(); for (float t = 0; t < s; t += 0.1f) MarkPages.Tick(_now += 0.1f); }
+        var roda = new ClubAsk.Job { Club = "Roda JC", Team = new TeamReference(7), From = "06/07/2026" }; var leeds = new ClubAsk.Job { Club = "Leeds", Team = new TeamReference(40), From = "01/06/2028" };
+        Load(0.5f, leeds, roda); Is(MarkPages.Career == "01/07/2026|06-07-2026|Roda JC|24:7", "the career is known by who had its manager first: " + MarkPages.Career);
+        Load(0.5f); Is(MarkPages.Career == "", "no job said yet: waited for"); ClubAsk.Jobs.Add(roda); for (int i = 0; i < 12; i++) MarkPages.Tick(_now += 0.1f); Is(MarkPages.Career.EndsWith("|24:7"), "and asked again: " + MarkPages.Career);
+        Load(6f); Is(MarkPages.Career == "01/07/2026", "none at all: the day alone"); ClubAsk.Silent = true; int asked = ClubAsk.Made; Load(6f, roda); Is(MarkPages.Career == "01/07/2026" && ClubAsk.Made == asked + 1, "FM says nothing: the day alone, asked once"); ClubAsk.Silent = false;
+        Load(0.5f, roda); MarkPages.Refresh(_now += 2f);
         var table = PageTable.Read(new System.IO.StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Outlier.data.pages.txt")));
 
         // The owner's: another club's page (0.12 kept it without the club)

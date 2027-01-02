@@ -181,6 +181,19 @@ namespace Outlier
     internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) => Lines.Add(s); }
     internal static class Settings { public static bool Yes = true; public static readonly HashSet<string> Off = new(); public static bool On(string k) => Yes && !Off.Contains(k); public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
+    internal sealed class ColPick { }
+    internal static class ContinueCard { public static bool On; }
+    internal static class Lent { public static void Over(List<object> keep) => keep.Clear(); }
+    internal static class DayRule { public static string Score(Game g) => g.Score ?? ""; }
+    internal static class ContinuePlan { public static void Story(Bx t, CompStory s, float x, float y, float w, float h, float pic) { } }
+    internal static class PrefReturn { public static void Kept(object page) { } }
+    // The mark that glides is off: every row draws its own
+    internal static class Glide
+    {
+        public static bool On = false, Later = false, Pictured = false; public static readonly Mark Book = new();
+        public sealed class Mark { public readonly GlideRule Rule = new(); public readonly VisualElement El = new(); public void Into(VisualElement v) { } public void Draw() { } }
+        public static void Ahead(uint uid, bool sure) { } public static void Then(Action open) => open(); public static void Not() { }
+    }
 #if !RAIL      // tools/rail-bench has the plugin's own Rail.cs, and stand-ins of its own for what that touches
     internal static class RailRead { public static RailFacts Facts = new(); public static RailFacts Now() => Facts; }
     internal static class Rail { public static bool Beside = true, RowsUp = false; public static string PageName = "Squad"; }      // RowsUp: most checks here are about bookmarks of pages the list has too
@@ -207,6 +220,7 @@ namespace Outlier
         internal sealed class Found { public MarkBook.Page Page; public string Why = "", Said = ""; public MarkBook.Page Next; }
         public static (uint Uid, bool Whole) Next(FM.UI.PanelHistoryManager h, int at) => (Open_?.Page?.Uid ?? 0, Open_?.Page is { OfOne: false });
         static readonly Dictionary<uint, PageTable.Row> _table = Table(); static Dictionary<uint, PageTable.Row> Table() { using var r = new System.IO.StreamReader(System.IO.Path.Combine(AppContext.BaseDirectory, "pages.txt")); return PageTable.Read(r); }
+        public static uint Uid(string guid) => 0;
         public static PageTable.Need[] Needs(uint uid) => _table.TryGetValue(uid, out var row) ? row.Needs : null;
         public static string Career = "today"; public static Found Open_; public static readonly List<string> Did = new(); public static string Answer = ""; static bool _numbered; static Action<string> _done;
         public static void NewSave() { } public static void Refresh(float t) { } public static Found Now(FM.UI.PanelHistoryManager h, int at, string main) => Open_;

@@ -90,12 +90,14 @@ internal sealed class TurnedBook
         foreach (var line in (s ?? "").Split('\n')) { var f = line.TrimEnd('\r').Split('\t'); if (f.Length > 1 && f[0] != "" && f[0][0] != '#') b.Put(f[0], f.Skip(1)); }
         return b;
     }
-    internal IReadOnlyList<string> Of(string career) => _all.Find(x => x.Career == career).Ids ?? (IReadOnlyList<string>)Array.Empty<string>();
+    // To 0.58.1 a career was told by the day it was made alone (MarkBook.cs, CareerName): each of that day begins with what was kept for all of them, and goes its own way from its first change on
+    private static bool Shared(string day, string career) => career.StartsWith(day + "|", StringComparison.Ordinal);
+    internal IReadOnlyList<string> Of(string career) => _all.Find(x => x.Career == career).Ids ?? _all.Find(x => Shared(x.Career, career)).Ids ?? (IReadOnlyList<string>)Array.Empty<string>();
     internal void Put(string career, IEnumerable<string> ids)
     {
         if (career == "") return;
         _all.RemoveAll(x => x.Career == career); var l = ids.Where(i => i != "").Distinct().ToList();
-        if (l.Count > 0) _all.Add((career, l)); if (_all.Count > Most) _all.RemoveAt(0);
+        if (l.Count > 0 || career.Contains('|')) _all.Add((career, l)); if (_all.Count > Most) _all.RemoveAt(0);
     }
     internal string Write() => string.Concat(_all.Select(x => x.Career + "\t" + string.Join("\t", x.Ids) + "\n"));
 }

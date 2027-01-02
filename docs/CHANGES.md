@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Bookmarks after 0.58.1: each career has its own, also of two made on one day (NOT YET SEEN IN GAME)
+
+Found while the kept statistics were mended, not reported. Plugin only, no new hook.
+
+- **The cause.** A bookmark of a club, a player or a competition belongs to one career. Which one was told by `game.DateCreated` alone, and that is the day and no more. Two careers made on one day were one to the bookmarks: a page kept in the one stood in the other's list too, and there couldn't be kept a second time. It never opened a wrong page, as a player's or club's own number is checked before it opens. In the log of 0.58.1 two careers have the same day, and no page of either was kept.
+- **Now told as the kept statistics do it**: the day it was made, the day its game began, and the first club its manager had, from their list of jobs (`StaffHistory`), asked once after a load (`CareerName`, in `MarkBook.cs`). A new job leaves it as it is. So does a new name for the club, as its number in the game is kept beside it. Where FM doesn't tell the jobs within five seconds the day has to do, as before.
+- **Every bookmark that was there stays where it showed.** Of one kept before only the day is known, so it goes on showing in each career of that day. The file isn't rewritten for it. Pages that are the same in every career (Squad, Tactics) aren't touched.
+- A page kept in the first moments after a load, before the game has said which career it is, showed in every career for good. It now becomes that career's as soon as the game has said.
+- **Players turned down on Find Players** go by the same name, and two careers of one day shared them as well. Each now begins with what was kept for both, and goes its own way from its first change on.
+- Limit: two careers made on one day, that begin on the same day at the same club, are still one.
+- Log: "marks: this career is 29/10/2026|17-8-2026|Arsenal|24:12, 1 jobs". Files: `MarkBook`, `MarkPages`, `Marks`, `FindFacts`. Tests: `MarkBookTests`, `FindRuleTests`; `tools/pages-bench` and `tools/marks-bench` run again with today's files. The code before it: 3c2d276e.
+
 ## 2 Jan 2027: Find Players has somebody at every place that can be filled (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "Some positions work but not all." With the tactic cleared, the right one of two attacking midfielders was "Nobody yet" and every row said "You have nobody there", though another attacking midfielder is at the club. Plugin only, no new hook, no more questions to FM.
