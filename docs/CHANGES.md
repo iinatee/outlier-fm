@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Edit Search: every amount is said whole (NOT YET SEEN IN GAME)
+
+In 0.59.1 "Wage" had "£20,000 p..." with a lot of empty space beside it. Plugin only, no new hook, no style rule.
+
+- **The cause.** An amount's box grows where its words need more than it has. How much it has was measured once, at the first amount, and before the box had been laid out: FM's own box is as wide as its words until then. So the answer was the width of that first amount. In 0.59.0 it was "£100M": every box came out too wide and nothing was cut. In 0.59.1 it was "£20,000 p/w" itself: it seemed to fit, and its end was cut by 10.
+- **Now the room follows from the template**, and a test holds the two together. Afterwards Outlier looks whether the words have what they need, and gives them the rest if not.
+- **Larger wages fit too, in both screen shapes.** The box takes what the row has left at its end, as far as needed: "£1,000,000 p/w" is whole with about 230 to spare at 21:9. With "Is Between" and two such amounts the small arrows in the boxes go first. Where the page is narrowest at 16:9 the name's column gives way, as "Wage" needs a quarter of it. Only if all of that isn't enough do the letters get smaller.
+- At 16:9 the boxes of conditions didn't grow at all before.
+- **The box stays as wide as it is while an amount is stepped with - and +**, so the button doesn't move from under the mouse.
+- Log: "editsearch: amount: "£20,000 p/w" needs 100: + 13 of 250 free". "... short in its box" would mean that the room was wrong, and that the box got the rest.
+- Files: `EditSearchAmount`, `EditSearchRule.Amounts`. Tests: `EditSearchRuleTests`, `tests/test_editsearch.py`. The code before it: b9b8d148.
+
 ## 2 Jan 2027: After 0.59.0: a shortlist reaches FM, and Scout Reports stays as it was left (NOT YET SEEN IN GAME)
 
 What a test of 0.59.0 on a test save found on Scout Reports and in Find Players' lists. Plugin only.
@@ -15,7 +27,9 @@ What a test of 0.59.0 on a test save found on Scout Reports and in Find Players'
 - **Hover texts that are one sentence have the whole width of their box.** That of Columns stood in a narrow strip and ran out at the foot.
 - Code: `OrderRule.cs` (which entry), `FmOrder.cs` (asks and sends), `RecruitReports.cs` (one after the other, and did FM do it), `ReportRule.cs`. Log: `recruit: FM offers`, `recruit: ... is sent`, `recruit: FM has`.
 
-## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (NOT YET SEEN IN GAME)
+## 2 Jan 2027: Edit Search: a condition says what the search does, also with its list open (SEEN IN 0.59.1)
+
+Seen in the owner's test of 0.59.1: "Wage" says "Is At Most" from the start and after the page was opened again, and Escape works. FM's number ("Operator") had no text in the log, so it stays unused.
 
 Found in the run of 0.59.0, where "Wage" still said "Is At Most" and its box changed to "Is At Least" as soon as its list was opened. Plugin only, no new hook, no style rule.
 
