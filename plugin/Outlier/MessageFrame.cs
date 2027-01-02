@@ -62,10 +62,10 @@ internal static partial class MessageFrame
         }
     }
 
-    // By the page (_top), not by FM's scroll view in it: the NXGN page or one of ours can stand in its place, and it would be searched for anew in every frame
+    // Seen by its title: under the NXGN page FM's own isn't laid out, and looked for anew it would be put back beside it
     private static bool Find(float now)
     {
-        if (PortalPage.Still(_page) && (_main is { Ready: true } ? _main.E.panel != null && ClubStage.Showing(_main.E) : ClubStage.Showing(_top))) { _lost = now; return true; }
+        if (PortalPage.Still(_page) && (_main is { Ready: true } ? _main.E.panel != null && ClubStage.Showing(_main.E) : ClubStage.Showing(_title))) { _lost = now; return true; }
         if (_o != null) Leave(); _raw = ""; _page = null; _scroll = _top = null; _title = null; if (now < _find) return false; _find = now - _lost < 1f ? now : now + 0.2f;
         if (Rail.Holder?.panel?.visualTree is not { } root || PortalPage.Find(root) is not { } page) return false;
         _page = page; _scroll = page.Scroll; _top = _scroll.hierarchy.parent; _title = page.Title; _lost = now; return true;
@@ -80,17 +80,18 @@ internal static partial class MessageFrame
     {
         End(); foreach (var h in new[] { _side, _main, _foot }) Drop(h); _side = _main = _foot = null;
         Back();
-        bool nxgn = NxgnPage.Hides(_scroll);        // it ticks first: what it has hidden of the same view stays so
-        if (_scroll != null) try { if (_hid) _scroll.style.opacity = StyleKeyword.Null; if (!nxgn) _scroll.style.display = StyleKeyword.Null; if (_under) Above(false); if (nxgn) _scroll.style.opacity = 0f; if (_narrow) _scroll.style.marginRight = StyleKeyword.Null; _scroll.RemoveFromClassList("olr-msg-sided"); } catch { }
-        _hid = _narrow = false;
+        if (_scroll != null) try { if (_hid) _scroll.style.opacity = StyleKeyword.Null; if (_off) _scroll.style.display = StyleKeyword.Null; if (_under) Above(false); if (_narrow) _scroll.style.marginRight = StyleKeyword.Null; _scroll.RemoveFromClassList("olr-msg-sided"); } catch { }
+        _hid = _narrow = _off = false;
     }
+    // The NXGN page begins: what is ours on FM's page goes before it puts its own there, not after
+    internal static void Yield(string title) { Leave(); _raw = title; }
     // FM's page in its place, out of sight under ours: what it has to read goes on coming only while it stands
     private static void Above(bool on)
     {
         _under = on; var s = _scroll.style; if (!on) { s.position = StyleKeyword.Null; s.left = s.right = s.top = s.height = StyleKeyword.Null; s.opacity = StyleKeyword.Null; return; }
         var l = _scroll.layout; s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = l.y; s.height = l.height; s.opacity = 0f;
     }
-    private static bool _under;
+    private static bool _under, _off;      // _off: FM's page isn't laid out at all
     private static void Back() { foreach (var e in Gone_) try { e.style.display = StyleKeyword.Null; } catch { } Gone_.Clear(); }
     private static void Drop(Host h) { if (h == null) return; try { h.V?.Dispose(); } catch { } try { h.E?.RemoveFromHierarchy(); } catch { } }
     // FM's page in full, for good: this message has nothing of ours
@@ -221,7 +222,7 @@ internal static partial class MessageFrame
         if (_main is { Ready: true } m) { var l = m.E.layout; if (Good(l.width) && Good(l.height) && (Math.Abs(l.width - m.W) > 1 || Math.Abs(l.height - m.H) > 1)) { if (l.width < MessageFrameRule.LeastText) { ToFm($"the message became {l.width:0} wide"); return; } m.W = l.width; m.H = l.height; m.Built = -1; } }
         else if (_narrow && !MessageFrameRule.Room(_scroll.layout.width + MessageFrameRule.SideW, o.Blocks != "")) { Wide(now, $"the message became {_scroll.layout.width:0} wide"); return; }
         else if (_narrow && !o.Checked && now - o.Narrowed > 1f) { o.Checked = true; int amiss = Amiss(); if (amiss > o.Before) { Wide_.Add(Kinds(Tiles())); Wide(now, $"what came later has no room beside the column ({amiss} boxes or buttons, {o.Before} without it)"); return; } }
-        if (_under && now - o.At > 4.2f && o.Past is null or { Settled: true }) { Above(false); _scroll.style.display = DisplayStyle.None; }
+        if (_under && now - o.At > 4.2f && o.Past is null or { Settled: true }) { Above(false); _off = true; _scroll.style.display = DisplayStyle.None; }
         if (o.F.Kind == MsgKind.Advice) Advice(now); Foot();
     }
 
