@@ -48,6 +48,17 @@ internal static class MentorRule
     internal static List<MentorSet> Out(List<MentorSet> all, int group, int place) { var o = Copied(all); if (group >= 0 && group < o.Count && place >= 0 && place < o[group].Who.Count) o[group].Who.RemoveAt(place); return Filled(o, all); }
     internal static List<MentorSet> Drop(List<MentorSet> all, string id) => Copied(all).Where(g => g.Id != id).ToList();
 
+    // A group made by hand is one thing to take back, not one for each player (run of 0.58.4). Goes: this press belongs to the group that was being made; Group: the one that is being made now
+    internal static (string Group, bool Goes) Making(List<MentorSet> was, List<MentorSet> wants, string making)
+    {
+        foreach (var g in wants)
+        {
+            var old = was.Find(w => w.Id == g.Id); int n = old?.Who.Count ?? 0; if (g.Who.Count < Math.Max(1, n) || old != null && old.Who.SequenceEqual(g.Who)) continue;
+            bool goes = making == g.Id && n is > 0 and < Size; return (goes || n == 0 ? g.Id : "", goes);
+        }
+        return ("", false);
+    }
+
     // FM's own name for a group, with the first number that is free
     private const string Word = "Mentoring Group ";
     private static string Free(List<MentorSet> all) { for (int n = 1; ; n++) if (all.All(g => g.Name != Word + n)) return Word + n; }

@@ -62,6 +62,10 @@ Plugin only, no new hook. Squad and Tactics ready after the first Continue works
 - Seen in the same run: with Edit Search open, both were made ready again and thrown away with each condition that was set, since every condition is something the game is told. That was work for nothing, in frames of 40 to 70 ms while somebody puts a search together. Nothing is begun now until FM's window is gone.
 - Files: `PageAhead`. Tests: `PageAheadRuleTests`. The code before it: 8f0710ff.
 
+## 2 Jan 2027: Mentoring: one Undo for a whole group (NOT YET SEEN IN GAME)
+
+A group of three made by hand took three presses on Undo (run of 0.58.4). Its players now go back together, at any point while it is being made and after FM has it. Someone taken out, someone changed in a full group, or one more in a group that was there already is still a step of its own (`MentorRule.Making`). In the same run FM's own button on FM's own page made no mentoring groups either: the page's "Your assistant made no groups" is right. The code before it: 8f0710f.
+
 ## 2 Jan 2027: Edit Search: "Is Between" stays (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.58.3: Pace set to "Is Between" got its two values, but its box went back to "Is At Least" and the line under the attributes said "Pace 17+", until Edit Search was opened again. The search itself was right. Plugin only, no new hook.
