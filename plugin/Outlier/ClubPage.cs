@@ -183,9 +183,19 @@ internal static class ClubPage
     {
         Drop(); Watch.Drop(); HomeWatch.Drop(); _parked?.Leave(); _parked = null;
         _own?.End(); _own = null; _ownStale = false; _left = null;
-        _factorKnown = false; _factor = 1; _factorSym = null;
+        _factorKnown = false; _factor = 1; _factorSym = null; ClubBoardRead.NewSave(); _requests = false;
     }
-    public static void Stale() { _ownStale = true; _tries = 0; }
+    public static void Stale() { _ownStale = true; _tries = 0; ClubBoardRead.Want(); }
+
+    // What the board says and is asked stands in the header of Club > Overview (ClubBoard): drawn again when it says something new. True: the page waits for the first of it
+    private static int _board, _choices; private static bool _requests;      // _requests: the list of those made is open
+    private static bool Board(float now)
+    {
+        if (!Stage.Home) return false;
+        FmButton.Choosing(now); if (FmButton.Choices != _choices) { _choices = FmButton.Choices; if (FmButton.Chosen.Key?.StartsWith("board ", StringComparison.Ordinal) == true) ClubBoardRead.Used(now); }
+        ClubBoardRead.Live(now); if (_board != ClubBoardRead.Version) { _board = ClubBoardRead.Version; _r.Built = -1; }
+        return !_shown && ClubBoardRead.Waits(_openedAt, now);
+    }
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
 
@@ -248,7 +258,7 @@ internal static class ClubPage
     {
         if (_r != null && _r != _own) _r.End();
         if (_next != null && _next != _own) _next.End();
-        _next = null; _shown = false; _againAt = -1f; _tries = 0;
+        _next = null; _shown = false; _againAt = -1f; _tries = 0; _requests = false; if (Stage.Home) ClubBoardRead.Want();
         bool ours = ClubOurs.Is(club);
         if (ours && _own is { Complete: true } && !_ownStale)
         {
@@ -333,15 +343,16 @@ internal static class ClubPage
             _r = _next; _next = null; _r.Behind = false;
             if (_r.F.Ours) { _own = _r; _ownStale = false; }
         }
-        if (!_r.Complete || Stage.Away) return;
+        if (Board(now) || !_r.Complete || Stage.Away) return;
         if (!_shown && !_r.NewsSeen && !Stage.Home && now - _openedAt < 0.2f) return;   // FM's list of stories comes a moment after its page
         // another season chosen: the one shown stays until its names are in
         if (_r.Season != "" && _r.Seasons.TryGetValue(_r.Season, out var ds) && now - ds.Asked < 0.8f && (!ds.Names || Listed(ds).Any(x => !x.M.P.Is))) return;
-        if (_r.Built != _r.A.Version && (_shown == false || !Stage.View.Busy) && (_r.Built < 0 || _r.A.Empty))
+        if (_r.Built != _r.A.Version && (_shown == false || !Stage.View.Busy) && !(_shown && FmButton.Choosing(now)) && (_r.Built < 0 || _r.A.Empty))
         {
             _r.Built = _r.A.Version;
             Derive(_r);
-            Stage.View.Show(ClubPlan.Build(_r.F, Stage.W, Stage.H));
+            var page = ClubPlan.Build(_r.F, Stage.W, Stage.H); if (_requests && ClubBoard.Asked(_r.F, page) is { } list) page.Add(list);
+            Stage.View.Show(page);
             _shirtsAt = now + ShirtBy;
         }
         long t0 = Stopwatch.GetTimestamp();
@@ -939,7 +950,7 @@ internal static class ClubPage
     private static void Derive(Reading r)
     {
         var f = r.F;
-        f.Place = r.Position;
+        f.Place = r.Position; f.Board = Stage.Home && !ClubBoardRead.Broken ? ClubBoardRead.Facts ?? new BoardFacts() : null;
         foreach (var g in r.Games) g.Side(n => n == f.Club.Name || Same(n, r));
         var games = r.Games.Where(g => g.Opp.Is).OrderBy(g => ClubRead.DayNumber(g.Day)).ToList();
         f.Last.Clear(); f.Last.AddRange(games.Where(g => g.Over).TakeLast(5));
@@ -1015,11 +1026,15 @@ internal static class ClubPage
                     if (at < 0 || at >= years.Count) return;
                     Deal(_r, years[at] == _r.Now_.Text ? "" : years[at]);
                     break;
-                case "fm": Stage.ToFm("Back to the club page"); return;
+                case "fm": Stage.ToFm("Back to the club page"); ClubBoardRead.Used(Time.realtimeSinceStartup); return;
                 case "news:0": case "news:1": case "news:2": Buttons()?[what[5] - '0'].Submit(); return;
                 case "go:squad": Press("FirstTeam"); return;
                 case "go:transfers": Press("TransferHistory"); return;
                 case "go:club": Press("About"); return;
+                case "go:vision": if (!Rail.PressTab("Club Vision", -1)) Note("no way to Club Vision in the tabs"); return;
+                case "board:asked": _requests = !_requests; break;
+                case "board:shut": if (!_requests) return; _requests = false; break;
+                case "menu:stay": return;
             }
             _r.Built = -1;
         }
@@ -1042,6 +1057,7 @@ internal static class ClubPage
     {
         if (_own != null && _own.Complete && !_ownStale)
         {
+            if (Settings.On("ClubOverviewOwn") && Calm.MayRead("clubpage") && ClubBoardRead.Ahead(now)) return;
             if (_pictures) { if (now >= _artNext && Calm.MayRead("clubpage")) { _artNext = now + 0.2f; if (!ClubArt.Ahead()) _artNext = now + 30f; } }
             else if (_own.DataDone && _own.ExpStep == 3 && _own.ExpNew == null || now - _own.From > 15f) { _pictures = true; Pictures(_own); }
             else if (Calm.MayRead("clubpage")) Step(_own, now, false);

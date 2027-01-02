@@ -34,9 +34,9 @@ namespace Outlier;
 // made again while an answer is on its way (Going). A press that can't go to FM yet says so at once and is passed on (HeldPress).
 internal sealed class FmButton
 {
-    private const float Wait = 0.7f, Again = 0.25f;
+    private const float Wait = 0.7f, Long = 1.2f, Again = 0.25f;      // Long: where giving up means going another way
     private readonly VisualElement _box, _holder;
-    private readonly FmAct _act;
+    private FmAct _act;                                     // the way that is tried now (FmAct.Else)
     private float _w, _h; private readonly float _letters;
     private readonly List<object> _keep;
     private readonly Action<string> _do;
@@ -48,7 +48,7 @@ internal sealed class FmButton
     private bool _shut;                                     // the offers are being read again: not to be pressed for a moment
     private bool _bound, _told, _instead;                   // _told: FM has said whether it can be pressed; _menu: FM's whole menu for the player lies there
     private bool? _able;
-    private static int _asks, _made, _none, _notes, _other;
+    private static int _asks, _made, _none, _notes, _other, _ways;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
     internal static void NewSave() => Said.Clear();
     private readonly string _key;
@@ -65,6 +65,7 @@ internal sealed class FmButton
     internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1, string tile = "")
     {
         _letters = small >= 1 ? 13 : Math.Max(PageScale.Read, (float)Math.Floor(13 * small));
+        while (act.Else != null && Dead.Contains(Way(act))) act = act.Else;
         _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "" && act.Own == "";
         _key = Key(act);
         if (act.Bare) { _bg = new Color(0, 0, 0, 0); _hot = new Color(1, 1, 1, 0.12f); _edge = _bg; } else {
@@ -296,20 +297,32 @@ internal sealed class FmButton
                 _fm = _act.In.StartsWith(Not) || _act.In == "" ? Press(_holder, 0) : Part(_holder, _act.In, 0) is { } in_ ? Press(in_, 0) : null;
                 if (_fm != null) { Fit(_fm); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); }
             }
-            if ((_fm == null || !_told && !_fm.enabledInHierarchy) && now - _at < Wait) return false;      // FM's can't be pressed until all of it is bound
+            if ((_fm == null || !_told && !_fm.enabledInHierarchy) && now - _at < (_act.Else != null || _act.Instead != "" ? Long : Wait)) return false;      // FM's can't be pressed until all of it is bound
+            if (!_told && _act.Else is { } other && _fm?.enabledInHierarchy != true)
+            {
+                if (_ways++ < 12) Out.Line($"fmbutton: {_act.Text}: {(_fm == null ? "FM makes no button" : "FM's button can't be pressed")} by {Way(_act)}: tried by {Way(other)}");
+                (_failed ??= new()).Add(Way(_act)); Clear(); _act = other; _fm = null; _bound = false; _at = now; return false;
+            }
             _next = now + Again;
-            if (_fm == null && !_told) Without(_bound ? "FM makes no button for it now" : "FM's page can't be asked from");
-            bool can = _fm != null ? _fm.enabledInHierarchy : _instead || _menu && _bound;
+            if (_leads && _fm?.enabledInHierarchy == true) { _leads = _instead = false; _holder.style.display = StyleKeyword.Null; }      // it came after all
+            if (_act.Instead != "" && !_told && _fm?.enabledInHierarchy != true) Instead();
+            else if (_fm == null && !_told) Without(_bound ? "FM makes no button for it now" : "FM's page can't be asked from");
+            bool can = _fm != null && !_leads ? _fm.enabledInHierarchy : _instead || _menu && _bound;
             if (!_told && _able != can && _other++ < 8) Note($"{_act.Text}{(_act.Cell != "" ? " (an offer)" : "")}: {(can ? "can" : "can't")} be pressed, {(now - _at) * 1000:0} ms after it was drawn otherwise");
             _told = true;
-            Able(can);
+            Able(can); Hears(); if (can && !_leads && _failed != null) { Dead.UnionWith(_failed); _failed = null; }
             if (_key != "") { if (Said.Count > 2000) Said.Clear(); Said[_key] = can; }
             return false;
         }
         catch (Exception e)
         {
             if (_none++ < 4) Note($"{_act.Text}: {Hover.FirstLine(e.Message)}");
-            try { Clear(); Able(false); } catch { }
+            try
+            {
+                Clear(); _fm = null; if (_act.Else is { } other) { _act = other; _bound = false; _at = now; return false; }
+                if (_act.Instead != "" && !_leads) { Instead(); _told = true; Able(true); } else if (!_leads) Able(false);
+            }
+            catch { }
             return true;
         }
     }
@@ -456,6 +469,28 @@ internal sealed class FmButton
         _instead = true;
         string id = "act:" + _act.Id;
         Slots.Click(_box, () => { if (_fm == null) _do(id); }, _keep);
+    }
+
+    // No way has one that can be pressed: the page's own, which leads to where FM has it
+    private void Instead()
+    {
+        if (_ways++ < 12) Out.Line($"fmbutton: {_act.Text}: {(_fm == null ? "FM makes no button" : "FM's button can't be pressed")} by {Way(_act)} either: a press goes to FM's page"); if (_do == null) return;
+        _instead = _leads = true; _holder.style.display = DisplayStyle.None; string to = _act.Instead; Slots.Click(_box, () => { if (_leads) _do(to); }, _keep);
+    }
+    private bool _leads; private List<string> _failed; private static readonly HashSet<string> Dead = new();      // Dead: ways that gave nothing where the next one did, not tried again each time the tile is made
+    private static string Way(FmAct a) => a.Own != "" ? $"{a.For} in {a.Own.Substring(0, 8)}" : $"action {a.Id} for {a.For}";
+
+    // What FM's button says, told to the page once there is a number in it ("Items (33)")
+    private int _heard;
+    private void Hears()
+    {
+        if (_act.Heard is not { } tell || _fm == null || _heard > 12) return; _heard++;
+        string s = All(_holder, 0); if (BoardRule.Counted(s) < 0) return; _heard = 99; tell(s);
+        static string All(VisualElement e, int d)
+        {
+            if (e.resolvedStyle.display == DisplayStyle.None) return ""; string o = e.TryCast<TextElement>()?.text is { Length: > 1 } t ? (Fm.Text(t) ?? "").Trim() + " " : "";
+            for (int i = 0; d < 24 && i < e.hierarchy.childCount; i++) o += All(e.hierarchy[i], d + 1); return o;
+        }
     }
 
     private void Unbind()
