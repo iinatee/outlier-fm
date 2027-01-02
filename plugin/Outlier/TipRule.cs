@@ -77,6 +77,9 @@ internal static class TipRule
     internal static Spot? Spare(float l, float b, float w, float h, float need) =>
         l >= Edge && l + Slim <= w - Edge && b + Off + need <= h - Edge ? new Spot(l, null, b + Off, null) : null;
 
+    // Left of a page whose left edge is at l, as high as what the mouse is on (y its middle); null: no room there
+    internal static Spot? Beside(float l, float y, float h, float need) => l - Off - Slim < Edge ? null : new Spot(l - Off - Slim, null, Math.Clamp(y - need / 2, Edge, Math.Max(Edge, h - Edge - need)), null);
+
     // Where nothing leaves it room beside what it is about: at the page's top, whole
     internal static Spot Top(float x, float w) => new(Math.Clamp(x - Slim / 2, Edge, Math.Max(Edge, w - Edge - Slim)), null, Edge, null);
 

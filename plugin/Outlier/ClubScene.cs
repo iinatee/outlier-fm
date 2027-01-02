@@ -54,6 +54,7 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public bool Solid;                         // a press on it doesn't reach what lies under it: a card over the page that can be pressed
     public List<(string, string)> Tip; public string TipTitle;
+    public bool Left;                          // with Tip: the tip stands left of the page, clear of the rows under the mouse
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public float? Aside;                       // with Card: how far from the page's left it stands, beside what is pointed at and not under it
     public bool Scrolls, FromEnd;              // FromEnd: it opens at its last line, and goes there again when one is added

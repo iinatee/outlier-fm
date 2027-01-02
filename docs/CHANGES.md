@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Key Findings: a player's position can be chosen, and every statistic opens a large graph (NOT YET SEEN IN GAME)
+
+The owner, on 0.59.2: "Can you add an ability to recategorise players where they can fit multiple positions." (a striker who plays behind the strikers) and "Can clicking each graph bring you to the relevant larger graph, in a click-through format like when team/player analytics are enlarged." Plugin only, no new hook, no style rule.
+
+- **The position beside a player's name opens a small menu**, in the squad by area and in the player's own panel: FM's position first, then those FM has the player able to play, then the others. Goalkeepers have none. The player moves to that part of the team and is compared with its players, with its measures and its data score. A changed position is blue, and pointing at it says what FM's is. The first line puts FM's back.
+- **Wherever Outlier compares that player** the choice counts (player card, comparison, profile, match player card): `PlayAs.cs` answers in place of FM's position where a screen asks through `League.Fields`. Pages about FM's own positions (Tactics, Squad Planner, Team Selection) keep FM's, and so do Find Players' rows, Last Match and who the league's other players are.
+- **Kept for each career** in `BepInEx/config/outlier-positions.txt`. FM's own data isn't changed. Where the career can't be told, a choice lasts until FM is closed.
+- **A press on a statistic opens it large** (`StatGraph.cs`, `StatGraphPlan.cs`): the league's players of the same part as dots, with the statistic that belongs to it on the other axis, median and quarters dotted, ours named, and the league's list beside it. Previous and Next go through all of the player's statistics, a list jumps to one. Better is always up and to the right, also where less is better. Going back returns to the same player and the same place. All of its figures are of all competitions, as in the panel.
+- **The hover box** of the panel's rows stands left of the panel, clear of the rows under it.
+- Log: "playas:", "statgraph:", without a name. Tests: `PlayAsTests`, `StatGraphTests`.
+
 ## 2 Jan 2027: Key Findings: goalkeepers first in the squad by area (NOT YET SEEN IN GAME)
 
 The owner, on 0.59.2: "Why are goalkeepers at the end?" They had columns of their own, under everybody else's.

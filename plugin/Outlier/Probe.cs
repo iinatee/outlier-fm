@@ -513,6 +513,7 @@ internal static class Fm
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
+        if (path == PlayAs.Path_) { path = League.PositionField; sink = PlayAs.Said(source, sink); }      // FM's position, or the one the player is compared in
         var ask = Ask(path, sink); var kind = ask.Kind = Asks.Of(path, named || scope.IsValid());
         Waiting[ask] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();

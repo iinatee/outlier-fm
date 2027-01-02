@@ -392,6 +392,7 @@ internal sealed partial class ClubView
             var info = Says(b, "", null);
             if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Aside = b.Aside; info.Rest = ""; }
             if (b.From != null) GlowOf(t, b).Of(info, b.From);
+            if (b.Left) info.Place = (root, need) => { var on = e.worldBound; return TipRule.Beside(root.WorldToLocal(Root.worldBound.min).x, root.WorldToLocal(on.center).y, root.layout.height, need); };
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);
         }
