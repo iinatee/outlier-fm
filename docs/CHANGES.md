@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Mentoring after the run of 0.58.2: one press does one thing, and the assistant is heard (NOT YET SEEN IN GAME)
+
+- **A press on a name in "Choose a player" opened the player's page as well.** The name was a link within a row that has a press of its own. There, and on the players in the groups, it is now plain words; where the list is only looked at, it stays a link. The icon still shows FM's card.
+- **"Ask Assistant to assign groups" did nothing to be seen** with no groups there. FM's own code says nothing either when it makes none (read in 27.2.1: in each part of the team it takes the most influential player, who must be 21 or over, with two under 26 and three years younger). The page now says "Asking your assistant", then that no groups were made, or shows them. FM is given the manager by name with it, as for praise. Why it made none for that squad is NOT known: the log now says whether FM's assistant was there and where its rule would have found a group.
+- Tests: `MentorTests`. The code before it: 19264b8.
+
 ## 2 Jan 2027: One Club overview, with the board on it (NOT YET SEEN IN GAME)
 
 The owner, on 0.58.1: "I shouldn't have to travel to this screen for board requests; why are there two Club overview screens?" Ours had a button, "Board, staff and finances", that opened FM's own Club overview, and board requests were on that one alone. Drawn and chosen by the owner on 2 Jan. Plugin only, no new hook.

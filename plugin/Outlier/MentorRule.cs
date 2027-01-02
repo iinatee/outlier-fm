@@ -21,6 +21,14 @@ internal static class MentorRule
     // FM takes as many groups as it is asked for: only its simplified editions stop at five (read in its own code for a new group, 27.2.1; "/5 Active" on a tile of its is from those). A group has three
     internal const int InView = 5, Size = 3, Young = 21;      // InView: how many are seen at once, the rest by scrolling
 
+    internal static string NoneMade(int groups) => groups == 0 ? "Your assistant made no groups" : "Your assistant changed nothing";
+    // Where FM's assistant would find a group (read in its code, 27.2.1): in one part of the team, the most influential one is 21 or over and two others are under 26 and three years younger. For the log only
+    internal static List<string> Fits(TrainFacts f)
+    {
+        static string Part(string p) => p.StartsWith("GK") ? "goalkeepers" : p.StartsWith("DM") || p.StartsWith("M") ? "midfielders" : p.StartsWith("D") || p.StartsWith("WB") ? "defenders" : p == "" ? "" : "forwards";
+        return f.Men.Where(m => !double.IsNaN(m.Age) && Part(m.Position ?? "") != "").GroupBy(m => Part(m.Position)).Where(g => { var first = g.OrderByDescending(m => f.Kin.TryGetValue(m.Id, out var k) ? k.Weight : 0).First(); return first.Age >= 21 && g.Count(m => m.Id != first.Id && m.Age < 26 && m.Age <= first.Age - 3) >= 2; }).Select(g => g.Key).ToList();
+    }
+
     internal enum Do { Drop, Set, Make }
     internal sealed record Step(Do What, MentorSet To);
 
