@@ -23,7 +23,7 @@ def test_what_is_changed_on_fms_page_is_put_back():
     """FM uses the same elements for the next message"""
     back = PAGE[PAGE.index('private static void Leave()'):PAGE.index('private static void Drop(')]
     for s in set(re.findall(r'_scroll\.style\.(\w+) = ', PAGE)): assert f'_scroll.style.{s} = StyleKeyword.Null' in back, s
-    for s in set(re.findall(r's\.(\w+) = ', PAGE[PAGE.index('private static void Above('):PAGE.index('private static bool _under;')])): assert re.search(rf's\.{s} = (s\.\w+ = )*StyleKeyword\.Null', back), s
+    for s in set(re.findall(r's\.(\w+) = ', PAGE[PAGE.index('private static void Above('):PAGE.index('private static bool _under')])): assert re.search(rf's\.{s} = (s\.\w+ = )*StyleKeyword\.Null', back), s
     assert 'RemoveFromClassList("olr-msg-sided")' in back and 'Back()' in back
 
 
@@ -39,7 +39,13 @@ def test_fm_is_told_nothing_but_by_a_press():
     assert PAGE.count('SimulateButtonClick(') == 1 and PAGE.index('SimulateButtonClick(') > PAGE.index('void Clicked(')
 
 
-def test_the_nxgn_message_is_left_to_its_own_page(): assert '!NxgnRule.Is(title)' in PAGE
+def test_the_nxgn_message_is_left_to_its_own_page():
+    """Both set styles on the same page of FM's. The frame takes its own away before the NXGN page begins, never later: put back beside it, FM's page would take half of its room"""
+    nxgn = read('plugin', 'Outlier', 'NxgnPage.cs')
+    assert '!NxgnRule.Is(title)' in PAGE and nxgn.index('MessageFrame.Yield(title)') < nxgn.index('_scroll.style.opacity = 0f')
+    for page in (PAGE, nxgn):
+        find = page[page.index('private static bool Find('):]; assert 'ClubStage.Showing(_title)' in find[:900] and 'ClubStage.Showing(_scroll)' not in find[:900]
+    assert 'if (_off) _scroll.style.display = StyleKeyword.Null' in PAGE and PAGE.count('_scroll.style.display = DisplayStyle.None') == 1 == PAGE.count('_off = true;')
 
 
 def test_nothing_of_fms_that_can_be_pressed_goes_out_of_reach():

@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 2 Jan 2027: Messages: the new frame leaves the NXGN page its room (NOT YET SEEN IN GAME)
+
+Found by reading the two together for 0.61.0. Both hide the same page of FM's. With the NXGN page up, the frame no longer saw FM's page, looked for it anew and laid it out again beside ours, unseen, which would have taken half of the room. Each now goes by the message's title, which neither hides. The frame puts back only what it changed itself, and it does so before the NXGN page begins (`MessageFrame.Yield`), so FM's own list doesn't flash up either. After a message with a page of ours (a job offer, key findings, news) FM's page isn't laid out at all: it is again from the moment the NXGN page begins, which has to measure it.
+
 ## 2 Jan 2027: Messages: one frame for every message (NOT YET SEEN IN GAME)
 
 The owner, on 0.60.1: "Still nothing; no messages seem different.", then on a first drawing "Cleaner, more professional and better framing.", and on the second: "Build as drawn". Skin and plugin.
