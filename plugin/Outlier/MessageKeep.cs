@@ -70,7 +70,7 @@ internal static class MessageKeep
     {
         if (_one == null) return; _oneAsk.Pump(Idle.ForPage(4)); if (!_oneAsk.AllIn && now - _oneAt < 1.5f) return;
         var r = _one; var done = _oneDone; _oneAsk.End(); _oneAsk = null; _one = null; _oneDone = null; KeptMessage m = null;
-        if (Book != null && r.Raw != null && r.Title != "") { m = Made(r); if (Known.TryGetValue(r.Uid, out string k) && Book.Of(k) != null) m.Key = k; if (m.Body == "" && Book.Of(m.Key) is { } was) m.Body = was.Body; Add(Book.Keep(m)); Known[r.Uid] = m.Key; m = Book.Of(m.Key); }
+        if (Book != null && r.Raw != null && r.Title != "") { m = Made(r); if (Known.TryGetValue(r.Uid, out string k) && Book.Of(k) != null) m.Key = k; else if (Book.Of(m.Key) == null && Book.Twin(m, Known.Values) is { } twin) m.Key = twin.Key; if (m.Body == "" && Book.Of(m.Key) is { } was) m.Body = was.Body; Add(Book.Keep(m)); Known[r.Uid] = m.Key; m = Book.Of(m.Key); }
         done(m);
     }
 
@@ -133,14 +133,14 @@ internal static class MessageKeep
     internal static int Uid(Il2CppSystem.Object o) { try { return MessageRule.Number(Called(o)); } catch { return 0; } }
     private static string Called(Il2CppSystem.Object o) => (o?.TryCast<InteropReference>() ?? o?.TryCast<TypedValue>()?.Get()?.TryCast<InteropReference>())?.GetPersistentIdentity();
     // What FM's first one is, its numbers left out
-    private static string Form(Il2CppSystem.Object o)
+    internal static string Form(Il2CppSystem.Object o)
     {
         try { var v = o?.TryCast<TypedValue>()?.Get() ?? o; return (v?.GetIl2CppType()?.Name ?? "nothing") + " " + string.Join(",", (Called(o) ?? "").Split(',').Select(p => p.IndexOf(':') is > 0 and var at ? $"{p[..at]}:{p.Length - at - 1} digits" : p)); } catch (Exception e) { return Hover.FirstLine(e.Message); }
     }
 
     private static void Take(Il2CppSystem.Collections.IList l, bool whole)
     {
-        int n = Math.Min(Fm.N(l), 1000), fresh = 0, none = 0; if (whole) Rows_.Clear();
+        int n = Math.Min(Fm.N(l), 1000), fresh = 0, none = 0; if (whole && n == 0) return; if (whole) Rows_.Clear();
         for (int i = 0; i < n; i++)
         {
             var o = l[i]; int uid = Uid(o); if (uid == 0) { none++; continue; } if (Rows_.ContainsKey(uid)) continue;

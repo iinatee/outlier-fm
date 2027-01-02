@@ -119,13 +119,14 @@ internal static class MessageRule
     internal static string Kind(int tag) => tag >= 0 && tag < Kinds.Length ? Kinds[tag].Name : "";
 
     // FM's number of a message, its day and its title: a number that comes again in another way the career went is another message
-    private const string TypeOf = "825307168";          // '110 ': which kind of thing it is, the same for every message
+    private const string TypeOf = "825307168", NoOf = "1852404845";      // NoOf: 'nitm', NewsItemReference.UID; '110 ': which kind of thing it is, the same for every message
     // FM's number of a message, from what FM calls it: "825307168:70,1852404845:4711", kinds of number and numbers. NewsItemReference has a field for it that FM never fills (27.2.1), so
-    // what FM was given is read. Several numbers, or none but a nought: one made of them all, the same each time. 0: FM says nothing of it
+    // what FM was given is read: the message's own number wherever it is there, whatever stands beside it. Else the only other one; of several, one made of them all, the same each time. 0: FM says nothing of it
     internal static int Number(string called)
     {
         var all = (called ?? "").Split(',').Where(p => p.IndexOf(':') > 0 && !p.StartsWith(TypeOf + ":", StringComparison.Ordinal)).ToList(); if (all.Count == 0) return 0;
-        if (all.Count == 1 && int.TryParse(all[0].AsSpan(all[0].IndexOf(':') + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int one) && one != 0) return one;
+        string own = all.Find(p => p.StartsWith(NoOf + ":", StringComparison.Ordinal)) ?? (all.Count == 1 ? all[0] : null);
+        if (own != null && int.TryParse(own.AsSpan(own.IndexOf(':') + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int one) && one != 0) return one;
         uint h = 2166136261; foreach (char c in string.Join(",", all)) h = unchecked((h ^ c) * 16777619); return h == 0 ? 1 : unchecked((int)h);
     }
 

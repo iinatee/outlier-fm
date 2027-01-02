@@ -37,6 +37,7 @@ public class MessageBookTests
     [InlineData("825307168:70,1852404845:4711", 4711)]
     [InlineData("825307168:70,1852404845:-3", -3)]
     [InlineData("1752393074:4711,825307168:70", 4711)]
+    [InlineData("825307168:70,1:5,1852404845:4711", 4711)]
     [InlineData("825307168:70", 0)]
     [InlineData("", 0)]
     [InlineData(null, 0)]

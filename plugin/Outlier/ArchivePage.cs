@@ -91,7 +91,7 @@ internal static class ArchivePage
         }
         return true;
     }
-    private static bool _met; private static readonly HashSet<string> Said = new();
+    private static bool _met, _formed; private static readonly HashSet<string> Said = new();
     private static void Why(string s) { if (Said.Count < 20 && Said.Add(s)) MessageKeep.Note(s); }      // what keeps something of ours away, once each
     private static MessagesStreamedObjectList ListIn(VisualElement e, int depth)
     {
@@ -108,7 +108,7 @@ internal static class ArchivePage
             _itemAt = now + 0.1f; var v = Fm.Context(_view.Scroll, "newsitem", out _); int uid = MessageKeep.Uid(v?.Get());
             if (uid != _uid) { _uid = uid; _openAt = now; _item = v == null ? null : Fm.Rewrap(v); _priority = _answered = null; _askAt = 0; _failed = 0; if (_page != null && _going == null) Close(); }
         }
-        if (_uid == 0) Why("FM doesn't say which message is open");
+        if (_uid == 0) Why("FM doesn't say which message is open"); else if (!_formed) { _formed = true; MessageKeep.Note($"the open message is {MessageKeep.Form(_item)}"); }
         _ask?.Pump(Idle.ForPage(1)); if (_item == null || _uid == 0 || now < _askAt) return;
         _askAt = now + (_priority == true && _answered != true ? 1.5f : 1000f); if (_priority == null || _answered == null) _askAt = now + 1.5f; _ask?.End(); int of = _uid;
         _ask = new ClubAsk(MessageKeep.Part) { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null) };

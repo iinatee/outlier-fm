@@ -84,7 +84,7 @@ internal static class NxgnPage
         if (now < _find) return false;
         _find = now - _lost < 1f ? now : now + 0.2f;      // in every frame just after one went
         if (Rail.Holder?.panel?.visualTree is not { } root || PortalPage.Find(root) is not { } page) return false;
-        _page = page; _scroll = page.Scroll; _title = page.Title; _raw = ""; _lost = now; return true;
+        _page = page; _scroll = page.Scroll; _title = page.Title; _raw = null; _lost = now; return true;
     }
 
     private static void Begin(string title, float now)
